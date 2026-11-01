@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Original third-party calculator kept as a read-only business reference.
+    "reference/**",
+    "var/**",
+    ".data/**",
   ]),
 ]);
 

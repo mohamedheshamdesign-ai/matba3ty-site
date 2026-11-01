@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { href: "/about", label: "من نحن" },
 ] as const;
 
-const CART_COUNT = 0;
+const CART_COUNT_FALLBACK = 0;
 
 const iconButtonClass =
   "inline-flex size-10 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-muted hover:text-brand";
@@ -27,7 +27,13 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SiteHeader() {
+export function SiteHeader({
+  cartCount = CART_COUNT_FALLBACK,
+  siteName = "مطبعتي",
+}: {
+  cartCount?: number;
+  siteName?: string;
+}) {
   const pathname = usePathname();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -75,7 +81,7 @@ export function SiteHeader() {
         >
           <Image
             src="/brand/matba3ty-logo.png"
-            alt="مطبعتي"
+            alt={siteName}
             fill
             sizes="80px"
             className="object-contain"
@@ -114,11 +120,11 @@ export function SiteHeader() {
             <Link
               href="/cart"
               className={`relative ${iconButtonClass}`}
-              aria-label={`سلة التسوق، ${CART_COUNT} عناصر`}
+              aria-label={`سلة التسوق، ${cartCount} عناصر`}
             >
               <ShoppingCart className="size-5" strokeWidth={1.75} aria-hidden />
               <span className="absolute top-1.5 end-1.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-none font-medium text-white">
-                {CART_COUNT}
+                {cartCount}
               </span>
             </Link>
 

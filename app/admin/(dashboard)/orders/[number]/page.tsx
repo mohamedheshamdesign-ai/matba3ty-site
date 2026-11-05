@@ -9,13 +9,14 @@ import {
 } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import {
-  ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
+  allowedOrderTransitions,
   getOrderByNumber,
   listOrderHistory,
   listOrderItems,
 } from "@/lib/orders";
+import { AdminSubmitButton } from "@/components/admin-submit-button";
 import { listAttachments } from "@/lib/quotes";
 import { describeCartOptions } from "@/lib/option-labels";
 import type { CartOptions } from "@/lib/cart";
@@ -40,11 +41,23 @@ export default async function AdminOrderDetailPage({
   const query = await searchParams;
   const saved = Array.isArray(query.saved) ? query.saved[0] : query.saved;
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
+  const errorMessage =
+    error === "transition"
+      ? "لا يمكن إعادة فتح طلب مكتمل أو ملغي. هذه الحالة نهائية."
+      : error
+        ? "تعذر تنفيذ التحديث. راجع القيمة وحاول مرة أخرى."
+        : "";
 
   const items = listOrderItems(order.id);
   const history = listOrderHistory(order.id);
   const attachments = listAttachments({ orderId: order.id });
   const phoneDigits = order.phone.replace(/[^\d]/g, "");
+  const nextStatuses = [
+    order.status,
+    ...allowedOrderTransitions(order.status).filter(
+      (status) => status !== order.status,
+    ),
+  ];
 
   return (
     <div className="space-y-6">
@@ -82,14 +95,22 @@ export default async function AdminOrderDetailPage({
         </div>
       </div>
 
-      {saved && (
+      {saved === "same" ? (
+        <p className="rounded-md border border-line bg-surface-muted p-3 text-sm text-ink-secondary">
+          الحالة محدثة بالفعل؛ لم تُسجَّل حركة مكررة.
+        </p>
+      ) : saved === "payment-same" ? (
+        <p className="rounded-md border border-line bg-surface-muted p-3 text-sm text-ink-secondary">
+          حالة الدفع محدثة بالفعل.
+        </p>
+      ) : saved ? (
         <p className="rounded-md border border-success/20 bg-success/5 p-3 text-sm text-success">
           تم حفظ التحديث.
         </p>
-      )}
+      ) : null}
       {error && (
         <p className="rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger">
-          تعذر تنفيذ التحديث. راجع القيمة وحاول مرة أخرى.
+          {errorMessage}
         </p>
       )}
 
@@ -207,7 +228,16 @@ export default async function AdminOrderDetailPage({
                       timeStyle: "short",
                     }).format(new Date(entry.created_at))}
                   </span>
-                  {entry.note && <span className="text-xs text-ink-secondary">{entry.note}</span>}
+                  {entry.note && (
+                    <span className="text-xs text-ink-secondary">
+                      للعميل: {entry.note}
+                    </span>
+                  )}
+                  {entry.internal_note && (
+                    <span className="rounded bg-accent-gold/10 px-1.5 py-0.5 text-xs text-ink-secondary">
+                      داخلي: {entry.internal_note}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -224,23 +254,30 @@ export default async function AdminOrderDetailPage({
                   الحالة
                 </label>
                 <select id="status" name="status" className="field" defaultValue={order.status}>
-                  {ORDER_STATUSES.map((status) => (
+                  {nextStatuses.map((status) => (
                     <option key={status} value={status}>
                       {ORDER_STATUS_LABELS[status]}
                     </option>
                   ))}
                 </select>
+                <p className="hint">تظهر فقط الحالات المسموح بها من الحالة الحالية.</p>
               </div>
               <div>
                 <label htmlFor="note" className="label">
-                  ملاحظة (اختياري)
+                  رسالة للعميل (تظهر في سجل الطلب)
                 </label>
                 <input id="note" name="note" className="field" maxLength={500} />
               </div>
-              <button type="submit" className="btn-primary w-full text-sm">
+              <div>
+                <label htmlFor="internalNote" className="label">
+                  ملاحظة داخلية (لا تظهر للعميل)
+                </label>
+                <input id="internalNote" name="internalNote" className="field" maxLength={500} />
+              </div>
+              <AdminSubmitButton className="btn-primary w-full text-sm">
                 <Save className="size-4" aria-hidden />
                 حفظ الحالة
-              </button>
+              </AdminSubmitButton>
             </form>
           </section>
 
@@ -255,9 +292,12 @@ export default async function AdminOrderDetailPage({
                   </option>
                 ))}
               </select>
-              <button type="submit" className="btn-secondary w-full text-sm">
+              <AdminSubmitButton
+                className="btn-secondary w-full text-sm"
+                pendingLabel="جارٍ الحفظ…"
+              >
                 حفظ حالة الدفع
-              </button>
+              </AdminSubmitButton>
             </form>
             <p className="mt-3 flex items-start gap-2 text-xs leading-6 text-ink-muted">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />

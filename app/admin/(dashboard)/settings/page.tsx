@@ -149,7 +149,7 @@ export default async function AdminSettingsPage({
             <div className="sm:col-span-2">
               <label htmlFor="paymentInstructions" className="label">تعليمات الدفع</label>
               <textarea id="paymentInstructions" name="paymentInstructions" className="field" maxLength={2000} defaultValue={settings.paymentInstructions} />
-              <p className="hint">تظهر فقط إذا كانت مؤكدة من المالك. لا تكتب بيانات دفع غير جاهزة.</p>
+              <p className="hint">تظهر في صفحة إتمام الطلب وصفحة الطلب إذا كانت مؤكدة من المالك. لا تكتب بيانات دفع غير جاهزة.</p>
             </div>
             <div>
               <label htmlFor="depositEnabled" className="flex items-center gap-2 text-sm">
@@ -166,8 +166,11 @@ export default async function AdminSettingsPage({
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent-gold" aria-hidden />
             <p>
               القيم الافتراضية «شحن بعد المراجعة» و«دفع يدوي» لأننا لا نفترض
-              سياسات غير مؤكدة. فعّل الشحن الثابت أو العربون فقط بعد تأكيد
-              المالك.
+              سياسات غير مؤكدة. عند اختيار «قيمة ثابتة» يظهر الشحن في السلة
+              وإتمام الطلب ويُضاف للإجمالي.
+              <br />
+              <strong>العربون غير موصول بصفحة الدفع بعد:</strong> حفظ الخيار هنا
+              لا يطلب من العميل دفع عربون ولا يحسبه. لا تعتمد عليه في التحصيل.
             </p>
           </div>
         </section>

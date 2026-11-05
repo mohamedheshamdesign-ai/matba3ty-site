@@ -3,29 +3,34 @@ import {
   AlertTriangle,
   ArrowLeft,
   ClipboardList,
+  Clock,
   MessageSquareText,
   PackageCheck,
+  PackageOpen,
+  PackageX,
+  ShoppingCart,
+  CheckCircle2,
+  UserCheck,
   Wallet,
 } from "lucide-react";
-import {
-  isProductDirectReady,
-  listProducts,
-} from "@/lib/catalog";
+import { isProductDirectReady, listProducts } from "@/lib/catalog";
 import { formatMoney } from "@/lib/money";
 import {
   ORDER_STATUS_LABELS,
-  getOrderStats,
   listOrders,
 } from "@/lib/orders";
 import { QUOTE_STATUS_LABELS, listQuotes } from "@/lib/quotes";
+import { getDashboardMetrics, listRecentActivity } from "@/lib/dashboard";
 import { listPricingRules, validatePricingRule } from "@/lib/pricing/service";
 
 export const dynamic = "force-dynamic";
 
 export default function AdminDashboardPage() {
-  const stats = getOrderStats();
+  const metrics = getDashboardMetrics();
+  const { orders: orderMetrics, quotes: quoteMetrics, financials } = metrics;
   const recentOrders = listOrders({ limit: 5 });
   const recentQuotes = listQuotes({ limit: 5 });
+  const activity = listRecentActivity(15);
   const products = listProducts({ includeInactive: true, limit: 200 });
   const rules = listPricingRules();
 
@@ -35,34 +40,113 @@ export default function AdminDashboardPage() {
     return validatePricingRule(product.pricing_rule_id).length > 0;
   });
 
-  const cards = [
+  const orderCards = [
     {
       label: "إجمالي الطلبات",
-      value: String(stats.total),
-      detail: `${stats.newCount} طلب جديد`,
+      value: String(orderMetrics.total),
+      detail: `${orderMetrics.byStatus.new} جديد · ${orderMetrics.byStatus.confirmed} مؤكد`,
       icon: ClipboardList,
       href: "/admin/orders",
     },
     {
-      label: "طلبات عرض السعر",
-      value: String(stats.quotesNew),
-      detail: "بانتظار المراجعة",
+      label: "قيد التنفيذ",
+      value: String(orderMetrics.byStatus.in_production),
+      detail: "قيد التنفيذ فقط",
+      icon: PackageOpen,
+      href: "/admin/orders?status=in_production",
+    },
+    {
+      label: "جاهز",
+      value: String(orderMetrics.byStatus.ready),
+      detail: "بانتظار التسليم",
+      icon: PackageCheck,
+      href: "/admin/orders?status=ready",
+    },
+    {
+      label: "مكتمل",
+      value: String(orderMetrics.byStatus.completed),
+      detail: "تم تسليمه",
+      icon: CheckCircle2,
+      href: "/admin/orders?status=completed",
+    },
+    {
+      label: "ملغي",
+      value: String(orderMetrics.byStatus.cancelled),
+      detail: "تم إلغاؤه",
+      icon: PackageX,
+      href: "/admin/orders?status=cancelled",
+    },
+  ] as const;
+
+  const quoteCards = [
+    {
+      label: "إجمالي العروض",
+      value: String(quoteMetrics.total),
+      detail: `${quoteMetrics.byStatus.new} جديد`,
       icon: MessageSquareText,
+      href: "/admin/quotes",
+    },
+    {
+      label: "بانتظار رد الإدارة",
+      value: String(quoteMetrics.awaitingAdmin),
+      detail: "جديد + قيد المراجعة",
+      icon: Clock,
       href: "/admin/quotes?status=new",
     },
     {
-      label: "قيد التنفيذ",
-      value: String(stats.inProduction),
-      detail: "مؤكد / تنفيذ / جاهز",
-      icon: PackageCheck,
-      href: "/admin/orders",
+      label: "بانتظار رد العميل",
+      value: String(quoteMetrics.awaitingCustomer),
+      detail: "تم إرسال العرض",
+      icon: UserCheck,
+      href: "/admin/quotes?status=quoted",
     },
     {
-      label: "مبيعات مكتملة",
-      value: formatMoney(stats.revenueCents),
-      detail: "الطلبات المكتملة فقط",
+      label: "مقبول",
+      value: String(quoteMetrics.accepted),
+      detail: "قابل للتحويل",
+      icon: CheckCircle2,
+      href: "/admin/quotes?status=accepted",
+    },
+    {
+      label: "تم تحويله",
+      value: String(quoteMetrics.converted),
+      detail: "تحوّل إلى طلب",
+      icon: ShoppingCart,
+      href: "/admin/quotes?status=converted",
+    },
+  ] as const;
+
+  const cards = [...orderCards, ...quoteCards];
+
+  const hasRevenueData = financials.paymentRecordCount > 0;
+  const moneyCards = [
+    {
+      label: "الإيرادات المدفوعة",
+      value: hasRevenueData
+        ? formatMoney(financials.paidRevenueCents)
+        : "لا توجد بيانات",
+      detail: hasRevenueData
+        ? `${financials.confirmedPaymentCount} سجل دفع مؤكد`
+        : "لا توجد سجلات دفع في قاعدة البيانات",
       icon: Wallet,
-      href: "/admin/orders?status=completed",
+    },
+    {
+      label: "قيمة الطلبات غير المدفوعة بالكامل",
+      value: formatMoney(financials.unpaidOrderValueCents),
+      detail: `${financials.unpaidOrderCount} طلب (ليست إيرادات)`,
+      icon: ClipboardList,
+    },
+    {
+      label: "قيمة العروض المقبولة",
+      value: formatMoney(financials.acceptedQuoteValueCents),
+      detail: `${financials.acceptedQuoteCount} عرض (ليست إيرادات)`,
+      icon: CheckCircle2,
+    },
+    {
+      label: "قيمة العروض المعلقة",
+      value: formatMoney(financials.pendingQuoteValueCents),
+      detail: "عروض بسعر محدد ولم تُحسم بعد",
+      icon: Clock,
     },
   ] as const;
 
@@ -75,7 +159,7 @@ export default function AdminDashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {cards.map((card) => (
           <Link key={card.label} href={card.href} className="card p-5 transition-colors hover:border-line-strong">
             <div className="flex items-center justify-between">
@@ -87,6 +171,41 @@ export default function AdminDashboardPage() {
           </Link>
         ))}
       </div>
+
+      <section className="card p-5">
+        <div>
+          <h2 className="text-base font-semibold">الملخص المالي</h2>
+          <p className="mt-0.5 text-xs leading-6 text-ink-muted">
+            تُحسب الإيرادات فقط من سجلات الدفع المؤكدة. قيم الطلبات والعروض غير المدفوعة أو المقبولة
+            ليست إيرادات ولا تُعرض على أنها كذلك.
+          </p>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {moneyCards.map((card) => (
+            <div key={card.label} className="rounded-lg bg-surface-muted p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-ink-muted">{card.label}</p>
+                <card.icon className="size-4 text-accent-cyan" aria-hidden />
+              </div>
+              <p className="mt-2 text-lg font-semibold text-brand">{card.value}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{card.detail}</p>
+            </div>
+          ))}
+        </div>
+        {!hasRevenueData && (
+          <p className="mt-4 rounded-md border border-accent-gold/40 bg-accent-gold/5 p-3 text-xs leading-6 text-ink-secondary">
+            لا توجد أي سجلات دفع في قاعدة البيانات، لذلك لا يمكن عرض إيرادات مدفوعة موثوقة.
+            قيمة الطلبات المكتملة ({formatMoney(financials.completedOrderValueCents)}) هي قيمة
+            طلبات وليست إيرادات. عند إدخال سجلات دفع مؤكدة ستظهر هنا تلقائياً.
+          </p>
+        )}
+        {financials.orderCurrencies.length > 1 && (
+          <p className="mt-3 rounded-md border border-accent-gold/40 bg-accent-gold/5 p-3 text-xs leading-6 text-ink-secondary">
+            تُجمّع المبالغ أعلاه عبر عملات متعددة ({financials.orderCurrencies.join("، ")})؛
+            راجع كل طلب بعملته قبل اتخاذ قرارات مالية.
+          </p>
+        )}
+      </section>
 
       {brokenDirect.length > 0 && (
         <div className="card border-accent-gold/40 bg-accent-gold/5 p-5">
@@ -168,6 +287,59 @@ export default function AdminDashboardPage() {
           )}
         </section>
       </div>
+
+      <section className="card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">آخر النشاط</h2>
+          <Link href="/admin/audit" className="text-xs font-medium text-brand hover:underline">
+            سجل النشاط الكامل
+          </Link>
+        </div>
+        <p className="mt-0.5 text-xs text-ink-muted">
+          من سجلات حالة الطلبات والعروض الفعلية. لا تشمل الملاحظات الداخلية.
+        </p>
+        {activity.length === 0 ? (
+          <p className="mt-4 text-sm text-ink-muted">لا يوجد نشاط بعد.</p>
+        ) : (
+          <ol className="mt-3 divide-y divide-line">
+            {activity.map((event) => {
+              const detailHref =
+                event.kind === "order"
+                  ? `/admin/orders/${event.number}`
+                  : `/admin/quotes/${event.number}`;
+              const labels = event.kind === "order" ? ORDER_STATUS_LABELS : QUOTE_STATUS_LABELS;
+              return (
+                <li key={`${event.kind}-${event.id}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3">
+                  <span className="badge shrink-0">
+                    {event.kind === "order" ? "طلب" : "عرض سعر"}
+                  </span>
+                  <Link href={detailHref} className="text-sm font-medium text-brand hover:underline">
+                    {event.number}
+                  </Link>
+                  <span className="text-xs text-ink-muted">
+                    {event.from_status
+                      ? `${labels[event.from_status as keyof typeof labels] ?? event.from_status} ← `
+                      : ""}
+                    {labels[event.status as keyof typeof labels] ?? event.status}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    {event.actor_name || event.actor_email || "النظام / العميل"}
+                  </span>
+                  <time
+                    className="ms-auto text-xs text-ink-muted"
+                    dateTime={event.created_at}
+                  >
+                    {new Intl.DateTimeFormat("ar-EG", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(event.created_at))}
+                  </time>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
 
       <section className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

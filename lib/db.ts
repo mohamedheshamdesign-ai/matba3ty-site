@@ -20,6 +20,16 @@ export function getDatabasePath(): string {
   return path.join(process.cwd(), "var", "matba3ty.db");
 }
 
+/**
+ * Versioned, repeatable schema bootstrap.
+ *
+ * `PRAGMA user_version` records the schema version. Version 1 is the current
+ * baseline and is safe to re-run because every statement uses IF NOT EXISTS.
+ * Future changes must append a new migration with the next version instead of
+ * editing an already released migration.
+ */
+const SCHEMA_VERSION = 5;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -319,6 +329,120 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   orderPrefix: "MTB",
 };
 
+const MIGRATIONS: { version: number; up: (db: DatabaseSync) => void }[] = [
+  { version: 1, up: (db) => db.exec(SCHEMA) },
+  {
+    // Persistent rate limiting (Phase B): buckets survive Node restarts and
+    // are shared across app instances using the same database file.
+    version: 2,
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          key TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          reset_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits(reset_at);
+      `),
+  },
+  {
+    // Quote/order lifecycle history (Phase C): additive tables/columns only.
+    version: 3,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS quote_status_history (
+          id TEXT PRIMARY KEY,
+          quote_id TEXT NOT NULL REFERENCES quote_requests(id) ON DELETE CASCADE,
+          from_status TEXT,
+          status TEXT NOT NULL,
+          note TEXT,
+          actor_id TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_quote_history_quote ON quote_status_history(quote_id, created_at);
+      `);
+      const cols = db.prepare("PRAGMA table_info(order_status_history)").all() as {name:string}[];
+      if (!cols.some((c)=>c.name==="from_status")) {
+        db.exec("ALTER TABLE order_status_history ADD COLUMN from_status TEXT");
+      }
+    },
+  },
+  {
+    // Phase C lifecycle notes (v4): `note` stays the customer-visible message
+    // (it was already rendered on the customer order page), and the new
+    // `internal_note` column is admin-only. Additive and backward compatible:
+    // existing rows keep `internal_note = NULL`.
+    version: 4,
+    up: (db) => {
+      const addInternalNote = (table: string) => {
+        const cols = db
+          .prepare(`PRAGMA table_info(${table})`)
+          .all() as { name: string }[];
+        if (!cols.some((column) => column.name === "internal_note")) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN internal_note TEXT`);
+        }
+      };
+      addInternalNote("order_status_history");
+      addInternalNote("quote_status_history");
+    },
+  },
+  {
+    // Phase D (v5): indexes justified by the admin aggregation/listing
+    // query patterns: merged recent-activity ordering, payments lookup,
+    // and filtered order listings. Additive only; no schema changes.
+    // Each index is created only when its table exists, so the migration
+    // stays safe on partial legacy databases (see migration-v4.test.ts).
+    version: 5,
+    up: (db) => {
+      const hasTable = (name: string): boolean =>
+        Boolean(
+          db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+            )
+            .get(name),
+        );
+      const indexes: [string, string][] = [
+        ["idx_order_history_created", "order_status_history(created_at DESC)"],
+        ["idx_quote_history_created", "quote_status_history(created_at DESC)"],
+        ["idx_payments_order", "payments(order_id, status)"],
+        ["idx_orders_status_created", "orders(status, created_at DESC)"],
+        ["idx_orders_payment_created", "orders(payment_status, created_at DESC)"],
+      ];
+      for (const [name, definition] of indexes) {
+        const table = definition.slice(0, definition.indexOf("("));
+        if (hasTable(table)) {
+          db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${definition}`);
+        }
+      }
+    },
+  },
+];
+
+function migrate(db: DatabaseSync): void {
+  const row = db.prepare("PRAGMA user_version").get() as
+    | { user_version: number }
+    | undefined;
+  const current = Number(row?.user_version ?? 0);
+  if (current > SCHEMA_VERSION) {
+    throw new Error(
+      "قاعدة البيانات أحدث من هذه النسخة من التطبيق. حدّث التطبيق قبل التشغيل.",
+    );
+  }
+  for (const migration of MIGRATIONS) {
+    if (migration.version <= current) continue;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      migration.up(db);
+      db.exec(`PRAGMA user_version = ${migration.version}`);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+}
+
 export function getDb(): DatabaseSync {
   if (globalDb.__matba3tyDb) return globalDb.__matba3tyDb;
 
@@ -329,14 +453,7 @@ export function getDb(): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec("PRAGMA busy_timeout = 5000;");
-  db.exec(SCHEMA);
-
-  const versionRow = db.prepare("PRAGMA user_version").get() as
-    | { user_version: number }
-    | undefined;
-  if (!versionRow || Number(versionRow.user_version) < 1) {
-    db.exec("PRAGMA user_version = 1;");
-  }
+  migrate(db);
 
   const insertSetting = db.prepare(
     "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
@@ -347,6 +464,13 @@ export function getDb(): DatabaseSync {
 
   globalDb.__matba3tyDb = db;
   return db;
+}
+
+/** Closes the cached connection. Used by tests and maintenance scripts. */
+export function closeDb(): void {
+  if (!globalDb.__matba3tyDb) return;
+  globalDb.__matba3tyDb.close();
+  delete globalDb.__matba3tyDb;
 }
 
 export function all<T>(sql: string, ...params: Param[]): T[] {
@@ -374,9 +498,34 @@ export function run(
   };
 }
 
+let transactionDepth = 0;
+
+/**
+ * Runs `fn` inside a write transaction. Nested calls use SQLite savepoints so
+ * business functions can compose without knowing whether they are already
+ * inside a transaction.
+ */
 export function transaction<T>(fn: () => T): T {
   const db = getDb();
+  if (transactionDepth > 0) {
+    const savepoint = `mtb_sp_${transactionDepth}`;
+    db.exec(`SAVEPOINT ${savepoint}`);
+    transactionDepth += 1;
+    try {
+      const value = fn();
+      db.exec(`RELEASE ${savepoint}`);
+      return value;
+    } catch (error) {
+      db.exec(`ROLLBACK TO ${savepoint}`);
+      db.exec(`RELEASE ${savepoint}`);
+      throw error;
+    } finally {
+      transactionDepth -= 1;
+    }
+  }
+
   db.exec("BEGIN IMMEDIATE");
+  transactionDepth = 1;
   try {
     const value = fn();
     db.exec("COMMIT");
@@ -384,6 +533,8 @@ export function transaction<T>(fn: () => T): T {
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    transactionDepth = 0;
   }
 }
 

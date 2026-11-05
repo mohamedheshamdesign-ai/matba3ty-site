@@ -7,9 +7,12 @@ import { formatMoney } from "@/lib/money";
 import { hasQuoteAccess } from "@/lib/order-access";
 import {
   QUOTE_STATUS_LABELS,
+  QUOTE_STATUS_MESSAGES,
   getQuoteByNumber,
   listAttachments,
+  listQuoteHistory,
 } from "@/lib/quotes";
+import { getOrderById } from "@/lib/orders";
 import { getSettings, normalizeWhatsAppNumber } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +61,10 @@ export default async function QuoteDetailPage({
   }
 
   const attachments = listAttachments({ quoteId: quote.id });
+  const history = listQuoteHistory(quote.id);
+  const convertedOrder = quote.converted_order_id
+    ? getOrderById(quote.converted_order_id)
+    : undefined;
   const settings = getSettings();
   const whatsapp = normalizeWhatsAppNumber(settings.whatsapp || "");
 
@@ -86,6 +93,10 @@ export default async function QuoteDetailPage({
           {QUOTE_STATUS_LABELS[quote.status]}
         </span>
       </div>
+
+      <p className="mt-3 rounded-md border border-line bg-surface-muted p-3 text-sm leading-7" role="status">
+        {QUOTE_STATUS_MESSAGES[quote.status]}
+      </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="space-y-5">
@@ -154,6 +165,39 @@ export default async function QuoteDetailPage({
               </p>
             )}
           </section>
+
+          <section className="card p-5">
+            <h2 className="text-base font-semibold">سجل الطلب</h2>
+            {history.length === 0 ? (
+              <p className="mt-2 text-sm text-ink-muted">لا يوجد سجل بعد.</p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {history.map((entry) => (
+                  <li key={entry.id} className="flex gap-3 text-sm">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                    <div>
+                      <p className="font-medium">
+                        {QUOTE_STATUS_LABELS[
+                          entry.status as keyof typeof QUOTE_STATUS_LABELS
+                        ] || entry.status}
+                      </p>
+                      {entry.note && (
+                        <p className="text-xs leading-6 text-ink-secondary">
+                          {entry.note}
+                        </p>
+                      )}
+                      <p className="text-xs text-ink-muted">
+                        {new Intl.DateTimeFormat("ar-EG", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(entry.created_at))}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -171,6 +215,19 @@ export default async function QuoteDetailPage({
             ) : (
               <p className="mt-2 text-sm text-ink-secondary">
                 لم يُحدد بعد. سيظهر هنا بعد المراجعة.
+              </p>
+            )}
+            {convertedOrder && (
+              <p className="mt-3 rounded-md border border-success/20 bg-success/5 p-3 text-xs leading-6 text-ink-secondary">
+                تم إنشاء طلب برقم{" "}
+                <span className="font-semibold" dir="ltr">
+                  {convertedOrder.number}
+                </span>
+                . يمكنك متابعته من{" "}
+                <Link href="/order/lookup" className="text-brand hover:underline">
+                  متابعة الطلب
+                </Link>
+                .
               </p>
             )}
             {whatsapp && (

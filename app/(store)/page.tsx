@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { ProductCard } from "@/components/product-card";
-import { listCategories, listProducts } from "@/lib/catalog";
+import { listCategoriesWithCounts, listProducts } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,11 @@ const STEPS = [
 
 export default function HomePage() {
   const settings = getSettings();
-  const categories = listCategories();
+  // Only advertise categories that currently have a published product, so a
+  // visitor never lands on an empty category from the home page.
+  const categories = listCategoriesWithCounts(true).filter(
+    (category) => category.active_product_count > 0,
+  );
   const featured = listProducts({ featured: true, limit: 6 });
 
   return (
@@ -93,18 +97,30 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            {categories.slice(0, 6).map((category) => (
+            {categories.length > 0 ? (
+              categories.slice(0, 6).map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/products?category=${encodeURIComponent(category.slug)}`}
+                  className="rounded-xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm transition-colors hover:border-white/35 hover:bg-white/15"
+                >
+                  <CategoryIcon name={category.icon} className="size-6 text-white/85" />
+                  <p className="mt-3 text-sm font-semibold text-white">
+                    {category.name_ar}
+                  </p>
+                </Link>
+              ))
+            ) : (
               <Link
-                key={category.id}
-                href={`/products?category=${encodeURIComponent(category.slug)}`}
-                className="rounded-xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm transition-colors hover:border-white/35 hover:bg-white/15"
+                href="/quote"
+                className="col-span-2 rounded-xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm transition-colors hover:border-white/35 hover:bg-white/15"
               >
-                <CategoryIcon name={category.icon} className="size-6 text-white/85" />
-                <p className="mt-3 text-sm font-semibold text-white">
-                  {category.name_ar}
+                <p className="text-sm font-semibold text-white">تصفح كل المنتجات</p>
+                <p className="mt-1 text-xs leading-5 text-white/70">
+                  تصنيفات المنتجات ستظهر هنا عند توفرها — ابدأ بعرض السعر مباشرة.
                 </p>
               </Link>
-            ))}
+            )}
           </div>
         </div>
       </section>
@@ -144,6 +160,17 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
+        {categories.length === 0 && (
+          <div className="card mt-8 p-6 text-center">
+            <p className="text-sm text-ink-secondary">
+              التصنيفات ستُضاف قريباً. يمكنك تصفح كل المنتجات الآن.
+            </p>
+            <Link href="/products" className="btn-primary mt-4">
+              تصفح المنتجات
+              <ArrowLeft className="size-4" aria-hidden />
+            </Link>
+          </div>
+        )}
       </section>
 
       {featured.length > 0 && (

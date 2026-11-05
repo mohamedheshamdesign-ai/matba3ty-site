@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { audit, requireAdmin, requireUser } from "@/lib/auth";
+import { audit, requireAdmin } from "@/lib/auth";
 import { nowIso, run } from "@/lib/db";
 import {
   getPricingRule,
@@ -14,7 +14,7 @@ import { formString, safeJson } from "@/lib/validation";
 const STRATEGIES = new Set(["detailed", "table", "hybrid"]);
 
 export async function savePricingRuleAction(formData: FormData): Promise<void> {
-  const user = await requireUser();
+  const user = await requireAdmin();
   const id = formString(formData, "id", 64);
   const current = getPricingRule(id);
   if (!current) redirect("/admin/pricing");

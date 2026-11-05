@@ -1,4 +1,6 @@
+import Decimal from "decimal.js";
 import { all, get, nowIso } from "@/lib/db";
+import { parseProductOptions } from "@/lib/product-options";
 import { getSettings } from "@/lib/settings";
 import { safeJson } from "@/lib/validation";
 import { pricingEngine } from "./engine";
@@ -393,6 +395,132 @@ export function parsePricingOptions(
   return parsed;
 }
 
+type OptionIssue = { field: string; message: string };
+
+const CUSTOMER_OPTION_KEYS = [
+  "paperId",
+  "paperSheets",
+  "printSheets",
+  "machineId",
+  "sides",
+  "colorsFront",
+  "colorsBack",
+  "variant",
+] as const;
+
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || value === "";
+}
+
+/**
+ * Checks browser-supplied configuration against the product's own
+ * `options_json.fields`. A craft request must not be able to choose papers,
+ * machines, quantities, or finishing operations the product never offered.
+ */
+export function validateCustomerOptions(
+  product: ProductRow,
+  pricingInput: PricingInput,
+  rule: PricingRuleRow,
+): OptionIssue[] {
+  const issues: OptionIssue[] = [];
+  const fields = parseProductOptions(product.options_json).fields;
+  const declared = new Map(fields.map((field) => [field.key, field]));
+
+  const values: Record<string, unknown> = {
+    paperId: pricingInput.paperId,
+    paperSheets: pricingInput.paperSheets,
+    printSheets: pricingInput.printSheets,
+    machineId: pricingInput.machineId,
+    sides: pricingInput.sides,
+    colorsFront: pricingInput.colorsFront,
+    colorsBack: pricingInput.colorsBack,
+    variant: pricingInput.variant,
+  };
+
+  for (const key of CUSTOMER_OPTION_KEYS) {
+    if (isBlank(values[key])) continue;
+    if (!declared.has(key)) {
+      issues.push({ field: key, message: "هذا الخيار غير متاح لهذا المنتج" });
+    }
+  }
+
+  for (const field of fields) {
+    const value = values[field.key];
+    if (isBlank(value)) {
+      if (field.required) {
+        issues.push({ field: field.key, message: `اختر ${field.label}` });
+      }
+      continue;
+    }
+    if (field.type === "select") {
+      const allowed = field.options ?? [];
+      if (!allowed.some((option) => option.value === String(value))) {
+        issues.push({
+          field: field.key,
+          message: `قيمة غير صحيحة لخيار ${field.label}`,
+        });
+      }
+      continue;
+    }
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      issues.push({
+        field: field.key,
+        message: `أدخل رقمًا صحيحًا لـ${field.label}`,
+      });
+      continue;
+    }
+    if (field.min !== undefined && number < field.min) {
+      issues.push({
+        field: field.key,
+        message: `${field.label} لا يقل عن ${field.min}`,
+      });
+    }
+    if (field.max !== undefined && number > field.max) {
+      issues.push({
+        field: field.key,
+        message: `${field.label} لا يزيد عن ${field.max}`,
+      });
+    }
+    if (field.step !== undefined && field.step > 0) {
+      const base = field.min ?? 0;
+      const steps = (number - base) / field.step;
+      if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+        issues.push({
+          field: field.key,
+          message: `${field.label} يجب أن يكون بمضاعفات ${field.step}`,
+        });
+      }
+    }
+  }
+
+  const finishing = pricingInput.finishing ?? [];
+  if (finishing.length > 0) {
+    const productConfig = parseRuleConfig(rule).product;
+    if (!productConfig.components?.finishing) {
+      issues.push({
+        field: "finishing",
+        message: "التشطيبات غير متاحة لهذا المنتج",
+      });
+    } else {
+      // The engine treats an empty allow-list as "all existing operations are
+      // allowed". Only enforce the list when the rule actually declares one.
+      const allowed = productConfig.allowedFinishing ?? [];
+      if (
+        allowed.length > 0 &&
+        finishing.some((selection) => !allowed.includes(selection.opId))
+      ) {
+        issues.push({
+          field: "finishing",
+          message: "عملية تشطيب غير متاحة لهذا المنتج",
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
 export function sanitizeCustomerInput(input: PricingInput): PricingInput {
   return {
     quantity: input.quantity,
@@ -481,6 +609,19 @@ export function calculateProductPrice(input: {
   const pricingInput = input.admin
     ? input.pricingInput
     : sanitizeCustomerInput(input.pricingInput);
+  if (!input.admin) {
+    const issues = validateCustomerOptions(product, pricingInput, rule);
+    if (issues.length > 0) {
+      const firstName = issues[0].field ?? "options";
+      const result = emptyResult("INVALID_INPUT", issues[0].message, firstName);
+      result.errors = issues.map((issue) => ({
+        code: "INVALID_INPUT",
+        message: issue.message,
+        field: issue.field,
+      }));
+      return { ok: false, result, rule, product, config: null };
+    }
+  }
   const built = buildEngineConfig({
     product,
     rule,
@@ -544,6 +685,16 @@ export function toPublicPrice(
 
 export type RuleValidationIssue = { field: string; message: string };
 
+function isPositiveNumber(value: unknown): boolean {
+  if (value === null || value === undefined || value === "") return false;
+  try {
+    const amount = new Decimal(String(value));
+    return amount.isFinite() && amount.greaterThan(0);
+  } catch {
+    return false;
+  }
+}
+
 export function validatePricingRule(ruleId: string): RuleValidationIssue[] {
   const rule = getPricingRule(ruleId);
   if (!rule) return [{ field: "rule", message: "قاعدة التسعير غير موجودة" }];
@@ -553,63 +704,169 @@ export function validatePricingRule(ruleId: string): RuleValidationIssue[] {
   if (!["detailed", "table", "hybrid"].includes(strategy)) {
     issues.push({ field: "strategy", message: "نظام تسعير غير مدعوم" });
   }
-  if (strategy !== "table") {
-    if (!cfg.product.multiplier) {
-      issues.push({ field: "multiplier", message: "معامل سعر البيع مطلوب" });
+  if (
+    !cfg.product ||
+    typeof cfg.product !== "object" ||
+    Array.isArray(cfg.product)
+  ) {
+    issues.push({ field: "product", message: "إعدادات المنتج غير صالحة" });
+  }
+  const product = (cfg.product ?? {}) as PricingProduct;
+  const rawComponents = product.components;
+  const components =
+    rawComponents &&
+    typeof rawComponents === "object" &&
+    !Array.isArray(rawComponents)
+      ? (rawComponents as Record<string, unknown>)
+      : {};
+  if (
+    rawComponents &&
+    (typeof rawComponents !== "object" || Array.isArray(rawComponents))
+  ) {
+    issues.push({ field: "product", message: "إعدادات بنود التكلفة غير صالحة" });
+  }
+  const optionKeys = new Set<string>();
+  for (const linked of all<ProductRow>(
+    "SELECT * FROM products WHERE pricing_rule_id = ?",
+    ruleId,
+  )) {
+    for (const field of parseProductOptions(linked.options_json).fields) {
+      optionKeys.add(field.key);
     }
   }
+
+  const table = cfg.tableId ? getPriceTable(cfg.tableId) : null;
   if (cfg.tableId) {
-    const table = getPriceTable(cfg.tableId);
     if (!table) {
       issues.push({ field: "tableId", message: "جدول الأسعار غير موجود" });
-    } else if (!table.entries?.length) {
-      issues.push({ field: "tableId", message: "جدول الأسعار لا يحتوي شرائح" });
+    } else {
+      if (table.active === false) {
+        issues.push({ field: "tableId", message: "جدول الأسعار موقوف" });
+      }
+      if (!table.entries?.length) {
+        issues.push({ field: "tableId", message: "جدول الأسعار لا يحتوي شرائح" });
+      }
     }
   }
   if (strategy !== "detailed" && !cfg.tableId) {
     issues.push({ field: "tableId", message: "هذا النظام يتطلب جدول أسعار" });
   }
-  if (cfg.paperId) {
-    const paper = getPaper(cfg.paperId);
-    if (!paper) {
-      issues.push({ field: "paperId", message: "الورق المحدد غير موجود" });
-    } else {
-      const today = new Date().toISOString().slice(0, 10);
-      if (!pricingEngine.effectivePaperPrice(paper, today)) {
+
+  const sellingTable = strategy === "table" && table?.valueType === "selling";
+  if (!sellingTable && !isPositiveNumber(product.multiplier)) {
+    issues.push({
+      field: "multiplier",
+      message:
+        strategy === "table"
+          ? "جدول التكلفة يتطلب معامل سعر بيع أكبر من صفر"
+          : "معامل سعر البيع مطلوب ويجب أن يكون أكبر من صفر",
+    });
+  }
+
+  if (components.paper) {
+    if (!cfg.paperId) {
+      if (!optionKeys.has("paperId")) {
         issues.push({
           field: "paperId",
-          message: "لا يوجد سعر ساري للورق المحدد اليوم",
+          message: "اختر ورقاً للقاعدة أو أضف خيار paperId للمنتج",
+        });
+      }
+    } else {
+      const paper = getPaper(cfg.paperId);
+      if (!paper) {
+        issues.push({ field: "paperId", message: "الورق المحدد غير موجود" });
+      } else {
+        if (paper.active === false) {
+          issues.push({ field: "paperId", message: "الورق المحدد موقوف" });
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        if (!pricingEngine.effectivePaperPrice(paper, today)) {
+          issues.push({
+            field: "paperId",
+            message: "لا يوجد سعر ساري للورق المحدد اليوم",
+          });
+        }
+      }
+    }
+  }
+
+  if (components.plates || components.printing) {
+    if (!cfg.machineId) {
+      if (!optionKeys.has("machineId")) {
+        issues.push({
+          field: "machineId",
+          message: "اختر ماكينة للقاعدة أو أضف خيار machineId للمنتج",
+        });
+      }
+    } else {
+      const machine = getMachine(cfg.machineId);
+      if (!machine) {
+        issues.push({ field: "machineId", message: "الماكينة المحددة غير موجودة" });
+      } else {
+        if (machine.active === false) {
+          issues.push({ field: "machineId", message: "الماكينة المحددة موقوفة" });
+        }
+        const printRule = machine.printRule;
+        if (printRule?.tiers?.length) {
+          const tierCheck = pricingEngine.validateTiers(
+            printRule.tiers,
+            "شرائح الطباعة",
+          );
+          tierCheck.errors.forEach((e) =>
+            issues.push({ field: "machineId", message: e.message }),
+          );
+        }
+      }
+    }
+  }
+
+  if (components.finishing) {
+    const finishingIds = [
+      ...(product.allowedFinishing ?? []),
+      ...(product.requiredFinishing ?? []),
+    ];
+    const finishingOps = getFinishingMap();
+    for (const id of new Set(finishingIds)) {
+      const op = finishingOps[id];
+      if (!op) {
+        issues.push({
+          field: "finishing",
+          message: `عملية التشطيب «${id}» غير موجودة`,
+        });
+      } else if (op.active === false) {
+        issues.push({
+          field: "finishing",
+          message: `عملية التشطيب «${op.name}» موقوفة`,
         });
       }
     }
   }
-  if (cfg.machineId) {
-    const machine = getMachine(cfg.machineId);
-    if (!machine) {
-      issues.push({ field: "machineId", message: "الماكينة المحددة غير موجودة" });
-    } else {
-      const printRule = machine.printRule;
-      if (printRule?.tiers?.length) {
-        const tierCheck = pricingEngine.validateTiers(
-          printRule.tiers,
-          "شرائح الطباعة",
-        );
-        tierCheck.errors.forEach((e) =>
-          issues.push({ field: "machineId", message: e.message }),
-        );
-      }
-    }
-  }
+
   if (cfg.roundingPolicyId) {
     const rounding = getRoundingPolicy(cfg.roundingPolicyId);
     if (!rounding) {
       issues.push({ field: "rounding", message: "سياسة التقريب غير موجودة" });
     } else {
+      if (rounding.active === false) {
+        issues.push({ field: "rounding", message: "سياسة التقريب موقوفة" });
+      }
       const check = pricingEngine.validateRounding(rounding);
       check.errors.forEach((e) =>
         issues.push({ field: "rounding", message: e.message }),
       );
     }
   }
+
+  if (strategy === "detailed") {
+    const hasComponent = Object.values(components).some(Boolean);
+    const hasExtras = (product.extras ?? []).length > 0;
+    if (!hasComponent && !hasExtras) {
+      issues.push({
+        field: "product",
+        message: "المنتج لا يحتوي أي بند تكلفة مفعّل",
+      });
+    }
+  }
+
   return issues;
 }

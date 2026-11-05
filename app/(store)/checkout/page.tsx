@@ -6,6 +6,7 @@ import { CheckoutForm } from "@/components/checkout-form";
 import { priceCart, readCart } from "@/lib/cart";
 import { formatMoney } from "@/lib/money";
 import { describeCartOptions } from "@/lib/option-labels";
+import { getSettings, estimateShippingFromSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,10 @@ export default async function CheckoutPage() {
   const cart = await readCart();
   const priced = priceCart(cart);
   if (priced.lines.length === 0) redirect("/cart");
+  const settings = getSettings();
+  const shipping = estimateShippingFromSettings(settings, priced.subtotalCents);
+  const totalCents = priced.subtotalCents + shipping.cents;
+  const paymentInstructions = settings.paymentInstructions?.trim() ?? "";
 
   return (
     <div className="container-page py-10 sm:py-14">
@@ -47,7 +52,26 @@ export default async function CheckoutPage() {
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <CheckoutForm valid={priced.valid} />
+        {priced.valid ? (
+          <CheckoutForm valid={priced.valid} />
+        ) : (
+          <div className="card p-6 text-start">
+            <h2 className="text-base font-semibold">لا يمكن إتمام الطلب الآن</h2>
+            <p className="mt-2 text-sm leading-7 text-ink-secondary">
+              بعض عناصر السلة تحتاج الأسعار غير مكتملة. عُد إلى السلة لحذفها،
+              أو اطلب عرض سعر للمنتجات التي تحتاج مراجعة.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/cart" className="btn-primary">
+                تعديل السلة
+                <ArrowLeft className="size-4" aria-hidden />
+              </Link>
+              <Link href="/quote" className="btn-secondary">
+                اطلب عرض سعر
+              </Link>
+            </div>
+          </div>
+        )}
 
         <aside>
           <div className="card p-5">
@@ -86,15 +110,34 @@ export default async function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-ink-secondary">الشحن</dt>
-                <dd className="text-ink-muted">يُحدد بعد المراجعة</dd>
+                {shipping.quote ? (
+                  <dd className="text-ink-muted">يُحدد بعد المراجعة</dd>
+                ) : shipping.freeByThreshold ? (
+                  <dd className="font-semibold text-success">مجاني</dd>
+                ) : (
+                  <dd className="font-semibold">
+                    {formatMoney(shipping.cents, priced.currency)}
+                  </dd>
+                )}
               </div>
               <div className="flex justify-between border-t border-line pt-2">
-                <dt className="font-semibold">الإجمالي الحالي</dt>
+                <dt className="font-semibold">
+                  {shipping.quote ? "الإجمالي قبل الشحن" : "الإجمالي"}
+                </dt>
                 <dd className="text-lg font-semibold text-brand">
-                  {formatMoney(priced.subtotalCents, priced.currency)}
+                  {formatMoney(totalCents, priced.currency)}
                 </dd>
               </div>
             </dl>
+
+            {paymentInstructions && (
+              <div className="mt-4 rounded-md border border-line bg-surface-muted p-3">
+                <h3 className="text-sm font-semibold">تعليمات الدفع</h3>
+                <p className="mt-1 whitespace-pre-line text-xs leading-6 text-ink-secondary">
+                  {paymentInstructions}
+                </p>
+              </div>
+            )}
 
             <p className="mt-4 flex items-start gap-2 text-xs leading-6 text-ink-muted">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />

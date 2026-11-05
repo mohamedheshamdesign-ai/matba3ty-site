@@ -179,7 +179,7 @@ export function ProductConfigurator({
         </div>
       </div>
 
-      <div className="mt-5 rounded-lg border border-line bg-surface-muted p-4">
+      <div className="mt-5 rounded-lg border border-line bg-surface-muted p-4" aria-live="polite" role="status">
         <p className="text-xs font-medium text-ink-muted">السعر الإجمالي</p>
         {loading ? (
           <p className="mt-1 flex items-center gap-2 text-sm text-ink-secondary">
@@ -234,7 +234,8 @@ export function ProductConfigurator({
         </a>
       </div>
       <p className="mt-3 text-xs text-ink-muted">
-        {productName} — الأسعار نهائية بعد مراجعة الخادم واعتماد الطلب.
+        {productName} — الأسعار نهائية بعد مراجعة الخادم واعتماد الطلب. لا ننشئ
+        طلباً مباشراً بدون اعتماد، وإلا فالأفضل اختيار عرض سعر.
       </p>
     </div>
   );

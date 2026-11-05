@@ -9,9 +9,15 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "next build && tsx scripts/e2e.ts",
+    "test:browser": "next build && playwright test",
+    "test:browser:server": "tsx scripts/browser-server.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "db:inspect": "tsx scripts/inspect-db.ts",
     "db:demo": "tsx scripts/import-demo.ts",
+    "db:backup": "tsx scripts/backup-db.ts",
+    "db:restore": "tsx scripts/backup-db.ts",
     "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
@@ -22,6 +28,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24.19.2",
     "@types/react": "^19",

@@ -14,6 +14,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasOrderAccess } from "@/lib/order-access";
 import {
   ORDER_STATUS_LABELS,
+  ORDER_STATUS_MESSAGES,
   PAYMENT_STATUS_LABELS,
   getOrderByNumber,
   listOrderHistory,
@@ -99,6 +100,10 @@ export default async function OrderPage({
         </div>
       </div>
 
+      <p className="mt-3 rounded-md border border-line bg-surface-muted p-3 text-sm leading-7" role="status">
+        {ORDER_STATUS_MESSAGES[order.status]}
+      </p>
+
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
         <div className="space-y-5">
           <section className="card p-5">
@@ -116,9 +121,6 @@ export default async function OrderPage({
                         <p className="text-sm font-semibold text-brand">{item.product_name}</p>
                         <p className="mt-0.5 text-xs text-ink-muted">
                           الكمية: {item.quantity}
-                          {item.pricing_rule_version
-                            ? ` · نسخة التسعير ${item.pricing_rule_version}`
-                            : ""}
                         </p>
                         {describeCartOptions(options).length > 0 && (
                           <p className="mt-1 text-xs leading-5 text-ink-muted">
@@ -242,7 +244,9 @@ export default async function OrderPage({
                 <dt className="text-ink-secondary">الشحن</dt>
                 <dd className="text-ink-muted">
                   {order.shipping_mode === "flat"
-                    ? formatMoney(order.shipping_cents, order.currency)
+                    ? order.shipping_cents === 0
+                      ? "مجاني"
+                      : formatMoney(order.shipping_cents, order.currency)
                     : "يُحدد بعد المراجعة"}
                 </dd>
               </div>
@@ -263,6 +267,15 @@ export default async function OrderPage({
               وموافقة.
             </p>
           </div>
+
+          {settings.paymentInstructions?.trim() && (
+            <div className="card p-5">
+              <h2 className="text-base font-semibold">تعليمات الدفع</h2>
+              <p className="mt-1 whitespace-pre-line text-sm leading-7 text-ink-secondary">
+                {settings.paymentInstructions}
+              </p>
+            </div>
+          )}
 
           <div className="card p-5">
             <h2 className="text-base font-semibold">تحتاج مساعدة؟</h2>

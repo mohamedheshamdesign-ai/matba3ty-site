@@ -54,9 +54,13 @@ npm.cmd run dev
 | `npm run typecheck` | فحص TypeScript |
 | `npm run lint` | ESLint |
 | `npm test` | اختبارات `node:test` |
+| `npm run test:e2e` | بناء + فحص HTTP شامل على قاعدة مؤقتة |
+| `npm run test:browser` | بناء + اختبارات متصفح حقيقية (Playwright، سطح مكتب + جوال) |
 | `npm run db:migrate` | إنشاء/تهيئة قاعدة البيانات |
 | `npm run db:seed` | تصنيفات + منتجات أساسية (عرض سعر) |
 | `npm run db:demo` | بيانات تجريبية غير منشورة (`demo-*`) |
+| `npm run db:backup` | لقطة متسقة مع WAL + فحص سلامة (`./var/backups/`) |
+| `npm run db:restore -- --from <ملف>` | استعادة نسخة بعد إيقاف الخادم (مع فحص سلامة) |
 | `npm run admin:create` | إنشاء مدير تفاعلياً |
 
 ## البنية
@@ -64,11 +68,13 @@ npm.cmd run dev
 ```text
 app/(store)/     المتجر: الرئيسية، المنتجات، السلة، الطلب، العروض، الصفحات
 app/admin/       الدخول ولوحة الإدارة
-app/api/         price, cart, orders, quotes, uploads/downloads
+app/api/         health, price, cart, orders, quotes, uploads/downloads
 lib/pricing/     محرك الحاسبة + خدمة التسعير
-lib/             DB، auth، cart، orders، quotes، uploads، settings، money
-scripts/         migrate, seed, demo import, create-admin
-tests/           تطابق المحرك + المال + تكامل الخدمة
+lib/             DB، auth، cart، orders، quotes، uploads، settings، money، env-check، health، backup
+instrumentation.ts  التحقق من البيئة عند بدء التشغيل
+deploy/          قالب Nginx المرجعي (`nginx.conf.example`)
+scripts/         migrate, seed, demo import, create-admin, inspect-db, backup-db, e2e
+tests/           تطابق المحرك + المال + auth + طلبات + تسعير + رفع + صلاحيات + تصنيفات + Origin/CSRF + البيئة + الصحة + النسخ الاحتياطي + حدود المعدل وقفل الدخول + دورة حياة الطلب/العرض (وحدات + متصفح)
 reference/       الحاسبة الأصلية وملفات Excel (مرجع ثابت)
 docs/            التوثيق الكامل
 ```
@@ -81,15 +87,23 @@ docs/            التوثيق الكامل
 4. **الحاسبة الأصلية مرجع.** `reference/Print-Calc.html` لا يُعدّل؛ `tests/engine-parity.test.ts` يثبت التطابق.
 5. **لا ترفع `var/` أو `.env` إلى Git.**
 6. **الإنتاج يحتاج قرصاً دائماً.** Vercel/serverless غير مناسب.
+7. **بيانات التسعير تُدار من `/admin/pricing/data`** (admin فقط، مع تدقيق)، لا بتعديل SQL يدوي.
+8. **طريقة تسعير المنتج قرار مدير.** الموظف يعدّل بيانات المنتج، لكن `pricing_mode` وربط القاعدة للمدير فقط.
+9. **التصنيف الفارغ لا يُعلن.** الرئيسية/التذييل/الـsitemap تعرض التصنيفات ذات المنتجات المنشورة فقط.
+10. **مسارات التغيير العامة تفحص الأصل.** `/api/orders`, `/api/quotes`, `/api/cart`, والرفع ترفض غير الموثوق بـ403؛ اضبط `TRUSTED_ORIGINS` في الإنتاج.
+11. **دورة حياة صارمة.** انتقالات الطلب/العرض تُفحص على الخادم، والملاحظة الداخلية لا تظهر للعميل، وتحويل العرض إلى طلب idempotent ولقطته السعرية ثابتة.
 
 ## التوثيق
 
 - [مراجعة المشروع](docs/PROJECT-AUDIT.md)
 - [الخطة](docs/PROJECT-PLAN.md)
 - [الحالة](docs/PROJECT-STATUS.md)
+- [خطة الإكمال](docs/COMPLETION-PLAN.md)
+- [دليل النشر (بالعربية)](docs/DEPLOYMENT-AR.md) · [بالإنجليزية](docs/DEPLOYMENT.md)
 - [القرارات](docs/DECISIONS.md)
 - [المعمارية](docs/ARCHITECTURE.md)
 - [محرك التسعير](docs/PRICING-ENGINE.md)
+- [مراجعة الأمان](docs/SECURITY-REVIEW.md)
 - [استيراد البيانات](docs/DATA-IMPORT.md)
 - [النشر](docs/DEPLOYMENT-AR.md)
 - [دليل المالك](docs/OWNER-MANUAL-AR.md)
@@ -101,10 +115,12 @@ docs/            التوثيق الكامل
 npm run typecheck
 npm run lint
 npm test
+npm run test:e2e
+npm run test:browser
 npm run build
 ```
 
-النتيجة الحالية: كلها ناجحة (6/6 اختبارات). التفاصيل في تقرير الاختبارات.
+النتيجة الحالية: كلها ناجحة (74/74 اختبار وحدة/تكامل، 23/23 فحص HTTP، 46/46 اختبار متصفح، بناء 49 مساراً). التفاصيل في تقرير الاختبارات.
 
 ## الترخيص
 

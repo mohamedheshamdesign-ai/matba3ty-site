@@ -1,0 +1,77 @@
+# NGINX reverse-proxy template for Matba3ty (Next.js).
+#
+# Copy to /etc/nginx/sites-available/matba3ty, replace every
+# __PLACEHOLDER__ value, then `nginx -t && systemctl reload nginx`.
+#
+# Before enabling, set these environment variables on the app (see
+# docs/DEPLOYMENT.md):
+#   NEXT_PUBLIC_SITE_URL=https://<public-host>     (must match server_name)
+#   TRUSTED_ORIGINS=https://<public-host>,https://<apex-host>   (if both serve)
+#   DATABASE_PATH=/var/lib/matba3ty/matba3ty.db   (persistent volume)
+#   UPLOAD_DIR=/var/lib/matba3ty/uploads          (persistent volume)
+#
+# Why these proxy values:
+# - `Host $host` + `X-Forwarded-Host $host` and `X-Forwarded-Proto $scheme`
+#   are SET (not appended from the client), so a client cannot spoof them.
+#   Next.js Server Actions compare Origin against these forwarded values;
+#   Route Handlers in this app never trust them — they use the explicit
+#   TRUSTED_ORIGINS allowlist instead.
+# - `X-Forwarded-For $remote_addr` (not `$proxy_add_x_forwarded_for`) replaces
+#   any client-supplied header. This app reads the FIRST X-Forwarded-For
+#   entry for rate limiting, so appending would let a client spoof its IP and
+#   spread attempts across buckets. Only use an append chain if every hop is
+#   trusted and the app is changed to read the correct hop.
+# - `client_max_body_size` covers the largest legitimate upload: up to
+#   MAX_FILES_PER_UPLOAD (3) files of MAX_UPLOAD_MB (15 by default) each,
+#   plus multipart overhead. If you raise MAX_UPLOAD_MB, raise this too.
+#   3 x 15 MB = 45 MB, so 50 MB leaves room for form overhead.
+
+upstream matba3ty_app {
+    server 127.0.0.1:__APP_PORT__;   # must match `next start -p`
+    keepalive 32;
+}
+
+# Redirect all HTTP traffic to HTTPS.
+server {
+    listen 80;
+    server_name __PUBLIC_HOST__ __APEX_HOST__;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name __PUBLIC_HOST__ __APEX_HOST__;
+
+    # --- Replace with your certificate paths (e.g. Let's Encrypt/certbot) ---
+    ssl_certificate     /etc/letsencrypt/live/__PUBLIC_HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__PUBLIC_HOST__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://matba3ty_app;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        # Uploads and slow connections: Next.js does the work, NGINX waits.
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 120s;
+    }
+
+    # Health checks hit the app directly; no caching, always fresh.
+    location = /api/health {
+        proxy_pass http://matba3ty_app;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store";
+    }
+}

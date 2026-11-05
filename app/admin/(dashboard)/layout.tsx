@@ -1,11 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ExternalLink, LogOut } from "lucide-react";
 import { AdminNav } from "@/components/admin-nav";
 import { requireUser } from "@/lib/auth";
 import { logoutAction } from "./session-actions";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    default: "لوحة الإدارة | مطبعتي",
+    template: "%s | لوحة مطبعتي",
+  },
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,
@@ -16,6 +25,9 @@ export default async function AdminLayout({
 
   return (
     <div className="min-h-screen bg-surface-muted lg:grid lg:grid-cols-[16rem_1fr]">
+      <a href="#main-content" className="skip-link">
+        تجاوز إلى المحتوى الرئيسي
+      </a>
       <aside className="hidden bg-brand lg:flex lg:flex-col">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
           <span className="relative block size-10 overflow-hidden rounded-md bg-white">
@@ -84,7 +96,13 @@ export default async function AdminLayout({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">{children}</main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

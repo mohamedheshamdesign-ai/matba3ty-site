@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { rejectUntrustedOrigin } from "@/lib/api-origin-guard";
 import { getCurrentUser } from "@/lib/auth";
 import { getOrderByNumber } from "@/lib/orders";
 import { hasOrderAccess } from "@/lib/order-access";
@@ -15,6 +16,9 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ number: string }> },
 ) {
+  const blocked = rejectUntrustedOrigin(request);
+  if (blocked) return blocked;
+
   const { number } = await params;
   const order = getOrderByNumber(number.toUpperCase());
   if (!order) return jsonError("الطلب غير موجود", 404);

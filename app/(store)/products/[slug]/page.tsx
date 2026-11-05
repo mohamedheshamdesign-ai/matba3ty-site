@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, FileUp, MessageCircle, Ruler } from "lucide-react";
@@ -11,7 +12,7 @@ import {
   listRelatedProducts,
 } from "@/lib/catalog";
 import { parseProductOptions } from "@/lib/product-options";
-import { getSettings } from "@/lib/settings";
+import { getSettings, normalizeWhatsAppNumber } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -53,12 +54,16 @@ export default async function ProductPage({
     (item) => item.id !== product.id,
   );
   const quoteHref = `/quote?product=${encodeURIComponent(product.id)}`;
-  const whatsappNumber = (settings.whatsapp || "").replace(/[^\d]/g, "");
+  const whatsappNumber = normalizeWhatsAppNumber(settings.whatsapp || "");
   const whatsappHref = whatsappNumber
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
         `مرحباً، أريد الاستفسار عن: ${product.name_ar}`,
       )}`
     : "";
+  // External image hosts are neither allowed by CSP nor by next/image config,
+  // so only local uploads render as real images.
+  const localImage =
+    product.image_url && product.image_url.startsWith("/") ? product.image_url : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -69,11 +74,45 @@ export default async function ProductPage({
     brand: { "@type": "Brand", name: "مطبعتي" },
   };
 
+  // Mirrors the visible breadcrumb nav above; no data beyond what is shown.
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "الرئيسية", item: "/" },
+      { "@type": "ListItem", position: 2, name: "المنتجات", item: "/products" },
+      ...(product.category_slug
+        ? [
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: product.category_name ?? product.category_slug,
+              item: `/products?category=${encodeURIComponent(product.category_slug)}`,
+            },
+          ]
+        : []),
+      {
+        "@type": "ListItem",
+        position: product.category_slug ? 4 : 3,
+        name: product.name_ar,
+        item: `/products/${product.slug}`,
+      },
+    ],
+  };
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
+        }}
       />
       <div className="container-page py-8 sm:py-12">
         <nav className="text-xs text-ink-muted" aria-label="مسار التنقل">
@@ -101,15 +140,26 @@ export default async function ProductPage({
 
         <div className="mt-5 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
           <div>
-            <div className="paper-grid flex aspect-[4/3] items-center justify-center rounded-2xl border border-line bg-surface-muted">
-              <div className="text-center">
-                <span className="mx-auto flex size-20 items-center justify-center rounded-2xl border border-line bg-white text-brand shadow-sm">
-                  <CategoryIcon name={product.category_slug} className="size-10" />
-                </span>
-                <p className="mt-4 text-sm font-medium text-ink-muted">
-                  {product.category_name || "مطبوعات مطبعتي"}
-                </p>
-              </div>
+            <div className="paper-grid relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-muted">
+              {localImage ? (
+                <Image
+                  src={localImage}
+                  alt={product.name_ar}
+                  fill
+                  sizes="(min-width: 1024px) 45vw, 100vw"
+                  className="object-cover"
+                  priority
+                />
+              ) : (
+                <div className="text-center">
+                  <span className="mx-auto flex size-20 items-center justify-center rounded-2xl border border-line bg-white text-brand shadow-sm">
+                    <CategoryIcon name={product.category_icon} className="size-10" />
+                  </span>
+                  <p className="mt-4 text-sm font-medium text-ink-muted">
+                    {product.category_name || "مطبوعات مطبعتي"}
+                  </p>
+                </div>
+              )}
             </div>
 
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">

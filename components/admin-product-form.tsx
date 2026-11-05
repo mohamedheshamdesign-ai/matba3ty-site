@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   options: "إعدادات الخيارات يجب أن تكون JSON صالحاً (كائن).",
   category: "التصنيف المحدد غير موجود.",
   rule: "قاعدة التسعير المحددة غير موجودة.",
+  forbidden: "تعديل طريقة التسعير وربط قاعدة التسعير متاح لحساب مدير فقط.",
 };
 
 export function AdminProductForm({
@@ -20,12 +21,14 @@ export function AdminProductForm({
   categories,
   rules,
   error,
+  canManagePricing = true,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   product?: Product;
   categories: Category[];
   rules: RuleOption[];
   error?: string;
+  canManagePricing?: boolean;
 }) {
   const optionsDefault =
     product?.options_json ||
@@ -92,6 +95,12 @@ export function AdminProductForm({
             </label>
             <input id="unit_label" name="unit_label" className="field" maxLength={40} defaultValue={product?.unit_label || "قطعة"} />
           </div>
+          <div>
+            <label htmlFor="image_url" className="label">
+              صورة المنتج
+            </label>
+            <input id="image_url" name="image_url" className="field" maxLength={500} defaultValue={product?.image_url || ""} type="url" placeholder="رابط صورة المنتج" />
+          </div>
           <div className="sm:col-span-2">
             <label htmlFor="short_description" className="label">
               وصف مختصر
@@ -122,44 +131,82 @@ export function AdminProductForm({
       <section className="card p-5">
         <h2 className="text-base font-semibold">التسعير والنشر</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="pricing_mode" className="label">
-              طريقة التسعير
-            </label>
-            <select
-              id="pricing_mode"
-              name="pricing_mode"
-              className="field"
-              defaultValue={product?.pricing_mode || "quote"}
-            >
-              <option value="quote">طلب عرض سعر (آمن افتراضياً)</option>
-              <option value="direct">سعر مباشر من قاعدة منشورة</option>
-            </select>
-            <p className="hint">
-              «سعر مباشر» لا يعمل إلا بقاعدة تسعير منشورة ومكتملة. غير ذلك يظهر
-              للعميل كطلب عرض سعر.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="pricing_rule_id" className="label">
-              قاعدة التسعير
-            </label>
-            <select id="pricing_rule_id" name="pricing_rule_id" className="field" defaultValue={product?.pricing_rule_id || ""}>
-              <option value="">بدون قاعدة</option>
-              {rules.map((rule) => (
-                <option key={rule.id} value={rule.id}>
-                  {rule.name} — v{rule.version} ({rule.status === "published" ? "منشورة" : "مسودة"})
-                </option>
-              ))}
-            </select>
-            <p className="hint">
-              تُدار القواعد من{" "}
-              <Link href="/admin/pricing" className="text-brand underline">
-                قواعد التسعير
-              </Link>
-              .
-            </p>
-          </div>
+          {canManagePricing ? (
+            <>
+              <div>
+                <label htmlFor="pricing_mode" className="label">
+                  طريقة التسعير
+                </label>
+                <select
+                  id="pricing_mode"
+                  name="pricing_mode"
+                  className="field"
+                  defaultValue={product?.pricing_mode || "quote"}
+                >
+                  <option value="quote">طلب عرض سعر (آمن افتراضياً)</option>
+                  <option value="direct">سعر مباشر من قاعدة منشورة</option>
+                </select>
+                <p className="hint">
+                  «سعر مباشر» لا يعمل إلا بقاعدة تسعير منشورة ومكتملة. غير ذلك
+                  يظهر للعميل كطلب عرض سعر.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="pricing_rule_id" className="label">
+                  قاعدة التسعير
+                </label>
+                <select
+                  id="pricing_rule_id"
+                  name="pricing_rule_id"
+                  className="field"
+                  defaultValue={product?.pricing_rule_id || ""}
+                >
+                  <option value="">بدون قاعدة</option>
+                  {rules.map((rule) => (
+                    <option key={rule.id} value={rule.id}>
+                      {rule.name} — v{rule.version} (
+                      {rule.status === "published" ? "منشورة" : "مسودة"})
+                    </option>
+                  ))}
+                </select>
+                <p className="hint">
+                  تُدار القواعد من{" "}
+                  <Link href="/admin/pricing" className="text-brand underline">
+                    قواعد التسعير
+                  </Link>
+                  .
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="sm:col-span-2 rounded-md border border-line bg-surface-muted p-3 text-xs leading-6 text-ink-secondary">
+              <input
+                type="hidden"
+                name="pricing_mode"
+                value={product?.pricing_mode || "quote"}
+              />
+              <input
+                type="hidden"
+                name="pricing_rule_id"
+                value={product?.pricing_rule_id || ""}
+              />
+              <p>
+                <strong>طريقة التسعير:</strong>{" "}
+                {product?.pricing_mode === "direct"
+                  ? "سعر مباشر من قاعدة منشورة"
+                  : "طلب عرض سعر"}
+              </p>
+              <p>
+                <strong>قاعدة التسعير:</strong>{" "}
+                {rules.find((rule) => rule.id === product?.pricing_rule_id)?.name ||
+                  "بدون قاعدة"}
+              </p>
+              <p className="mt-1 text-ink-muted">
+                تغيير التسعير أو ربط قاعدة يظهر الأسعار للعملاء، لذلك متاح لحساب
+                مدير فقط. باقي بيانات المنتج قابلة للتعديل.
+              </p>
+            </div>
+          )}
           <div>
             <label htmlFor="sort_order" className="label">
               ترتيب العرض

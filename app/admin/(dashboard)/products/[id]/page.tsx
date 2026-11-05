@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowRight, ExternalLink } from "lucide-react";
 import { AdminProductForm } from "@/components/admin-product-form";
+import { getCurrentUser } from "@/lib/auth";
 import { getProductById, isProductDirectReady, listCategories } from "@/lib/catalog";
 import { listPricingRules, validatePricingRule } from "@/lib/pricing/service";
 import { updateProductAction } from "../actions";
@@ -32,6 +33,8 @@ export default async function AdminProductEditPage({
       ? validatePricingRule(product.pricing_rule_id)
       : [];
   const directReady = isProductDirectReady(product);
+  const user = await getCurrentUser();
+  const canManagePricing = user?.role === "admin";
 
   return (
     <div className="space-y-6">
@@ -91,6 +94,7 @@ export default async function AdminProductEditPage({
         categories={categories}
         rules={rules}
         error={error}
+        canManagePricing={canManagePricing}
       />
     </div>
   );

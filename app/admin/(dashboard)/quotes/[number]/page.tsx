@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Download, MessageCircle, Save } from "lucide-react";
 import { formatMoney, fromCents } from "@/lib/money";
 import {
-  QUOTE_STATUSES,
   QUOTE_STATUS_LABELS,
+  allowedQuoteTransitions,
   getQuoteByNumber,
   listAttachments,
+  listQuoteHistory,
 } from "@/lib/quotes";
-import { updateQuoteAction } from "../actions";
+import { getOrderById } from "@/lib/orders";
+import { AdminSubmitButton } from "@/components/admin-submit-button";
+import { convertQuoteAction, updateQuoteAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +30,16 @@ export default async function AdminQuoteDetailPage({
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
   const attachments = listAttachments({ quoteId: quote.id });
   const phoneDigits = quote.phone.replace(/[^\d]/g, "");
+  const history = listQuoteHistory(quote.id);
+  const convertedOrder = quote.converted_order_id
+    ? getOrderById(quote.converted_order_id)
+    : undefined;
+  const nextStatuses = [
+    quote.status,
+    ...allowedQuoteTransitions(quote.status).filter(
+      (status) => status !== quote.status,
+    ),
+  ];
 
   return (
     <div className="space-y-6">
@@ -64,16 +77,24 @@ export default async function AdminQuoteDetailPage({
         </div>
       </div>
 
-      {saved && (
+      {saved === "same" ? (
+        <p className="rounded-md border border-line bg-surface-muted p-3 text-sm text-ink-secondary">
+          لا توجد تغييرات جديدة؛ لم تُسجَّل حركة مكررة.
+        </p>
+      ) : saved ? (
         <p className="rounded-md border border-success/20 bg-success/5 p-3 text-sm text-success">
           تم حفظ عرض السعر.
         </p>
-      )}
+      ) : null}
       {error && (
         <p className="rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger">
           {error === "amount"
             ? "قيمة العرض غير صالحة. استخدم رقماً بحد أقصى منزلتين عشريتين."
-            : "تعذر حفظ التحديث. راجع البيانات."}
+            : error === "transition"
+              ? "انتقال الحالة هذا غير مسموح. استخدم تسلسل الحالات الصحيح."
+              : error === "not-accepted"
+                ? "لا يمكن التحويل إلا لعرض سعر مقبول."
+                : "تعذر حفظ التحديث. راجع البيانات."}
         </p>
       )}
 
@@ -131,6 +152,55 @@ export default async function AdminQuoteDetailPage({
               </ul>
             )}
           </section>
+
+          <section className="card p-5">
+            <h2 className="text-base font-semibold">سجل الحالة</h2>
+            {history.length === 0 ? (
+              <p className="mt-2 text-sm text-ink-muted">لا يوجد سجل بعد.</p>
+            ) : (
+              <ol className="mt-3 space-y-2 text-sm">
+                {history.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-baseline gap-2 border-b border-line pb-2 last:border-0"
+                  >
+                    <span className="badge">
+                      {QUOTE_STATUS_LABELS[
+                        entry.status as keyof typeof QUOTE_STATUS_LABELS
+                      ] || entry.status}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      {new Intl.DateTimeFormat("ar-EG", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(new Date(entry.created_at))}
+                    </span>
+                    {entry.note && (
+                      <span className="text-xs text-ink-secondary">
+                        للعميل: {entry.note}
+                      </span>
+                    )}
+                    {entry.internal_note && (
+                      <span className="rounded bg-accent-gold/10 px-1.5 py-0.5 text-xs text-ink-secondary">
+                        داخلي: {entry.internal_note}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {convertedOrder && (
+              <p className="mt-3 text-sm">
+                الطلب الناتج:{" "}
+                <Link
+                  href={`/admin/orders/${convertedOrder.number}`}
+                  className="font-medium text-brand hover:underline"
+                >
+                  {convertedOrder.number}
+                </Link>
+              </p>
+            )}
+          </section>
         </div>
 
         <aside>
@@ -143,12 +213,13 @@ export default async function AdminQuoteDetailPage({
                   الحالة
                 </label>
                 <select id="status" name="status" className="field" defaultValue={quote.status}>
-                  {QUOTE_STATUSES.map((status) => (
+                  {nextStatuses.map((status) => (
                     <option key={status} value={status}>
                       {QUOTE_STATUS_LABELS[status]}
                     </option>
                   ))}
                 </select>
+                <p className="hint">تظهر فقط الحالات المسموح بها من الحالة الحالية.</p>
               </div>
               <div>
                 <label htmlFor="quotedAmount" className="label">
@@ -183,14 +254,37 @@ export default async function AdminQuoteDetailPage({
                   placeholder="تفاصيل العرض، ما يتضمنه، وأي ملاحظات."
                 />
               </div>
-              <button type="submit" className="btn-primary w-full text-sm">
+              <div>
+                <label htmlFor="note" className="label">
+                  رسالة للعميل (تظهر في السجل)
+                </label>
+                <input id="note" name="note" className="field" maxLength={2000} />
+              </div>
+              <div>
+                <label htmlFor="internalNote" className="label">
+                  ملاحظة داخلية (لا تظهر للعميل)
+                </label>
+                <input id="internalNote" name="internalNote" className="field" maxLength={2000} />
+              </div>
+              <AdminSubmitButton className="btn-primary w-full text-sm">
                 <Save className="size-4" aria-hidden />
                 حفظ وعرض للعميل
-              </button>
+              </AdminSubmitButton>
             </form>
             <p className="mt-3 text-xs leading-6 text-ink-muted">
               يظهر الرد والقيمة للعميل في صفحة طلب عرض السعر.
             </p>
+            {quote.status === "accepted" && (
+              <form action={convertQuoteAction} className="mt-3">
+                <input type="hidden" name="number" value={quote.number} />
+                <AdminSubmitButton
+                  className="btn-secondary w-full text-sm"
+                  pendingLabel="جارٍ التحويل…"
+                >
+                  تحويل إلى طلب
+                </AdminSubmitButton>
+              </form>
+            )}
           </section>
         </aside>
       </div>

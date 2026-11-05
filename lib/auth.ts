@@ -8,6 +8,14 @@ const SESSION_COOKIE = "mtb_session";
 const SESSION_DAYS = 7;
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 
+/**
+ * A valid scrypt hash for a password nobody knows. Verifying against it for
+ * unknown accounts keeps the response time close to a real failed login, which
+ * reduces account-enumeration by timing.
+ */
+const DUMMY_HASH =
+  "scrypt$16384$8$1$3e8a7fc807d3c17ad7523d7c610f56f2$aaa06d967eb53ef55c610e5eea1266f57634292a26f1759f169346087c7dd0431b90a6f8db01d9268c13d18731930509e00f54a594f0b6591052b10807e59c6f";
+
 function scryptAsync(
   password: string,
   salt: string,
@@ -64,16 +72,21 @@ export async function verifyPassword(
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, n, r, p, salt, expectedHex] = parts;
   const expected = Buffer.from(expectedHex, "hex");
-  const derived = await scryptAsync(password, salt, expected.length, {
-    N: Number(n),
-    r: Number(r),
-    p: Number(p),
-    maxmem: 64 * 1024 * 1024,
-  });
-  return (
-    derived.length === expected.length &&
-    crypto.timingSafeEqual(derived, expected)
-  );
+  if (expected.length < 16 || !salt) return false;
+  try {
+    const derived = await scryptAsync(password, salt, expected.length, {
+      N: Number(n),
+      r: Number(r),
+      p: Number(p),
+      maxmem: 64 * 1024 * 1024,
+    });
+    return (
+      derived.length === expected.length &&
+      crypto.timingSafeEqual(derived, expected)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export async function createUser(input: {
@@ -116,7 +129,10 @@ export async function login(
     "SELECT * FROM users WHERE email = ? AND active = 1",
     normalized,
   );
-  if (!user) return { error: "بيانات الدخول غير صحيحة" };
+  if (!user) {
+    await verifyPassword(password, DUMMY_HASH);
+    return { error: "بيانات الدخول غير صحيحة" };
+  }
   const valid = await verifyPassword(password, user.password_hash);
   if (!valid) return { error: "بيانات الدخول غير صحيحة" };
 

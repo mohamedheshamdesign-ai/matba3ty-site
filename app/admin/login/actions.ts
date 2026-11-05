@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { login, purgeExpiredSessions, setSessionCookie } from "@/lib/auth";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { clientIp, loginRateLimit } from "@/lib/rate-limit";
 import { formString } from "@/lib/validation";
 
 export type LoginState = { error?: string };
@@ -15,7 +15,11 @@ export async function loginAction(
   const email = formString(formData, "email", 254).toLowerCase();
   const password = formString(formData, "password", 200);
   const ip = clientIp(await headers());
-  const limit = rateLimit(`login:${ip}:${email}`, 8, 15 * 60_000);
+  // Two buckets, both always incremented: one per account+IP against password
+  // guessing, and one per IP so an attacker cannot bypass the limit by
+  // rotating email addresses. A denied decision is made BEFORE the password is
+  // verified, so an active lockout rejects even the correct password.
+  const limit = loginRateLimit(ip, email);
   if (!limit.ok) {
     return { error: "محاولات دخول كثيرة. انتظر قليلاً ثم حاول مرة أخرى." };
   }

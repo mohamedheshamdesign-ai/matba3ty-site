@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { AdminProductForm } from "@/components/admin-product-form";
+import { getCurrentUser } from "@/lib/auth";
 import { listCategories } from "@/lib/catalog";
 import { listPricingRules } from "@/lib/pricing/service";
 import { createProductAction } from "../actions";
@@ -14,6 +15,8 @@ export default async function AdminNewProductPage({
 }) {
   const query = await searchParams;
   const error = Array.isArray(query.error) ? query.error[0] : query.error;
+  const user = await getCurrentUser();
+  const canManagePricing = user?.role === "admin";
   return (
     <div className="space-y-6">
       <Link href="/admin/products" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-brand">
@@ -31,6 +34,7 @@ export default async function AdminNewProductPage({
         categories={listCategories(false)}
         rules={listPricingRules()}
         error={error}
+        canManagePricing={canManagePricing}
       />
     </div>
   );

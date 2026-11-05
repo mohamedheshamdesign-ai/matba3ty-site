@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { listCategories, listProducts } from "@/lib/catalog";
+import { listCategoriesWithCounts, listProducts } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +23,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: path === "" ? 1 : 0.7,
   }));
 
-  const categories = listCategories().map((category) => ({
-    url: `${base}/products?category=${encodeURIComponent(category.slug)}`,
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.6,
-  }));
+  // Only submit category filters that currently contain published products;
+  // empty listings are thin pages search engines should not index.
+  const categories = listCategoriesWithCounts(true)
+    .filter((category) => category.active_product_count > 0)
+    .map((category) => ({
+      url: `${base}/products?category=${encodeURIComponent(category.slug)}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    }));
 
   const products = listProducts({ limit: 200 }).map((product) => ({
     url: `${base}/products/${product.slug}`,

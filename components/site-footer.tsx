@@ -2,19 +2,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { FacebookIcon, InstagramIcon } from "@/components/social-icons";
+import { listCategoriesWithCounts } from "@/lib/catalog";
 import type { SiteSettings } from "@/lib/settings";
 import { normalizeWhatsAppNumber } from "@/lib/settings";
 
-const CATEGORY_LINKS = [
-  { href: "/products?category=business-cards", label: "بطاقات العمل" },
-  { href: "/products?category=flyers", label: "فلايرات ومنشورات" },
-  { href: "/products?category=packaging", label: "تغليف وعلب" },
-  { href: "/products?category=large-format", label: "بانرات وطباعة كبيرة" },
-  { href: "/products?category=design", label: "تصميم وهوية" },
-];
-
 export function SiteFooter({ settings }: { settings: SiteSettings }) {
   const whatsapp = normalizeWhatsAppNumber(settings.whatsapp || "");
+  // Only link to categories that actually contain a published product, so the
+  // footer never sends a visitor to an empty shelf.
+  const categoryLinks = listCategoriesWithCounts(true)
+    .filter((category) => category.active_product_count > 0)
+    .slice(0, 5)
+    .map((category) => ({
+      href: `/products?category=${encodeURIComponent(category.slug)}`,
+      label: category.name_ar,
+    }));
   const social = [
     settings.facebook
       ? { href: settings.facebook, label: "فيسبوك", Icon: FacebookIcon }
@@ -36,7 +38,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
             <span className="relative block size-12 overflow-hidden rounded-md bg-white">
               <Image
                 src="/brand/matba3ty-logo.png"
-                alt="شعار مطبعتي"
+                alt={`شعار ${settings.siteName || "مطبعتي"}`}
                 fill
                 sizes="48px"
                 className="object-contain"
@@ -44,7 +46,9 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
               />
             </span>
             <div>
-              <p className="text-lg font-semibold text-white">مطبعتي</p>
+              <p className="text-lg font-semibold text-white">
+                {settings.siteName || "مطبعتي"}
+              </p>
               <p className="text-xs text-white/60">
                 {settings.tagline || "جودة · سرعة · ثقة"}
               </p>
@@ -80,7 +84,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
                 كل المنتجات
               </Link>
             </li>
-            {CATEGORY_LINKS.map((item) => (
+            {categoryLinks.map((item) => (
               <li key={item.href}>
                 <Link className="transition-colors hover:text-white" href={item.href}>
                   {item.label}
@@ -185,7 +189,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} مطبعتي. جميع الحقوق محفوظة.</p>
+          <p>© {new Date().getFullYear()} {settings.siteName || "مطبعتي"}. جميع الحقوق محفوظة.</p>
           <div className="flex flex-wrap items-center gap-4">
             <span>الأسعار المعروضة تُحسب على الخادم حسب المواصفات.</span>
             <Link href="/privacy" className="hover:text-white">

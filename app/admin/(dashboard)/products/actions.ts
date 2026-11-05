@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { audit, requireUser } from "@/lib/auth";
 import { get, nowIso, run } from "@/lib/db";
 import { getProductById } from "@/lib/catalog";
+import { resolveProductPricing } from "@/lib/product-pricing";
 import { formString } from "@/lib/validation";
 
 export async function updateProductAction(formData: FormData): Promise<void> {
@@ -27,13 +28,26 @@ export async function updateProductAction(formData: FormData): Promise<void> {
   const active = formData.get("active") === "on" ? 1 : 0;
   const featured = formData.get("featured") === "on" ? 1 : 0;
 
-  const fail = (code: string) =>
+  const fail: (code: string) => never = (code) =>
     redirect(`/admin/products/${product.id}?error=${code}`);
 
   if (name.length < 2) fail("name");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail("slug");
   if (pricingMode !== "direct" && pricingMode !== "quote") fail("mode");
   if (!Number.isFinite(sortOrder) || sortOrder < 0) fail("sort");
+
+  // Only admins may change how a product is priced. Linking a published rule
+  // or switching to "direct" exposes real prices to customers, which is the
+  // same commercial decision as publishing the rule itself.
+  const pricing = resolveProductPricing({
+    role: user.role,
+    submittedMode: pricingMode,
+    submittedRuleId: pricingRuleId || null,
+    current: product,
+  });
+  if (!pricing.ok) fail("forbidden");
+  const effectivePricingMode = pricing.mode;
+  const effectivePricingRuleId = pricing.ruleId;
 
   try {
     const parsed = JSON.parse(optionsJson || "{}");
@@ -70,8 +84,8 @@ export async function updateProductAction(formData: FormData): Promise<void> {
     shortDescription || null,
     description || null,
     unitLabel,
-    pricingMode,
-    pricingRuleId || null,
+    effectivePricingMode,
+    effectivePricingRuleId,
     optionsJson,
     active,
     featured,
@@ -86,7 +100,12 @@ export async function updateProductAction(formData: FormData): Promise<void> {
     action: "product.update",
     entity: "product",
     entityId: product.id,
-    details: { slug, active, pricingMode, pricingRuleId: pricingRuleId || null },
+    details: {
+      slug,
+      active,
+      pricingMode: effectivePricingMode,
+      pricingRuleId: effectivePricingRuleId,
+    },
   });
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${product.id}`);
@@ -110,11 +129,20 @@ export async function createProductAction(formData: FormData): Promise<void> {
   const active = formData.get("active") === "on" ? 1 : 0;
   const featured = formData.get("featured") === "on" ? 1 : 0;
 
-  const fail = (code: string) => redirect(`/admin/products/new?error=${code}`);
+  const fail: (code: string) => never = (code) =>
+    redirect(`/admin/products/new?error=${code}`);
   if (name.length < 2) fail("name");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail("slug");
   if (pricingMode !== "direct" && pricingMode !== "quote") fail("mode");
   if (!Number.isFinite(sortOrder) || sortOrder < 0) fail("sort");
+
+  // Staff cannot create a directly-priced product; that stays an admin action.
+  const createdPricing = resolveProductPricing({
+    role: user.role,
+    submittedMode: pricingMode,
+    submittedRuleId: pricingRuleId || null,
+  });
+  if (!createdPricing.ok) fail("forbidden");
 
   try {
     const parsed = JSON.parse(optionsJson);
@@ -145,8 +173,8 @@ export async function createProductAction(formData: FormData): Promise<void> {
     shortDescription || null,
     description || null,
     unitLabel,
-    pricingMode,
-    pricingRuleId || null,
+    createdPricing.mode,
+    createdPricing.ruleId,
     optionsJson,
     active,
     featured,

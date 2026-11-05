@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PackageSearch } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
-import { listCategories, listProducts } from "@/lib/catalog";
+import { listCategoriesWithCounts, listProducts } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +24,16 @@ export default async function ProductsPage({
   const params = await searchParams;
   const categorySlug = first(params.category).slice(0, 80);
   const query = first(params.q).slice(0, 120);
-  const categories = listCategories();
+  const allCategories = listCategoriesWithCounts(true);
   const activeCategory = categorySlug
-    ? categories.find((category) => category.slug === categorySlug)
+    ? allCategories.find((category) => category.slug === categorySlug)
     : undefined;
+  // Keep the currently selected category visible even when it has no products
+  // yet, so the filter bar never "loses" the visitor's choice.
+  const categories = allCategories.filter(
+    (category) =>
+      category.active_product_count > 0 || category.id === activeCategory?.id,
+  );
   const products = listProducts({
     categorySlug: activeCategory?.slug,
     query: query || undefined,
@@ -110,14 +116,24 @@ export default async function ProductsPage({
       {products.length === 0 ? (
         <div className="card mt-10 flex flex-col items-center gap-3 px-6 py-14 text-center">
           <PackageSearch className="size-9 text-ink-muted" aria-hidden />
-          <h2 className="text-lg font-semibold">لا توجد نتائج مطابقة</h2>
+          <h2 className="text-lg font-semibold">
+            {activeCategory && !query
+              ? `لا توجد منتجات منشورة في «${activeCategory.name_ar}» بعد`
+              : "لا توجد نتائج مطابقة"}
+          </h2>
           <p className="max-w-md text-sm text-ink-secondary">
-            جرّب كلمة بحث أخرى أو تصفح كل التصنيفات. ويمكنك دائماً إرسال طلب
-            مخصص بعرض سعر.
+            {activeCategory && !query
+              ? "نضيف المنتجات تباعاً بعد تأكيد أسعارها. يمكنك تصفح بقية الأقسام أو إرسال طلب مخصص بعرض سعر."
+              : "جرّب كلمة بحث أخرى أو تصفح كل التصنيفات. ويمكنك دائماً إرسال طلب مخصص بعرض سعر."}
           </p>
-          <Link href="/quote" className="btn-primary mt-2">
-            اطلب عرض سعر مخصص
-          </Link>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Link href="/products" className="btn-secondary">
+              كل المنتجات
+            </Link>
+            <Link href="/quote" className="btn-primary">
+              اطلب عرض سعر مخصص
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

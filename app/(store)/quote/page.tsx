@@ -19,7 +19,8 @@ export default async function QuotePage({
 }) {
   const params = await searchParams;
   const requested = Array.isArray(params.product) ? params.product[0] : params.product;
-  const products = listProducts({ limit: 200 }).map((product) => ({
+  const allProducts = listProducts({ limit: 200 });
+  const products = allProducts.map((product) => ({
     id: product.id,
     name: product.name_ar,
   }));
@@ -28,7 +29,7 @@ export default async function QuotePage({
     : undefined;
   const productSlug = Array.isArray(params.slug) ? params.slug[0] : params.slug;
   const initial = productSlug
-    ? listProducts({ limit: 200 }).find((product) => product.slug === productSlug)
+    ? allProducts.find((product) => product.slug === productSlug)
     : undefined;
 
   return (

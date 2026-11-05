@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Plus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Database, Plus } from "lucide-react";
 import { listPricingRules, validatePricingRule } from "@/lib/pricing/service";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +16,16 @@ export default function AdminPricingPage() {
             لا يظهر سعر مباشر للعميل إلا من قاعدة منشورة ومكتملة.
           </p>
         </div>
-        <Link href="/admin/pricing/new" className="btn-primary text-sm">
-          <Plus className="size-4" aria-hidden />
-          قاعدة جديدة
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/pricing/data" className="btn-secondary text-sm">
+            <Database className="size-4" aria-hidden />
+            بيانات التسعير
+          </Link>
+          <Link href="/admin/pricing/new" className="btn-primary text-sm">
+            <Plus className="size-4" aria-hidden />
+            قاعدة جديدة
+          </Link>
+        </div>
       </div>
 
       {rules.length === 0 ? (

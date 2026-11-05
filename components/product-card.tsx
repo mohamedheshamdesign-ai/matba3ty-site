@@ -1,9 +1,17 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
-import type { ProductWithCategory } from "@/lib/catalog";
+import { isProductDirectReady, type ProductWithCategory } from "@/lib/catalog";
 
 export function ProductCard({ product }: { product: ProductWithCategory }) {
+  const directReady = isProductDirectReady(product);
+  // Only local uploads are renderable: the CSP restricts images to this
+  // origin, and next/image refuses unconfigured remote hosts. Anything else
+  // (external URL, data URI) falls back to the category icon instead of
+  // crashing the page.
+  const localImage =
+    product.image_url && product.image_url.startsWith("/") ? product.image_url : null;
   return (
     <article className="card group flex h-full flex-col overflow-hidden transition-shadow hover:shadow-lg">
       <Link
@@ -12,11 +20,21 @@ export function ProductCard({ product }: { product: ProductWithCategory }) {
         aria-hidden
         tabIndex={-1}
       >
-        <span className="flex size-16 items-center justify-center rounded-2xl border border-line bg-white text-brand shadow-sm transition-transform group-hover:-translate-y-0.5">
-          <CategoryIcon name={product.category_slug} className="size-8" />
-        </span>
+        {localImage ? (
+          <Image
+            src={localImage}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
+          />
+        ) : (
+          <span className="flex size-16 items-center justify-center rounded-2xl border border-line bg-white text-brand shadow-sm transition-transform group-hover:-translate-y-0.5">
+            <CategoryIcon name={product.category_icon} className="size-8" />
+          </span>
+        )}
         <span className="absolute top-3 start-3 badge badge-strong">
-          {product.pricing_mode === "direct" ? "سعر فوري" : "طلب عرض سعر"}
+          {directReady ? "سعر فوري" : "طلب عرض سعر"}
         </span>
       </Link>
 

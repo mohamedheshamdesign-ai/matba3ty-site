@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ClipboardList,
+  Database,
   FileJson,
+  FolderTree,
   LayoutDashboard,
   MessageSquareText,
   Package,
@@ -17,7 +19,9 @@ const LINKS = [
   { href: "/admin/orders", label: "الطلبات", icon: ClipboardList },
   { href: "/admin/quotes", label: "عروض الأسعار", icon: MessageSquareText },
   { href: "/admin/products", label: "المنتجات", icon: Package },
+  { href: "/admin/categories", label: "التصنيفات", icon: FolderTree },
   { href: "/admin/pricing", label: "قواعد التسعير", icon: FileJson },
+  { href: "/admin/pricing/data", label: "بيانات التسعير", icon: Database },
   { href: "/admin/settings", label: "الإعدادات", icon: Settings },
   { href: "/admin/audit", label: "سجل النشاط", icon: ShieldCheck },
 ] as const;

@@ -1,0 +1,48 @@
+
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ninerouter/gpt-oss-120b",
+  "providers": {
+    "local-qwen": {
+      "name": "Local Qwen3 Coder",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "qwen3-coder": {
+          "modelID": "E:\\AI-Models\\Qwen3-Coder-30B\\Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "name": "Qwen3 Coder 30B A3B - Local",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        }
+      }
+    },
+    "ninerouter": {
+      "name": "9Router",
+      "env": ["NINEROUTER_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:20128/v1"
+      },
+      "models": {
+        "gpt-oss-120b": {
+          "modelID": "groq/openai/gpt-oss-120b",
+          "name": "Groq GPT-OSS 120B",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          }
+        }
+      }
+    }
+  }
+}

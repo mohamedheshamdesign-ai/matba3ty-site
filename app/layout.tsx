@@ -20,10 +20,26 @@ export const metadata: Metadata = {
   description:
     "مطبعتي — منصة طباعة عربية للمنتجات المطبوعة والتصميم: بطاقات عمل، فلايرات، تغليف، بانرات وهدايا دعائية.",
   applicationName: "مطبعتي",
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     locale: "ar_EG",
     siteName: "مطبعتي",
+    title: "مطبعتي | طباعة ورقيات وبانرات",
+    description:
+      "اطلب احتياجات شركتك المطبوعة: بطاقات عمل، فلايرات، تغليف، بانرات وهدايا دعائية.",
+    images: [
+      {
+        url: "/brand/matba3ty-logo.png",
+        width: 1080,
+        height: 1080,
+        alt: "مطبعتي",
+        type: "image/png",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
     title: "مطبعتي | طباعة ورقيات وبانرات",
     description:
       "اطلب احتياجات شركتك المطبوعة: بطاقات عمل، فلايرات، تغليف، بانرات وهدايا دعائية.",

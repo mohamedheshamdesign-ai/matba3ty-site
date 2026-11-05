@@ -35,6 +35,7 @@ export type Product = {
 export type ProductWithCategory = Product & {
   category_name: string | null;
   category_slug: string | null;
+  category_icon: string | null;
 };
 
 export function listCategories(activeOnly = true): Category[] {
@@ -46,6 +47,34 @@ export function listCategories(activeOnly = true): Category[] {
 
 export function getCategoryBySlug(slug: string): Category | undefined {
   return get<Category>("SELECT * FROM categories WHERE slug = ?", slug);
+}
+
+export function getCategoryById(id: string): Category | undefined {
+  return get<Category>("SELECT * FROM categories WHERE id = ?", id);
+}
+
+export type CategoryWithCounts = Category & {
+  product_count: number;
+  active_product_count: number;
+};
+
+/**
+ * Categories plus how many products they hold. The storefront only advertises
+ * categories that actually have at least one published product, so visitors
+ * never land on an empty shelf straight from the home page.
+ */
+export function listCategoriesWithCounts(
+  activeOnly = false,
+): CategoryWithCounts[] {
+  return all<CategoryWithCounts>(
+    `SELECT c.*,
+       (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count,
+       (SELECT COUNT(*) FROM products p
+         WHERE p.category_id = c.id AND p.active = 1) AS active_product_count
+     FROM categories c
+     ${activeOnly ? "WHERE c.active = 1" : ""}
+     ORDER BY c.sort_order ASC, c.name_ar ASC`,
+  );
 }
 
 export function listProducts(options: {
@@ -74,7 +103,7 @@ export function listProducts(options: {
 
   const limit = Math.min(Math.max(options.limit ?? 60, 1), 200);
   return all<ProductWithCategory>(
-    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug
+    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug, c.icon AS category_icon
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
@@ -89,7 +118,7 @@ export function getProductWithCategory(
   includeInactive = false,
 ): ProductWithCategory | undefined {
   return get<ProductWithCategory>(
-    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug
+    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug, c.icon AS category_icon
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id
      WHERE p.slug = ? ${includeInactive ? "" : "AND p.active = 1"}`,
@@ -99,7 +128,7 @@ export function getProductWithCategory(
 
 export function getProductById(id: string): ProductWithCategory | undefined {
   return get<ProductWithCategory>(
-    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug
+    `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug, c.icon AS category_icon
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id
      WHERE p.id = ?`,
@@ -123,7 +152,7 @@ export function listRelatedProducts(
 ): ProductWithCategory[] {
   if (categoryId) {
     return all<ProductWithCategory>(
-      `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug
+      `SELECT p.*, c.name_ar AS category_name, c.slug AS category_slug, c.icon AS category_icon
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE p.active = 1 AND p.id <> ? AND p.category_id = ?

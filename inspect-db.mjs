@@ -1,0 +1,12 @@
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync("var/matba3ty.db");
+console.log("=== Categories ===");
+const catRows = db.exec("SELECT * FROM categories")[0];
+if (catRows) catRows.forEach(r => console.log(r));
+console.log("\n=== Products ===");
+const prows = db.exec("SELECT * FROM products")[0];
+if (prows) prows.forEach(r => console.log(r));
+console.log("\n=== Settings ===");
+const sets = db.exec("SELECT * FROM settings")[0];
+if (sets) sets.forEach(r => console.log(r));
+db.close();

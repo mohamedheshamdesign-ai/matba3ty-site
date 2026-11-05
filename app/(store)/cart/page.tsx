@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, ShoppingCart, Trash2 } from "lucide-react";
 import { priceCart, readCart } from "@/lib/cart";
 import { formatDecimalMoney, formatMoney } from "@/lib/money";
 import { describeCartOptions } from "@/lib/option-labels";
+import { getSettings, estimateShippingFromSettings } from "@/lib/settings";
 import {
   clearCartAction,
   removeCartItem,
@@ -20,6 +21,11 @@ export const metadata: Metadata = {
 export default async function CartPage() {
   const cart = await readCart();
   const priced = priceCart(cart);
+  const shipping = estimateShippingFromSettings(
+    getSettings(),
+    priced.subtotalCents,
+  );
+  const totalCents = priced.subtotalCents + shipping.cents;
 
   if (priced.lines.length === 0) {
     return (
@@ -31,7 +37,7 @@ export default async function CartPage() {
             تصفح المنتجات ذات السعر المباشر، أو أرسل طلب عرض سعر للمنتجات التي
             تحتاج مراجعة.
           </p>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link href="/products" className="btn-primary">
               تصفح المنتجات
             </Link>
@@ -163,13 +169,23 @@ export default async function CartPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-ink-secondary">الشحن</dt>
-                <dd className="text-ink-muted">يُحدد بعد المراجعة</dd>
+                {shipping.quote ? (
+                  <dd className="text-ink-muted">يُحدد بعد المراجعة</dd>
+                ) : shipping.freeByThreshold ? (
+                  <dd className="font-semibold text-success">مجاني</dd>
+                ) : (
+                  <dd className="font-semibold">
+                    {formatMoney(shipping.cents, priced.currency)}
+                  </dd>
+                )}
               </div>
             </dl>
             <div className="mt-4 flex justify-between border-t border-line pt-4">
-              <span className="font-semibold">الإجمالي</span>
+              <span className="font-semibold">
+                {shipping.quote ? "الإجمالي قبل الشحن" : "الإجمالي"}
+              </span>
               <span className="text-lg font-semibold text-brand">
-                {formatMoney(priced.subtotalCents, priced.currency)}
+                {formatMoney(totalCents, priced.currency)}
               </span>
             </div>
 
@@ -188,8 +204,10 @@ export default async function CartPage() {
               متابعة التصفح
             </Link>
             <p className="mt-3 text-xs leading-6 text-ink-muted">
-              الشحن والدفع يتم تأكيدهما معك بعد مراجعة الطلب. لا يتم خصم أي مبلغ
-              تلقائياً.
+              {shipping.quote
+                ? "الشحن يُحدد بعد مراجعة الطلب. "
+                : "الشحن محسوب حسب إعدادات المتجر. "}
+              الدفع يدوي ويُنسّق معك بعد المراجعة. لا يتم خصم أي مبلغ تلقائياً.
             </p>
           </div>
         </aside>

@@ -1,4 +1,5 @@
 import { readCart, priceCart } from "@/lib/cart";
+import { rejectUntrustedOrigin } from "@/lib/api-origin-guard";
 import { grantOrderAccess } from "@/lib/order-access";
 import { createOrder } from "@/lib/orders";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -8,6 +9,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const blocked = rejectUntrustedOrigin(request);
+  if (blocked) return blocked;
+
   const limit = rateLimit(`order:${clientIp(request.headers)}`, 6, 10 * 60_000);
   if (!limit.ok) {
     return jsonError("محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.", 429);

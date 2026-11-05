@@ -120,7 +120,7 @@ export default async function AdminPricingDetailPage({
       )}
       {user.role !== "admin" && (
         <p className="rounded-md border border-line bg-surface-muted p-3 text-xs text-ink-muted">
-          النشر وإيقاف النشر متاحان لحساب مدير فقط.
+          تعديل القواعد المنشورة والنشر وإيقاف النشر متاحة لحساب مدير فقط.
         </p>
       )}
 

@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { rejectUntrustedOrigin } from "@/lib/api-origin-guard";
 import { getProductById } from "@/lib/catalog";
 import { grantQuoteAccess } from "@/lib/order-access";
 import { addQuoteAttachment, createQuote } from "@/lib/quotes";
@@ -10,6 +11,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const blocked = rejectUntrustedOrigin(request);
+  if (blocked) return blocked;
+
   const limit = rateLimit(`quote:${clientIp(request.headers)}`, 5, 10 * 60_000);
   if (!limit.ok) {
     return jsonError("محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.", 429);

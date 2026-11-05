@@ -37,7 +37,7 @@ export default async function LookupPage({
         </p>
 
         {errorCode && ERRORS[errorCode] && (
-          <p className="mt-4 rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger">
+          <p className="mt-4 rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger" role="alert">
             {ERRORS[errorCode]}
           </p>
         )}

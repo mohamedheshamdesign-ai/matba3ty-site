@@ -35,6 +35,12 @@ SESSION_SECRET=<64 hex chars>
 
 NEXT_PUBLIC_SITE_URL=https://www.matba3ty.store
 
+# أصول إضافية مسموح لها بإرسال طلبات تغيير (مفصولة بفواصل).
+# NEXT_PUBLIC_SITE_URL موثوق تلقائياً. أضف كل نطاق يخدم الموقع فعلاً
+# (مثل النطاق بدون www إذا كان الموقع يعمل عليه). مطلوب في الإنتاج،
+# وبدونه ترفض مسارات الطلب/العرض/السلة/الرفع الطلبات بـ403.
+TRUSTED_ORIGINS=
+
 # اختياري عند أول seed فقط
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
@@ -51,6 +57,30 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 > إذا غيّرت `SESSION_SECRET` ستُلغى صلاحية السلال/كوكيات الوصول القديمة. إذا لم يُضبط، يُنشأ سر احتياطي في `.data/session-secret` — يجب نسخه احتياطياً وعدم فقده.
+
+### قاعدة الفشل السريع (Startup Validation)
+
+عند بدء التشغيل في الإنتاج (`instrumentation.ts` → `lib/env-check.ts`) يفحص
+التطبيق البيئة ويطبع تنبيهات/أخطاء. قواعد عملية:
+
+- **خطأ (يوقف التشغيل في الإنتاج):** `SESSION_SECRET` قصير جداً، أو `NEXT_PUBLIC_SITE_URL` غير صالح/غير HTTPS، أو قيمة `TRUSTED_ORIGINS` غير صالحة.
+- **تحذير (يبدأ التشغيل):** `SESSION_SECRET`/`NEXT_PUBLIC_SITE_URL`/`TRUSTED_ORIGINS` غير مضبوطة، أو مسارات نسبية.
+
+### توليد السر
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+> إذا غيّرت `SESSION_SECRET` ستُلغى صلاحية السلال/كوكيات الوصول القديمة. إذا لم يُضبط، يُنشأ سر احتياطي في `.data/session-secret` — يجب نسخه احتياطياً وعدم فقده.
+
+### أمان الأصل (Origin)
+
+مسارات `POST` العامة (`/api/orders`, `/api/quotes`, `/api/cart`, ورفع التصميم) تتحقق من `Origin`، ثم من `Referer` عند غيابه، وتقارنه بقائمة صريحة مبنية من `NEXT_PUBLIC_SITE_URL` و`TRUSTED_ORIGINS`. لا تُستخدم قيمة `Host` أو `X-Forwarded-Host` القادمة من الطلب لتقرير الثقة.
+
+- في الإنتاج، اضبط `NEXT_PUBLIC_SITE_URL` على النطاق النهائي، وأضف أي نطاق بديل إلى `TRUSTED_ORIGINS`. بدون ذلك تُرفض طلبات الشراء/العرض/السلة/الرفع بـ`403 UNTRUSTED_ORIGIN`.
+- في التطوير المحلي، عناوين loopback (`localhost`/`127.0.0.1`/`[::1]`) مسموحة تلقائياً.
+- اجعل Nginx يمرّر `Host $host` ولا يثق بـ`X-Forwarded-Host` القادم من العميل. Server Actions في Next.js تفحص الأصل مقابل `Host`/`X-Forwarded-Host`، لذا سلامة هذين الرأسين شرط لأمانها أيضاً.
 
 ## 3. التثبيت والبناء
 
@@ -139,7 +169,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
     }
@@ -153,7 +183,7 @@ sudo certbot --nginx -d www.matba3ty.store -d matba3ty.store
 
 ### مهم
 
-- `X-Forwarded-For` ضروري لعمل `clientIp` وrate limit.
+- `X-Forwarded-For` يُضبط على `$remote_addr` (وليس `$proxy_add_x_forwarded_for`) حتى لا يزوّر العميل عنوانه؛ التطبيق يقرأ أول قيمة في الرأس.
 - `client_max_body_size` يجب أن يغطي `MAX_UPLOAD_MB × 3`.
 - لا تفعّل تخزين مؤقت عاماً للصفحات/الأسعار.
 - `Secure` cookie يعمل تلقائياً لأن `NODE_ENV=production` — لا تستخدم HTTP للعملاء.
@@ -171,7 +201,7 @@ sudo chmod 700 /var/lib/matba3ty /var/lib/matba3ty/uploads
 - لا تخدم `/var/lib/matba3ty` عبر Nginx مطلقاً.
 - الملفات تُكتب بصلاحية `0600` افتراضياً.
 
-## 7. النسخ الاحتياطي
+## 7. النسخ الاحتياطي والاستعادة
 
 ### ما يجب نسخه
 
@@ -179,23 +209,39 @@ sudo chmod 700 /var/lib/matba3ty /var/lib/matba3ty/uploads
 2. مجلد الرفع.
 3. `.env` (أو سر الجلسة إن كان في `.data/`).
 
-### SQLite بأمان
+### SQLite بأمان مع WAL
 
-مع WAL لا تنسخ الملف أثناء الكتابة فقط. الأفضل:
+لا تنسخ ملف `.db` يدوياً أثناء الكتابة — ملفات `-wal`/`-shm` قد تكون في الطريق. استخدم سكربت التطبيق (الذي يأخذ لقطة `VACUUM INTO` المتسقة مع WAL + فحص سلامة):
 
 ```bash
-sqlite3 /var/lib/matba3ty/matba3ty.db ".backup '/backups/matba3ty-$(date +%F-%H%M).db'"
+npm run db:backup                                  # ← ./var/backups/
+npm run db:backup -- --dest /srv/backups           # ← وجهة مخصصة
+npm run db:backup -- --database /var/lib/matba3ty/matba3ty.db
+
 tar -czf /backups/uploads-$(date +%F-%H%M).tar.gz -C /var/lib/matba3ty uploads
 ```
 
-أو أوقف الخدمة مؤقتاً وانسخ `matba3ty.db` و`-wal` و`-shm` معاً.
+أو إن وجد `sqlite3`:
+```bash
+sqlite3 /var/lib/matba3ty/matba3ty.db ".backup '/backups/matba3ty-$(date +%F-%H%M).db'"
+```
+
+> النسخ الاحتياطي لا يشمل مجلد الرفع تلقائياً — انسخه منفصلاً في كل نسخة، ثم أرسل كل شيء خارج الخادم.
 
 ### الاستعادة
 
-1. أوقف الخدمة.
-2. استعد قاعدة البيانات والمرفقات.
+1. **أوقف الخدمة أولاً** (SQLite لا تسمح بتبديل ساخن للملف).
+2. استعد قاعدة البيانات والمرفقات:
+   ```bash
+   npm run db:restore -- --from ./var/backups/matba3ty-<date>.db
+   ```
+   يستبدل الملف ذرًّيًا + فحص سلامة قبل الإبلاغ بالنجاح.
 3. تأكد من الملكية (`matba3ty:matba3ty`).
-4. شغّل الخدمة واختبر دخول الإدارة وصفحة طلب.
+4. شغّل الخدمة، ثم:
+   ```bash
+   curl -f https://<domain>/api/health   # يجب أن يعيد status=ok
+   ```
+5. اختبر دخول الإدارة وصفحة طلب.
 
 ### جدول مقترح
 
@@ -203,6 +249,13 @@ tar -czf /backups/uploads-$(date +%F-%H%M).tar.gz -C /var/lib/matba3ty uploads
 - أسبوعي: نسخة خارج الخادم.
 - اختبار استعادة شهري.
 - احتفظ بنسخة قبل كل ترقية/استيراد.
+
+## 7.1 مراقبة الصحة (Health)
+
+- `GET /api/health` → `200 {"status":"ok", ...}` عند نجاح فحص قاعدة البيانات، `503` عند فشلها.
+- لا يحتوي الرد على أسرار أو مسارات ملفات؛ الترويسة `cache-control: no-store`.
+- وجّه أي مراقبة uptime/موازن حمل إلى `https://<domain>/api/health` وأنشئ تنبيهاً عند أي رد غير 200.
+- الاستجابة هي `force-dynamic` فلا تُكاش من قبل CDN/Proxy أبداً.
 
 ## 8. الترقية
 
@@ -221,6 +274,7 @@ sudo systemctl restart matba3ty
 
 ## 9. فحص بعد النشر
 
+- [ ] `curl -f https://<domain>/api/health` يعيد `200` و`"status":"ok"` (وبدون أسرار/مسارات).
 - [ ] `curl -I https://<domain>` يعيد 200/308.
 - [ ] الصفحة الرئيسية عربية RTL وتظهر الشعار.
 - [ ] `/products` يعرض المنتجات المنشورة.
@@ -229,7 +283,7 @@ sudo systemctl restart matba3ty
 - [ ] رفع ملف تجريبي يعمل، ثم يُنزَّل من الإدارة فقط.
 - [ ] إنشاء عرض سعر تجريبي يظهر في `/admin/quotes`.
 - [ ] `SESSION_SECRET` ثابت بعد إعادة التشغيل.
-- [ ] نسخة احتياطية تجريبية نجحت واستُعيدت.
+- [ ] نسخة احتياطية تجريبية نجحت واستُعيدت (يدوياً أو عبر `npm run db:backup` / `db:restore`).
 - [ ] لا تظهر صفحات `/admin` أو `/order` في البحث (`noindex`).
 
 ## 10. قائمة أمان قبل الإطلاق
@@ -260,3 +314,27 @@ sudo systemctl restart matba3ty
 | `/admin` يعيد توجيه دائماً | سر جلسة تغيّر/كوكي محذوف | ثبّت `SESSION_SECRET` وسجّل الدخول |
 | الأسعار لا تظهر | قاعدة غير منشورة/ناقصة | راجع `/admin/pricing` والفحص |
 | الملفات لا تُنزَّل | كوكي وصول/جلسة مفقودة | سجّل الدخول أو ابحث عن الطلب بالهاتف |
+
+---
+
+# Phase G — Reliability, CI, Backup, Restore, Monitoring (English add-on, 2026-11-05)
+
+Phase G delivered production-reliability engineering without changing any
+business logic, security control, or customer workflow.
+
+- **CI:** New GitHub Actions workflow at `.github/workflows/ci.yml` (push to
+  `main` + pull requests). Runs on `ubuntu-latest` with Node 24: checkout,
+  setup-node, `npm ci`, typecheck, lint, unit tests, production build,
+  HTTP E2E (`npx tsx scripts/e2e.ts`), browser tests (Chromium via
+  `npx playwright install --with-deps chromium`, then `npx playwright test`),
+  and `npm audit --omit=dev`. No deploy step; isolated test databases only.
+- **Backup/restore hardening:** `lib/backup.ts` now cleans up temporary files
+  on failure during backup and restore; automated tests cover missing backup
+  refusal, failed-restore safety, and stale WAL/SHM sidecar removal.
+- **Structured logging:** new `lib/logger.ts` emits single-line JSON events;
+  wired into `scripts/backup-db.ts`.
+- **Health/failure handling:** contract verified and unchanged; failure
+  guarantees (idempotency, transactions, fail-safe rate limits) preserved.
+
+Full Phase G final report: delivered in English with baseline findings,
+implementations, exact test results, and remaining operational requirements.

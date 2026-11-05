@@ -19,11 +19,16 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        تجاوز إلى المحتوى الرئيسي
+      </a>
       <SiteHeader
         cartCount={cartCount}
         siteName={settings.siteName || "مطبعتي"}
       />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1">
+        {children}
+      </main>
       <SiteFooter settings={settings} />
     </>
   );

@@ -14,6 +14,9 @@ export const metadata: Metadata = {
 export default function ContactPage() {
   const settings = getSettings();
   const whatsapp = normalizeWhatsAppNumber(settings.whatsapp || "");
+  const hasDirectChannels = Boolean(
+    settings.phone || whatsapp || settings.email || settings.address,
+  );
 
   return (
     <div className="container-page py-12 sm:py-16">
@@ -23,7 +26,10 @@ export default function ContactPage() {
           <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">كيف نساعدك؟</h1>
           <p className="mt-4 text-base leading-8 text-ink-secondary">
             للاستفسار عن منتج أو طلب عرض سعر، أرسل التفاصيل من صفحة عرض السعر
-            وسنراجعها. ويمكنك التواصل مباشرة من القنوات المتاحة.
+            وسنراجعها.
+            {hasDirectChannels
+              ? " ويمكنك التواصل مباشرة من القنوات المتاحة."
+              : " قنوات التواصل المباشرة غير منشورة بعد، لذا نموذج عرض السعر هو الطريقة المتاحة حالياً."}
           </p>
           <Link href="/quote" className="btn-primary mt-5">
             اطلب عرض سعر
@@ -116,8 +122,8 @@ export default function ContactPage() {
             ))}
           </ul>
           <div className="mt-6 rounded-lg bg-surface-muted p-4 text-xs leading-6 text-ink-muted">
-            لا ننشر أرقاماً أو عناوين غير مؤكدة. إذا لم تظهر بيانات تواصل، استخدم
-            نموذج عرض السعر وسيتواصل معك الفريق.
+            لا ننشر أرقاماً أو عناوين غير مؤكدة. إن لم تظهر بيانات تواصل، استخدم
+            نموذج عرض السعر — وهو الطريقة المتاحة حالياً للوصول إلينا.
           </div>
         </div>
       </div>

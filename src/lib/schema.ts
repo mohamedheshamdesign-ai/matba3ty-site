@@ -1,0 +1,38 @@
+import { z } from "zod";
+
+export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
+const id = z.string().regex(/^[a-z0-9-]{1,70}$/);
+const title = z.string().trim().min(1).max(120);
+const percent = z.number().min(0).max(1000);
+export const paperSchema = z.object({ id, name: title, unit: z.enum(["sheet", "ream", "kg"]), pricePerUnit: money, gsm: z.number().positive().max(1000), sizeCm: z.string().regex(/^\d{1,3}x\d{1,3}$/), sheetsPerReam: z.number().int().positive().max(10000) });
+export const sizeSchema = z.object({ id, name: title, width: z.number().positive().max(1000), height: z.number().positive().max(1000) });
+export const machineSchema = z.object({ id, name: title, sheetW: z.number().positive().max(2000), sheetH: z.number().positive().max(2000), clickCostPerSheet: money, setupCost: money, setupSheets: z.number().int().min(0).max(10000), runWastePct: z.number().min(0).max(100), finishingWastePct: z.number().min(0).max(100) });
+export const finishingSchema = z.object({ id, name: title, basis: z.enum(["per-sheet", "per-piece", "per-batch", "fixed"]), price: money, setupCost: money, minCharge: money });
+export const pricingSchema = z.discriminatedUnion("method", [z.object({ method: z.literal("markup"), markupPct: percent }), z.object({ method: z.literal("target_margin"), marginPct: z.number().min(0).max(95) })]);
+export const productSchema = z.object({ id, slug: id, name: title, description: z.string().max(1500), categoryId: id, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), artwork: z.enum(["cards", "flyers", "stationery", "packaging"]), active: z.boolean(), sizeIds: z.array(id).min(1), paperIds: z.array(id).min(1), finishingIds: z.array(id), machineId: id, sides: z.array(z.union([z.literal(1), z.literal(2)])).min(1), quantities: z.array(z.number().int().positive().max(100000)).min(1), pricing: pricingSchema, overheadPct: percent, priceBreaks: z.array(z.object({ minQty: z.number().int().positive(), markupPct: percent })) });
+export const permissions = ["catalog", "orders", "finance", "staff", "settings", "backup"] as const;
+export type Permission = typeof permissions[number];
+export const staffSchema = z.object({ id: z.uuid(), name: title, role: z.enum(["owner", "accountant", "sales"]), permissions: z.array(z.enum(permissions)), active: z.boolean() });
+export type Staff = z.infer<typeof staffSchema>;
+export const configSchema = z.object({
+  categories: z.array(z.object({ id, name: title, description: z.string().max(200) })).min(1),
+  papers: z.array(paperSchema).min(1), sizes: z.array(sizeSchema).min(1), machines: z.array(machineSchema).min(1), finishing: z.array(finishingSchema), products: z.array(productSchema).min(1),
+  shipping: z.array(z.object({ id, name: title, fee: money, enabled: z.boolean() })).min(1),
+  discounts: z.array(z.object({ code: z.string().regex(/^[A-Z0-9-]{2,30}$/), percent: z.number().min(0).max(50), minimum: money, expires: z.iso.datetime(), active: z.boolean() })),
+  settings: z.object({ shopName: title, headline: title, description: z.string().max(500), banner: z.string().max(200), whatsapp: z.string().regex(/^$|^20\d{10}$/), email: z.union([z.literal(""), z.email()]), address: z.string().max(300), transferInstructions: z.string().max(1500), transferEnabled: z.boolean(), minimumOrder: money, minJobPrice: money, roundingStep: z.union([z.literal(1), z.literal(5), z.literal(10), z.literal(25)]), pricesVerified: z.boolean() })
+}).superRefine((config, ctx) => {
+  for (const collection of [config.categories, config.papers, config.sizes, config.machines, config.finishing, config.products, config.shipping]) {
+    if (new Set(collection.map(item => item.id)).size !== collection.length) ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });
+  }
+  if (new Set(config.products.map(item => item.slug)).size !== config.products.length) ctx.addIssue({ code: "custom", message: "Duplicate product slugs" });
+  for (const product of config.products) {
+    if (!config.categories.some(item => item.id === product.categoryId) || !config.machines.some(item => item.id === product.machineId) || product.paperIds.some(value => !config.papers.some(item => item.id === value)) || product.sizeIds.some(value => !config.sizes.some(item => item.id === value)) || product.finishingIds.some(value => !config.finishing.some(item => item.id === value))) ctx.addIssue({ code: "custom", message: `Broken product references: ${product.id}` });
+  }
+});
+export type ShopConfig = z.infer<typeof configSchema>;
+export const lineSchema = z.object({ productId: id, sizeId: id, paperId: id, sides: z.union([z.literal(1), z.literal(2)]), finishingIds: z.array(id).max(10), quantity: z.number().int().positive().max(100000), uploadId: z.uuid().optional() });
+export type LineInput = z.infer<typeof lineSchema>;
+export const checkoutSchema = z.object({ lines: z.array(lineSchema).min(1).max(20), customer: z.object({ name: title, phone: z.string().regex(/^01[0125]\d{8}$/), email: z.union([z.literal(""), z.email()]), address: z.string().trim().min(10).max(500) }), shippingId: id, payment: z.enum(["cod", "transfer"]), receiptId: z.uuid().optional(), discountCode: z.string().max(30).default(""), expectedTotal: money.optional(), idempotencyKey: z.uuid() });
+export const statuses = ["new", "design_review", "approved", "production", "ready", "shipped", "delivered", "cancelled"] as const;
+export type OrderStatus = typeof statuses[number];
+export const statusLabels: Record<OrderStatus, string> = { new: "طلب جديد", design_review: "مراجعة التصميم", approved: "تمت الموافقة", production: "في الطباعة", ready: "جاهز للشحن", shipped: "تم الشحن", delivered: "تم التسليم", cancelled: "ملغي" };

@@ -2,6 +2,8 @@
 
 ## Implementation checkpoint, 14 December 2026
 
+Local commit `93a7e1365004e634e00b3c1e2dd5d5ce5e684722` contains nine application files, four test files and eleven documentation files. No customer records, production configuration, pricing engine, server endpoint, dependency or legacy removal was included. No build, push or deployment ran. The [implementation roadmap](docs/implementation/implementation-roadmap.md) gives the next local test and acceptance criteria. Hosted and physical device checks remain open in `NEEDS.md`.
+
 The earlier unit run recorded 44 passing cases. The local results cache showed all 12 files passed and the declarations account for 44 cases including parameterized checks. The handoff file changed later. Its two cases passed again, then a new nine-finish regression failed before the fix and all three passed after it. The current inventory is 45. The full unit suite was not repeated.
 
 The earlier shared demo run in `.data/mb-verify/qa-integrated/.last-run.json` reports a pass with no failed IDs. Discovery listed 28 cases across five files and two Chromium projects. The saved summary has no per-case count. The 28-case figure also agrees with the earlier targeted run records. The integrated run predates the final quotation edits.

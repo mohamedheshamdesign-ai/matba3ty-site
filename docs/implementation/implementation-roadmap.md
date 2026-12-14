@@ -10,6 +10,17 @@
 | 6 | Quality | Run lint, type checking, Vitest, browser journeys, accessibility, layout and performance checks. Record the specific scope in PROGRESS.md |
 | 7 | Release gate | Verify production build after owner approval, operating prices, artwork retention, backup restore, real Auth and Storage, payment sandbox and URL inventory. Obtain separate staging and production approval |
 
+## Next local phase after `93a7e13`
+
+**Recover the original checkout after a second tab edits the cart and the confirmation response is lost.** This can leave the buyer unsure which quantity was ordered or whether to pay again. Confidence in the missing recovery path is high from `src/components/checkout.tsx` and the two separate tests in `tests/e2e/shop.spec.ts`. The combined failure has yet to be reproduced. Customer frequency is unknown. Estimated effort is medium.
+
+1. First add a fictional two-tab case beside the lost-confirmation test in `tests/e2e/shop.spec.ts`. Let the server save the original order. Before returning the response, change its line quantity in the second tab and add an unrelated job. Drop the response. Check whether the original tab still offers a receipt lookup. Record the failing behavior before changing the application.
+2. Use the exact original submission in memory for `orders/recover`. Keep the current cart separate. Preserve existing session and order identity checks in `src/lib/orders.ts`. Do not persist additional buyer details or start another order or payment during lookup.
+3. Require one order and the original confirmed total in tracking. Remove only unchanged submitted lines. Preserve unrelated additions and flag the changed line with the recovered reference. Block its resubmission until reconciled. Also check an unsaved request, a failed lookup and an unavailable last-order storage write. Keep the buyer's work and a clear next action in each case.
+4. Stop after targeted desktop and emulated phone tests, lint, TypeScript, and independent QA and data integrity review. Keep the previous independent recovery and cross-tab cases passing. No production services are needed.
+
+Next check the staff queue when publication succeeds but its refresh fails. Reproduce by interrupting only the refresh. The stale form should lead staff to the saved offer before any retry. This is a smaller follow-up with a version check already in place. Rank 10 of the [audit](../product/transformation-audit.md) still needs shop decisions for validity and supervised conversion. Acceptance continues to trigger manual follow-up.
+
 ## Follow-up work
 
 1. Confirm the quotation owner, response process, validity period and policy for converting an accepted quote to an order. Keep customer decisions outside revenue reporting until a real order exists.

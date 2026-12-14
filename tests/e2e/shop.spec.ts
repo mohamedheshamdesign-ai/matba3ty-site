@@ -108,12 +108,27 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
     .getByLabel("العنوان بالتفصيل")
     .fill("عنوان وهمي للاختبار ١٢٣ القاهرة");
   await page.getByRole("button", { name: "راجع الإجمالي" }).click();
+  const secondTab = await page.context().newPage();
+  await secondTab.goto("/cart");
+  await expect(secondTab.locator(".cart-item")).toHaveCount(1);
+  await page.route("**/api/v1/orders", async route => {
+    await secondTab.evaluate(() => {
+      const cart = JSON.parse(localStorage.getItem("mt_cart")!);
+      const extra = {...cart[0], key:crypto.randomUUID(), name:"Fake second job"};
+      localStorage.setItem("mt_cart",JSON.stringify([...cart, extra]));
+    });
+    await route.continue();
+  },{times:1});
   const confirmed = page.waitForResponse(r=>r.url().endsWith("/api/v1/orders") && r.request().method()==="POST");
   await page.getByRole("button", { name: "تأكيد الطلب" }).click();
   await expect(
     page.getByRole("heading", { name: "طلبك وصلنا!" }),
   ).toBeVisible();
   const last = await (await confirmed).json();
+  await expect(secondTab.locator(".cart-item")).toHaveCount(1);
+  await expect(secondTab.locator(".cart-item")).toContainText("Fake second job");
+  await secondTab.locator(".cart-item button").click();
+  await secondTab.close();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("mt_last_order")!))).toEqual({number:last.number});
   await page.goto("/track");
   await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();

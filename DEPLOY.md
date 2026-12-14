@@ -1,10 +1,12 @@
 # Prepare a private test release
 
+The archived release predates the new quotation flow, PDF preview and app resources. For a future approved release, assemble the current source with `public/offline.html`, `public/sw.js`, the icons in `public/shop`, all fonts, npm manifests and the PDF.js worker dependency. Serve the manifest, worker and offline document from the application origin over HTTPS. Confirm the manifest can load from a product deep link. Test installation, updates and offline recovery on the target devices. Validate the package and build separately before use.
+
 The current workspace has pre-existing deletions of the older root app. A plain checkout of the branch can restore it and override `src/app`. Use the current source set below for the release. The owner must authorize deployment and any paid services.
 
 ## Assemble and verify
 
-Use Node 24. The release contains `src`, `public/fonts`, `public/shop`, `supabase/migrations`, `scripts/bootstrap.ts`, the root package manifests, TypeScript, lint, PostCSS and Next configuration, and `redirects.json`. Tests also need the current `tests` files, Playwright and Vitest configuration and the three matching `reference/shared` calculator modules. Exclude private local data, environment files, old root application files and the desktop installer.
+Use Node 24. Assemble a clean directory with `src`, `public/fonts`, `public/shop`, `public/offline.html`, `public/sw.js`, `supabase/migrations`, `scripts/bootstrap.ts`, the root package manifests, TypeScript, lint, PostCSS and Next configuration, and `redirects.json`. Tests also need the current `tests` files, Playwright and Vitest configuration and the three matching `reference/shared` calculator modules. Exclude private local data, environment files, old root application files and the desktop installer. After approval, run the checks from that directory.
 
 ```powershell
 npm.cmd ci
@@ -12,7 +14,7 @@ npm.cmd run check
 npm.cmd run test:e2e
 ```
 
-Extract `release/matba3ty-source-2026-12-14.zip` to a clean directory before installing. The archive includes the replacement app and dependency lockfile. Use a Node server behind HTTPS. Forward requests to the loopback address used by `npm.cmd start`. Set the trusted proxy to replace client-supplied forwarded IP headers. Allow the upload endpoints enough time to assemble 20 MiB. The browser sends 1 MiB chunks. Keep server logs free of cookies, payment links and request bodies.
+Keep `release/matba3ty-source-2026-12-14.zip` for the previous release only. Use a Node server behind HTTPS. Forward requests to the loopback address used by `npm.cmd start`. Set the trusted proxy to replace client-supplied forwarded IP headers. Allow the upload endpoints enough time to assemble 20 MiB. The browser sends 1 MiB chunks. Keep server logs free of cookies, payment links and request bodies.
 
 ## Connect Supabase
 

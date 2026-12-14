@@ -1,13 +1,60 @@
 import type { PublicCatalog } from "./pricing";
 
 export type Listing = PublicCatalog["inquiries"][number];
+export function description(item: Listing, catalog: PublicCatalog) {
+  const repeated =
+    item.description === catalog.settings.description ||
+    (catalog.demo &&
+      item.description ===
+        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.");
+  return (!repeated && item.description) || uses[item.id] || "";
+}
+export const purposes = [
+  {
+    name: "أعرّف الناس بشغلي",
+    ids: [
+      "business-cards",
+      "printing-business-cards",
+      "printing-presentation-folders",
+      "printing-letterheads",
+    ],
+  },
+  {
+    name: "أعلن عن عرض",
+    ids: ["flyers", "printing-flyers", "printing-banners", "printing-vinyl"],
+  },
+  {
+    name: "أجهّز تغليف المنتج",
+    ids: [
+      "thank-you",
+      "printing-stickers",
+      "custom-boxes-design",
+      "bag-design",
+    ],
+  },
+  {
+    name: "أنظّم شغل العيادة",
+    ids: [
+      "appointment",
+      "printing-prescriptions",
+      "rubber-stamps",
+      "printing-letterheads",
+    ],
+  },
+];
 export const uses: Record<string, string> = {
-  "printing-business-cards": "علشان بيانات التواصل تفضل مع عملائك بعد المقابلة.",
+  "business-cards": "سيب بيانات التواصل مع العميل بعد المقابلة.",
+  flyers: "وزّع تفاصيل العرض في ورقة يقدر العميل يحتفظ بيها.",
+  "thank-you": "ضيف رسالة شخصية جوه الشحنة.",
+  appointment: "ذكّر زوارك بميعاد الزيارة الجاية.",
+  "printing-business-cards":
+    "علشان بيانات التواصل تفضل مع عملائك بعد المقابلة.",
   "printing-flyers": "لتوزيع العروض أو شرح خدماتك في ورقة واحدة.",
   "printing-stickers": "لتمييز عبواتك بعلامتك وبيانات المنتج.",
   "printing-letterheads": "لمراسلات الشركة والخطابات الرسمية.",
   "rubber-stamps": "لتكرار اسم النشاط أو بياناته على المستندات.",
-  "printing-presentation-folders": "لتقديم عروض الأسعار ومستندات الشركة مع بعض.",
+  "printing-presentation-folders":
+    "لتقديم عروض الأسعار ومستندات الشركة مع بعض.",
   "printing-prescriptions": "لوصفات العيادة وملاحظات المتابعة.",
   "educational-notes-printing": "لتجهيز مذكرات الطلبة وملفات التدريب.",
   "notebook-covers-printing": "لتمييز الكراسات والدفاتر بتصميمك.",
@@ -28,12 +75,32 @@ export const uses: Record<string, string> = {
 };
 
 export function printIndex(catalog: PublicCatalog) {
-  return [...catalog.products.map(p => ({...p, instant: catalog.checkoutOpen})), ...catalog.inquiries.map(p => ({...p, instant:false}))];
+  return [
+    ...catalog.products.map((p) => ({ ...p, instant: catalog.checkoutOpen })),
+    ...catalog.inquiries.map((p) => ({ ...p, instant: false })),
+  ];
 }
 function fold(text: string) {
-  return text.toLowerCase().replace(/[أآإ]/g,"ا").replace(/ة/g,"ه").replace(/[ً-ْـ]/g,"").replaceAll("-"," ");
+  return text
+    .toLowerCase()
+    .replace(/[أآإ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/[ً-ْـ]/g, "")
+    .replaceAll("-", " ");
 }
-export function matches(item: Listing, query:string) {
-  const text = fold([item.name,item.id,item.description,uses[item.id],item.categoryId,...item.otherCategories].join(" "));
-  return fold(query).trim().split(/\s+/).every(word => text.includes(word));
+export function matches(item: Listing, query: string) {
+  const text = fold(
+    [
+      item.name,
+      item.id,
+      item.description,
+      uses[item.id],
+      item.categoryId,
+      ...item.otherCategories,
+    ].join(" "),
+  );
+  return fold(query)
+    .trim()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }

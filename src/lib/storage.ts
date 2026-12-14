@@ -86,13 +86,25 @@ export function supabase() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
-function withSamples(config:ShopConfig) {
-  if (config.products.some(p => p.id === "printing-stickers") || config.categories.some(c=>c.id === "office-printing-stationary")) return config;
+function withSamples(config: ShopConfig) {
+  if (
+    config.products.some((p) => p.id === "printing-stickers") ||
+    config.categories.some((c) => c.id === "office-printing-stationary")
+  )
+    return config;
   const imported = importedConfig();
-  config.categories.push(...imported.categories.filter(c => !config.categories.some(existing=>existing.id===c.id)));
-  config.products.push(...imported.products.filter((item) =>
-    !["printing-business-cards", "printing-flyers"].includes(item.id) && !config.products.some(p=>p.id===item.id || p.slug===item.slug),
-  ));
+  config.categories.push(
+    ...imported.categories.filter(
+      (c) => !config.categories.some((existing) => existing.id === c.id),
+    ),
+  );
+  config.products.push(
+    ...imported.products.filter(
+      (item) =>
+        !["printing-business-cards", "printing-flyers"].includes(item.id) &&
+        !config.products.some((p) => p.id === item.id || p.slug === item.slug),
+    ),
+  );
   return config;
 }
 function initial(): State {

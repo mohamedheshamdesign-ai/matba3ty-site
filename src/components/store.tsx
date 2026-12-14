@@ -4,13 +4,23 @@ import Image from "next/image";
 import { firstLine, Options } from "./options";
 import { ArtworkCheck } from "./artwork-check";
 import { useEffect, useRef, useState } from "react";
-import { matches, printIndex, uses } from "@/lib/discovery";
+import {
+  description,
+  matches,
+  printIndex,
+  purposes,
+  uses,
+} from "@/lib/discovery";
 import {
   ArrowUpLeft,
   ShoppingBag,
   Menu,
   X,
-  Search, ChevronLeft, ChevronRight, ClipboardList, Calculator,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Calculator,
   FileCheck,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -26,7 +36,16 @@ export type CartItem = LineInput & {
 };
 export function readCart(): CartItem[] {
   try {
-    return JSON.parse(localStorage.getItem("mt_cart") || "[]");
+    const items = JSON.parse(localStorage.getItem("mt_cart") || "[]");
+    return Array.isArray(items)
+      ? items.filter(
+          (i) =>
+            i &&
+            typeof i.key === "string" &&
+            typeof i.productId === "string" &&
+            Array.isArray(i.finishingIds),
+        )
+      : [];
   } catch {
     return [];
   }
@@ -36,17 +55,27 @@ export function saveCart(items: CartItem[]) {
   window.dispatchEvent(new Event("cart-change"));
 }
 
-export function Header({ catalog, query = "" }: { catalog: PublicCatalog; query?: string }) {
+export function Header({
+  catalog,
+  query = "",
+}: {
+  catalog: PublicCatalog;
+  query?: string;
+}) {
   const [open, setOpen] = useState(false);
-  const [count,setCount] = useState(0);
+  const [count, setCount] = useState(0);
   const menu = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const update = () => setCount(readCart().length);
-    const timer = window.setTimeout(update,0);
-    window.addEventListener("cart-change",update);
-    window.addEventListener("storage",update);
-    return () => {window.clearTimeout(timer);window.removeEventListener("cart-change",update);window.removeEventListener("storage",update);};
-  },[]);
+    const timer = window.setTimeout(update, 0);
+    window.addEventListener("cart-change", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("cart-change", update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
   return (
     <>
       <a className="skip" href="#main">
@@ -55,7 +84,15 @@ export function Header({ catalog, query = "" }: { catalog: PublicCatalog; query?
       {catalog.settings.banner && (
         <div className="announcement">{catalog.settings.banner}</div>
       )}
-      <header className="site-header" onKeyDown={e => { if(e.key === "Escape" && open) {setOpen(false);menu.current?.focus();} }}>
+      <header
+        className="site-header"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            setOpen(false);
+            menu.current?.focus();
+          }
+        }}
+      >
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
             <Image
@@ -67,8 +104,17 @@ export function Header({ catalog, query = "" }: { catalog: PublicCatalog; query?
             />
           </Link>
           <form role="search" action="/#products" className="catalog-search">
-            <input name="q" type="search" defaultValue={query} aria-label="ابحث عن مطبوعات" placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…" maxLength={80} />
-            <button aria-label="بحث"><Search size={21} /></button>
+            <input
+              name="q"
+              type="search"
+              defaultValue={query}
+              aria-label="ابحث عن مطبوعات"
+              placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…"
+              maxLength={80}
+            />
+            <button aria-label="بحث">
+              <Search size={21} />
+            </button>
           </form>
           <nav
             id="shop-menu"
@@ -87,7 +133,7 @@ export function Header({ catalog, query = "" }: { catalog: PublicCatalog; query?
             <Link className="bag" href="/cart" aria-label="سلة المشتريات">
               <ShoppingBag size={21} />
               <span>السلة</span>
-              {count>0 && <b>{count}</b>}
+              {count > 0 && <b>{count}</b>}
             </Link>
             <button
               type="button"
@@ -143,7 +189,9 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
         </div>
         <div>
           <Link href="/about">عن مطبعتي</Link>
-          <Link href="/en" lang="en">English guide</Link>
+          <Link href="/en" lang="en">
+            English guide
+          </Link>
           <Link href="/install">تثبيت التطبيق</Link>
           <Link href="/admin">دخول الإدارة</Link>
         </div>
@@ -204,20 +252,97 @@ export function Artwork({
     </div>
   );
 }
-function Samples({ catalog }: {catalog:PublicCatalog}) {
-  const [index,setIndex] = useState(0);
+function Samples({ catalog }: { catalog: PublicCatalog }) {
+  const [index, setIndex] = useState(0);
   const items = printIndex(catalog);
-  const samples = ["printing-presentation-folders","flyers","printing-flyers","business-cards","printing-business-cards","printing-stickers"].flatMap(id=>items.filter(p=>p.id===id));
+  const samples = [
+    "printing-presentation-folders",
+    "flyers",
+    "printing-flyers",
+    "business-cards",
+    "printing-business-cards",
+    "printing-stickers",
+  ].flatMap((id) => items.filter((p) => p.id === id));
   const sample = samples[index];
-  if (!sample) return <Artwork hero image="printing-presentation-folders" alt="نموذج حافظة مستندات مطبعتي" />;
-  return <div className="samples">
-    <Link href={`/products/${sample.slug}`}><Artwork hero kind={sample.artwork} image={sample.image} alt={sample.name} /></Link>
-    <div className="sample-caption">
-      <button aria-label="النموذج السابق" onClick={() => setIndex((index+samples.length-1)%samples.length)}><ChevronRight /></button>
-      <Link aria-live="polite" href={`/products/${sample.slug}`}>{sample.name} <ArrowUpLeft size={17}/></Link>
-      <button aria-label="النموذج التالي" onClick={() => setIndex((index+1)%samples.length)}><ChevronLeft /></button>
+  if (!sample)
+    return (
+      <Artwork
+        hero
+        image="printing-presentation-folders"
+        alt="نموذج حافظة مستندات مطبعتي"
+      />
+    );
+  return (
+    <div className="samples">
+      <Link href={`/products/${sample.slug}`}>
+        <Artwork
+          hero
+          kind={sample.artwork}
+          image={sample.image}
+          alt={sample.name}
+        />
+      </Link>
+      <div className="sample-caption">
+        <button
+          aria-label="النموذج السابق"
+          onClick={() =>
+            setIndex((index + samples.length - 1) % samples.length)
+          }
+        >
+          <ChevronRight />
+        </button>
+        <Link aria-live="polite" href={`/products/${sample.slug}`}>
+          {sample.name} <ArrowUpLeft size={17} />
+        </Link>
+        <button
+          aria-label="النموذج التالي"
+          onClick={() => setIndex((index + 1) % samples.length)}
+        >
+          <ChevronLeft />
+        </button>
+      </div>
     </div>
-  </div>;
+  );
+}
+function ProductGuide({ items }: { items: ReturnType<typeof printIndex> }) {
+  const groups = purposes
+    .map((p) => ({ ...p, options: items.filter((i) => p.ids.includes(i.id)) }))
+    .filter((p) => p.options.length);
+  const [choice, setChoice] = useState(0);
+  const group = groups[choice];
+  if (!group) return null;
+  return (
+    <details className="purpose-guide">
+      <summary>مش متأكد تختار إيه؟ قارن حسب الاستخدام</summary>
+      <div role="group" aria-label="هدف الطباعة" className="row">
+        {groups.map((p, index) => (
+          <button
+            key={p.name}
+            type="button"
+            aria-pressed={index === choice}
+            onClick={() => setChoice(index)}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite">
+        {group.options.map((item) => (
+          <Link key={item.id} href={`/products/${item.slug}`}>
+            <strong>{item.name}</strong>
+            <span>{uses[item.id]}</span>
+            <b>
+              {item.instant ? "احسب السعر" : "اطلب عرض سعر"}
+              <ChevronLeft size={16} />
+            </b>
+          </Link>
+        ))}
+      </div>
+      <Link className="text-link" href="/quote">
+        محتاج مساعدة في حاجة تانية؟ اوصف لنا فكرتك
+      </Link>
+    </details>
+  );
 }
 export function Home({
   catalog,
@@ -228,43 +353,88 @@ export function Home({
   category?: string;
   query: string;
 }) {
-  const [mode,setMode] = useState("all");
-  const [sort,setSort] = useState(false);
+  const [mode, setMode] = useState("all");
+  const [sort, setSort] = useState(false);
   const all = printIndex(catalog);
-  const categories = catalog.categories.filter(c => all.some(p => p.categoryId===c.id || p.otherCategories.includes(c.id)));
-  const products = all.filter(item => matches(item,query) &&
-    (!category || item.categoryId === category || item.otherCategories.includes(category)) &&
-    (mode === "all" || (mode === "instant") === item.instant));
-  if (sort) products.sort((a,b) => a.name.localeCompare(b.name,"ar"));
+  const categories = catalog.categories.filter((c) =>
+    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
+  );
+  const products = all.filter(
+    (item) =>
+      matches(item, query) &&
+      (!category ||
+        item.categoryId === category ||
+        item.otherCategories.includes(category)) &&
+      (mode === "all" || (mode === "instant") === item.instant),
+  );
+  if (sort) products.sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const filtered = !!(category || query);
   return (
     <>
       <Header catalog={catalog} query={query} />
       <main id="main">
-        {!filtered && <div className="sample-stage">
-        <section className="container hero">
-          <div className="hero-copy">
-            <h1>{catalog.settings.headline}</h1>
-            <p>{catalog.demo ? "اختار المنتج وشوف سعره، أو ابعت لنا فكرتك لو محتاج مساعدة في المقاس والخامة." : catalog.settings.description}</p>
-            <div className="row">
-            <Link href="#products" className="button">
-              تصفّح المطبوعات <ChevronLeft size={21} />
-            </Link>
-            <Link href="/quote" className="button secondary"><ClipboardList size={20}/> اطلب عرض سعر</Link>
-            </div>
+        {!filtered && (
+          <div className="sample-stage">
+            <section className="container hero">
+              <div className="hero-copy">
+                <h1>{catalog.settings.headline}</h1>
+                <p>
+                  {catalog.demo
+                    ? "اختار المنتج وشوف سعره، أو ابعت لنا فكرتك لو محتاج مساعدة في المقاس والخامة."
+                    : catalog.settings.description}
+                </p>
+                <div className="row">
+                  <Link href="#products" className="button">
+                    تصفّح المطبوعات <ChevronLeft size={21} />
+                  </Link>
+                  <Link href="/quote" className="button secondary">
+                    <ClipboardList size={20} /> اطلب عرض سعر
+                  </Link>
+                </div>
+              </div>
+              <Samples catalog={catalog} />
+            </section>
           </div>
-          <Samples catalog={catalog}/>
-        </section>
-        </div>}
+        )}
         <section className="section container" id="products">
           <div className="row between section-heading">
             <div>
-              {filtered ? <h1 className="page-title">{query ? <>نتائج البحث عن «<bdi>{query}</bdi>»</> : categories.find(c => c.id===category)?.name || "المطبوعات"}</h1> : <h2>إيه اللي محتاج تطبعه؟</h2>}
-              <p role="status">{products.length} نتيجة · اختار منتج عشان تشوف التفاصيل</p>
+              {filtered ? (
+                <h1 className="page-title">
+                  {query ? (
+                    <>
+                      نتائج البحث عن «<bdi>{query}</bdi>»
+                    </>
+                  ) : (
+                    categories.find((c) => c.id === category)?.name ||
+                    "المطبوعات"
+                  )}
+                </h1>
+              ) : (
+                <h2>إيه اللي محتاج تطبعه؟</h2>
+              )}
+              <p role="status">
+                {products.length} نتيجة · اختار منتج عشان تشوف التفاصيل
+              </p>
             </div>
             <div className="filters">
-              <select aria-label="طريقة التسعير" value={mode} onChange={e=>setMode(e.target.value)}><option value="all">كل طرق التسعير</option><option value="instant">سعر فوري</option><option value="request">عرض سعر</option></select>
-              <select aria-label="ترتيب المنتجات" value={sort?"name":"default"} onChange={e=>setSort(e.target.value==="name")}><option value="default">ترتيب المطبعة</option><option value="name">حسب الاسم</option></select>
+              <select
+                aria-label="طريقة التسعير"
+                value={mode}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                <option value="all">كل طرق التسعير</option>
+                <option value="instant">سعر فوري</option>
+                <option value="request">عرض سعر</option>
+              </select>
+              <select
+                aria-label="ترتيب المنتجات"
+                value={sort ? "name" : "default"}
+                onChange={(e) => setSort(e.target.value === "name")}
+              >
+                <option value="default">ترتيب المطبعة</option>
+                <option value="name">حسب الاسم</option>
+              </select>
             </div>
           </div>
           <div
@@ -272,22 +442,42 @@ export function Home({
             role="group"
             aria-label="تصنيف المطبوعات"
           >
-            <Link href="/#products" aria-current={!filtered ? "page" : undefined}>الكل</Link>
+            <Link
+              href="/#products"
+              aria-current={!filtered ? "page" : undefined}
+            >
+              الكل
+            </Link>
             {categories.map((item) => (
               <Link
                 key={item.id}
                 href={`/?category=${item.id}#products`}
-                aria-current={category===item.id ? "page" : undefined}
+                aria-current={category === item.id ? "page" : undefined}
               >
                 {item.name}
               </Link>
             ))}
           </div>
+          {!filtered && <ProductGuide items={all} />}
           <div className="product-grid">
             {!products.length && (
-              <div className="panel stack no-results"><strong>مفيش مطبوعات مطابقة. جرّب كلمة أقصر أو غيّر التصنيف.</strong><Link href="/#products" className="button secondary" onClick={()=>setMode("all")}>عرض كل المنتجات</Link><Link className="text-link" href="/quote">اوصف لنا اللي محتاجه</Link></div>
+              <div className="panel stack no-results">
+                <strong>
+                  مفيش مطبوعات مطابقة. جرّب كلمة أقصر أو غيّر التصنيف.
+                </strong>
+                <Link
+                  href="/#products"
+                  className="button secondary"
+                  onClick={() => setMode("all")}
+                >
+                  عرض كل المنتجات
+                </Link>
+                <Link className="text-link" href="/quote">
+                  اوصف لنا اللي محتاجه
+                </Link>
+              </div>
             )}
-            {products.map((product,index) => (
+            {products.map((product, index) => (
               <Link
                 className="product-card"
                 href={`/products/${product.slug}`}
@@ -295,16 +485,28 @@ export function Home({
               >
                 <div className="product-picture">
                   <Artwork
-                    eager={filtered && index===0}
+                    eager={filtered && index === 0}
                     kind={product.artwork}
                     color={product.color}
                     image={product.image}
                   />
                 </div>
                 <h3>{product.name}</h3>
-                <p>{(product.description !== catalog.settings.description && product.description) || uses[product.id]}</p>
-                <span className={product.instant ? "product-cta" : "product-cta manual"}>
-                  {product.instant ? <><Calculator size={17}/> احسب السعر</> : <><ClipboardList size={17}/> اطلب عرض سعر</>}
+                <p>{description(product, catalog)}</p>
+                <span
+                  className={
+                    product.instant ? "product-cta" : "product-cta manual"
+                  }
+                >
+                  {product.instant ? (
+                    <>
+                      <Calculator size={17} /> احسب السعر
+                    </>
+                  ) : (
+                    <>
+                      <ClipboardList size={17} /> اطلب عرض سعر
+                    </>
+                  )}
                 </span>
               </Link>
             ))}
@@ -313,9 +515,7 @@ export function Home({
         <section className="container why-section">
           <div>
             <div className="eyebrow">بسيطة من أولها لآخرها</div>
-            <h2>
-              من الملف للمطبعة
-            </h2>
+            <h2>من الملف للمطبعة</h2>
             <Link href="/guide" className="text-link">
               دليلك لملف طباعة مظبوط ↖
             </Link>
@@ -388,10 +588,10 @@ export function ProductBuilder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
-  const [file,setFile] = useState<File>();
-  const [note,setNote] = useState("");
-  const size = catalog.sizes.find(s=>s.id===line.sizeId);
-  const paper = catalog.papers.find(p=>p.id===line.paperId);
+  const [file, setFile] = useState<File>();
+  const [note, setNote] = useState("");
+  const size = catalog.sizes.find((s) => s.id === line.sizeId);
+  const paper = catalog.papers.find((p) => p.id === line.paperId);
   const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
   async function change(next: LineInput) {
@@ -474,9 +674,11 @@ export function ProductBuilder({
         </div>
         <div className="stack">
           <div>
-            <div className="eyebrow">{product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}</div>
+            <div className="eyebrow">
+              {product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
+            </div>
             <h1 className="page-title">{product.name}</h1>
-            <p className="muted">{product.description || uses[product.id]}</p>
+            <p className="muted">{description(product, catalog)}</p>
           </div>
           <Options product={product} line={line} change={change} />
           {!product.listed && (
@@ -551,11 +753,27 @@ export function ProductBuilder({
               </label>
             </div>
           )}
-          {paper && <details className="advice"><summary>إزاي أختار الورق والتشطيب؟</summary>
-            <p>الجرام هو وزن متر مربع. الورق الأثقل من نفس النوع غالبًا أمتن. الأخف مناسب للتوزيع والأثقل بيدي إحساس أقوى في الإيد.</p>
-            {product.finishingIds.includes("matte") && <p>السلوفان المط طبقة بتقلل انعكاس الضوء. لو هتكتب على الورق بالقلم اسألنا قبل اختياره.</p>}
-            {product.finishingIds.includes("rounded") && <p>الزوايا الدائرية بتشيل حدة الأطراف. سيب مساحة كفاية حوالين الكلام.</p>}
-          </details>}
+          {paper && (
+            <details className="advice">
+              <summary>إزاي أختار الورق والتشطيب؟</summary>
+              <p>
+                الجرام هو وزن متر مربع. الورق الأثقل من نفس النوع غالبًا أمتن.
+                الأخف مناسب للتوزيع والأثقل بيدي إحساس أقوى في الإيد.
+              </p>
+              {product.finishingIds.includes("matte") && (
+                <p>
+                  السلوفان المط طبقة بتقلل انعكاس الضوء. لو هتكتب على الورق
+                  بالقلم اسألنا قبل اختياره.
+                </p>
+              )}
+              {product.finishingIds.includes("rounded") && (
+                <p>
+                  الزوايا الدائرية بتشيل حدة الأطراف. سيب مساحة كفاية حوالين
+                  الكلام.
+                </p>
+              )}
+            </details>
+          )}
           <fieldset
             className="finish-options"
             hidden={product.listed || !product.finishingIds.length}
@@ -588,7 +806,10 @@ export function ProductBuilder({
               {quote ? (
                 <>
                   <span className="price">{egp(quote.price)}</span>
-                  <p>{!product.listed && `${line.quantity} قطعة · `}{quote.options}</p>
+                  <p>
+                    {!product.listed && `${line.quantity} قطعة · `}
+                    {quote.options}
+                  </p>
                   <p className="muted">
                     {!product.listed && `${egp(quote.unitPrice)} للقطعة · `}{" "}
                     الشحن بيتحسب عند الطلب
@@ -606,11 +827,44 @@ export function ProductBuilder({
               احسب السعر
             </button>
           </div>
-          <Link className="text-link" href={`/quote?product=${product.id}`}>كمية أو مقاس مختلف؟ اطلب عرض سعر</Link>
-          <details><summary>الشحن حسب المحافظة</summary>{catalog.shipping.map(s=><p key={s.id}>{s.name} · {egp(s.fee)}</p>)}<p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p></details>
-          <label className="upload-box" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if(e.dataTransfer.files.length!==1) setError("اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد."); else void upload(e.dataTransfer.files[0]);}}>
+          <Link className="text-link" href={`/quote?product=${product.id}`}>
+            كمية أو مقاس مختلف؟ اطلب عرض سعر
+          </Link>
+          <details>
+            <summary>الشحن حسب المحافظة</summary>
+            {catalog.shipping.map((s) => (
+              <p key={s.id}>
+                {s.name} · {egp(s.fee)}
+              </p>
+            ))}
+            <p>
+              موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض
+              سعر.
+            </p>
+          </details>
+          <label
+            className="upload-box"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.files.length !== 1)
+                setError(
+                  "اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد.",
+                );
+              else void upload(e.dataTransfer.files[0]);
+            }}
+          >
             {fileName ? "استبدال التصميم" : "ارفع تصميمك أو اسحبه هنا"}
-            {size && <small>مقاس القص <bdi dir="ltr">{size.width} × {size.height}</bdi> مم · سيب ٣ مم زيادة من كل ناحية. {line.sides===2 && "اجمع الوجهين في ملف واحد."}</small>}
+            {size && (
+              <small>
+                مقاس القص{" "}
+                <bdi dir="ltr">
+                  {size.width} × {size.height}
+                </bdi>{" "}
+                مم · سيب ٣ مم زيادة من كل ناحية.{" "}
+                {line.sides === 2 && "اجمع الوجهين في ملف واحد."}
+              </small>
+            )}
             <input
               type="file"
               accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
@@ -626,13 +880,49 @@ export function ProductBuilder({
               </progress>
             )}
             <small>
-              {fileName ? <>تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة</> : "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
+              {fileName ? (
+                <>
+                  تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة
+                </>
+              ) : (
+                "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"
+              )}
             </small>
           </label>
-          {fileName && file && /\.pdf$/i.test(file.name) && <ArtworkCheck key={line.uploadId} file={file} size={size} sides={line.sides}/>}
-          {fileName && <button className="text-link" onClick={()=>{setFile(undefined);setFileName("");setLine({...line,uploadId:undefined});}}>إزالة الملف</button>}
-          {file && !fileName && !busy && !added && <button className="button secondary" onClick={()=>upload(file)}>إعادة محاولة الرفع</button>}
-          <label className="field">ملاحظات على التصميم (اختياري)<textarea maxLength={500} rows={2} value={note} onChange={e=>setNote(e.target.value)} /></label>
+          {fileName && file && /\.pdf$/i.test(file.name) && (
+            <ArtworkCheck
+              key={line.uploadId}
+              file={file}
+              size={size}
+              sides={line.sides}
+            />
+          )}
+          {fileName && (
+            <button
+              className="text-link"
+              onClick={() => {
+                setFile(undefined);
+                setFileName("");
+                setLine({ ...line, uploadId: undefined });
+              }}
+            >
+              إزالة الملف
+            </button>
+          )}
+          {file && !fileName && !busy && !added && (
+            <button className="button secondary" onClick={() => upload(file)}>
+              إعادة محاولة الرفع
+            </button>
+          )}
+          <label className="field">
+            ملاحظات على التصميم (اختياري)
+            <textarea
+              maxLength={500}
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
           {error && (
             <p role="alert" className="error">
               {error}
@@ -640,14 +930,21 @@ export function ProductBuilder({
           )}
           <button
             className="button"
-            disabled={busy || added || !quote || !line.uploadId || !catalog.shipping.length}
+            disabled={
+              busy ||
+              added ||
+              !quote ||
+              !line.uploadId ||
+              !catalog.shipping.length
+            }
             onClick={() => {
-              if(readCart().length>=20) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
+              if (readCart().length >= 20)
+                return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
               saveCart([
                 ...readCart(),
                 {
                   ...line,
-                  artworkNote:note,
+                  artworkNote: note,
                   key: crypto.randomUUID(),
                   name: product.name,
                   fileName,
@@ -662,9 +959,13 @@ export function ProductBuilder({
               setFileName("");
             }}
           >
-            أضف للسلة {quote && <span aria-hidden="true"> · {egp(quote.price)}</span>} <ShoppingBag size={19} />
+            أضف للسلة{" "}
+            {quote && <span aria-hidden="true"> · {egp(quote.price)}</span>}{" "}
+            <ShoppingBag size={19} />
           </button>
-          {!catalog.shipping.length && <p className="notice">الشحن متوقف مؤقتًا. تقدر تطلب عرض سعر.</p>}
+          {!catalog.shipping.length && (
+            <p className="notice">الشحن متوقف مؤقتًا. تقدر تطلب عرض سعر.</p>
+          )}
           {added && (
             <p role="status" className="notice">
               اتضاف للسلة.{" "}

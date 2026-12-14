@@ -1,72 +1,128 @@
 import { expect, test } from "@playwright/test";
 
-test("search, price modes, private quotation history and offline recovery",async ({page,context,browser})=>{
+test("search, price modes, private quotation history and offline recovery", async ({
+  page,
+  context,
+  browser,
+}) => {
   test.setTimeout(75000);
+  const history = await page.request.post("/api/v1/history", {
+    headers: { Origin: "http://127.0.0.1:3100" },
+  });
+  expect(history.status()).toBe(200);
+  expect(await history.json()).toEqual({ orders: [], quotes: [] });
   await page.goto("/");
+  await expect(page.locator('head link[rel="manifest"]')).toHaveCount(1);
+  const manifest = await page.request.get("/manifest.webmanifest");
+  expect(await manifest.json()).toMatchObject({
+    display: "standalone",
+    start_url: "/",
+  });
+  await page.locator(".purpose-guide summary").click();
+  await page.locator(".purpose-guide button").nth(1).click();
+  await expect(
+    page.locator('.purpose-guide a[href="/products/flyers"]'),
+  ).toBeVisible();
+  await expect(
+    page.locator('.purpose-guide a[href="/products/shop-printing-banners"]'),
+  ).toBeVisible();
   await page.locator(".filters select").first().selectOption("instant");
   await expect(page.locator(".product-card")).toHaveCount(4);
   await page.getByRole("searchbox").fill("stickers");
   await page.getByRole("searchbox").press("Enter");
-  await page.locator('.product-card[href="/products/shop-printing-stickers"]').click();
+  await page
+    .locator('.product-card[href="/products/shop-printing-stickers"]')
+    .click();
   await expect(page.locator(".price")).toHaveCount(0);
   await page.locator('main a[href^="/quote?"]').click();
-  await expect(page.locator('[name="product"]')).toHaveValue("printing-stickers");
+  await expect(page.locator('[name="product"]')).toHaveValue(
+    "printing-stickers",
+  );
   await page.locator('[name="quantity"]').fill("200");
-  await page.locator('main details summary').click();
+  await page.locator("main details summary").click();
   await page.locator('[name="width"]').fill("80");
   await page.locator('[name="height"]').fill("50");
-  await page.locator('main input[type=file]').setInputFiles({name:"example.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.5 fake reference")});
-  await expect(page.getByText("example.pdf",{exact:true})).toBeVisible();
-  await page.locator('main fieldset > button').click();
+  await page
+    .locator("main input[type=file]")
+    .setInputFiles({
+      name: "example.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.5 fake reference"),
+    });
+  await expect(page.getByText("example.pdf", { exact: true })).toBeVisible();
+  await page.locator("main fieldset > button").click();
   await page.locator('[name="quantity"]').last().fill("10");
   await page.locator('[name="notes"]').last().fill("Fake custom project");
   await page.locator('[name="name"]').fill("Fake Customer");
   await page.locator('[name="phone"]').fill("01000000000");
-  await page.locator('main button[type=submit]').click();
+  await page.locator("main button[type=submit]").click();
   await expect(page.locator(".brief-line")).toHaveCount(2);
-  await page.locator('main button[type=submit]').click();
-  await expect(page.locator('main code')).toBeVisible();
-  const reference=await page.locator('main strong[dir=ltr]').innerText();
-  const staff=await browser.newPage();
+  await page.locator("main button[type=submit]").click();
+  await expect(page.locator("main code")).toBeVisible();
+  const reference = await page.locator("main strong[dir=ltr]").innerText();
+  const staff = await browser.newPage();
   try {
-    await staff.goto(new URL('/admin',page.url()).href);
-    await staff.locator('input[name=email]').fill('fake@example.invalid');
-    await staff.locator('input[name=password]').fill('fake-test-data');
-    await staff.locator('.login button').click();
-    await staff.locator('.admin-main > button.secondary').click();
-    const record=staff.locator('article.brief').filter({hasText:reference});
-    await expect(record.locator('a[href^="/api/v1/admin/files/"]')).toHaveCount(1);
-    await record.locator('[name=total]').fill('345.50');
-    await record.locator('[name=message]').fill('Fake terms with delivery');
-    await record.locator('form button').click();
-    await expect(record.locator('.offer')).toContainText('Fake terms with delivery');
-  } finally {await staff.close();}
+    await staff.goto(new URL("/admin", page.url()).href);
+    await staff.locator("input[name=email]").fill("fake@example.invalid");
+    await staff.locator("input[name=password]").fill("fake-test-data");
+    await staff.locator(".login button").click();
+    await staff.locator(".admin-main > button.secondary").click();
+    const record = staff
+      .locator("article.brief")
+      .filter({ hasText: reference });
+    await expect(record.locator('a[href^="/api/v1/admin/files/"]')).toHaveCount(
+      1,
+    );
+    await record.locator("[name=total]").fill("345.50");
+    await record.locator("[name=message]").fill("Fake terms with delivery");
+    await record.locator("form button").click();
+    await expect(record.locator(".offer")).toContainText(
+      "Fake terms with delivery",
+    );
+  } finally {
+    await staff.close();
+  }
   await page.locator('main a[href="/track#quotes"]').click();
-  await page.locator('#quotes button.history-row').filter({hasText:reference}).click();
+  await page
+    .locator("#quotes button.history-row")
+    .filter({ hasText: reference })
+    .click();
   await expect(page.getByText("Fake custom project")).toBeVisible();
-  await expect(page.locator('#quotes .offer')).toContainText('Fake terms with delivery');
-  await page.locator('#quotes article .button').first().click();
-  await expect(page.locator('#quotes article .button')).toHaveCount(0);
-  await expect(page.locator('#quotes article .offer')).toBeVisible();
-  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await expect(page.locator("#quotes .offer")).toContainText(
+    "Fake terms with delivery",
+  );
+  await page.locator("#quotes article .button").first().click();
+  await expect(page.locator("#quotes article .button")).toHaveCount(0);
+  await expect(page.locator("#quotes article .offer")).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await context.setOffline(true);
-  const offline=await page.goto("/cart");
+  const offline = await page.goto("/cart");
   expect(offline?.fromServiceWorker()).toBe(true);
   await expect(page.locator('main a[href="/track"]')).toBeVisible();
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator('.catalog-search')).toBeVisible();
+  await expect(page.locator(".catalog-search")).toBeVisible();
 });
 
-test("a real one-page PDF displays first-page measurements separately from staff approval",async({page})=>{
+test("a real one-page PDF displays first-page measurements separately from staff approval", async ({
+  page,
+}) => {
   test.setTimeout(60000);
-  await page.setContent('<p>Fake flyer</p>');
-  const buffer=await page.pdf({format:"A5"});
-  await page.goto('/products/flyers');
-  await expect(page.locator('.price')).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles({name:'fake-flyer.pdf',mimeType:'application/pdf',buffer});
-  await expect(page.locator('.file-check canvas')).toBeVisible({timeout:30000});
-  await expect(page.locator('.file-check bdi')).toHaveText(/14[89] × 21[01]/);
-  await page.locator('.product-detail button.text-link').click();
-  await expect(page.locator('.file-check')).toHaveCount(0);
+  await page.setContent("<p>Fake flyer</p>");
+  const buffer = await page.pdf({ format: "A5" });
+  await page.goto("/products/flyers");
+  await expect(page.locator(".price")).toBeVisible();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "fake-flyer.pdf",
+      mimeType: "application/pdf",
+      buffer,
+    });
+  await expect(page.locator(".file-check canvas")).toBeVisible({
+    timeout: 30000,
+  });
+  await expect(page.locator(".file-check bdi")).toHaveText(/14[89] × 21[01]/);
+  await page.locator(".product-detail button.text-link").click();
+  await expect(page.locator(".file-check")).toHaveCount(0);
 });

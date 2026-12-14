@@ -5,7 +5,9 @@
 - Never print, commit or send secrets. Do not open .env.local unless the owner asks.
 - Use only fake test data.
 - Work only inside this folder. Ask before deleting files or running unfamiliar commands.
-- Keep PROGRESS.md current. Commit after each working phase.
+- On resuming, read AGENTS.md, DIRECTIVE.md and the newest entry in PROGRESS.md. Check Git status and continue the first unfinished step. Preserve unrelated work and skip completed steps.
+- Update PROGRESS.md after each step with the result, any unfinished checks and the next action. Record changes to the owner's instructions separately from the original brief in DIRECTIVE.md. Keep NEEDS.md and REPORT.md current when blockers or verified results change.
+- Local commits are approved after each working phase. The owner has asked to skip production rebuilds, pushes and deployments. Run the other checks locally with fake data.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

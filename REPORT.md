@@ -1,15 +1,31 @@
 # Matba3ty review and test report
 
+## Current local preview, 14 December 2026
+
+This update extends the existing source. The archive under `release/` predates it. The latest owner instruction excludes a production rebuild, push and deployment. The earlier build result below applies only to the older release.
+
+The demo shows four calculated examples and accepts inquiries on 21 other imported listings. New Supabase installations keep all 23 imported listings closed for direct sale and available for inquiries. Existing production settings require an explicit review before enabling inquiries. No production price was certified. Only a genuine order enters the production and revenue workflows.
+
+Search supports Arabic and English identifiers. The purpose guide compares current products. Buyers can request multiple items, supply reference files and review a staff offer in tracking. A decision is recorded for staff follow-up. The English page is an ordering guide. The shop and dashboard remain Arabic. PDF.js previews the first page locally and reports page count and first-page dimensions. A preview does not establish full file integrity, print suitability or proof approval.
+
+### Desktop and mobile checks
+
+* The latest source passed lint, strict TypeScript and all 34 Vitest cases. The isolated Chromium run passed. Its app, public assets, browser tests and configuration matched the working copy across 120 files. The 14 desktop and mobile cases include first-visit history, manifest discovery, quotation decisions, offline recovery and a second tab adding an item during checkout.
+* Measured document width on home, flyer, cart, tracking, quotation, English guide and dashboard login at 320, 360, 390, 412, 430, 768, 1024, 1280 and 1440 CSS pixels. Found no document overflow in the checked sample. Reviewed desktop and phone screenshots. Keyboard focus reached the skip link. Escape closed the menu and restored focus.
+* Automated axe checks found no violations for the selected WCAG A and AA rules on the seven customer entry screens, including installation, plus the staff login. The expanded comparison was also checked at 360px. Screen-reader testing, physical phone keyboards, other browsers and a full WCAG audit remain open.
+* On loopback in development, preloading the Arabic fonts and reducing heading wrap brought the observed desktop layout shift from 0.192 to zero. Fresh views measured 572ms LCP at 1440px and 740ms at 390px. A short menu and gallery interaction sample measured 16ms event duration, and the first flyer API request took about 752ms including development compilation. These measurements describe one local machine. Production bundle transfer, field INP, 75th-percentile Web Vitals, hosted database latency and conversion impact remain unmeasured.
+* Chromium installed the app from the open page in an isolated browser profile. Its first automated launch used browser display mode. With the standalone preference selected the app opened in a separate window and retained that mode on the quotation page. Chromium's automation command to install directly from a URL failed. Offline navigation returned a public fallback. The worker cache held only the offline page, two icons and two fonts. Android and iOS home-screen installation and real notifications remain untested.
+
 ## Complete in the local workspace
 
 - Arabic RTL storefront with the Matba3ty logo and 23 photographed shop listings from ten public collections. Listed offers have separate bundle prices; paper-based products use the supplied unmodified decimal pricing engine on the server. Imported offers start closed because many retail prices do not provide a defensible production cost.
 - Responsive product choice, live quotes, verified files, a browser cart, governorate fees, cash on delivery, reviewed manual transfer, private tracking, customer proof revisions and approval, current-price reorder, one-time owner setup, staff roles, counter orders, private file access, order workflow, proof tickets, commercial quotations and dashboards.
 - Versioned JSON API, Supabase migration, database RLS, private Storage, origin checks, input schemas, rate limiting, server-only credentials and import/export validation.
 - Verified public URL redirects for 23 products, ten collections and three pages. The old sitemap returned HTTP 500. The owner’s URL export is still required.
-- There is no standalone saved quotation queue yet: printable quotations are generated from a saved order. There are no configurable taxes, rush pricing or customer notification service.
+- The standalone quotation queue is separate from printable quotations generated from a saved order. Configurable taxes, rush pricing and automatic notifications remain outstanding.
 - English README, owner guide, deployment guide, API guide, design plan, design tokens, owner input list and this report.
 
-## Local checks
+## Previous release checks
 
 The isolated release copy passed a clean install, lint, strict TypeScript checks, all 30 Vitest tests, all 10 Playwright cases and a production build. The browser suite ran in Chromium at 390 and 1440 CSS pixels. It included a dashboard paper edit, a storefront price check, an unchanged historical order, customer sign-off, reorder, an interrupted upload, sales desk printing, both local payment methods and all 36 redirects. Screenshots are under `.data/screenshots` in the working folder.
 
@@ -30,6 +46,6 @@ Final review fixed conflicting guest cookies, blocked stale proof approval, isol
 2. Add real paper, material, machine, finishing, waste, sizes, setup, overhead, margin, minimum order and tested governorate shipping data. Set contact and payment instructions. Review policy and artwork text.
 3. Test restore and configure removal/retention for interrupted upload chunks. Test backups of Supabase Auth and private files. Define a notification channel for design approval requests.
 4. Complete authorized Supabase and Paymob sandbox verification.
-5. Use the verified application package under `release/` for private staging. A fresh Git checkout still includes the older root web app.
+5. Verify a new application package before private staging. Include the current public app files. A fresh Git checkout still includes the older root web app.
 
 The Git working copy already contained 241 tracked deletions before application work. These deletions and unrelated changes remain unstaged pending owner approval. No paid service was opened and no deployment occurred.

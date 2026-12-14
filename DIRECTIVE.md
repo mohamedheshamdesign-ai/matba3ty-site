@@ -1413,3 +1413,11 @@ Use those competitors as research references, not templates.
 Most importantly:
 
 **Do not just tell me what should be improved. Improve it in the actual Matba3ty project.**
+
+---
+
+## Owner follow-up instructions, 14 December 2026
+
+Keep improving the existing app. Preserve the full brief above. Use English for communication and project notes. Local Git commits are approved. Skip production rebuilds, pushes and deployments.
+
+For continuity across chats, read `AGENTS.md`, this directive and `PROGRESS.md`. Resume at the first unfinished step. After every step, write the result and the next action at the top of `PROGRESS.md`. Keep these instructions current if the owner changes them.

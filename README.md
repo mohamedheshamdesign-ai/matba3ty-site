@@ -11,7 +11,9 @@ $env:SITE_URL = "http://127.0.0.1:3000"
 npm.cmd run dev
 ```
 
-Open `http://127.0.0.1:3000` and `/admin`. Use fake details only. Demo login accepts test credentials and the development server binds to loopback. Never expose this mode publicly. Local orders, screenshots and uploads are under `.data`.
+Open `http://127.0.0.1:3000` and `/admin`. Use fake details only. Demo login accepts test credentials and the development server binds to loopback. Never expose this mode publicly. Local orders, screenshots and uploads are under `.data`. If Turbopack stops on Windows, run `npm.cmd run dev -- --webpack` with the same demo settings.
+
+Use `/quote` for a custom request, `/track` for orders and offers, `/install` for device guidance and `/en` for the English ordering guide. The installed app requires a connection to submit work. The earlier release archive predates these updates. See [the directive](DIRECTIVE.md), [current progress](PROGRESS.md) and [the improvement roadmap](docs/implementation/implementation-roadmap.md).
 
 Use `npm.cmd run check` for lint, TypeScript, Vitest and production build. `npm.cmd run test:e2e` starts a local Playwright server on port 3100 with its own state.
 

@@ -1,6 +1,6 @@
 # Matba3ty implementation plan - 2026-12-14
 
-Preserve pre-existing owner changes and tracked deletions. Stage only task-owned paths. Use the supplied Print Calc Pro 3.2 shared pricing engine and commercial rules as the authoritative baseline. Its logo is not the shop logo. Use a typographic shop identity and its licensed Arabic font.
+Preserve pre-existing owner changes and tracked deletions. Stage only task-owned paths. Use the supplied Print Calc Pro 3.2 shared pricing engine and commercial rules as the baseline pending owner confirmation. Use the existing store's logo and the licensed Arabic font.
 
 1. Foundation: Next App Router, strict TypeScript, Tailwind, Supabase, Zod, Decimal, server pricing adapter and fictional development fixtures. Acceptance: parity tests, protected costs, lint, typecheck, tests and build.
 2. Ordering: Arabic RTL catalog, product options, live server quotes, private checked uploads, cart, guest checkout, governorate shipping, COD/manual transfer and token-protected tracking. Acceptance: browser checkout, server recalculation, immutable snapshots and invalid input rejection.

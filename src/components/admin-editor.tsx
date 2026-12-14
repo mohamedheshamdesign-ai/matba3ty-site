@@ -1,8 +1,17 @@
 "use client";
-import type {ShopConfig} from "@/lib/schema";
+import type { ShopConfig } from "@/lib/schema";
 
 const labels: Record<string, string> = {
-  about:"عن المطبعة",policyNote:"تفاصيل سياسة الشحن والطلبات",artworkNote:"تعليمات تجهيز إضافية",image:"اسم صورة المنتج",otherCategories:"تصنيفات إضافية",listed:"تسعير بالباقة بدل حساب الورق",packs:"الباقات",cost:"تكلفة الباقة",colors:"ألوان الطباعة",turnaround:"مدة التجهيز",
+  about: "عن المطبعة",
+  policyNote: "تفاصيل سياسة الشحن والطلبات",
+  artworkNote: "تعليمات تجهيز إضافية",
+  image: "اسم صورة المنتج",
+  otherCategories: "تصنيفات إضافية",
+  listed: "تسعير بالباقة بدل حساب الورق",
+  packs: "الباقات",
+  cost: "تكلفة الباقة",
+  colors: "ألوان الطباعة",
+  turnaround: "مدة التجهيز",
   id: "الكود الداخلي",
   name: "الاسم",
   unit: "وحدة شراء الورق",
@@ -99,15 +108,64 @@ export function Editor({
   value: unknown;
   onChange: (value: unknown) => void;
   name?: string;
-  config?:ShopConfig;
+  config?: ShopConfig;
   path?: string;
 }) {
-  const label = name==="price"&&path.includes("packs")?"سعر الباقة":labels[name] || name;
-  if(config){
-    const refs:Record<string,{id:string;name:string}[]>={sizeIds:config.sizes,paperIds:config.papers,finishingIds:config.finishing,categoryId:config.categories,otherCategories:config.categories,machineId:config.machines};
-    const entries=refs[name];
-    if(entries&&Array.isArray(value))return <fieldset className="stack"><legend>{label}</legend>{!entries.length&&<small>أضف الخيارات من قسمها أولاً.</small>}{entries.map(item=><label key={item.id}><input type="checkbox" checked={value.includes(item.id)} onChange={e=>onChange(e.target.checked?[...value,item.id]:value.filter(x=>x!==item.id))}/> {item.name}</label>)}</fieldset>;
-    if(entries)return <label className="field">{label}<select required value={String(value)} onChange={e=>onChange(e.target.value)}><option value="">اختار من القائمة</option>{entries.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>;
+  const label =
+    name === "price" && path.includes("packs")
+      ? "سعر الباقة"
+      : labels[name] || name;
+  if (config) {
+    const refs: Record<string, { id: string; name: string }[]> = {
+      sizeIds: config.sizes,
+      paperIds: config.papers,
+      finishingIds: config.finishing,
+      categoryId: config.categories,
+      otherCategories: config.categories,
+      machineId: config.machines,
+    };
+    const entries = refs[name];
+    if (entries && Array.isArray(value))
+      return (
+        <fieldset className="stack">
+          <legend>{label}</legend>
+          {!entries.length && <small>أضف الخيارات من قسمها أولاً.</small>}
+          {entries.map((item) => (
+            <label key={item.id}>
+              <input
+                type="checkbox"
+                checked={value.includes(item.id)}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? [...value, item.id]
+                      : value.filter((x) => x !== item.id),
+                  )
+                }
+              />{" "}
+              {item.name}
+            </label>
+          ))}
+        </fieldset>
+      );
+    if (entries)
+      return (
+        <label className="field">
+          {label}
+          <select
+            required
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="">اختار من القائمة</option>
+            {entries.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
   }
   if (typeof value === "boolean")
     return (
@@ -126,7 +184,8 @@ export function Editor({
       value.every(
         (item) => typeof item === "string" || typeof item === "number",
       ) &&
-      name !== "priceBreaks" && name!=="packs"
+      name !== "priceBreaks" &&
+      name !== "packs"
     )
       return (
         <label className="field">
@@ -159,7 +218,8 @@ export function Editor({
         {value.map((item, index) => (
           <div key={index} className="panel stack">
             <Editor
-              value={item} config={config}
+              value={item}
+              config={config}
               path={`${path}-${index}`}
               onChange={(next) =>
                 onChange(
@@ -169,15 +229,28 @@ export function Editor({
                 )
               }
             />
-            <button className="text-link" type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>إزالة من التعديلات</button>
+            <button
+              className="text-link"
+              type="button"
+              onClick={() => onChange(value.filter((_, i) => i !== index))}
+            >
+              إزالة من التعديلات
+            </button>
           </div>
         ))}
         <button
           type="button"
           className="button secondary"
-          onClick={() => onChange([...value, name==="packs"?{id:crypto.randomUUID(),name:"",price:"",cost:""}:{ minQty: 1, markupPct: 0 }])}
+          onClick={() =>
+            onChange([
+              ...value,
+              name === "packs"
+                ? { id: crypto.randomUUID(), name: "", price: "", cost: "" }
+                : { minQty: 1, markupPct: 0 },
+            ])
+          }
         >
-          {name==="packs"?"أضف باقة":"أضف شريحة كمية"}
+          {name === "packs" ? "أضف باقة" : "أضف شريحة كمية"}
         </button>
       </fieldset>
     );
@@ -186,24 +259,40 @@ export function Editor({
     const record = value as Record<string, unknown>;
     return (
       <div className="editor-grid">
-        {Object.entries(record).filter(([key])=>record.listed?!["machineId","paperIds","sizeIds","finishingIds","pricing","priceBreaks","quantities","sides","overheadPct"].includes(key):key!=="packs").map(([key, entry]) => (
-          <Editor
-            config={config}
-            key={key}
-            name={key}
-            path={`${path}-${key}`}
-            value={entry}
-            onChange={(next) => {
-              if (key === "method")
-                onChange(
-                  next === "target_margin"
-                    ? { method: next, marginPct: 30 }
-                    : { method: next, markupPct: 40 },
-                );
-              else onChange({ ...record, [key]: next });
-            }}
-          />
-        ))}
+        {Object.entries(record)
+          .filter(([key]) =>
+            record.listed
+              ? ![
+                  "machineId",
+                  "paperIds",
+                  "sizeIds",
+                  "finishingIds",
+                  "pricing",
+                  "priceBreaks",
+                  "quantities",
+                  "sides",
+                  "overheadPct",
+                ].includes(key)
+              : key !== "packs",
+          )
+          .map(([key, entry]) => (
+            <Editor
+              config={config}
+              key={key}
+              name={key}
+              path={`${path}-${key}`}
+              value={entry}
+              onChange={(next) => {
+                if (key === "method")
+                  onChange(
+                    next === "target_margin"
+                      ? { method: next, marginPct: 30 }
+                      : { method: next, markupPct: 40 },
+                  );
+                else onChange({ ...record, [key]: next });
+              }}
+            />
+          ))}
       </div>
     );
   }
@@ -229,7 +318,16 @@ export function Editor({
         </select>
       </label>
     );
-  if (["description", "transferInstructions", "address","about","policyNote","artworkNote"].includes(name))
+  if (
+    [
+      "description",
+      "transferInstructions",
+      "address",
+      "about",
+      "policyNote",
+      "artworkNote",
+    ].includes(name)
+  )
     return (
       <label className="field">
         {label}

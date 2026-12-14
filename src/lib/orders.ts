@@ -5,15 +5,20 @@ import { checkoutSchema, type OrderStatus } from "./schema";
 import { audit, isDemo, mutate, type Order, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
+import { paymobEnabled } from "./payment-settings";
 
 export function calculateOrder(
   state: State,
   raw: unknown,
   sessionHash: string,
+  reviewBeforeTransfer = false,
 ) {
   const input = checkoutSchema.parse(raw);
   const config = state.config;
-  if(input.payment==="cod" && input.receiptId)throw new HttpError(400,"الدفع عند الاستلام لا يحتاج إيصال.");
+  if (input.payment === "paymob" && (!paymobEnabled() || input.receiptId))
+    throw new HttpError(400, "الدفع الإلكتروني غير متاح.");
+  if (input.payment === "cod" && input.receiptId)
+    throw new HttpError(400, "الدفع عند الاستلام لا يحتاج إيصال.");
   const shipping = config.shipping.find(
     (item) => item.id === input.shippingId && item.enabled,
   );
@@ -22,7 +27,7 @@ export function calculateOrder(
     input.payment === "transfer" &&
     (!config.settings.transferEnabled ||
       !config.settings.transferInstructions ||
-      !input.receiptId)
+      (!input.receiptId && !reviewBeforeTransfer))
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   const uploadIds = [
@@ -55,7 +60,9 @@ export function calculateOrder(
     )
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
-  const lines = input.lines.map((line) => priceLine(config, line));
+  const lines = input.lines.map((line) => {
+    try {return priceLine(config, line)}catch{throw new HttpError(400,"مواصفات منتج في السلة اتغيرت. اختاره من جديد.")}
+  });
   const subtotal = lines.reduce(
     (sum, line) => sum.plus(line.price),
     new Decimal(0),
@@ -90,7 +97,11 @@ export function calculateOrder(
     total: subtotal.minus(discount).plus(shipping.fee).toString(),
   };
 }
-export async function createOrder(raw: unknown, sessionHash: string, salesAgent?: string) {
+export async function createOrder(
+  raw: unknown,
+  sessionHash: string,
+  salesAgent?: string,
+) {
   const input = checkoutSchema.parse(raw);
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
@@ -106,7 +117,8 @@ export async function createOrder(raw: unknown, sessionHash: string, salesAgent?
         total: existing.total,
         existing: true,
       };
-    if (!isDemo() && !state.config.settings.pricesVerified) throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
+    if (!isDemo() && !state.config.settings.pricesVerified)
+      throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
     if (
       !input.expectedTotal ||
@@ -165,11 +177,14 @@ export function transition(order: Order, status: OrderStatus) {
   };
   if (!next[order.status].includes(status))
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
-  if ((status === "approved" || status === "production") && !order.proof?.approvedAt)
+  if (
+    (status === "approved" || status === "production") &&
+    !order.proof?.approvedAt
+  )
     throw new HttpError(400, "لازم العميل يعتمد النسخة النهائية الأول.");
   if (
     status === "production" &&
-    order.payment === "transfer" &&
+    order.payment !== "cod" &&
     !order.paymentVerified
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
@@ -196,5 +211,6 @@ export function publicOrder(order: Order) {
     total: order.total,
     payment: order.payment,
     paymentVerified: order.paymentVerified,
+    paymentStarted: order.paymentStarted,
   };
 }

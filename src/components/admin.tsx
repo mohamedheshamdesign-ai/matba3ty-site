@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
-import {QuickOrder, PrintOrder} from "./sales";
+import { QuickOrder, PrintOrder } from "./sales";
 import { Editor } from "./admin-editor";
-import {firstLine,Options} from "./options";
+import { firstLine, Options } from "./options";
 import Image from "next/image";
 import {
   permissions,
@@ -67,8 +67,9 @@ export function Admin({ demo }: { demo: boolean }) {
   const [busy, setBusy] = useState(false);
   async function refresh() {
     const response = await fetch("/api/v1/admin");
-    if (response.status === 401||response.status===403) {
-      setData(undefined);setTab("overview");
+    if (response.status === 401 || response.status === 403) {
+      setData(undefined);
+      setTab("overview");
       setLogin(true);
       return;
     }
@@ -104,7 +105,7 @@ export function Admin({ demo }: { demo: boolean }) {
     return (
       <main className="login panel stack">
         <Link className="wordmark" href="/">
-          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
+          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
         </Link>
         <h1>أهلًا بيك في الإدارة</h1>
         <p className="muted">ادخل بحساب الموظف المسجّل للمطبعة.</p>
@@ -124,7 +125,7 @@ export function Admin({ demo }: { demo: boolean }) {
           }}
         >
           <label className="field">
-            {demo?"البريد":"اسم المستخدم أو البريد"}
+            {demo ? "البريد" : "اسم المستخدم أو البريد"}
             <input
               name="email"
               type="text"
@@ -187,7 +188,7 @@ export function Admin({ demo }: { demo: boolean }) {
       ["simulator", "محاكي الأسعار"],
       ["history", "سجل الأسعار"],
     );
-  if (can("orders")) nav.splice(1,0,["pos","طلب سريع"]);
+  if (can("orders")) nav.splice(1, 0, ["pos", "طلب سريع"]);
   if (can("settings")) nav.push(["settings", sectionNames.settings]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
@@ -196,7 +197,7 @@ export function Admin({ demo }: { demo: boolean }) {
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" className="wordmark">
-          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
+          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
         </Link>
         <small>{data.person.name}</small>
         <nav aria-label="أقسام الإدارة">
@@ -312,7 +313,9 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "simulator" && config && <Simulator config={config} />}
         {tab === "orders" && <Orders data={data} action={action} busy={busy} />}
-        {tab==="pos" && data.salesCatalog && <QuickOrder catalog={data.salesCatalog} refresh={refresh}/>}
+        {tab === "pos" && data.salesCatalog && (
+          <QuickOrder catalog={data.salesCatalog} refresh={refresh} />
+        )}
         {tab === "customers" && <Customers orders={data.orders} />}
         {tab === "reports" && data.report && (
           <section className="panel stack">
@@ -359,7 +362,11 @@ export function Admin({ demo }: { demo: boolean }) {
                     <td>{item.actor}</td>
                     <td>
                       {item.changed.map((key) => sectionNames[key]).join("، ")}
-                      {item.changes.map((change,i)=><p key={i}>{change.name} · {change.from} ← {change.to}</p>)}
+                      {item.changes.map((change, i) => (
+                        <p key={i}>
+                          {change.name} · {change.from} ← {change.to}
+                        </p>
+                      ))}
                     </td>
                   </tr>
                 ))}
@@ -424,10 +431,28 @@ function ResourceEditor({
     : null;
   const record = records ? records[selected] : value;
   function append() {
-    const templates:Record<string,Record<string,unknown>>={
-      papers:{id:"",name:"",unit:"sheet",pricePerUnit:"",gsm:0,sizeCm:"",sheetsPerReam:500},
-      sizes:{id:"",name:"",width:0,height:0},
-      machines:{id:"",name:"",sheetW:0,sheetH:0,clickCostPerSheet:"",setupCost:"",setupSheets:0,runWastePct:0,finishingWastePct:0},
+    const templates: Record<string, Record<string, unknown>> = {
+      papers: {
+        id: "",
+        name: "",
+        unit: "sheet",
+        pricePerUnit: "",
+        gsm: 0,
+        sizeCm: "",
+        sheetsPerReam: 500,
+      },
+      sizes: { id: "", name: "", width: 0, height: 0 },
+      machines: {
+        id: "",
+        name: "",
+        sheetW: 0,
+        sheetH: 0,
+        clickCostPerSheet: "",
+        setupCost: "",
+        setupSheets: 0,
+        runWastePct: 0,
+        finishingWastePct: 0,
+      },
     };
     const template =
       records?.[0] ||
@@ -451,7 +476,19 @@ function ResourceEditor({
     const next = structuredClone(template);
     if ("id" in next) next.id = `new-${crypto.randomUUID().slice(0, 8)}`;
     if ("name" in next) next.name = "صنف جديد";
-    if ("slug" in next) Object.assign(next,{slug:next.id,active:false,image:"",packs:[],listed:false,otherCategories:[],machineId:config.machines[0]?.id||"",sizeIds:[],paperIds:[],finishingIds:[]});
+    if ("slug" in next)
+      Object.assign(next, {
+        slug: next.id,
+        active: false,
+        image: "",
+        packs: [],
+        listed: false,
+        otherCategories: [],
+        machineId: config.machines[0]?.id || "",
+        sizeIds: [],
+        paperIds: [],
+        finishingIds: [],
+      });
     if ("code" in next)
       next.code = `NEW-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     setValue([...(records || []), next]);
@@ -508,7 +545,8 @@ function ResourceEditor({
             }}
           >
             <Editor
-              key={selected} config={config}
+              key={selected}
+              config={config}
               value={record}
               onChange={(next) =>
                 setValue(
@@ -623,7 +661,7 @@ function ResourceEditor({
 function Simulator({ config }: { config: ShopConfig }) {
   const [productId, setProduct] = useState(config.products[0].id);
   const product = config.products.find((item) => item.id === productId)!;
-  const [extras,setExtras]=useState(()=>firstLine(product));
+  const [extras, setExtras] = useState(() => firstLine(product));
   const [quantity, setQuantity] = useState(product.quantities[0]);
   const [paperId, setPaper] = useState(product.paperIds[0]);
   const [sizeId, setSize] = useState(product.sizeIds[0]);
@@ -638,21 +676,27 @@ function Simulator({ config }: { config: ShopConfig }) {
   const [error, setError] = useState("");
   return (
     <form
-      className="panel stack" onChange={()=>setResult(undefined)}
+      className="panel stack"
+      onChange={() => setResult(undefined)}
       onSubmit={async (event) => {
         event.preventDefault();
         setError("");
         try {
           setResult(
-            await api("admin/simulate", product.listed?extras:{
-              ...extras,
-              productId,
-              quantity,
-              paperId,
-              sizeId,
-              sides,
-              finishingIds,
-            }),
+            await api(
+              "admin/simulate",
+              product.listed
+                ? extras
+                : {
+                    ...extras,
+                    productId,
+                    quantity,
+                    paperId,
+                    sizeId,
+                    sides,
+                    finishingIds,
+                  },
+            ),
           );
         } catch (error) {
           setError((error as Error).message);
@@ -684,86 +728,92 @@ function Simulator({ config }: { config: ShopConfig }) {
           ))}
         </select>
       </label>
-      <Options product={product} line={extras} change={setExtras}/>
-      {!product.listed&&<><div className="editor-grid">
-        <label className="field">
-          الورق
-          <select
-            value={paperId}
-            onChange={(event) => setPaper(event.target.value)}
-          >
-            {config.papers
-              .filter((item) => product.paperIds.includes(item.id))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="field">
-          المقاس
-          <select
-            value={sizeId}
-            onChange={(event) => setSize(event.target.value)}
-          >
-            {config.sizes
-              .filter((item) => product.sizeIds.includes(item.id))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="field">
-          الأوجه
-          <select
-            value={sides}
-            onChange={(event) => setSides(Number(event.target.value) as 1 | 2)}
-          >
-            {product.sides.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          الكمية
-          <select
-            value={quantity}
-            onChange={(event) => setQuantity(Number(event.target.value))}
-          >
-            {product.quantities.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <fieldset>
-        <legend>التشطيب</legend>
-        {config.finishing
-          .filter((item) => product.finishingIds.includes(item.id))
-          .map((item) => (
-            <label className="row" key={item.id}>
-              <input
-                type="checkbox"
-                checked={finishingIds.includes(item.id)}
-                onChange={(event) =>
-                  setFinishing(
-                    event.target.checked
-                      ? [...finishingIds, item.id]
-                      : finishingIds.filter((value) => value !== item.id),
-                  )
-                }
-              />
-              {item.name}
+      <Options product={product} line={extras} change={setExtras} />
+      {!product.listed && (
+        <>
+          <div className="editor-grid">
+            <label className="field">
+              الورق
+              <select
+                value={paperId}
+                onChange={(event) => setPaper(event.target.value)}
+              >
+                {config.papers
+                  .filter((item) => product.paperIds.includes(item.id))
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
             </label>
-          ))}
-      </fieldset></>}
+            <label className="field">
+              المقاس
+              <select
+                value={sizeId}
+                onChange={(event) => setSize(event.target.value)}
+              >
+                {config.sizes
+                  .filter((item) => product.sizeIds.includes(item.id))
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              الأوجه
+              <select
+                value={sides}
+                onChange={(event) =>
+                  setSides(Number(event.target.value) as 1 | 2)
+                }
+              >
+                {product.sides.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              الكمية
+              <select
+                value={quantity}
+                onChange={(event) => setQuantity(Number(event.target.value))}
+              >
+                {product.quantities.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <fieldset>
+            <legend>التشطيب</legend>
+            {config.finishing
+              .filter((item) => product.finishingIds.includes(item.id))
+              .map((item) => (
+                <label className="row" key={item.id}>
+                  <input
+                    type="checkbox"
+                    checked={finishingIds.includes(item.id)}
+                    onChange={(event) =>
+                      setFinishing(
+                        event.target.checked
+                          ? [...finishingIds, item.id]
+                          : finishingIds.filter((value) => value !== item.id),
+                      )
+                    }
+                  />
+                  {item.name}
+                </label>
+              ))}
+          </fieldset>
+        </>
+      )}
       <button className="button">احسب التكلفة والربح</button>
       {error && (
         <p role="alert" className="error">
@@ -881,7 +931,7 @@ function Orders({
         <section className="panel stack invoice">
           <div className="row between">
             <h2 dir="ltr">{order.number}</h2>
-            <PrintOrder order={order}/>
+            <PrintOrder order={order} />
           </div>
           <p>
             {order.customer.name} ·{" "}
@@ -914,15 +964,42 @@ function Orders({
             الدفع:{" "}
             {order.payment === "cod"
               ? "عند الاستلام"
-              : order.paymentVerified
-                ? "تحويل تمت مراجعته"
-                : "تحويل في انتظار المراجعة"}
+              : order.payment === "paymob"
+                ? order.paymentVerified
+                  ? "باي موب مؤكد"
+                  : "باي موب غير مؤكد"
+                : order.paymentVerified
+                  ? "تحويل تمت مراجعته"
+                  : "تحويل في انتظار المراجعة"}
           </p>
-          {data.permissions.includes("orders") && <>
-            {order.proof && <><a className="text-link" href={`/api/v1/admin/files/${order.proof.id}`}>تحميل آخر نسخة للمراجعة</a>
-              <p className="notice">{order.proof.feedback || (order.proof.approvedAt?"العميل اعتمد النسخة النهائية":"في انتظار موافقة العميل من صفحة التتبّع")}</p></>}
-            {order.status==="design_review" && <ProofUpload key={order.id} id={order.id} action={action} busy={busy}/>}
-          </>}
+          {data.permissions.includes("orders") && (
+            <>
+              {order.proof && (
+                <>
+                  <a
+                    className="text-link"
+                    href={`/api/v1/admin/files/${order.proof.id}`}
+                  >
+                    تحميل آخر نسخة للمراجعة
+                  </a>
+                  <p className="notice">
+                    {order.proof.feedback ||
+                      (order.proof.approvedAt
+                        ? "العميل اعتمد النسخة النهائية"
+                        : "في انتظار موافقة العميل من صفحة التتبّع")}
+                  </p>
+                </>
+              )}
+              {order.status === "design_review" && (
+                <ProofUpload
+                  key={order.id}
+                  id={order.id}
+                  action={action}
+                  busy={busy}
+                />
+              )}
+            </>
+          )}
           {order.receiptId && data.permissions.includes("finance") && (
             <>
               <a
@@ -985,14 +1062,42 @@ function Orders({
     </div>
   );
 }
-function ProofUpload({id,action,busy}:{id:string;action:Action;busy:boolean}){
-  const [progress,setProgress]=useState(0);
-  return <form className="stack" onSubmit={event=>{
-    event.preventDefault();const form=event.currentTarget;const file=new FormData(form).get("file");
-    if(file instanceof File)action(async()=>{setProgress(0);const proof=await uploadFile(file,"proof",setProgress);await api("admin/orders",{id,proofId:proof.id},"PATCH");form.reset()},"المعاينة متاحة للعميل من صفحة التتبّع.");
-  }}><label className="field">نسخة المراجعة لكل بنود الطلب<input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg"/></label>
-  {busy&&<progress max={100} value={progress}/>}
-  <button className="button" disabled={busy}>نشر المعاينة للعميل</button></form>
+function ProofUpload({
+  id,
+  action,
+  busy,
+}: {
+  id: string;
+  action: Action;
+  busy: boolean;
+}) {
+  const [progress, setProgress] = useState(0);
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const file = new FormData(form).get("file");
+        if (file instanceof File)
+          action(async () => {
+            setProgress(0);
+            const proof = await uploadFile(file, "proof", setProgress);
+            await api("admin/orders", { id, proofId: proof.id }, "PATCH");
+            form.reset();
+          }, "المعاينة متاحة للعميل من صفحة التتبّع.");
+      }}
+    >
+      <label className="field">
+        نسخة المراجعة لكل بنود الطلب
+        <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg" />
+      </label>
+      {busy && <progress max={100} value={progress} />}
+      <button className="button" disabled={busy}>
+        نشر المعاينة للعميل
+      </button>
+    </form>
+  );
 }
 function Customers({ orders }: { orders: Data["orders"] }) {
   const customers = new Map<

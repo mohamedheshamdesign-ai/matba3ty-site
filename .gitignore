@@ -1,5 +1,6 @@
 node_modules/
 .data/
+release/
 _.git/
 .next/
 .env

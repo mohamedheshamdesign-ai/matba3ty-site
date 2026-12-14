@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { demoConfig } from "./seed";
-import {configSchema} from "./schema";
+import { configSchema } from "./schema";
 import type { ShopConfig, Staff, OrderStatus } from "./schema";
 import type { priceLine } from "./pricing";
 
@@ -22,10 +22,19 @@ export interface Order {
   shippingName: string;
   discount: string;
   total: string;
-  payment: "cod" | "transfer";
+  payment: "cod" | "transfer" | "paymob";
+  providerOrder?: number;
+  transactionId?: number;
+  paymentStarted?: boolean;
+  paymentReversed?: boolean;
   receiptId?: string;
   paymentVerified: boolean;
-  proof?: { id: string; sentAt: string; approvedAt?: string; feedback?: string };
+  proof?: {
+    id: string;
+    sentAt: string;
+    approvedAt?: string;
+    feedback?: string;
+  };
   salesAgent?: string;
   status: OrderStatus;
   createdAt: string;
@@ -84,7 +93,11 @@ function initial(): State {
   };
 }
 const run = process.env.MATBA3TY_TEST_RUN;
-const dataPath = path.join(process.cwd(), ".data", run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json");
+const dataPath = path.join(
+  process.cwd(),
+  ".data",
+  run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json",
+);
 async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (isDemo()) {
     try {
@@ -104,8 +117,8 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {
-  const state=(await loadVersioned()).value;
-  state.config=configSchema.parse(state.config);
+  const state = (await loadVersioned()).value;
+  state.config = configSchema.parse(state.config);
   return state;
 }
 let pending: Promise<unknown> = Promise.resolve();
@@ -116,8 +129,8 @@ export function mutate<T>(
     .catch(() => undefined)
     .then(async () => {
       for (let attempt = 0; attempt < 5; attempt++) {
-      const current = await loadVersioned();
-      current.value.config=configSchema.parse(current.value.config);
+        const current = await loadVersioned();
+        current.value.config = configSchema.parse(current.value.config);
         const result = await operation(current.value);
         if (isDemo()) {
           await mkdir(path.dirname(dataPath), { recursive: true });

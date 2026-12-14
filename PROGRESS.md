@@ -1,5 +1,11 @@
 # Progress
 
+## Phase 7, owner setup, payments and handoff
+- The isolated release passed clean dependency installation, lint, strict TypeScript, 30 Vitest tests, 10 Playwright scenarios and the Next production build. Release archive location is `release/matba3ty-source-2026-12-14.zip`.
+- Implemented one-time owner setup and Paymob checkout behind configuration. Only simulated provider responses were used. Tested the migration on embedded PostgreSQL with stand-in Supabase roles and bucket table. Checked access denial, rate limits and stale revision handling.
+- Let transfer customers review totals before uploading receipts. Restricted public settings to explicit fields. Expanded the browser scenario to change a paper price in the dashboard, read the storefront price, publish a proof, approve it and repeat the order.
+- The previous local guides are preserved under `.data/prior-*.md`. The current guides are in English. See REPORT.md for release status.
+
 ## Phase 6, catalog and identity
 - Imported public data and photography for 23 products, 10 collections and 209 variants plus two single offers. The initial production catalog is closed with blank private costs. Bundle prices are separate from paper-based pricing. Setup accepts an owner-selected username and recovery email.
 - Reviewed desktop and phone screenshots, replaced the generic printed cards, increased sign-out contrast, simplified mobile categories and removed repeated description text. Added editable page notes, weight, color and turnaround choices, and readable paper price changes.
@@ -34,14 +40,14 @@
 - Validation checkpoint: lint, strict TypeScript, 21 unit tests and production build passed. Six desktop/mobile browser scenarios passed, including a real local checkout and price propagation.
 - Reviewed desktop/mobile screenshots and corrected mobile catalog gutters, quote refresh races and the admin mobile navigation. Playwright finishes cleanly when Windows process teardown is permitted; sandbox restrictions otherwise prevent its taskkill cleanup.
 
-## Phases 3 and 4 - Implemented; recording checkpoints
-- Administration, Excel exchange, staff permissions, order lifecycle and reporting are implemented and covered by local checks; phase commit pending.
-- SQL migration, bootstrap, SEO and Arabic handoff documents are written; live Supabase migration/Auth/RLS/Storage verification remains unavailable without authorized test-project credentials.
+## Phases 3 and 4 - Local implementation recorded in 54cb878
+- Administration, Excel exchange, staff permissions, order lifecycle and reporting are implemented and covered by local checks.
+- SQL migration, bootstrap and SEO are implemented. Live Supabase verification still needs an authorized test project.
 - No .env.local access, deployment, paid services, real customer data or external messaging occurred.
 
 ## External dependencies
 - Live Supabase Auth, Postgres and Storage require URL/keys and a test project; never read .env.local without owner instruction.
 - Shop catalog prices, shipping fees, transfer instructions, contact details, branding and old URL inventory require owner verification before launch.
-- Paymob stays hidden and is not implemented or sandbox-tested; keys alone do not enable it. Payment-session/webhook work requires a confirmed sandbox integration and credentials.
+- Paymob stays hidden pending real sandbox verification. Keys alone do not enable it.
 - Storage uses one revisioned JSONB document with compare-and-save; splitting orders/files/audit into paginated tables is necessary before significant growth. There is no automated restore, session refresh, password reset, professional artwork/virus inspection, shipping integration or tax invoicing.
-- Empty redirects.json requires the confirmed old URL inventory. Contact links and manual transfer remain hidden until configured. Deployment and spending are not authorized.
+- Compare redirects.json against the owner's full URL export. Contact links and manual transfer remain hidden until configured. Deployment and spending are not authorized.

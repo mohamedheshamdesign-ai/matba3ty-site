@@ -1,0 +1,40 @@
+# Running Matba3ty
+
+## Start here
+
+Visit `/admin`. On first setup, enter the private setup code from your installer. Choose a username of 3 to 32 English letters, numbers, hyphens or underscores, your recovery email and a password of at least 12 characters. Sign in with that username or email. Supabase manages the account. If you lose access, ask the person managing Supabase to start account recovery.
+
+On a phone, swipe across the dark menu to reach all sections. Save each section before switching. If someone else changed it first, refresh and check their changes before saving again.
+
+## Prepare a product
+
+The imported catalog starts closed. Under Products, select an item. Each bundle lists its original choices and selling price in Egyptian pounds. Enter your actual cost for every bundle and check the price. Seven imported choices show EGP 1. Keep them inactive until you confirm how to quote them. Check that each service makes sense with the required artwork upload.
+
+For a product priced from paper, enter the paper, size, machine and finishing first. Use millimetres for print dimensions and centimetres for the paper sheet, such as `32x45`. Check the purchase unit and weight. Turn off bundle pricing on the product, select the resources and set quantities, sides, overhead and markup or target margin. A markup adds a percentage to cost. A target margin measures profit as a share of the selling price.
+
+Color and turnaround lists describe choices that share a price. Use separate priced bundles when these choices change the amount. Enter lists with commas. Keep product links and internal codes stable. Use the simulator to check cost, sale and profit before activating the item.
+
+Changing a paper price affects every calculated product using it on the next quote. Bundle prices stay fixed. The bulk percentage tool changes the whole paper list. Download the Excel workbook first. Price history shows who changed a section and the previous and new paper prices. Confirmed orders keep their original prices.
+
+## Open checkout
+
+1. In Shipping, set the correct fees and enable only the governorates you serve. The initial Cairo entry is disabled.
+2. In Settings, add WhatsApp with country code 20 and digits only, contact details, the banner and page text. Review minimum prices, shipping terms, artwork instructions and rounding.
+3. Cash on delivery is available by default. Enable manual transfer only after entering the correct instructions. The customer sees the reviewed total before attaching a receipt. Confirm the money arrived before approving the transfer.
+4. Test an order in a private test environment. Mark prices verified only when you are ready to accept orders. Turn verification off to pause new production orders.
+
+## Process an order
+
+1. Open Orders, search by name, phone or order number and select the number. Download the artwork. Move the order to design review.
+2. Upload one PDF, PNG or JPG proof covering every line. Tell the customer to open `/track` with their order number and private tracking code. Sending a proof makes it available there. It does not send a message.
+3. The customer downloads the proof and approves it or requests changes. If they ask for changes, read the message and publish a new proof. Only the latest version can be approved.
+4. After approval and any required payment verification, move through production, ready, shipped and delivered. Cancellation is available before production. Select job ticket, quotation or commercial invoice before printing. Tax e-invoicing needs a separate integration.
+5. Customers can repeat an order from tracking. This adds the same files and current prices to their cart. They confirm delivery and payment again.
+
+For a counter sale, open Quick Order, add each design and its options, enter delivery details, review the total and confirm. Give the buyer the private tracking code shown once. Counter sales use cash on delivery. To resume a stopped upload, choose the same file in the same browser. The limit is 20 MiB per file.
+
+## Staff and records
+
+Give each employee a separate account. Sales handles orders. Accounting handles receipts and reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
+
+Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the preview before applying. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.

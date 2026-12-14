@@ -1,0 +1,36 @@
+# Server API and persistence
+
+All business calculations live in `src/lib`. `/api/v1` is the versioned transport. Responses containing user data use `Cache-Control: no-store`; customer serializers exclude costs, margins, price snapshots, credentials and tracking hashes.
+
+| Endpoint | Contract |
+| --- | --- |
+| GET `/api/v1/catalog` | Public product choices, labels, shipping and shop settings; no cost resources. |
+| POST `/api/v1/quote` | `LineInput` returns a server quote and option labels. This request never creates a guest session. |
+| PUT `/api/v1/uploads` | Multipart file parts with hash, name, purpose, size and zero-based index. Submit the part count as index to assemble and verify. Proof files require orders permission. |
+| POST `/api/v1/setup` | One-time owner setup using a private setup token, username, password and recovery email. |
+| PATCH `/api/v1/tracking` | Private order credentials and action `download`, `revise`, `approve` or `reorder`. Proof decisions require the current proof ID. |
+| POST `/api/v1/admin/orders` | Sales desk checkout with orders permission. |
+| POST `/api/v1/paymob` | Starts a single hosted checkout for an owned, unpaid Paymob order when enabled. |
+| POST `/api/v1/paymob/webhook` | Signed provider transaction callback. Only verified settlement changes payment status. |
+| POST `/api/v1/uploads` | Multipart `file`, `purpose=design\|receipt`; returns private upload UUID. |
+| POST `/api/v1/orders/preview` | Validates checkout input and owned unused uploads. `reviewBeforeTransfer` allows a total before attaching a receipt. Submission always requires the receipt for transfers. |
+| POST `/api/v1/orders` | Same input plus `expectedTotal` and UUID `idempotencyKey`; returns number/total/token once. Repeats return existing order without token. |
+| POST `/api/v1/tracking` | `number`, optional `token`; token or original guest cookie required. No customer address returned. |
+| POST/DELETE `/api/v1/auth` | Staff login/logout; HttpOnly server cookies. |
+| GET/PATCH/POST `/api/v1/admin` | Permission-scoped dashboard, validated section replacement with version, bulk paper percentage. |
+| POST `/api/v1/admin/simulate` | Catalog permission; private full quote. |
+| PATCH `/api/v1/admin/orders` | Orders permission for state transitions; finance permission for transfer verification. |
+| GET `/api/v1/admin/files/[id]` | Authorized staff; design/orders or receipt/finance; 60-second signed attachment URL. |
+| GET/POST `/api/v1/admin/excel` | Catalog permission; XLSX export and validated preview/import, version required. |
+| POST/PATCH `/api/v1/admin/staff` | Staff permission; Supabase user creation and role registry updates. |
+| GET `/api/v1/admin/backup` | Backup permission; sensitive JSON export, audited. |
+
+Mutating browser requests must send an Origin exactly matching `SITE_URL`; guest session cookies bind uploaded files and checkout. A future React Native client can reuse the domain layer but needs an explicit mobile authentication/authorization contract and cookie handling; mobile bearer auth is not implemented. Do not disable the origin check to ship a mobile client.
+
+Money enters as decimal strings; Decimal and the supplied reference engine perform calculations. Customer-supplied prices are never accepted as authority; `expectedTotal` only detects a changed reviewed total. Production checkout also requires owner-verified prices. Orders hold frozen sale/cost/input/snapshot records. Discount applies to item subtotal and shipping is separate.
+
+State uses private Postgres JSONB with revision-based optimistic concurrency; one RPC atomically saves orders, upload ownership links and audit. Staff roles are validated server-side on each request. RLS has no browser allow policies and service_role is server-only. This deliberately uses an API boundary instead of exposing tables to the browser. It is not a normalized high-volume order database: document growth and five retry contention limit require load testing and later table separation.
+
+Object Storage upload occurs before metadata commit, so a failure can leave an orphan object. Creating Auth users and updating the staff registry are also separate operations; reconcile partial failures before retrying. Backups export state, not Auth credentials or stored file bytes. These limitations need operational handling before launch.
+
+Reference parity uses unchanged shared `pricing.js`, `pricing-rules.js` and `decimal.js` under `src/lib/vendor`, compared against `reference/shared`. The supplied Pro HTML and BUILD-NOTES identify these as the authoritative shared server implementation. Unverified fictional fixtures are not a price list approved for real orders.

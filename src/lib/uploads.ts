@@ -100,28 +100,55 @@ export async function download(file: Upload) {
   return { url: data.signedUrl };
 }
 
-export const chunkSize=1024*1024;
-export async function savePart(identity:string,hash:string,index:number,file:File){
-  const location=`${identity}/parts/${hash}/${index}`;
-  const bytes=Buffer.from(await file.arrayBuffer());
-  if(isDemo()){
-    const target=path.join(process.cwd(),".data",location);
-    await mkdir(path.dirname(target),{recursive:true});
-    await writeFile(target,bytes,{mode:0o600});
-  }else{
-    const {error}=await supabase().storage.from("private-designs").upload(location,bytes,{contentType:"application/octet-stream",upsert:true});
-    if(error)throw new HttpError(503,"أعد اختيار الملف لاستكمال الرفع.");
+export const chunkSize = 1024 * 1024;
+export async function savePart(
+  identity: string,
+  hash: string,
+  index: number,
+  file: File,
+) {
+  const location = `${identity}/parts/${hash}/${index}`;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (isDemo()) {
+    const target = path.join(process.cwd(), ".data", location);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, bytes, { mode: 0o600 });
+  } else {
+    const { error } = await supabase()
+      .storage.from("private-designs")
+      .upload(location, bytes, {
+        contentType: "application/octet-stream",
+        upsert: true,
+      });
+    if (error) throw new HttpError(503, "أعد اختيار الملف لاستكمال الرفع.");
   }
 }
-export async function assemble(identity:string,hash:string,size:number,name:string){
-  const parts:Uint8Array<ArrayBuffer>[]=[];
-  for(let i=0;i<Math.ceil(size/chunkSize);i++){
-    const location=`${identity}/parts/${hash}/${i}`;
-    const part=isDemo()?await readFile(path.join(process.cwd(),".data",location)).catch(()=>null):(await supabase().storage.from("private-designs").download(location)).data;
-    if(!part)throw new HttpError(409,"أعد اختيار الملف لرفع الأجزاء الناقصة.");
-    parts.push(new Uint8Array(Buffer.isBuffer(part)?part:await part.arrayBuffer()));
+export async function assemble(
+  identity: string,
+  hash: string,
+  size: number,
+  name: string,
+) {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for (let i = 0; i < Math.ceil(size / chunkSize); i++) {
+    const location = `${identity}/parts/${hash}/${i}`;
+    const part = isDemo()
+      ? await readFile(path.join(process.cwd(), ".data", location)).catch(
+          () => null,
+        )
+      : (await supabase().storage.from("private-designs").download(location))
+          .data;
+    if (!part)
+      throw new HttpError(409, "أعد اختيار الملف لرفع الأجزاء الناقصة.");
+    parts.push(
+      new Uint8Array(Buffer.isBuffer(part) ? part : await part.arrayBuffer()),
+    );
   }
-  const bytes=Buffer.concat(parts);
-  if(bytes.length!==size || createHash("sha256").update(bytes).digest("hex")!==hash)throw new HttpError(409,"اختار نفس الملف من جديد.");
-  return new File(parts,name);
+  const bytes = Buffer.concat(parts);
+  if (
+    bytes.length !== size ||
+    createHash("sha256").update(bytes).digest("hex") !== hash
+  )
+    throw new HttpError(409, "اختار نفس الملف من جديد.");
+  return new File(parts, name);
 }

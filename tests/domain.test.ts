@@ -3,8 +3,20 @@ import { validateFile } from "../src/lib/uploads";
 import { authorize, digest, sameHash } from "../src/lib/security";
 import { configSchema } from "../src/lib/schema";
 import { demoConfig } from "../src/lib/seed";
+import { publicCatalog } from "../src/lib/pricing";
+import { vi } from "vitest";
 
 describe("validation and permissions", () => {
+  it("withholds payment instructions while checkout is paused",()=>{
+    vi.stubEnv("MATBA3TY_DEMO","false");
+    try {
+      const config=structuredClone(demoConfig);
+      Object.assign(config.settings,{transferEnabled:true,transferInstructions:"Fake test instructions"});
+      expect(publicCatalog(config).settings.transferInstructions).toBe("");
+      config.settings.pricesVerified=true;
+      expect(publicCatalog(config).settings.transferInstructions).toBe("Fake test instructions");
+    } finally {vi.unstubAllEnvs()}
+  });
   it("rejects disguised and interactive files", () => {
     expect(() => validateFile("design.pdf", Buffer.from("not a pdf file"), "design")).toThrow();
     expect(() => validateFile("design.pdf", Buffer.from("%PDF-1.7 /JavaScript(alert)"), "design")).toThrow();

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import {firstLine,Options} from "./options";
+import { firstLine, Options } from "./options";
 import { useEffect, useState } from "react";
 import {
   ArrowUpLeft,
@@ -44,14 +44,18 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
         انتقل للمحتوى
       </a>
       {catalog.settings.banner && (
-        <div className="announcement">
-          {catalog.settings.banner}
-        </div>
+        <div className="announcement">{catalog.settings.banner}</div>
       )}
       <header className="site-header">
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
-            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} priority/>
+            <Image
+              src="/shop/logo.png"
+              alt="مطبعتي"
+              width={114}
+              height={47}
+              priority
+            />
           </Link>
           <nav
             className={open ? "nav open" : "nav"}
@@ -60,7 +64,7 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
             <Link href="/#products" onClick={() => setOpen(false)}>
               كل المطبوعات
             </Link>
-            {catalog.categories.slice(0,3).map((item) => (
+            {catalog.categories.slice(0, 3).map((item) => (
               <Link
                 key={item.id}
                 href={`/?category=${item.id}#products`}
@@ -98,7 +102,7 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
       <div className="container grid footer-grid">
         <div>
           <Link href="/" className="wordmark">
-            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
+            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
           </Link>
           <p>
             أفكارك تستاهل تطلع للنور.
@@ -124,7 +128,8 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
               {catalog.settings.email}
             </a>
           )}
-          <Link href="/contact">طرق التواصل</Link><p>{catalog.settings.address}</p>
+          <Link href="/contact">طرق التواصل</Link>
+          <p>{catalog.settings.address}</p>
         </div>
         <div>
           <Link href="/about">عن مطبعتي</Link>
@@ -142,23 +147,45 @@ export function Artwork({
   image,
   color = "#eacbde",
   hero = false,
-  eager=false,
+  eager = false,
 }: {
   kind?: string;
   image?: string;
   color?: string;
   hero?: boolean;
-  eager?:boolean;
+  eager?: boolean;
 }) {
-  const fallback:Record<string,string>={cards:"printing-business-cards",flyers:"printing-flyers",stationery:"printing-letterheads",packaging:"custom-boxes-design"};
+  const fallback: Record<string, string> = {
+    cards: "printing-business-cards",
+    flyers: "printing-flyers",
+    stationery: "printing-letterheads",
+    packaging: "custom-boxes-design",
+  };
   return (
     <div
       className={`artwork art-${kind} ${hero ? "hero-art" : ""}`}
       style={{ backgroundColor: color }}
       aria-hidden="true"
     >
-      <Image fill src={`/shop/${image||fallback[kind]}.webp`} alt="" sizes={hero?"(max-width:700px) 95vw, 560px":"(max-width:700px) 70vw, 460px"} loading={eager||hero?"eager":"lazy"}/>
-      {hero&&<span className="registration"><i/><i/><i/><i/></span>}
+      <Image
+        fill
+        src={`/shop/${image || fallback[kind]}.webp`}
+        alt=""
+        sizes={
+          hero
+            ? "(max-width:700px) 95vw, 560px"
+            : "(max-width:700px) 70vw, 460px"
+        }
+        loading={eager || hero ? "eager" : "lazy"}
+      />
+      {hero && (
+        <span className="registration">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
     </div>
   );
 }
@@ -171,7 +198,10 @@ export function Home({
 }) {
   const [active, setActive] = useState(category || "all");
   const products = catalog.products.filter(
-    (item) => active === "all" || item.categoryId === active || item.otherCategories?.includes(active),
+    (item) =>
+      active === "all" ||
+      item.categoryId === active ||
+      item.otherCategories?.includes(active),
   );
   return (
     <>
@@ -236,7 +266,14 @@ export function Home({
             ))}
           </div>
           <div className="product-grid">
-            {!products.length&&<p>مفيش منتجات متاحة هنا حاليًا. <Link className="text-link" href="/contact">تواصل معنا</Link></p>}
+            {!products.length && (
+              <p>
+                مفيش منتجات متاحة هنا حاليًا.{" "}
+                <Link className="text-link" href="/contact">
+                  تواصل معنا
+                </Link>
+              </p>
+            )}
             {products.map((product) => (
               <Link
                 className="product-card"
@@ -254,7 +291,10 @@ export function Home({
                   </span>
                 </div>
                 <h3>{product.name}</h3>
-                {product.description&&product.description!==catalog.settings.description&&<p>{product.description}</p>}
+                {product.description &&
+                  product.description !== catalog.settings.description && (
+                    <p>{product.description}</p>
+                  )}
                 <span className="product-cta">
                   المواصفات والسعر <ArrowUpLeft size={16} />
                 </span>
@@ -332,7 +372,7 @@ export function ProductBuilder({
   catalog: PublicCatalog;
   product: PublicCatalog["products"][number];
 }) {
-  const [line, setLine] = useState<LineInput>(()=>firstLine(product));
+  const [line, setLine] = useState<LineInput>(() => firstLine(product));
   const [quote, setQuote] = useState<{
     price: string;
     unitPrice: string;
@@ -342,7 +382,7 @@ export function ProductBuilder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
-  const [percent,setPercent]=useState(0);
+  const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
   async function change(next: LineInput) {
     setLine(next);
@@ -382,9 +422,11 @@ export function ProductBuilder({
     setBusy(true);
     setError("");
     try {
-      setAdded(false);setFileName("");setPercent(0);
-      setLine(previous=>({...previous,uploadId:undefined}));
-      const result = await uploadFile(file,"design",setPercent);
+      setAdded(false);
+      setFileName("");
+      setPercent(0);
+      setLine((previous) => ({ ...previous, uploadId: undefined }));
+      const result = await uploadFile(file, "design", setPercent);
       setLine((previous) => ({ ...previous, uploadId: result.id }));
       setFileName(result.name);
     } catch (error) {
@@ -401,7 +443,12 @@ export function ProductBuilder({
       </div>
       <div className="grid two product-detail">
         <div>
-          <Artwork eager kind={product.artwork} color={product.color} image={product.image}/>
+          <Artwork
+            eager
+            kind={product.artwork}
+            color={product.color}
+            image={product.image}
+          />
           <div className="file-tips">
             <FileCheck />
             <p>
@@ -419,77 +466,83 @@ export function ProductBuilder({
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{product.description}</p>
           </div>
-          <Options product={product} line={line} change={change}/>
-          {!product.listed&&<div className="grid two">
-            {(
-              [
+          <Options product={product} line={line} change={change} />
+          {!product.listed && (
+            <div className="grid two">
+              {(
                 [
-                  "sizeId",
-                  "المقاس",
-                  catalog.sizes.filter((item) =>
-                    product.sizeIds.includes(item.id),
-                  ),
-                ],
-                [
-                  "paperId",
-                  "نوع الورق",
-                  catalog.papers.filter((item) =>
-                    product.paperIds.includes(item.id),
-                  ),
-                ],
-              ] as const
-            ).map(([key, label, items]) => (
-              <label className="field" key={key}>
-                {label}
+                  [
+                    "sizeId",
+                    "المقاس",
+                    catalog.sizes.filter((item) =>
+                      product.sizeIds.includes(item.id),
+                    ),
+                  ],
+                  [
+                    "paperId",
+                    "نوع الورق",
+                    catalog.papers.filter((item) =>
+                      product.paperIds.includes(item.id),
+                    ),
+                  ],
+                ] as const
+              ).map(([key, label, items]) => (
+                <label className="field" key={key}>
+                  {label}
+                  <select
+                    value={line[key]}
+                    onChange={(event) =>
+                      change({ ...line, [key]: event.target.value })
+                    }
+                  >
+                    {items.map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.name}
+                        {"gsm" in item ? ` · ${item.gsm} جم/م²` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <label className="field">
+                الطباعة
                 <select
-                  value={line[key]}
+                  value={line.sides}
                   onChange={(event) =>
-                    change({ ...line, [key]: event.target.value })
+                    change({
+                      ...line,
+                      sides: Number(event.target.value) as 1 | 2,
+                    })
                   }
                 >
-                  {items.map((item) => (
-                    <option value={item.id} key={item.id}>
-                      {item.name}{"gsm" in item?` · ${item.gsm} جم/م²`:""}
+                  {product.sides.map((value) => (
+                    <option value={value} key={value}>
+                      {value === 2 ? "وش وضهر" : "وش واحد"}
                     </option>
                   ))}
                 </select>
               </label>
-            ))}
-            <label className="field">
-              الطباعة
-              <select
-                value={line.sides}
-                onChange={(event) =>
-                  change({
-                    ...line,
-                    sides: Number(event.target.value) as 1 | 2,
-                  })
-                }
-              >
-                {product.sides.map((value) => (
-                  <option value={value} key={value}>
-                    {value === 2 ? "وش وضهر" : "وش واحد"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              الكمية
-              <select
-                value={line.quantity}
-                onChange={(event) =>
-                  change({ ...line, quantity: Number(event.target.value) })
-                }
-              >
-                {product.quantities.map((value) => (
-                  <option key={value} value={value}>
-                    {value} قطعة
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>}
-          <fieldset className="finish-options" hidden={product.listed||!product.finishingIds.length}>
+              <label className="field">
+                الكمية
+                <select
+                  value={line.quantity}
+                  onChange={(event) =>
+                    change({ ...line, quantity: Number(event.target.value) })
+                  }
+                >
+                  {product.quantities.map((value) => (
+                    <option key={value} value={value}>
+                      {value} قطعة
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <fieldset
+            className="finish-options"
+            hidden={product.listed || !product.finishingIds.length}
+          >
             <legend>اللمسة الأخيرة</legend>
             {catalog.finishing
               .filter((item) => product.finishingIds.includes(item.id))
@@ -519,7 +572,8 @@ export function ProductBuilder({
                 <>
                   <span className="price">{egp(quote.price)}</span>
                   <p className="muted">
-                    {!product.listed && `${egp(quote.unitPrice)} للقطعة · `} الشحن بيتحسب عند الطلب
+                    {!product.listed && `${egp(quote.unitPrice)} للقطعة · `}{" "}
+                    الشحن بيتحسب عند الطلب
                   </p>
                 </>
               ) : (
@@ -540,9 +594,16 @@ export function ProductBuilder({
               type="file"
               accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
               disabled={busy}
-              onChange={(event) => {upload(event.target.files?.[0]);event.target.value=""}}
+              onChange={(event) => {
+                upload(event.target.files?.[0]);
+                event.target.value = "";
+              }}
             />
-            {busy && <progress max={100} value={percent}>{percent}%</progress>}
+            {busy && (
+              <progress max={100} value={percent}>
+                {percent}%
+              </progress>
+            )}
             <small>
               {fileName || "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
             </small>

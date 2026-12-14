@@ -10,7 +10,7 @@ import {
 } from "./schema";
 import { audit, mutate, readState, type Order, type State } from "./storage";
 import { authorize, digest, HttpError } from "./security";
-import {publicCatalog} from "./pricing";
+import { publicCatalog } from "./pricing";
 
 export const sections = [
   "papers",
@@ -87,7 +87,9 @@ export async function adminState(person: Staff) {
   const settings = allowed(person, "settings");
   const finance = allowed(person, "finance");
   return {
-    salesCatalog:allowed(person,"orders")?publicCatalog(state.config):undefined,
+    salesCatalog: allowed(person, "orders")
+      ? publicCatalog(state.config)
+      : undefined,
     person,
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -121,9 +123,11 @@ export async function adminState(person: Staff) {
             id: entry.id,
             date: entry.date,
             actor: entry.actor,
-            changes:entry.after.papers.flatMap(p=>{
-              const old=entry.before.papers.find(x=>x.id===p.id);
-              return old && old.pricePerUnit!==p.pricePerUnit?[{name:p.name,from:old.pricePerUnit,to:p.pricePerUnit}]:[];
+            changes: entry.after.papers.flatMap((p) => {
+              const old = entry.before.papers.find((x) => x.id === p.id);
+              return old && old.pricePerUnit !== p.pricePerUnit
+                ? [{ name: p.name, from: old.pricePerUnit, to: p.pricePerUnit }]
+                : [];
             }),
             changed: sections.filter(
               (section) =>
@@ -148,7 +152,17 @@ export async function updateSection(
         "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع تعديلاتك.",
       );
     const before = structuredClone(state.config);
-    if(section==="products" && Array.isArray(value) && value.some(p=>p?.listed && p.active && p.packs?.some((pack:{cost?:string})=>!pack.cost)))throw new HttpError(400,"اكتب تكلفة كل باقة قبل تفعيل المنتج.");
+    if (
+      section === "products" &&
+      Array.isArray(value) &&
+      value.some(
+        (p) =>
+          p?.listed &&
+          p.active &&
+          Array.isArray(p.packs) && p.packs.some((pack: { cost?: string }) => !pack?.cost),
+      )
+    )
+      throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (
       after.settings.transferEnabled &&
@@ -170,19 +184,31 @@ export async function updateSection(
 export async function saveStaff(person: Staff, raw: unknown) {
   authorize(person, "staff");
   const record = staffSchema.parse(raw);
-  if (person.role!=="owner" && (record.id===person.id || record.role==="owner" || record.permissions.length)) throw new HttpError(403,"تغيير الصلاحيات للمالك فقط.");
+  if (
+    person.role !== "owner" &&
+    (record.id === person.id ||
+      record.role === "owner" ||
+      record.permissions.length)
+  )
+    throw new HttpError(403, "تغيير الصلاحيات للمالك فقط.");
   if (record.id === person.id && (!record.active || record.role !== "owner"))
     throw new HttpError(400, "مينفعش توقف صلاحيات حسابك الحالي.");
   return mutate((state) => {
     const previous = state.staff.find((item) => item.id === record.id);
-    if(person.role!=="owner" && (previous?.role==="owner"||previous?.permissions.length))throw new HttpError(403,"تعديل هذا الحساب للمالك فقط.");
+    if (
+      person.role !== "owner" &&
+      (previous?.role === "owner" || previous?.permissions.length)
+    )
+      throw new HttpError(403, "تعديل هذا الحساب للمالك فقط.");
     if (!previous) throw new HttpError(404, "الحساب مش موجود.");
     const next = state.staff.map((item) =>
       item.id === record.id ? record : item,
     );
     if (!next.some((item) => item.active && item.role === "owner"))
       throw new HttpError(400, "لازم يفضل فيه مالك واحد نشط على الأقل.");
-    state.staff = next.map(p=>p.id===previous.id?{...p,username:previous.username}:p);
+    state.staff = next.map((p) =>
+      p.id === previous.id ? { ...p, username: previous.username } : p,
+    );
     audit(state, person.name, "staff.updated", record.id);
     return { ok: true };
   });

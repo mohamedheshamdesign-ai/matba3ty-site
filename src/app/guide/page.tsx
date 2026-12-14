@@ -4,12 +4,14 @@ import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "تجهيز ملفات الطباعة" };
 export default async function Guide() {
-  const catalog=publicCatalog((await readState()).config);
+  const catalog = publicCatalog((await readState()).config);
   return (
     <StoreFrame catalog={catalog}>
       <article className="reading panel">
         <h1 className="page-title">ملف مظبوط. نتيجة أحلى.</h1>
-        {catalog.settings.artworkNote&&<p className="whitespace">{catalog.settings.artworkNote}</p>}
+        {catalog.settings.artworkNote && (
+          <p className="whitespace">{catalog.settings.artworkNote}</p>
+        )}
         <h2>قبل ما ترفع التصميم</h2>
         <ul>
           <li>

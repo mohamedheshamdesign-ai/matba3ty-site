@@ -8,9 +8,9 @@ export async function POST(request: Request) {
     await guardOrigin(request);
     await staff("catalog");
     const input = lineSchema.parse(await body(request));
-    const config=(await readState()).config;
-    const product=config.products.find(p=>p.id===input.productId);
-    if(product)product.active=true;
+    const config = (await readState()).config;
+    const product = config.products.find((p) => p.id === input.productId);
+    if (product) product.active = true;
     const result = priceLine(config, input);
     return json({
       price: result.price,

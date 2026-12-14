@@ -46,12 +46,21 @@ export const pricingSchema = z.discriminatedUnion("method", [
   }),
 ]);
 export const productSchema = z.object({
-  image:z.union([id,z.literal("")]).default(""),
-  otherCategories:z.array(id).default([]),
-  colors:z.array(title).default([]),
-  turnaround:z.array(title).default([]),
-  listed:z.boolean().default(false),
-  packs:z.array(z.object({id,name:z.string().min(1).max(300),price:money,cost:z.union([money,z.literal("")])})).default([]),
+  image: z.union([id, z.literal("")]).default(""),
+  otherCategories: z.array(id).default([]),
+  colors: z.array(title).default([]),
+  turnaround: z.array(title).default([]),
+  listed: z.boolean().default(false),
+  packs: z
+    .array(
+      z.object({
+        id,
+        name: z.string().min(1).max(300),
+        price: money,
+        cost: z.union([money, z.literal("")]),
+      }),
+    )
+    .default([]),
   id,
   slug: id,
   name: title,
@@ -63,7 +72,7 @@ export const productSchema = z.object({
   sizeIds: z.array(id),
   paperIds: z.array(id),
   finishingIds: z.array(id),
-  machineId: z.union([id,z.literal("")]),
+  machineId: z.union([id, z.literal("")]),
   sides: z.array(z.union([z.literal(1), z.literal(2)])).min(1),
   quantities: z.array(z.number().int().positive().max(100000)).min(1),
   pricing: pricingSchema,
@@ -82,7 +91,10 @@ export const permissions = [
 ] as const;
 export type Permission = (typeof permissions)[number];
 export const staffSchema = z.object({
-  username:z.string().regex(/^[a-z0-9_-]{3,32}$/).optional(),
+  username: z
+    .string()
+    .regex(/^[a-z0-9_-]{3,32}$/)
+    .optional(),
   id: z.uuid(),
   name: title,
   role: z.enum(["owner", "accountant", "sales"]),
@@ -113,9 +125,9 @@ export const configSchema = z
       }),
     ),
     settings: z.object({
-      about:z.string().max(4000).default(""),
-      policyNote:z.string().max(4000).default(""),
-      artworkNote:z.string().max(4000).default(""),
+      about: z.string().max(4000).default(""),
+      policyNote: z.string().max(4000).default(""),
+      artworkNote: z.string().max(4000).default(""),
       shopName: title,
       headline: title,
       description: z.string().max(500),
@@ -160,11 +172,31 @@ export const configSchema = z
     )
       ctx.addIssue({ code: "custom", message: "Duplicate discount codes" });
     for (const product of config.products) {
-      if(product.listed && (!product.packs.length || new Set(product.packs.map(p=>p.id)).size!==product.packs.length || product.packs.some(p=>Number(p.price)<=0 || (product.active && !p.cost))))ctx.addIssue({code:"custom",message:"Review each pack price, cost and code before publishing"});
-      if(product.otherCategories.some(id=>!config.categories.some(c=>c.id===id)))ctx.addIssue({code:"custom",message:"Missing category"});
+      if (
+        product.listed &&
+        (!product.packs.length ||
+          new Set(product.packs.map((p) => p.id)).size !==
+            product.packs.length ||
+          product.packs.some(
+            (p) => Number(p.price) <= 0 || (product.active && !p.cost),
+          ))
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Review each pack price, cost and code before publishing",
+        });
+      if (
+        product.otherCategories.some(
+          (id) => !config.categories.some((c) => c.id === id),
+        )
+      )
+        ctx.addIssue({ code: "custom", message: "Missing category" });
       if (
         !config.categories.some((item) => item.id === product.categoryId) ||
-        (!product.listed && (!product.sizeIds.length || !product.paperIds.length || !config.machines.some((item) => item.id === product.machineId))) ||
+        (!product.listed &&
+          (!product.sizeIds.length ||
+            !product.paperIds.length ||
+            !config.machines.some((item) => item.id === product.machineId))) ||
         product.paperIds.some(
           (value) => !config.papers.some((item) => item.id === value),
         ) ||
@@ -183,9 +215,9 @@ export const configSchema = z
   });
 export type ShopConfig = z.infer<typeof configSchema>;
 export const lineSchema = z.object({
-  packId:id.optional(),
-  ink:title.optional(),
-  turnaround:title.optional(),
+  packId: id.optional(),
+  ink: title.optional(),
+  turnaround: title.optional(),
   productId: id,
   sizeId: id,
   paperId: id,
@@ -204,7 +236,7 @@ export const checkoutSchema = z.object({
     address: z.string().trim().min(10).max(500),
   }),
   shippingId: id,
-  payment: z.enum(["cod", "transfer"]),
+  payment: z.enum(["cod", "transfer", "paymob"]),
   receiptId: z.uuid().optional(),
   discountCode: z.string().max(30).default(""),
   expectedTotal: money.optional(),

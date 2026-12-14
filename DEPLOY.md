@@ -1,6 +1,6 @@
 # Prepare a private test release
 
-The archived release predates the new quotation flow, PDF preview and app resources. For a future approved release, assemble the current source with `public/offline.html`, `public/sw.js`, the icons in `public/shop`, all fonts, npm manifests and the PDF.js worker dependency. Serve the manifest, worker and offline document from the application origin over HTTPS. Confirm the manifest can load from a product deep link. Test installation, updates and offline recovery on the target devices. Validate the package and build separately before use.
+The local source package `release/matba3ty-source-d419965.zip` includes the quotation flow, PDF preview, app resources and checkout recovery. Extract it into an empty folder. For an approved release, serve the manifest, worker and offline document from the application origin over HTTPS. Confirm the manifest can load from a product deep link. Test installation, updates and offline recovery on the target devices. Production build verification is still pending.
 
 The current workspace has pre-existing deletions of the older root app. A plain checkout of the branch can restore it and override `src/app`. Use the current source set below for the release. The owner must authorize deployment and any paid services.
 

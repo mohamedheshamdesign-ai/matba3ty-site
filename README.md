@@ -2,6 +2,8 @@
 
 An Arabic print storefront and staff dashboard for Egypt. The application lives in `src/app`. Server pricing, checkout, payments and staff rules live in `src/lib`.
 
+The local source package for the checkout recovery update is `release/matba3ty-source-d419965.zip`. Extract it to a new folder for a clean copy of this app. A full Git checkout also contains the older root app, which takes precedence over `src/app`.
+
 For a local preview with fictional data, use Node 24 and PowerShell in this folder.
 
 ```powershell

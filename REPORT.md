@@ -2,7 +2,11 @@
 
 ## Current local preview, 14 December 2026
 
-This update extends the existing source. The archive under `release/` predates it. The latest owner instruction excludes a production rebuild, push and deployment. The earlier build result below applies only to the older release.
+This update extends the existing source. `release/matba3ty-source-d419965.zip` contains the source for the checkout recovery checkpoint. The dated archive under `release/` predates it. The latest owner instruction excludes a production rebuild, push and deployment. The earlier build result below applies only to the older release.
+
+All 165 files passed ZIP integrity checks and matched the selected workspace files byte for byte at packaging time. The archive SHA-256 is `6efe9a6d16dfecadf6bf6b1a10040371a78358b97ebbf02c40dbe3fa2e95365d`. The archive is local. Its copy of this report and the progress log precede this verification entry.
+
+The extracted package passed a clean offline install with lifecycle scripts disabled, a direct dependency check and strict TypeScript on Node 24. npm reported deprecation warnings. The browser and unit results below apply to the matching source before packaging.
 
 The demo shows four calculated examples and accepts inquiries on 21 other imported listings. New Supabase installations keep all 23 imported listings closed for direct sale and available for inquiries. Existing production settings require an explicit review before enabling inquiries. No production price was certified. Only a genuine order enters the production and revenue workflows.
 
@@ -47,6 +51,6 @@ Final review fixed conflicting guest cookies, blocked stale proof approval, isol
 2. Add real paper, material, machine, finishing, waste, sizes, setup, overhead, margin, minimum order and tested governorate shipping data. Set contact and payment instructions. Review policy and artwork text.
 3. Test restore and configure removal/retention for interrupted upload chunks. Test backups of Supabase Auth and private files. Define a notification channel for design approval requests.
 4. Complete authorized Supabase and Paymob sandbox verification.
-5. Verify a new application package before private staging. Include the current public app files. A fresh Git checkout still includes the older root web app.
+5. After approval, verify a clean install and production build from the new source package before private staging. A fresh Git checkout still includes the older root web app.
 
 The Git working copy already contained 241 tracked deletions before application work. These deletions and unrelated changes remain unstaged pending owner approval. No paid service was opened and no deployment occurred.

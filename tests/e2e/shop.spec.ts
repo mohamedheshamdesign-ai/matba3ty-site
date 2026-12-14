@@ -2,11 +2,18 @@ import { randomUUID } from "node:crypto";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
 const origin = "http://127.0.0.1:3100";
-test("sales desk resumes a file and prints only its selected document", async ({
+test("sales desk signs in from localhost, resumes a file and prints only its selected document", async ({
   page,
 }, info) => {
-  await login(page.request);
-  await page.goto("/admin");
+  await page.goto("http://localhost:3100/admin");
+  await expect(page).toHaveURL(`${origin}/admin`);
+  const form = page.locator("main.login form");
+  await form.locator('input[name="email"]').fill("demo@example.com");
+  await form.locator('input[name="password"]').fill("demo-only-123");
+  await form.getByRole("button").click();
+  await expect(page.locator("main.admin-main h1")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main.admin-main h1")).toBeVisible();
   await page.getByRole("button", { name: "طلب سريع", exact: true }).click();
   const input = page.locator('input[name="design"]');
   await input.setInputFiles({

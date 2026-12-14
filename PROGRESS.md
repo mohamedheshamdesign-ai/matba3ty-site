@@ -1,5 +1,9 @@
 # Progress
 
+## Local demo dashboard sign-in, 2026-12-14
+- Reproduced the sign-in error at `localhost:3000/admin`. The demo expected `127.0.0.1:3000`. A temporary redirect now sends localhost visits to the configured local address in development demo mode.
+- Verified sign-in and refresh from both addresses on the running preview. Added the localhost sign-in and reload to the sales desk browser scenario. Lint, type checking, 30 unit tests and all 10 browser scenarios passed. The owner requested no rebuild, so the production build was skipped.
+
 ## Phase 7, owner setup, payments and handoff
 - The isolated release passed clean dependency installation, lint, strict TypeScript, 30 Vitest tests, 10 Playwright scenarios and the Next production build. Release archive location is `release/matba3ty-source-2026-12-14.zip`.
 - Implemented one-time owner setup and Paymob checkout behind configuration. Only simulated provider responses were used. Tested the migration on embedded PostgreSQL with stand-in Supabase roles and bucket table. Checked access denial, rate limits and stale revision handling.

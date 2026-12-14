@@ -11,10 +11,28 @@ const config: NextConfig = {
     "/*": ["./src/lib/vendor/*.js", "./src/lib/vendor/package.json"],
   },
   async redirects() {
-    return redirects.map((entry: { source: string; destination: string }) => ({
+    const legacy = redirects.map((entry: { source: string; destination: string }) => ({
       ...entry,
       statusCode: 301,
     }));
+    const site = process.env.SITE_URL;
+    if (
+      process.env.NODE_ENV === "development" &&
+      process.env.MATBA3TY_DEMO === "true" &&
+      site && /^http:\/\/127\.0\.0\.1:\d+\/?$/.test(site)
+    ) {
+      // Keep local demo pages and form submissions on the same origin.
+      return [
+        {
+          source: "/:path*",
+          has: [{ type: "host", value: "localhost" }],
+          destination: `${new URL(site).origin}/:path*`,
+          permanent: false,
+        },
+        ...legacy,
+      ];
+    }
+    return legacy;
   },
   async headers() {
     return [

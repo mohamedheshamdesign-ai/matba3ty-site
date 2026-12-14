@@ -303,6 +303,18 @@ test("API protects cost, private files, origin, stale quotes and duplicate order
   ).json();
   expect(second.id).toBe(first.id);
   expect(second.existing).toBe(true);
+  expect(second).not.toHaveProperty("token");
+  const edited = {
+    ...orderInput,
+    customer: { ...body.customer, address: "Another fake address 456" },
+  };
+  for (const path of ["orders", "orders/recover"]) {
+    const conflict = await request.post(`/api/v1/${path}`, {
+      headers,
+      data: edited,
+    });
+    expect(conflict.status()).toBe(409);
+  }
   expect(
     (
       await request.post("/api/v1/uploads", {
@@ -318,6 +330,83 @@ test("API protects cost, private files, origin, stale quotes and duplicate order
       })
     ).status(),
   ).toBe(400);
+});
+
+test("checking a lost confirmation keeps an unsent cart and finds a saved order once", async ({
+  page,
+}) => {
+  const upload = await page.request.post("/api/v1/uploads", {
+    headers,
+    multipart: {
+      purpose: "design",
+      file: {
+        name: "example.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7 fake design for recovery"),
+      },
+    },
+  });
+  expect(upload.status()).toBe(201);
+  const item = {
+    ...line,
+    key: randomUUID(),
+    uploadId: (await upload.json()).id,
+    name: "Fake business cards",
+    fileName: "example.pdf",
+    options: "Test",
+    price: "0",
+  };
+  await page.goto("/");
+  await page.evaluate(
+    (job) => localStorage.setItem("mt_cart", JSON.stringify([job])),
+    item,
+  );
+  await page.goto("/cart");
+  await page.locator('input[name="name"]').fill("Fake Buyer");
+  await page.locator('input[name="phone"]').fill("01000000000");
+  await page.locator('[name="address"]').fill("Fake address for recovery");
+  const submit = page.locator('.order-summary button[type="submit"]');
+  const review = async () => {
+    const preview = page.waitForResponse("**/api/v1/orders/preview");
+    await submit.click();
+    expect((await preview).ok()).toBe(true);
+    await expect(page.locator(".order-summary .total")).toBeVisible();
+  };
+  let submissions = 0;
+  let reference = "";
+  await page.route("**/api/v1/orders", async (route) => {
+    submissions++;
+    if (submissions === 2) {
+      const saved = await route.fetch();
+      expect(saved.status()).toBe(201);
+      reference = (await saved.json()).number;
+    }
+    await route.abort("connectionreset");
+  });
+  const check = async () => {
+    await submit.click();
+    await expect(page.locator('.order-summary [role="alert"]')).toBeVisible();
+    const lookup = page.waitForResponse("**/api/v1/orders/recover");
+    await submit.click();
+    const response = await lookup;
+    expect(response.status()).toBe(200);
+    return (await response.json()).confirmation;
+  };
+  await review();
+  expect(await check()).toBeNull();
+  await expect(page.locator(".confirmation")).toHaveCount(0);
+  await expect(page.locator(".cart-item")).toHaveCount(1);
+  await expect(page.locator(".order-summary .total")).toHaveCount(0);
+  await review();
+  const confirmation = await check();
+  expect(reference).toMatch(/^MT-/);
+  expect(confirmation.number).toBe(reference);
+  expect(confirmation).not.toHaveProperty("token");
+  await expect(page.locator(".confirmation strong")).toHaveText(reference);
+  expect(submissions).toBe(2);
+  expect(await page.evaluate(() => localStorage.getItem("mt_cart"))).toBe("[]");
+  const history = await page.request.post("/api/v1/history", { headers });
+  expect((await history.json()).orders).toMatchObject([{ number: reference }]);
 });
 
 test("manual transfer requires a receipt and finance verification; Excel preview is safe", async ({

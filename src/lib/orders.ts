@@ -22,7 +22,11 @@ export function calculateOrder(
   const shipping = config.shipping.find(
     (item) => item.id === input.shippingId && item.enabled,
   );
-  if (!shipping) throw new HttpError(400, "اختار محافظة متاحة للشحن أو اطلب عرض سعر لمنطقتك.");
+  if (!shipping)
+    throw new HttpError(
+      400,
+      "اختار محافظة متاحة للشحن أو اطلب عرض سعر لمنطقتك.",
+    );
   if (
     input.payment === "transfer" &&
     (!config.settings.transferEnabled ||
@@ -48,7 +52,10 @@ export function calculateOrder(
           !file.orderId,
       )
     )
-      throw new HttpError(400, "ملف التصميم مستخدم أو انتهت جلسته. راجع طلباتك ثم ارفع الملف من جديد لو محتاج.");
+      throw new HttpError(
+        400,
+        "ملف التصميم مستخدم أو انتهت جلسته. راجع طلباتك ثم ارفع الملف من جديد لو محتاج.",
+      );
   });
   if (
     input.receiptId &&
@@ -62,7 +69,11 @@ export function calculateOrder(
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   const lines = input.lines.map((line) => {
-    try {return priceLine(config, line)}catch{throw new HttpError(400,"مواصفات منتج في السلة اتغيرت. اختاره من جديد.")}
+    try {
+      return priceLine(config, line);
+    } catch {
+      throw new HttpError(400, "مواصفات منتج في السلة اتغيرت. اختاره من جديد.");
+    }
   });
   const subtotal = lines.reduce(
     (sum, line) => sum.plus(line.price),
@@ -82,7 +93,11 @@ export function calculateOrder(
         Date.parse(item.expires) > Date.now() &&
         subtotal.gte(item.minimum),
     );
-    if (!code) throw new HttpError(400, "الكود غير صالح للطلب ده. راجع شروطه أو امسحه وكمّل.");
+    if (!code)
+      throw new HttpError(
+        400,
+        "الكود غير صالح للطلب ده. راجع شروطه أو امسحه وكمّل.",
+      );
     discount = subtotal
       .times(code.percent)
       .div(100)
@@ -98,6 +113,48 @@ export function calculateOrder(
     total: subtotal.minus(discount).plus(shipping.fee).toString(),
   };
 }
+type CheckoutInput = ReturnType<typeof checkoutSchema.parse>;
+
+// Hash the validated request before pricing. Retries must survive catalog changes.
+function checkoutHash(input: CheckoutInput) {
+  return digest(
+    JSON.stringify({
+      ...input,
+      discountCode: input.discountCode.toUpperCase(),
+      expectedTotal:
+        input.expectedTotal && new Decimal(input.expectedTotal).toString(),
+    }),
+  );
+}
+
+export function savedConfirmation(
+  state: State,
+  input: CheckoutInput,
+  sessionHash: string,
+  salesAgent?: string,
+) {
+  const order = state.orders.find(
+    (item) =>
+      item.idempotencyKey === input.idempotencyKey &&
+      sameHash(item.sessionHash, sessionHash),
+  );
+  if (!order) return null;
+  if (
+    order.salesAgent !== salesAgent ||
+    order.checkoutHash !== checkoutHash(input)
+  )
+    throw new HttpError(
+      409,
+      "استلمنا الطلب الأول. راجع تفاصيله في التتبّع قبل إرسال طلب جديد.",
+    );
+  return {
+    id: order.id,
+    number: order.number,
+    total: order.total,
+    existing: true,
+  };
+}
+
 export async function createOrder(
   raw: unknown,
   sessionHash: string,
@@ -106,18 +163,8 @@ export async function createOrder(
   const input = checkoutSchema.parse(raw);
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
-    const existing = state.orders.find(
-      (order) =>
-        order.idempotencyKey === input.idempotencyKey &&
-        sameHash(order.sessionHash, sessionHash),
-    );
-    if (existing)
-      return {
-        id: existing.id,
-        number: existing.number,
-        total: existing.total,
-        existing: true,
-      };
+    const existing = savedConfirmation(state, input, sessionHash, salesAgent);
+    if (existing) return existing;
     if (!isDemo() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
@@ -138,6 +185,7 @@ export async function createOrder(
       tokenHash: digest(token),
       sessionHash,
       idempotencyKey: input.idempotencyKey,
+      checkoutHash: checkoutHash(input),
       customer: input.customer,
       payment: input.payment,
       receiptId: input.receiptId,

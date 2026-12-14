@@ -7,7 +7,13 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { StoreFrame, readCart, saveCart, type CartItem } from "./store";
-import { api, egp, uploadFile, normalizePhone } from "@/lib/client";
+import {
+  api,
+  egp,
+  uploadFile,
+  normalizePhone,
+  UnconfirmedResponse,
+} from "@/lib/client";
 import {
   QuoteSummary,
   quoteMessage,
@@ -79,6 +85,7 @@ export function Checkout({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [needsCheck, setNeedsCheck] = useState(false);
   const [idempotencyKey, setIdempotency] = useState("");
   useEffect(() => {
     const load = () => {
@@ -91,6 +98,7 @@ export function Checkout({
     function changed(event: StorageEvent) {
       if (event.key !== "mt_cart" && event.key !== null) return;
       load();
+      setNeedsCheck(false);
       setTotals(undefined);
       setReceipt(undefined);
       setError("السلة اتغيّرت في صفحة تانية. راجع البنود والإجمالي من جديد.");
@@ -102,6 +110,7 @@ export function Checkout({
     };
   }, []);
   function invalidate() {
+    setNeedsCheck(false);
     setTotals(undefined);
     setReceipt(undefined);
     setError("");
@@ -174,10 +183,24 @@ export function Checkout({
         if (JSON.stringify(items) === JSON.stringify(readCart()))
           setTotals(preview);
       } else {
-        const result = await api<Confirmation>("orders", {
-          ...payload(),
-          expectedTotal: totals.total,
-        });
+        const submission = { ...payload(), expectedTotal: totals.total };
+        let result: Confirmation;
+        if (needsCheck) {
+          const { confirmation } = await api<{
+            confirmation: Confirmation | null;
+          }>("orders/recover", submission);
+          setNeedsCheck(false);
+          if (!confirmation) {
+            setTotals(undefined);
+            setError(
+              "لسه مفيش تأكيد للطلب. راجع التتبّع قبل إعادة الإرسال أو الدفع.",
+            );
+            return;
+          }
+          result = confirmation;
+        } else {
+          result = await api<Confirmation>("orders", submission);
+        }
         setConfirmation(result);
         localStorage.setItem(
           "mt_last_order",
@@ -188,7 +211,16 @@ export function Checkout({
       }
     } catch (error) {
       setError((error as Error).message);
-      setTotals(undefined);
+      if (
+        totals &&
+        error instanceof UnconfirmedResponse &&
+        JSON.stringify(items) === JSON.stringify(readCart())
+      ) {
+        setNeedsCheck(true);
+      } else {
+        setNeedsCheck(false);
+        setTotals(undefined);
+      }
     } finally {
       setBusy(false);
     }
@@ -204,8 +236,14 @@ export function Checkout({
           <p>هنراجع التصميم والمواصفات قبل الطباعة.</p>
           <strong dir="ltr">{confirmation.number}</strong>
           <p className="price">{egp(confirmation.total)}</p>
-          {payment === "paymob" && paymob && <PayButton {...confirmation} />}
-          <p>احتفظ برقم الطلب ورمز التتبّع. الرمز خاص بيك.</p>
+          {payment === "paymob" && paymob && confirmation.token && (
+            <PayButton {...confirmation} />
+          )}
+          <p>
+            {confirmation.token
+              ? "احتفظ برقم الطلب ورمز التتبّع. الرمز خاص بيك."
+              : "احتفظ برقم الطلب. تقدر تتابعه من نفس المتصفح."}
+          </p>
           {confirmation.token && (
             <code className="token" dir="ltr">
               {confirmation.token}
@@ -418,7 +456,7 @@ export function Checkout({
                         <input
                           type="file"
                           accept=".pdf,.png,.jpg,.jpeg"
-                          disabled={busy}
+                          disabled={busy || needsCheck}
                           onChange={(event) => {
                             receipt(event.target.files?.[0]);
                             event.target.value = "";
@@ -489,7 +527,13 @@ export function Checkout({
               className="button"
               type="submit"
             >
-              {busy ? "لحظة…" : totals ? "تأكيد الطلب" : "راجع الإجمالي"}
+              {busy
+                ? "لحظة…"
+                : needsCheck
+                  ? "تحقّق من استلام الطلب"
+                  : totals
+                    ? "تأكيد الطلب"
+                    : "راجع الإجمالي"}
             </button>
             <small>
               بتأكيدك، بتوافق على{" "}

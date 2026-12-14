@@ -18,7 +18,8 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 | POST `/api/v1/paymob/webhook` | Signed provider transaction callback. Only verified settlement changes payment status. |
 | POST `/api/v1/uploads` | Multipart `file`, `purpose=design\|receipt`; returns private upload UUID. |
 | POST `/api/v1/orders/preview` | Validates checkout input and owned unused uploads. `reviewBeforeTransfer` allows a total before attaching a receipt. Submission always requires the receipt for transfers. |
-| POST `/api/v1/orders` | Same input plus `expectedTotal` and UUID `idempotencyKey`; returns number/total/token once. Repeats return existing order without token. |
+| POST `/api/v1/orders` | Submit the reviewed input with `expectedTotal` and UUID `idempotencyKey`. The first confirmation includes a private code. An exact retry returns the saved order without the code. A changed submission with the same key returns 409. |
+| POST `/api/v1/orders/recover` | Send the same complete submission from the original browser. Returns `confirmation` containing the saved ID, number, total and `existing: true`, or `null` if no match has been saved yet. This lookup never creates an order or starts payment. |
 | POST `/api/v1/tracking` | `number`, optional `token`; token or original guest cookie required. No customer address returned. |
 | POST/DELETE `/api/v1/auth` | Staff login/logout; HttpOnly server cookies. |
 | GET/PATCH/POST `/api/v1/admin` | Permission-scoped dashboard, validated section replacement with version, bulk paper percentage. |
@@ -32,6 +33,8 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 Mutating browser requests must send an Origin exactly matching `SITE_URL`; guest session cookies bind uploaded files and checkout. A future React Native client can reuse the domain layer but needs an explicit mobile authentication/authorization contract and cookie handling; mobile bearer auth is not implemented. Do not disable the origin check to ship a mobile client.
 
 Money enters as decimal strings; Decimal and the supplied reference engine perform calculations. Customer-supplied prices are never accepted as authority; `expectedTotal` only detects a changed reviewed total. Production checkout also requires owner-verified prices. Orders hold frozen sale/cost/input/snapshot records. Discount applies to item subtotal and shipping is separate.
+
+New orders store a digest of the validated checkout request. The comparison treats equivalent decimal totals and discount code case as equal. The original browser can recover a matching guest confirmation even after a price change. A conflict or a record saved before digests were available requires checking the original order in tracking. A missing confirmation may mean the original request is still in progress.
 
 State uses private Postgres JSONB with revision-based optimistic concurrency; one RPC atomically saves orders, upload ownership links and audit. Staff roles are validated server-side on each request. RLS has no browser allow policies and service_role is server-only. This deliberately uses an API boundary instead of exposing tables to the browser. It is not a normalized high-volume order database: document growth and five retry contention limit require load testing and later table separation.
 

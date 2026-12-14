@@ -5,11 +5,22 @@ export function normalizePhone(value: string) {
     .replace(/^(?:\+20|0020|20)(?=1)/, "0");
 }
 
+export class UnconfirmedResponse extends Error {
+  constructor(
+    message = "تعذّر الاتصال. راجع التتبّع قبل إعادة الإرسال أو الدفع.",
+  ) {
+    super(message);
+  }
+}
+
 export async function api<T>(
   url: string,
   data?: unknown,
   method = "POST",
 ): Promise<T> {
+  const interrupted = (): never => {
+    throw new UnconfirmedResponse();
+  };
   const response = await fetch(`/api/v1/${url}`, {
     method,
     headers:
@@ -22,10 +33,9 @@ export async function api<T>(
         : data instanceof FormData
           ? data
           : JSON.stringify(data),
-  }).catch(() => {
-    throw new Error("تعذّر الاتصال. راجع التتبّع قبل إعادة الإرسال أو الدفع.");
-  });
-  const result = await response.json();
+  }).catch(interrupted);
+  const result = await response.json().catch(interrupted);
+  if (response.status >= 500) throw new UnconfirmedResponse(result?.error);
   if (!response.ok) throw new Error(result.error || "حصل خطأ. جرّب تاني.");
   return result as T;
 }

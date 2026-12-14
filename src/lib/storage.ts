@@ -17,6 +17,7 @@ export interface Order {
   tokenHash: string;
   sessionHash: string;
   idempotencyKey: string;
+  checkoutHash?: string;
   customer: { name: string; phone: string; email: string; address: string };
   lines: PricedLine[];
   subtotal: string;

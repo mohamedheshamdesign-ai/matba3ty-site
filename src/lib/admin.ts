@@ -36,10 +36,11 @@ export function configVersion(config: ShopConfig) {
   return digest(JSON.stringify(config));
 }
 export function orderView(order: Order, finance: boolean) {
-  const { tokenHash, sessionHash, idempotencyKey, ...safe } = order;
+  const { tokenHash, sessionHash, idempotencyKey, checkoutHash, ...safe } = order;
   void tokenHash;
   void sessionHash;
   void idempotencyKey;
+  void checkoutHash;
   return {
     ...safe,
     lines: safe.lines.map((line) =>

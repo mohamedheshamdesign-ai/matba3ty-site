@@ -35,6 +35,8 @@ An accepted offer is a request to follow up. Confirm payment and execution with 
 
 ### Fulfil an order
 
+If a buyer loses the connection while confirming, ask them to check receipt of the order on the same checkout screen. That button looks up the saved order. If they closed the page, have them check recent orders in `/track` from the original browser. Check the order and payment records before asking them to submit or pay again. A recovered confirmation shows the order number and keeps the private code hidden.
+
 1. Open Orders, search by name, phone or order number and select the number. Download the artwork. Move the order to design review.
 2. Upload one PDF, PNG or JPG proof covering every line. Tell the customer to open `/track` with their order number and private tracking code. Sending a proof makes it available there. It does not send a message.
 3. The customer downloads the proof and approves it or requests changes. If they ask for changes, read the message and publish a new proof. Only the latest version can be approved.

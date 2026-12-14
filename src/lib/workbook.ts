@@ -94,6 +94,7 @@ export async function importWorkbook(
           throw new HttpError(400, `الصف ${number}: قائمة غير صالحة.`);
         }
       }
+      if(typeof value==="number" && ["pricePerUnit","clickCostPerSheet","setupCost","price","minCharge","fee","minimum","minimumOrder","minJobPrice","whatsapp"].includes(key))value=String(value);
       record[key] = value === null ? "" : value;
     });
     records.push(record);

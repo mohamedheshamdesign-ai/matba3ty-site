@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { demoConfig } from "./seed";
+import {configSchema} from "./schema";
 import type { ShopConfig, Staff, OrderStatus } from "./schema";
 import type { priceLine } from "./pricing";
 
@@ -103,7 +104,9 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {
-  return (await loadVersioned()).value;
+  const state=(await loadVersioned()).value;
+  state.config=configSchema.parse(state.config);
+  return state;
 }
 let pending: Promise<unknown> = Promise.resolve();
 export function mutate<T>(
@@ -113,7 +116,8 @@ export function mutate<T>(
     .catch(() => undefined)
     .then(async () => {
       for (let attempt = 0; attempt < 5; attempt++) {
-        const current = await loadVersioned();
+      const current = await loadVersioned();
+      current.value.config=configSchema.parse(current.value.config);
         const result = await operation(current.value);
         if (isDemo()) {
           await mkdir(path.dirname(dataPath), { recursive: true });

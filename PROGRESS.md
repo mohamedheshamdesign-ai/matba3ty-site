@@ -1,5 +1,10 @@
 # Progress
 
+## Phase 6, catalog and identity
+- Imported public data and photography for 23 products, 10 collections and 209 variants plus two single offers. The initial production catalog is closed with blank private costs. Bundle prices are separate from paper-based pricing. Setup accepts an owner-selected username and recovery email.
+- Reviewed desktop and phone screenshots, replaced the generic printed cards, increased sign-out contrast, simplified mobile categories and removed repeated description text. Added editable page notes, weight, color and turnaround choices, and readable paper price changes.
+- Passed lint, type checking, 24 unit tests, all 10 browser cases and production build. Browser checks followed all 36 mapped legacy redirects at both widths.
+
 ## Phase 5, local order loop
 - Added version-specific proof approval, revision requests, private proof download, fresh-price reorders, sales desk order entry, print layouts, resumable 1 MiB parts and isolated browser state.
 - Traced a first-visit checkout failure to two competing guest cookies. Pricing no longer issues a cookie. Fixed a permissions issue in delegated staff management and cleared stale uploads during replacement.

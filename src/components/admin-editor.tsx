@@ -1,6 +1,8 @@
 "use client";
+import type {ShopConfig} from "@/lib/schema";
 
 const labels: Record<string, string> = {
+  about:"عن المطبعة",policyNote:"تفاصيل سياسة الشحن والطلبات",artworkNote:"تعليمات تجهيز إضافية",image:"اسم صورة المنتج",otherCategories:"تصنيفات إضافية",listed:"تسعير بالباقة بدل حساب الورق",packs:"الباقات",cost:"تكلفة الباقة",colors:"ألوان الطباعة",turnaround:"مدة التجهيز",
   id: "الكود الداخلي",
   name: "الاسم",
   unit: "وحدة شراء الورق",
@@ -91,14 +93,22 @@ export function Editor({
   value,
   onChange,
   name = "",
+  config,
   path = "resource",
 }: {
   value: unknown;
   onChange: (value: unknown) => void;
   name?: string;
+  config?:ShopConfig;
   path?: string;
 }) {
-  const label = labels[name] || name;
+  const label = name==="price"&&path.includes("packs")?"سعر الباقة":labels[name] || name;
+  if(config){
+    const refs:Record<string,{id:string;name:string}[]>={sizeIds:config.sizes,paperIds:config.papers,finishingIds:config.finishing,categoryId:config.categories,otherCategories:config.categories,machineId:config.machines};
+    const entries=refs[name];
+    if(entries&&Array.isArray(value))return <fieldset className="stack"><legend>{label}</legend>{!entries.length&&<small>أضف الخيارات من قسمها أولاً.</small>}{entries.map(item=><label key={item.id}><input type="checkbox" checked={value.includes(item.id)} onChange={e=>onChange(e.target.checked?[...value,item.id]:value.filter(x=>x!==item.id))}/> {item.name}</label>)}</fieldset>;
+    if(entries)return <label className="field">{label}<select required value={String(value)} onChange={e=>onChange(e.target.value)}><option value="">اختار من القائمة</option>{entries.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>;
+  }
   if (typeof value === "boolean")
     return (
       <label className="row">
@@ -116,18 +126,18 @@ export function Editor({
       value.every(
         (item) => typeof item === "string" || typeof item === "number",
       ) &&
-      name !== "priceBreaks"
+      name !== "priceBreaks" && name!=="packs"
     )
       return (
         <label className="field">
           {label}
           <input
             dir="ltr"
-            value={value.join(", ")}
+            defaultValue={value.join(", ")}
             onChange={(event) =>
               onChange(
                 event.target.value
-                  .split(",")
+                  .split(/[,،]/)
                   .map((item) => item.trim())
                   .filter(Boolean)
                   .map((item) =>
@@ -149,7 +159,7 @@ export function Editor({
         {value.map((item, index) => (
           <div key={index} className="panel stack">
             <Editor
-              value={item}
+              value={item} config={config}
               path={`${path}-${index}`}
               onChange={(next) =>
                 onChange(
@@ -159,19 +169,16 @@ export function Editor({
                 )
               }
             />
+            <button className="text-link" type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>إزالة من التعديلات</button>
           </div>
         ))}
         <button
           type="button"
           className="button secondary"
-          onClick={() => onChange([...value, { minQty: 1000, markupPct: 30 }])}
+          onClick={() => onChange([...value, name==="packs"?{id:crypto.randomUUID(),name:"",price:"",cost:""}:{ minQty: 1, markupPct: 0 }])}
         >
-          أضف شريحة كمية
+          {name==="packs"?"أضف باقة":"أضف شريحة كمية"}
         </button>
-        <small>
-          لإلغاء شريحة غيّر بداية كميتها لقيمة خارج الكميات المعروضة، أو عدّلها
-          في Excel.
-        </small>
       </fieldset>
     );
   }
@@ -179,8 +186,9 @@ export function Editor({
     const record = value as Record<string, unknown>;
     return (
       <div className="editor-grid">
-        {Object.entries(record).map(([key, entry]) => (
+        {Object.entries(record).filter(([key])=>record.listed?!["machineId","paperIds","sizeIds","finishingIds","pricing","priceBreaks","quantities","sides","overheadPct"].includes(key):key!=="packs").map(([key, entry]) => (
           <Editor
+            config={config}
             key={key}
             name={key}
             path={`${path}-${key}`}
@@ -221,7 +229,7 @@ export function Editor({
         </select>
       </label>
     );
-  if (["description", "transferInstructions", "address"].includes(name))
+  if (["description", "transferInstructions", "address","about","policyNote","artworkNote"].includes(name))
     return (
       <label className="field">
         {label}

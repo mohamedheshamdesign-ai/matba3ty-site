@@ -8,6 +8,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/guide",
     "/policies",
+    "/contact",
+    "/about",
     ...(await readState()).config.products
       .filter((item) => item.active)
       .map((item) => `/products/${item.slug}`),

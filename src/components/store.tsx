@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
+import {firstLine,Options} from "./options";
 import { useEffect, useState } from "react";
 import {
   ArrowUpLeft,
@@ -43,14 +45,13 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
       </a>
       {catalog.settings.banner && (
         <div className="announcement">
-          {catalog.settings.banner} <span>✦</span> تفاصيل صغيرة، فرق كبير
+          {catalog.settings.banner}
         </div>
       )}
       <header className="site-header">
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
-            مطبعتي<span>matba3ty</span>
-            <i>✳</i>
+            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} priority/>
           </Link>
           <nav
             className={open ? "nav open" : "nav"}
@@ -59,7 +60,7 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
             <Link href="/#products" onClick={() => setOpen(false)}>
               كل المطبوعات
             </Link>
-            {catalog.categories.map((item) => (
+            {catalog.categories.slice(0,3).map((item) => (
               <Link
                 key={item.id}
                 href={`/?category=${item.id}#products`}
@@ -69,6 +70,7 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
               </Link>
             ))}
             <Link href="/track">تتبّع طلبك</Link>
+            <Link href="/contact">تواصل معنا</Link>
           </nav>
           <div className="row">
             <Link className="bag" href="/cart" aria-label="سلة المشتريات">
@@ -96,7 +98,7 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
       <div className="container grid footer-grid">
         <div>
           <Link href="/" className="wordmark">
-            مطبعتي<i>✳</i>
+            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
           </Link>
           <p>
             أفكارك تستاهل تطلع للنور.
@@ -122,16 +124,10 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
               {catalog.settings.email}
             </a>
           )}
-          <p>
-            {catalog.settings.address || "بيانات التواصل بتتحدّث قبل الإطلاق."}
-          </p>
+          <Link href="/contact">طرق التواصل</Link><p>{catalog.settings.address}</p>
         </div>
         <div>
-          <p>
-            صُنع بكل اهتمام
-            <br />
-            في مصر 🇪🇬
-          </p>
+          <Link href="/about">عن مطبعتي</Link>
           <Link href="/admin">دخول الإدارة</Link>
         </div>
       </div>
@@ -143,51 +139,26 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
 }
 export function Artwork({
   kind = "cards",
-  name = "STUDIO",
+  image,
   color = "#eacbde",
   hero = false,
+  eager=false,
 }: {
   kind?: string;
-  name?: string;
+  image?: string;
   color?: string;
   hero?: boolean;
+  eager?:boolean;
 }) {
+  const fallback:Record<string,string>={cards:"printing-business-cards",flyers:"printing-flyers",stationery:"printing-letterheads",packaging:"custom-boxes-design"};
   return (
     <div
       className={`artwork art-${kind} ${hero ? "hero-art" : ""}`}
       style={{ backgroundColor: color }}
       aria-hidden="true"
     >
-      <div className="paper-shadow" />
-      <div className="printed-piece back-piece">
-        <div className="piece-lines" />
-        <span>made to matter.</span>
-      </div>
-      <div className="printed-piece front-piece">
-        <span className="piece-star">✳</span>
-        <strong>
-          {kind === "packaging"
-            ? "thank you!"
-            : kind === "stationery"
-              ? "a little reminder."
-              : kind === "flyers"
-                ? "good things\nare coming."
-                : name}
-        </strong>
-        <div className="piece-lines" />
-        <small>GOOD DESIGN. GREAT IMPRESSION.</small>
-      </div>
-      {hero && (
-        <>
-          <div className="sample-chip">ورق تحسّه. طباعة تشوفها.</div>
-          <div className="round-seal">
-            على ذوقك
-            <br />✦<br />
-            من أول لمسة
-          </div>
-          <span className="art-spark">✳</span>
-        </>
-      )}
+      <Image fill src={`/shop/${image||fallback[kind]}.webp`} alt="" sizes={hero?"(max-width:700px) 95vw, 560px":"(max-width:700px) 70vw, 460px"} loading={eager||hero?"eager":"lazy"}/>
+      {hero&&<span className="registration"><i/><i/><i/><i/></span>}
     </div>
   );
 }
@@ -200,7 +171,7 @@ export function Home({
 }) {
   const [active, setActive] = useState(category || "all");
   const products = catalog.products.filter(
-    (item) => active === "all" || item.categoryId === active,
+    (item) => active === "all" || item.categoryId === active || item.otherCategories?.includes(active),
   );
   return (
     <>
@@ -208,9 +179,6 @@ export function Home({
       <main id="main">
         <section className="container hero">
           <div className="hero-copy">
-            <div className="eyebrow">
-              <span /> من فكرة في بالك… لحاجة في إيدك
-            </div>
             <h1>{catalog.settings.headline}</h1>
             <p>{catalog.settings.description}</p>
             <Link href="#products" className="button">
@@ -225,7 +193,7 @@ export function Home({
               </span>
             </div>
           </div>
-          <Artwork hero name="little studio" color="#dce7cd" />
+          <Artwork hero image="printing-presentation-folders" color="#172039" />
         </section>
         <div className="trust-strip">
           <div className="container row between">
@@ -238,16 +206,13 @@ export function Home({
             <span>
               <Truck /> توصيل لحد بابك
             </span>
-            <span>تفاصيلك، على أصولها ✦</span>
           </div>
         </div>
         <section className="section container" id="products">
           <div className="row between section-heading">
             <div>
-              <div className="eyebrow">بداية حلوة لكل فكرة</div>
-              <h2>مطبوعات تشبه شغلك.</h2>
+              <h2>اختار نوع الطباعة</h2>
             </div>
-            <p className="muted">اختار، خصّص، وسيب الباقي علينا.</p>
           </div>
           <div
             className="category-tabs"
@@ -271,7 +236,8 @@ export function Home({
             ))}
           </div>
           <div className="product-grid">
-            {products.map((product, index) => (
+            {!products.length&&<p>مفيش منتجات متاحة هنا حاليًا. <Link className="text-link" href="/contact">تواصل معنا</Link></p>}
+            {products.map((product) => (
               <Link
                 className="product-card"
                 href={`/products/${product.slug}`}
@@ -281,16 +247,16 @@ export function Home({
                   <Artwork
                     kind={product.artwork}
                     color={product.color}
-                    name={index % 2 ? "your next step" : "little studio"}
+                    image={product.image}
                   />
                   <span className="picture-arrow">
                     <ArrowUpLeft size={21} />
                   </span>
                 </div>
                 <h3>{product.name}</h3>
-                <p>{product.description}</p>
+                {product.description&&product.description!==catalog.settings.description&&<p>{product.description}</p>}
                 <span className="product-cta">
-                  اختار المواصفات واحسب السعر <ArrowUpLeft size={16} />
+                  المواصفات والسعر <ArrowUpLeft size={16} />
                 </span>
               </Link>
             ))}
@@ -366,14 +332,7 @@ export function ProductBuilder({
   catalog: PublicCatalog;
   product: PublicCatalog["products"][number];
 }) {
-  const [line, setLine] = useState<LineInput>({
-    productId: product.id,
-    sizeId: product.sizeIds[0],
-    paperId: product.paperIds[0],
-    sides: product.sides[0],
-    quantity: product.quantities[0],
-    finishingIds: [],
-  });
+  const [line, setLine] = useState<LineInput>(()=>firstLine(product));
   const [quote, setQuote] = useState<{
     price: string;
     unitPrice: string;
@@ -442,7 +401,7 @@ export function ProductBuilder({
       </div>
       <div className="grid two product-detail">
         <div>
-          <Artwork kind={product.artwork} color={product.color} />
+          <Artwork eager kind={product.artwork} color={product.color} image={product.image}/>
           <div className="file-tips">
             <FileCheck />
             <p>
@@ -460,7 +419,8 @@ export function ProductBuilder({
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{product.description}</p>
           </div>
-          <div className="grid two">
+          <Options product={product} line={line} change={change}/>
+          {!product.listed&&<div className="grid two">
             {(
               [
                 [
@@ -489,7 +449,7 @@ export function ProductBuilder({
                 >
                   {items.map((item) => (
                     <option value={item.id} key={item.id}>
-                      {item.name}
+                      {item.name}{"gsm" in item?` · ${item.gsm} جم/م²`:""}
                     </option>
                   ))}
                 </select>
@@ -528,8 +488,8 @@ export function ProductBuilder({
                 ))}
               </select>
             </label>
-          </div>
-          <fieldset className="finish-options">
+          </div>}
+          <fieldset className="finish-options" hidden={product.listed||!product.finishingIds.length}>
             <legend>اللمسة الأخيرة</legend>
             {catalog.finishing
               .filter((item) => product.finishingIds.includes(item.id))
@@ -559,7 +519,7 @@ export function ProductBuilder({
                 <>
                   <span className="price">{egp(quote.price)}</span>
                   <p className="muted">
-                    {egp(quote.unitPrice)} للقطعة · الشحن بيتحسب عند الطلب
+                    {!product.listed && `${egp(quote.unitPrice)} للقطعة · `} الشحن بيتحسب عند الطلب
                   </p>
                 </>
               ) : (

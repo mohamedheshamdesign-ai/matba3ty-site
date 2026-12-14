@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
 import {QuickOrder, PrintOrder} from "./sales";
 import { Editor } from "./admin-editor";
+import {firstLine,Options} from "./options";
+import Image from "next/image";
 import {
   permissions,
   statusLabels,
@@ -65,7 +67,8 @@ export function Admin({ demo }: { demo: boolean }) {
   const [busy, setBusy] = useState(false);
   async function refresh() {
     const response = await fetch("/api/v1/admin");
-    if (response.status === 401) {
+    if (response.status === 401||response.status===403) {
+      setData(undefined);setTab("overview");
       setLogin(true);
       return;
     }
@@ -101,7 +104,7 @@ export function Admin({ demo }: { demo: boolean }) {
     return (
       <main className="login panel stack">
         <Link className="wordmark" href="/">
-          مطبعتي ✦
+          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
         </Link>
         <h1>أهلًا بيك في الإدارة</h1>
         <p className="muted">ادخل بحساب الموظف المسجّل للمطبعة.</p>
@@ -121,10 +124,10 @@ export function Admin({ demo }: { demo: boolean }) {
           }}
         >
           <label className="field">
-            البريد
+            {demo?"البريد":"اسم المستخدم أو البريد"}
             <input
               name="email"
-              type="email"
+              type="text"
               required
               dir="ltr"
               autoComplete="username"
@@ -193,7 +196,7 @@ export function Admin({ demo }: { demo: boolean }) {
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" className="wordmark">
-          مطبعتي ✦
+          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47}/>
         </Link>
         <small>{data.person.name}</small>
         <nav aria-label="أقسام الإدارة">
@@ -356,6 +359,7 @@ export function Admin({ demo }: { demo: boolean }) {
                     <td>{item.actor}</td>
                     <td>
                       {item.changed.map((key) => sectionNames[key]).join("، ")}
+                      {item.changes.map((change,i)=><p key={i}>{change.name} · {change.from} ← {change.to}</p>)}
                     </td>
                   </tr>
                 ))}
@@ -420,8 +424,14 @@ function ResourceEditor({
     : null;
   const record = records ? records[selected] : value;
   function append() {
+    const templates:Record<string,Record<string,unknown>>={
+      papers:{id:"",name:"",unit:"sheet",pricePerUnit:"",gsm:0,sizeCm:"",sheetsPerReam:500},
+      sizes:{id:"",name:"",width:0,height:0},
+      machines:{id:"",name:"",sheetW:0,sheetH:0,clickCostPerSheet:"",setupCost:"",setupSheets:0,runWastePct:0,finishingWastePct:0},
+    };
     const template =
       records?.[0] ||
+      templates[section] ||
       (section === "finishing"
         ? {
             id: "new-finishing",
@@ -441,7 +451,7 @@ function ResourceEditor({
     const next = structuredClone(template);
     if ("id" in next) next.id = `new-${crypto.randomUUID().slice(0, 8)}`;
     if ("name" in next) next.name = "صنف جديد";
-    if ("slug" in next) next.slug = next.id;
+    if ("slug" in next) Object.assign(next,{slug:next.id,active:false,image:"",packs:[],listed:false,otherCategories:[],machineId:config.machines[0]?.id||"",sizeIds:[],paperIds:[],finishingIds:[]});
     if ("code" in next)
       next.code = `NEW-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     setValue([...(records || []), next]);
@@ -498,6 +508,7 @@ function ResourceEditor({
             }}
           >
             <Editor
+              key={selected} config={config}
               value={record}
               onChange={(next) =>
                 setValue(
@@ -612,6 +623,7 @@ function ResourceEditor({
 function Simulator({ config }: { config: ShopConfig }) {
   const [productId, setProduct] = useState(config.products[0].id);
   const product = config.products.find((item) => item.id === productId)!;
+  const [extras,setExtras]=useState(()=>firstLine(product));
   const [quantity, setQuantity] = useState(product.quantities[0]);
   const [paperId, setPaper] = useState(product.paperIds[0]);
   const [sizeId, setSize] = useState(product.sizeIds[0]);
@@ -626,13 +638,14 @@ function Simulator({ config }: { config: ShopConfig }) {
   const [error, setError] = useState("");
   return (
     <form
-      className="panel stack"
+      className="panel stack" onChange={()=>setResult(undefined)}
       onSubmit={async (event) => {
         event.preventDefault();
         setError("");
         try {
           setResult(
-            await api("admin/simulate", {
+            await api("admin/simulate", product.listed?extras:{
+              ...extras,
               productId,
               quantity,
               paperId,
@@ -655,6 +668,7 @@ function Simulator({ config }: { config: ShopConfig }) {
               (item) => item.id === event.target.value,
             )!;
             setProduct(next.id);
+            setExtras(firstLine(next));
             setPaper(next.paperIds[0]);
             setSize(next.sizeIds[0]);
             setSides(next.sides[0]);
@@ -670,7 +684,8 @@ function Simulator({ config }: { config: ShopConfig }) {
           ))}
         </select>
       </label>
-      <div className="editor-grid">
+      <Options product={product} line={extras} change={setExtras}/>
+      {!product.listed&&<><div className="editor-grid">
         <label className="field">
           الورق
           <select
@@ -748,7 +763,7 @@ function Simulator({ config }: { config: ShopConfig }) {
               {item.name}
             </label>
           ))}
-      </fieldset>
+      </fieldset></>}
       <button className="button">احسب التكلفة والربح</button>
       {error && (
         <p role="alert" className="error">

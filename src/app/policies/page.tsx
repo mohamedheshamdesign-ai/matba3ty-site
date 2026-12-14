@@ -15,6 +15,8 @@ export default async function Policies() {
           والمواصفات. ميعاد التسليم بيتأكد معاك بعد المراجعة.
         </p>
         <h2>الشحن</h2>
+        {catalog.settings.policyNote&&<p className="whitespace">{catalog.settings.policyNote}</p>}
+        {!catalog.shipping.length&&<p>الشحن غير متاح حاليًا.</p>}
         <ul>
           {catalog.shipping.map((item) => (
             <li key={item.id}>

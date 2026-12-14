@@ -37,8 +37,18 @@ export function priceLine(config: ShopConfig, input: LineInput) {
   const product = config.products.find(
     (item) => item.id === line.productId && item.active,
   );
+  if(!product)throw new Error("المنتج غير متاح.");
+  const ink=line.ink??product.colors?.[0];
+  const turnaround=line.turnaround??product.turnaround?.[0];
+  if((ink&&!product.colors?.includes(ink))||(turnaround&&!product.turnaround?.includes(turnaround)))throw new Error("راجع الألوان ووقت التجهيز.");
+  const extras=[ink,turnaround].filter(Boolean).map(x=>` · ${x}`).join("");
+  if(product.listed){
+    const pack=product.packs.find(p=>p.id===line.packId);
+    if(!pack?.cost||line.quantity!==1||line.sides!==1||line.sizeId!=="pack"||line.paperId!=="pack"||line.finishingIds.length)throw new Error("اختار باقة متاحة.");
+    return {productName:product.name,options:pack.name+extras,quantity:1,price:pack.price,unitPrice:pack.price,cost:pack.cost,profit:new Decimal(pack.price).minus(pack.cost).toString(),snapshot:{pack:{...pack},finalPrice:pack.price} as Record<string,unknown>,input:line};
+  }
   if (
-    !product ||
+    line.packId ||
     !product.sizeIds.includes(line.sizeId) ||
     !product.paperIds.includes(line.paperId) ||
     !product.sides.includes(line.sides) ||
@@ -84,7 +94,7 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     options: `${size.name} · ${paper.name} · ${line.sides === 2 ? "وش وضهر" : "وش واحد"}${config.finishing
       .filter((item) => line.finishingIds.includes(item.id))
       .map((item) => ` · ${item.name}`)
-      .join("")}`,
+      .join("")}${extras}`,
     quantity: line.quantity,
     price: String(commercial.total),
     unitPrice: new Decimal(commercial.total).div(line.quantity).toFixed(2),
@@ -119,6 +129,7 @@ export function publicCatalog(config: ShopConfig) {
           categoryId,
           color,
           artwork,
+          image,otherCategories,colors,turnaround,listed,packs,
           sizeIds,
           paperIds,
           finishingIds,
@@ -132,6 +143,7 @@ export function publicCatalog(config: ShopConfig) {
           categoryId,
           color,
           artwork,
+          image,otherCategories,colors,turnaround,listed,packs:packs?.map(({id,name})=>({id,name})),
           sizeIds,
           paperIds,
           finishingIds,
@@ -139,11 +151,11 @@ export function publicCatalog(config: ShopConfig) {
           quantities,
         }),
       ),
-    papers: config.papers.map(({ id, name }) => ({ id, name })),
+    papers: config.papers.map(({ id, name,gsm }) => ({ id, name,gsm })),
     sizes: config.sizes.map(({ id, name }) => ({ id, name })),
     finishing: config.finishing.map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
-    settings: config.settings,
+    settings: {...config.settings,transferInstructions:config.settings.transferEnabled?config.settings.transferInstructions:""},
   };
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;

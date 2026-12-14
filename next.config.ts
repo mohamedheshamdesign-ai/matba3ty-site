@@ -3,6 +3,7 @@ import redirects from "./redirects.json";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators:false,
   serverExternalPackages: ["exceljs"],
   outputFileTracingIncludes: { "/*": ["./src/lib/vendor/*.js", "./src/lib/vendor/package.json"] },
   async redirects() { return redirects.map((entry: { source: string; destination: string }) => ({ ...entry, statusCode: 301 })); },
@@ -12,7 +13,7 @@ const config: NextConfig = {
       { key: "Referrer-Policy", value: "same-origin" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-      { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" }
+      { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV==="development"?"'unsafe-eval'":""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'` }
     ] }];
   }
 };

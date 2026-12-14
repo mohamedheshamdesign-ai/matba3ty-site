@@ -121,6 +121,10 @@ export async function adminState(person: Staff) {
             id: entry.id,
             date: entry.date,
             actor: entry.actor,
+            changes:entry.after.papers.flatMap(p=>{
+              const old=entry.before.papers.find(x=>x.id===p.id);
+              return old && old.pricePerUnit!==p.pricePerUnit?[{name:p.name,from:old.pricePerUnit,to:p.pricePerUnit}]:[];
+            }),
             changed: sections.filter(
               (section) =>
                 JSON.stringify(entry.before[section]) !==
@@ -144,6 +148,7 @@ export async function updateSection(
         "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع تعديلاتك.",
       );
     const before = structuredClone(state.config);
+    if(section==="products" && Array.isArray(value) && value.some(p=>p?.listed && p.active && p.packs?.some((pack:{cost?:string})=>!pack.cost)))throw new HttpError(400,"اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (
       after.settings.transferEnabled &&
@@ -177,7 +182,7 @@ export async function saveStaff(person: Staff, raw: unknown) {
     );
     if (!next.some((item) => item.active && item.role === "owner"))
       throw new HttpError(400, "لازم يفضل فيه مالك واحد نشط على الأقل.");
-    state.staff = next;
+    state.staff = next.map(p=>p.id===previous.id?{...p,username:previous.username}:p);
     audit(state, person.name, "staff.updated", record.id);
     return { ok: true };
   });

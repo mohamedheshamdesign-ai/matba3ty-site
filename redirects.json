@@ -1,1 +1,146 @@
-[]
+[
+  {
+    "source": "/collections/office-printing-stationary",
+    "destination": "/?category=office-printing-stationary#products"
+  },
+  {
+    "source": "/collections/food-packaging",
+    "destination": "/?category=food-packaging#products"
+  },
+  {
+    "source": "/collections/medical-clinics",
+    "destination": "/?category=medical-clinics#products"
+  },
+  {
+    "source": "/collections/gifts-events",
+    "destination": "/?category=gifts-events#products"
+  },
+  {
+    "source": "/collections/advertising",
+    "destination": "/?category=advertising#products"
+  },
+  {
+    "source": "/collections/graphic-design",
+    "destination": "/?category=graphic-design#products"
+  },
+  {
+    "source": "/collections/logo-brand-design",
+    "destination": "/?category=logo-brand-design#products"
+  },
+  {
+    "source": "/collections/industrial-packaging",
+    "destination": "/?category=industrial-packaging#products"
+  },
+  {
+    "source": "/collections/social-media-designs",
+    "destination": "/?category=social-media-designs#products"
+  },
+  {
+    "source": "/collections/printing-packaging-designs",
+    "destination": "/?category=printing-packaging-designs#products"
+  },
+  {
+    "source": "/products/printing-letterheads",
+    "destination": "/products/shop-printing-letterheads"
+  },
+  {
+    "source": "/products/rubber-stamps",
+    "destination": "/products/shop-rubber-stamps"
+  },
+  {
+    "source": "/products/printing-business-cards",
+    "destination": "/products/shop-printing-business-cards"
+  },
+  {
+    "source": "/products/printing-stickers",
+    "destination": "/products/shop-printing-stickers"
+  },
+  {
+    "source": "/products/notebook-covers-printing",
+    "destination": "/products/shop-notebook-covers-printing"
+  },
+  {
+    "source": "/products/printing-flyers",
+    "destination": "/products/shop-printing-flyers"
+  },
+  {
+    "source": "/products/educational-notes-printing",
+    "destination": "/products/shop-educational-notes-printing"
+  },
+  {
+    "source": "/products/printing-presentation-folders",
+    "destination": "/products/shop-printing-presentation-folders"
+  },
+  {
+    "source": "/products/logo-design",
+    "destination": "/products/shop-logo-design"
+  },
+  {
+    "source": "/products/print-design",
+    "destination": "/products/shop-print-design"
+  },
+  {
+    "source": "/products/custom-boxes-design",
+    "destination": "/products/shop-custom-boxes-design"
+  },
+  {
+    "source": "/products/printing-canvas",
+    "destination": "/products/shop-printing-canvas"
+  },
+  {
+    "source": "/products/printing-seethrough",
+    "destination": "/products/shop-printing-seethrough"
+  },
+  {
+    "source": "/products/printing-banners",
+    "destination": "/products/shop-printing-banners"
+  },
+  {
+    "source": "/products/printing-flex",
+    "destination": "/products/shop-printing-flex"
+  },
+  {
+    "source": "/products/printing-vinyl",
+    "destination": "/products/shop-printing-vinyl"
+  },
+  {
+    "source": "/products/certificates-printing",
+    "destination": "/products/shop-certificates-printing"
+  },
+  {
+    "source": "/products/printing-prescriptions",
+    "destination": "/products/shop-printing-prescriptions"
+  },
+  {
+    "source": "/products/visual-identity",
+    "destination": "/products/shop-visual-identity"
+  },
+  {
+    "source": "/products/facebook-design",
+    "destination": "/products/shop-facebook-design"
+  },
+  {
+    "source": "/products/instagram-design",
+    "destination": "/products/shop-instagram-design"
+  },
+  {
+    "source": "/products/catalogue-design",
+    "destination": "/products/shop-catalogue-design"
+  },
+  {
+    "source": "/products/bag-design",
+    "destination": "/products/shop-bag-design"
+  },
+  {
+    "source": "/pages/about",
+    "destination": "/about"
+  },
+  {
+    "source": "/pages/contact",
+    "destination": "/contact"
+  },
+  {
+    "source": "/pages/shipping-policy",
+    "destination": "/policies"
+  }
+]

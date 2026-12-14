@@ -4,6 +4,7 @@ import {api,egp,uploadFile} from "@/lib/client";
 import type {PublicCatalog} from "@/lib/pricing";
 import type {orderView} from "@/lib/admin";
 import type {LineInput} from "@/lib/schema";
+import {firstLine as initial,Options} from "./options";
 import {statusLabels} from "@/lib/schema";
 
 export function PrintOrder({order}:{order:ReturnType<typeof orderView>}){
@@ -24,8 +25,6 @@ export function PrintOrder({order}:{order:ReturnType<typeof orderView>}){
   </div>
 }
 
-type Product=PublicCatalog["products"][number];
-function initial(p:Product):LineInput{return {productId:p.id,sizeId:p.sizeIds[0],paperId:p.paperIds[0],quantity:p.quantities[0],sides:p.sides[0],finishingIds:[]}}
 type SaleLine={line:LineInput;description:string;price:string};
 export function QuickOrder({catalog,refresh}:{catalog:PublicCatalog;refresh:()=>Promise<void>}){
   const [line,setLine]=useState<LineInput|undefined>(()=>catalog.products[0]&&initial(catalog.products[0]));
@@ -47,11 +46,13 @@ export function QuickOrder({catalog,refresh}:{catalog:PublicCatalog;refresh:()=>
       setLines([...lines,{line:{...line,uploadId:id},price:quote.price,description:`${product.name} · ${line.quantity} · ${quote.options}`}]);setTotal("");form.reset();
     })}}>
       <div className="row">{catalog.products.map(p=><button key={p.id} className={`button ${p===product?"":"secondary"}`} type="button" onClick={()=>setLine(initial(p))}>{p.name}</button>)}</div>
-      <label className="field">المقاس<select value={line.sizeId} onChange={e=>setLine({...line,sizeId:e.target.value})}>{catalog.sizes.filter(x=>product.sizeIds.includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <Options line={line} product={product} change={setLine}/>
+      {!product.listed&&<><label className="field">المقاس<select value={line.sizeId} onChange={e=>setLine({...line,sizeId:e.target.value})}>{catalog.sizes.filter(x=>product.sizeIds.includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label className="field">الورق<select value={line.paperId} onChange={e=>setLine({...line,paperId:e.target.value})}>{catalog.papers.filter(x=>product.paperIds.includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label className="field">الكمية<select value={line.quantity} onChange={e=>setLine({...line,quantity:Number(e.target.value)})}>{product.quantities.map(q=><option key={q}>{q}</option>)}</select></label>
       <label className="field">عدد الأوجه<select value={line.sides} onChange={e=>setLine({...line,sides:Number(e.target.value) as 1|2})}>{product.sides.map(s=><option key={s}>{s}</option>)}</select></label>
       {catalog.finishing.filter(x=>product.finishingIds.includes(x.id)).map(x=><label key={x.id}><input type="checkbox" checked={line.finishingIds.includes(x.id)} onChange={e=>setLine({...line,finishingIds:e.target.checked?[...line.finishingIds,x.id]:line.finishingIds.filter(id=>id!==x.id)})}/> {x.name}</label>)}
+      </>}
       <label>ملف التصميم<input name="design" type="file" required accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"/></label>
       {busy&&<progress value={progress} max={100}/>}
       <button className="button secondary" disabled={busy||lines.length>=20}>أضف للطلب</button>

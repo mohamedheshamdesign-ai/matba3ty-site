@@ -57,6 +57,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
       lines: items.map(
         ({
           productId,
+          packId, ink, turnaround,
           sizeId,
           paperId,
           sides,
@@ -65,6 +66,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           uploadId,
         }) => ({
           productId,
+          packId, ink, turnaround,
           sizeId,
           paperId,
           sides,

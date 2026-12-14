@@ -23,7 +23,14 @@ export async function POST(request: Request) {
       jar.set("mt_demo", "owner", options);
       return json({ ok: true });
     }
-    const { data, error } = await supabase().auth.signInWithPassword(input);
+    const client=supabase();
+    if(!input.email.includes("@")){
+      const owner=(await readState()).staff.find(s=>s.active&&s.username===input.email.trim().toLowerCase());
+      const email=owner && (await client.auth.admin.getUserById(owner.id)).data.user?.email;
+      if(!email)throw new HttpError(401,"راجع بيانات الدخول.");
+      input.email=email;
+    }
+    const { data, error } = await client.auth.signInWithPassword(input);
     if (
       error ||
       !data.session ||

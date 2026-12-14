@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { demoConfig } from "../src/lib/seed";
+import { importedConfig } from "../src/lib/catalog-import";
 import { z } from "zod";
 
 async function main() {
@@ -9,6 +9,7 @@ async function main() {
       SUPABASE_URL: z.url(),
       SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
       INITIAL_OWNER_EMAIL: z.email(),
+      INITIAL_OWNER_USERNAME:z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{3,32}$/),
       INITIAL_OWNER_PASSWORD: z.string().min(12).max(100),
     })
     .safeParse(process.env);
@@ -16,6 +17,7 @@ async function main() {
     throw new Error(
       "Set the required server and initial-owner environment variables. Password must be at least 12 characters.",
     );
+  const config=importedConfig();
   const client = createClient(
     env.data.SUPABASE_URL,
     env.data.SUPABASE_SERVICE_ROLE_KEY,
@@ -40,11 +42,12 @@ async function main() {
       "Owner creation failed. Check existing Supabase users before retrying.",
     );
   const value = {
-    config: demoConfig,
+    config,
     staff: [
       {
         id: created.data.user.id,
-        name: "مالك المطبعة",
+        name: env.data.INITIAL_OWNER_USERNAME,
+        username:env.data.INITIAL_OWNER_USERNAME,
         role: "owner",
         permissions: [],
         active: true,
@@ -58,7 +61,7 @@ async function main() {
         date: new Date().toISOString(),
         actor: "bootstrap",
         action: "shop.initialized",
-        details: "Unverified fictional prices; checkout remains closed.",
+        details: "Imported shop listings inactive pending owner review.",
       },
     ],
     priceHistory: [],

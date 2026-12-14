@@ -27,11 +27,13 @@
   font-display: swap;
 }
 :root {
-  --ink: #172b27;
-  --green: #275b49;
-  --paper: #f7f8f4;
-  --lime: #e0ed98;
-  --line: #dce1d9;
+  --ink: #172039;
+  --green: #ae007d;
+  --paper: #fafbfe;
+  --lime: #ffcd38;
+  --line: #dce1eb;
+  --cyan:#00b6d6;
+  --slate:#46546e;
 }
 * {
   box-sizing: border-box;
@@ -1237,4 +1239,57 @@ html {
   .invoice a {
     display: none;
   }
+}
+.site-header,.admin-sidebar,.footer,.login .wordmark {background:var(--ink);color:white}
+.announcement,.notice,.badge {background:#fff7d9;border-color:#ead790;color:var(--ink);font-size:14px}
+.site-header .nav,.bag,.trust-strip,.hero-proof,.category-tabs button,.product-cta,.product-card p,.steps p,.footer p,.footer a:not(.wordmark),.copyright {font-size:14px}
+.site-header .nav a:hover,.footer a:hover {color:var(--lime)}
+.footer p,.footer a:not(.wordmark),.copyright,.admin-sidebar button,.admin-sidebar .button.secondary {color:white}
+.admin-sidebar button.active {background:#394766}
+.admin-sidebar .button.secondary {border:1px solid #8a96b4;text-align:center;margin-top:14px}
+.admin-sidebar>.text-link {display:block;margin:10px 0}
+.admin-main {display:flex;flex-direction:column;gap:20px}
+.admin-main .stack,.admin-main fieldset,.grid>*,select,input,textarea {min-width:0;max-width:100%}
+.admin-main .editor-grid {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.admin-main fieldset,.editor-grid>.editor-grid {grid-column:1/-1}
+.admin-main form,.invoice,.cart-item,.tracking-wrap {overflow-wrap:anywhere}
+.json-preview {overflow:auto;max-height:360px}
+.login {max-width:450px;margin:8vh auto}
+.login .wordmark {align-self:start;padding:12px 18px;border-radius:6px}
+.login h1,.page-title,h1,h2,h3 {font-weight:700;letter-spacing:0}
+.login h1 {font-size:30px}
+.hero h1 {font-size:clamp(38px,4.2vw,60px);line-height:1.35}
+.hero-copy>p,.product-card p,.steps p,.muted,.eyebrow,.breadcrumb,.upload-box small {color:var(--slate)}
+.artwork {background-image:none;overflow:hidden;border-radius:6px;aspect-ratio:1;height:auto}
+.artwork img {object-fit:cover}
+.artwork.hero-art {aspect-ratio:1.25;height:auto;outline:1px solid #acb6c9;outline-offset:9px;border-radius:0}
+.registration {position:absolute;left:16px;bottom:16px;display:flex;gap:3px;padding:4px;background:white}
+.registration i {width:15px;height:15px;background:var(--cyan)}
+.registration i:nth-child(2){background:var(--green)}.registration i:nth-child(3){background:var(--lime)}.registration i:last-child{background:var(--ink)}
+.product-detail .artwork,.product-grid .artwork {height:auto}
+.product-detail .artwork {position:relative;top:0}
+.product-card .product-cta {color:var(--green)}
+.why-section,.trust-strip,.quote-box,.admin-main th,.token {background:#edf2fa}
+.steps b {color:var(--green)}
+.upload-box {background:white;border-color:var(--slate)}
+.category-tabs button.active {background:var(--ink);border-color:var(--ink)}
+.category-tabs button,.menu-button,.admin-sidebar button,.icon-button {min-height:44px}
+.category-tabs button {border-color:#adb8c9}
+.finish-options {flex-wrap:wrap}
+[hidden]{display:none!important}
+progress {width:100%;accent-color:var(--green)}
+@media(max-width:1000px){.site-header .nav {font-size:12px;gap:12px}.header-row{gap:12px}}
+@media(max-width:700px){
+  .header-row img {width:96px}.site-header .nav {background:var(--ink);font-size:16px}
+  .hero {gap:18px;padding-top:12px}.hero-proof {font-size:12px;margin-top:20px}
+  .hero-art {margin:8px 10px}.product-detail .artwork {max-height:230px;aspect-ratio:1.55}
+  .category-tabs {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .trust-strip span{font-size:12px}.trust-strip span:last-child{display:flex}
+  .admin-sidebar>.text-link {display:inline-block;margin:0 0 0 12px;font-size:14px}
+  .admin-sidebar .button.secondary{display:inline-block;padding:6px 12px}
+  .admin-sidebar .wordmark img{width:84px}.admin-sidebar nav {margin:10px 0}
+  .admin-main .button,.admin-sidebar button {font-size:14px}
+  .quote-box,.cart-item {flex-wrap:wrap}.cart-item>div:last-child {flex-direction:row}
+  .login {margin:24px 16px}.product-card .product-cta {font-size:13px}.product-cta svg {flex-shrink:0}
+  .product-card p {font-size:13px}.product-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }

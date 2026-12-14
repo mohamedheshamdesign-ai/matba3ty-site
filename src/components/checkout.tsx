@@ -33,6 +33,8 @@ interface Confirmation {
   total: string;
   token?: string;
 }
+// One client-side navigation only. Never put the private tracking code in a URL.
+let trackingHandoff = "";
 function PayButton({ number, token }: { number: string; token?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -88,7 +90,13 @@ export function Checkout({
   const [changedDuringConfirmation, setChangedDuringConfirmation] =
     useState(false);
   const hasConflicts = items.some((item) => item.confirmedIn);
-  const [needsCheck, setNeedsCheck] = useState(false);
+  const [pending, setPending] = useState<{
+    submission: ReturnType<typeof payload> & { expectedTotal: string };
+    items: CartItem[];
+  }>();
+  const [notFound, setNotFound] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [storageWarning, setStorageWarning] = useState("");
   const [repricing, setRepricing] = useState("");
   const [quantityError, setQuantityError] = useState<{
     key: string;
@@ -106,7 +114,6 @@ export function Checkout({
     function changed(event: StorageEvent) {
       if (event.key !== "mt_cart" && event.key !== null) return;
       load();
-      setNeedsCheck(false);
       setTotals(undefined);
       setReceipt(undefined);
       setError("السلة اتغيّرت في صفحة تانية. راجع البنود والإجمالي من جديد.");
@@ -118,13 +125,12 @@ export function Checkout({
     };
   }, []);
   function invalidate() {
-    setNeedsCheck(false);
     setTotals(undefined);
     setReceipt(undefined);
     setError("");
   }
   async function changeQuantity(item: CartItem, quantity: number) {
-    if (busy || needsCheck || item.packId || quantity === item.quantity) return;
+    if (busy || pending || item.packId || quantity === item.quantity) return;
     setBusy(true);
     setRepricing(item.key);
     setQuantityError(undefined);
@@ -212,9 +218,57 @@ export function Checkout({
       setBusy(false);
     }
   }
+  function confirmed(result: Confirmation, originalItems: CartItem[]) {
+    setConfirmation(result);
+    setPending(undefined);
+    const submitted = new Map(originalItems.map((item) => [item.key, item]));
+    const remaining = readCart().flatMap((item) => {
+      const original = submitted.get(item.key);
+      if (!original) return [item];
+      if (JSON.stringify(original) === JSON.stringify(item)) return [];
+      return [{ ...item, confirmedIn: result.number }];
+    });
+    setChangedDuringConfirmation(
+      remaining.some((item) => item.confirmedIn === result.number),
+    );
+    try {
+      saveCart(remaining);
+    } catch {
+      setStorageWarning("الطلب اتأكد لكن تعذّر تحديث السلة. راجع التتبّع قبل أي طلب جديد.");
+    }
+    try {
+      localStorage.setItem("mt_last_order", JSON.stringify({ number: result.number }));
+    } catch {
+      setStorageWarning((message) => message || "احتفظ بالرقم الظاهر هنا. تعذّر حفظه على الجهاز.");
+    }
+  }
+  async function recover(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pending || busy) return;
+    setBusy(true);
+    setLookupError("");
+    setNotFound(false);
+    try {
+      const response = await api<{ confirmation: Confirmation | null }>(
+        "orders/recover", pending.submission,
+      );
+      if (response?.confirmation === null) {
+        setNotFound(true);
+        return;
+      }
+      const saved = response?.confirmation;
+      if (!saved?.number || saved.total !== pending.submission.expectedTotal)
+        throw new UnconfirmedResponse();
+      confirmed(saved, pending.items);
+    } catch (error) {
+      setLookupError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || hasConflicts) return;
+    if (busy || hasConflicts || pending) return;
     setBusy(true);
     setError("");
     try {
@@ -229,52 +283,23 @@ export function Checkout({
           setTotals(preview);
       } else {
         const submission = { ...payload(), expectedTotal: totals.total };
-        let result: Confirmation;
-        if (needsCheck) {
-          const { confirmation } = await api<{
-            confirmation: Confirmation | null;
-          }>("orders/recover", submission);
-          setNeedsCheck(false);
-          if (!confirmation) {
-            setTotals(undefined);
-            setError(
-              "لسه مفيش تأكيد للطلب. راجع التتبّع قبل إعادة الإرسال أو الدفع.",
-            );
-            return;
+        try {
+          const result = await api<Confirmation>("orders", submission);
+          if (!result?.number || result.total !== submission.expectedTotal)
+            throw new UnconfirmedResponse();
+          confirmed(result, items);
+        } catch (error) {
+          if (error instanceof UnconfirmedResponse) {
+            setPending({ submission, items });
+            setLookupError(error.message);
+            setNotFound(false);
           }
-          result = confirmation;
-        } else {
-          result = await api<Confirmation>("orders", submission);
+          throw error;
         }
-        setConfirmation(result);
-        localStorage.setItem(
-          "mt_last_order",
-          JSON.stringify({ number: result.number }),
-        );
-        const submitted = new Map(items.map((item) => [item.key, item]));
-        const remaining = readCart().flatMap((item) => {
-          const original = submitted.get(item.key);
-          if (!original) return [item];
-          if (JSON.stringify(original) === JSON.stringify(item)) return [];
-          return [{ ...item, confirmedIn: result.number }];
-        });
-        setChangedDuringConfirmation(
-          remaining.some((item) => item.confirmedIn === result.number),
-        );
-        saveCart(remaining);
       }
     } catch (error) {
       setError((error as Error).message);
-      if (
-        totals &&
-        error instanceof UnconfirmedResponse &&
-        JSON.stringify(items) === JSON.stringify(readCart())
-      ) {
-        setNeedsCheck(true);
-      } else {
-        setNeedsCheck(false);
-        setTotals(undefined);
-      }
+      setTotals(undefined);
     } finally {
       setBusy(false);
     }
@@ -289,6 +314,7 @@ export function Checkout({
           <h1 className="page-title">طلبك وصلنا!</h1>
           <p>هنراجع التصميم والمواصفات قبل الطباعة.</p>
           <strong dir="ltr">{confirmation.number}</strong>
+          {storageWarning && <p className="notice" role="status">{storageWarning}</p>}
           {changedDuringConfirmation && (
             <p className="notice" role="alert">
               فيه تعديل في السلة بعد الإرسال. التعديل مش ضمن الطلب المؤكد. راجع
@@ -309,10 +335,35 @@ export function Checkout({
               {confirmation.token}
             </code>
           )}
-          <Link className="button" href="/track">
+          <Link className="button" href="/track" onNavigate={() => { trackingHandoff = confirmation.number; }}>
             تابع طلبك <ArrowUpLeft />
           </Link>
         </div>
+      </StoreFrame>
+    );
+  if (pending)
+    return (
+      <StoreFrame catalog={catalog}>
+        <form className="panel stack order-summary recovery" onSubmit={recover}>
+          <h1 className="page-title">التأكيد لسه ما وصلش</h1>
+          <p role="alert">{notFound ? "لسه مفيش تأكيد مسجّل. تحقّق تاني أو راجع التتبّع قبل إعادة الإرسال أو الدفع." : lookupError || "بنتحقّق من الطلب الأصلي…"}</p>
+          {JSON.stringify(items) !== JSON.stringify(pending.items) && (
+            <p className="notice">السلة اتغيّرت في صفحة تانية. هنراجع الطلب الأصلي بس، من غير التعديلات الجديدة.</p>
+          )}
+          {pending.items.map((item) => (
+            <div key={item.key} className="row between cart-item">
+              <bdi>{item.name}</bdi><span>الكمية {item.quantity}</span>
+            </div>
+          ))}
+          <div className="row between"><span>الإجمالي وقت الإرسال</span><bdi>{egp(pending.submission.expectedTotal)}</bdi></div>
+          <button className="button" type="submit" disabled={busy}>تحقّق من استلام الطلب</button>
+          <small>التحقّق مش هيعمل طلب جديد أو يخصم أي مبلغ. سيب الصفحة مفتوحة لحد ما تتأكد.</small>
+          <Link className="text-link" href="/track" target="_blank" rel="noopener">راجع آخر طلباتك في صفحة جديدة</Link>
+          {notFound && <button className="button secondary" type="button" onClick={() => {
+            setPending(undefined);
+            setError("راجع الطلبات السابقة قبل ما تأكّد أو تدفع تاني.");
+          }}>ارجع لمراجعة السلة</button>}
+        </form>
       </StoreFrame>
     );
   return (
@@ -370,7 +421,7 @@ export function Checkout({
                           <select
                             aria-label={`كمية ${item.name}، البند ${index + 1}`}
                             disabled={
-                              needsCheck || (payment === "transfer" && !!totals)
+                              payment === "transfer" && !!totals
                             }
                             value={item.quantity}
                             onChange={(event) =>
@@ -572,7 +623,7 @@ export function Checkout({
                         <input
                           type="file"
                           accept=".pdf,.png,.jpg,.jpeg"
-                          disabled={busy || needsCheck}
+                          disabled={busy}
                           onChange={(event) => {
                             receipt(event.target.files?.[0]);
                             event.target.value = "";
@@ -647,9 +698,7 @@ export function Checkout({
             >
               {busy
                 ? "لحظة…"
-                : needsCheck
-                  ? "تحقّق من استلام الطلب"
-                  : totals
+                : totals
                     ? "تأكيد الطلب"
                     : "راجع الإجمالي"}
             </button>
@@ -801,6 +850,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const requested = trackingHandoff;
+      trackingHandoff = "";
+      if (requested) setNumber(requested);
       try {
         const last = JSON.parse(
           localStorage.getItem("mt_last_order") || "null",

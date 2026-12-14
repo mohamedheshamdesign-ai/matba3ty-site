@@ -1,5 +1,11 @@
 # Matba3ty review and test report
 
+## Two-tab recovery, 14 December 2026
+
+The demo saved two 250-piece lines. The buyer changed one to 500 and added another job elsewhere. A lost response previously led to a new total review. The new recovery screen checks the original submitted details and total in memory. The test interrupted the first lookup and failed the last-reference write. Tracking still showed the two original quantities and total. The changed line stayed blocked with its order number, the unchanged line left the cart and the addition survived. One create and zero payment requests were observed. A null lookup offers a further check, tracking or deliberate return to review. Closing the page loses the in-memory snapshot. Use same-session tracking before resubmission.
+
+Eight checks passed across Chromium desktop and phone emulation in `.data/visual-audit/recovery-after`. Type checking and lint passed. Unrelated owner files, demo data and generated evidence are excluded from the commit.
+
 ## Implementation checkpoint, 14 December 2026
 
 Local commit `93a7e1365004e634e00b3c1e2dd5d5ce5e684722` contains nine application files, four test files and eleven documentation files. No customer records, production configuration, pricing engine, server endpoint, dependency or legacy removal was included. No build, push or deployment ran. The [implementation roadmap](docs/implementation/implementation-roadmap.md) gives the next local test and acceptance criteria. Hosted and physical device checks remain open in `NEEDS.md`.

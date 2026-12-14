@@ -943,3 +943,12 @@ details p {
     scroll-behavior: auto;
   }
 }
+.order-summary.recovery {
+  position: static;
+  max-width: 38rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  border-block-start: 4px solid #ae007d;
+}
+.recovery .page-title { font-size: clamp(1.5rem, 5vw, 2rem); }
+.recovery .cart-item { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -365,6 +365,107 @@ test("API protects cost, private files, origin, stale quotes and duplicate order
   ).toBe(400);
 });
 
+test("lost confirmation survives a second tab editing the cart and a failed lookup", async ({
+  page,
+}, info) => {
+  const jobs = [];
+  for (const name of ["Original", "Unchanged", "Extra"]) {
+    const response = await page.request.post("/api/v1/uploads", {
+      headers,
+      multipart: {
+        purpose: "design",
+        file: { name: `${name}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.7 fictional ${name}`) },
+      },
+    });
+    expect(response.status()).toBe(201);
+    jobs.push({ ...line, key: randomUUID(), uploadId: (await response.json()).id,
+      name, fileName: `${name}.pdf`, options: "Test", price: "0" });
+  }
+  const [original, unchanged, extra] = jobs;
+  await page.goto("/");
+  await page.evaluate((cart) => {
+    localStorage.setItem("mt_cart", JSON.stringify(cart));
+  }, [original, unchanged]);
+  await page.goto("/cart");
+  await page.evaluate(() => {
+    localStorage.setItem("mt_last_order", JSON.stringify({ number: "MT-0000000000" }));
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "mt_last_order") throw new DOMException("Unavailable");
+      write.call(this, key, value);
+    };
+  });
+  await page.locator('[name="name"]').fill("Sample Buyer");
+  await page.locator('[name="phone"]').fill("01000000000");
+  await page.locator('[name="address"]').fill("Sample street 100");
+  const submit = page.locator('.order-summary button[type="submit"]');
+  await submit.click();
+  await expect(page.locator(".order-summary .total")).toBeVisible();
+  const second = await page.context().newPage();
+  await second.goto("/cart");
+  const edited = second.locator(".cart-quantity select").first();
+  await expect(edited).toHaveValue("250");
+  let originalBody = "";
+  let number = "";
+  let total = "";
+  let creates = 0;
+  let payments = 0;
+  let checks = 0;
+  await page.route("**/api/v1/paymob", (route) => { payments++; return route.abort(); });
+  await page.route("**/api/v1/orders", async (route) => {
+    creates++;
+    originalBody = route.request().postData()!;
+    const saved = await route.fetch();
+    expect(saved.status()).toBe(201);
+    ({ number, total } = await saved.json());
+    await edited.selectOption("500");
+    await expect(edited).toHaveValue("500");
+    await second.evaluate((job) => {
+      const cart = JSON.parse(localStorage.getItem("mt_cart")!);
+      localStorage.setItem("mt_cart", JSON.stringify([...cart, job]));
+    }, extra);
+    await route.abort("connectionreset");
+  });
+  await page.route("**/api/v1/orders/recover", (route) => {
+    expect(route.request().postData() === originalBody).toBe(true);
+    if (++checks === 1) return route.abort();
+    return route.continue();
+  });
+  await submit.click();
+  await expect(page.locator('.order-summary [role="alert"]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath("interruption.png"), fullPage: true });
+  await expect(submit).toHaveText("تحقّق من استلام الطلب");
+  await submit.click();
+  await expect(submit).toBeEnabled();
+  await expect(submit).toHaveText("تحقّق من استلام الطلب");
+  const guidance = page.locator('.recovery [role="alert"]');
+  const originalMessage = await guidance.innerText();
+  await second.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem("mt_cart")!);
+    localStorage.setItem("mt_cart", JSON.stringify([cart[2], cart[0], cart[1]]));
+  });
+  await expect(guidance).toHaveText(originalMessage);
+  await submit.click();
+  await expect(page.locator(".confirmation strong")).toHaveText(number);
+  await expect(page.locator(".confirmation [role=alert]").first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath("recovered.png"), fullPage: true });
+  await expect(second.locator(".cart-item")).toHaveCount(2);
+  await expect(second.locator(".cart-item [role=alert]")).toContainText(number);
+  await expect(second.locator('.order-summary button[type="submit"]')).toBeDisabled();
+  const cart = await second.evaluate(() => JSON.parse(localStorage.getItem("mt_cart")!));
+  expect(cart[1]).toMatchObject({ key: original.key, quantity: 500, confirmedIn: number });
+  expect(cart[0]).toEqual(extra);
+  const history = await page.request.post("/api/v1/history", { headers });
+  expect((await history.json()).orders).toMatchObject([{ number }]);
+  const tracked = await page.request.post("/api/v1/tracking", { headers, data: { number, token: "" } });
+  expect(await tracked.json()).toMatchObject({ number, total, lines: [{ quantity: 250 }, { quantity: 250 }] });
+  await expect(page.locator(".confirmation [role=status]")).toBeVisible();
+  await page.locator('.confirmation a[href="/track"]').click();
+  await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
+  await expect(page.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(number);
+  expect({ creates, checks, payments }).toEqual({ creates: 1, checks: 2, payments: 0 });
+});
+
 test("checking a lost confirmation keeps an unsent cart and finds a saved order once", async ({
   page,
 }) => {
@@ -428,6 +529,7 @@ test("checking a lost confirmation keeps an unsent cart and finds a saved order 
   await review();
   expect(await check()).toBeNull();
   await expect(page.locator(".confirmation")).toHaveCount(0);
+  await page.getByRole("button", { name: "ارجع لمراجعة السلة" }).click();
   await expect(page.locator(".cart-item")).toHaveCount(1);
   await expect(page.locator(".order-summary .total")).toHaveCount(0);
   await review();

@@ -1,3 +1,7 @@
+## Owner update, 14 December 2026 — Egypt-first commerce and administration
+
+Verify the three handoff commits and live UI before design. Retain original and corrected screenshots under `.data/visual-audit/` at 1440, 1280, 390 and 360 CSS pixels. Investigate real public buying paths with about 70% Egyptian coverage. Implement customer, employee and mobile improvements in reviewed local checkpoints, including a reproduced two-tab lost checkout response. Use existing capabilities, server authority and fictional fixtures. Maintain the research, strategy, design, workflow and verification documents. Reuse local servers and tools. No production build, push, deployment, spending, real orders, external shop changes or private configuration access.
+
 ## Owner update, 14 December 2026 — implementation checkpoint
 
 Verify the quotation line breaks, reconcile earlier results without repeating unchanged suites, review and commit only the documented implementation locally. Record the implementation hash and plan the next unfinished audit priority after committing. Preserve unrelated changes. No production build, push or deployment.

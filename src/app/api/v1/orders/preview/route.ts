@@ -6,7 +6,7 @@ import { readState } from "@/lib/storage";
 export async function POST(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
-    const identity = await session();
+    const identity = await session(true);
     await rateLimit("preview", 60, 60, identity);
     const priced = calculateOrder(
       await readState(),

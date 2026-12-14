@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: {width:1440,height:960} } },
     {
       name: "mobile",
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
@@ -16,7 +16,7 @@ export default defineConfig({
       "node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100",
     reuseExistingServer: false,
-    env: { MATBA3TY_DEMO: "true", SITE_URL: "http://127.0.0.1:3100" },
+    env: { MATBA3TY_DEMO: "true", MATBA3TY_TEST_RUN: String(Date.now()), SITE_URL: "http://127.0.0.1:3100" },
     timeout: 120000,
   },
 });

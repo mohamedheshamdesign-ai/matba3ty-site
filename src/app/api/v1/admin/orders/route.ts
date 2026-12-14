@@ -1,9 +1,19 @@
 import { z } from "zod";
 import { body, handle, json } from "@/lib/http";
-import { guardOrigin, HttpError, staff } from "@/lib/security";
+import { guardOrigin, HttpError, staff, session, rateLimit } from "@/lib/security";
 import { audit, mutate } from "@/lib/storage";
 import { statuses } from "@/lib/schema";
-import { transition } from "@/lib/orders";
+import { createOrder, transition } from "@/lib/orders";
+import {publishProof} from "@/lib/tracking";
+
+export async function POST(request:Request){
+  return handle(async()=>{
+    await guardOrigin(request);
+    const person=await staff("orders");
+    await rateLimit("pos",100,3600,person.id);
+    return json(await createOrder(await body(request),await session(),person.name),201);
+  });
+}
 export async function PATCH(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
@@ -12,12 +22,14 @@ export async function PATCH(request: Request) {
         id: z.uuid(),
         status: z.enum(statuses).optional(),
         verifyPayment: z.literal(true).optional(),
+        proofId:z.uuid().optional(),
       })
-      .refine((value) => Boolean(value.status) !== Boolean(value.verifyPayment))
+      .refine((value) => [value.status,value.verifyPayment,value.proofId].filter(Boolean).length===1)
       .parse(await body(request));
     const person = await staff(input.verifyPayment ? "finance" : "orders");
     return json(
       await mutate((state) => {
+        if(input.proofId)return publishProof(state,input.id,input.proofId,person);
         const order = state.orders.find((item) => item.id === input.id);
         if (!order) throw new HttpError(404, "الطلب مش موجود.");
         if (input.verifyPayment) {

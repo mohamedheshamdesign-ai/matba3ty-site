@@ -26,3 +26,25 @@ export const egp = (amount: string | number) =>
     currency: "EGP",
     maximumFractionDigits: 2,
   }).format(Number(amount));
+
+export async function uploadFile(file:File,purpose:"design"|"receipt"|"proof",progress:(percent:number)=>void){
+  const size=1024*1024;
+  if(file.size<8||file.size>20*size)throw new Error("اختار ملف صالح بحجم لحد ٢٠ ميجا.");
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer())),n=>n.toString(16).padStart(2,"0")).join("");
+  const key=`mt_resume_${purpose}_${hash}`;
+  const count=Math.ceil(file.size/size);
+  const form=new FormData();
+  for(const [name,value] of Object.entries({purpose,hash,size:String(file.size),name:file.name}))form.set(name,value);
+  for(let index=Number(localStorage.getItem(key))||0;index<count;index++){
+    form.set("index",String(index));
+    form.set("file",file.slice(index*size,(index+1)*size));
+    try{await api("uploads",form,"PUT")}catch{throw new Error("الرفع توقف. اختار نفس الملف لاستكمال الرفع.")}
+    localStorage.setItem(key,String(index+1));
+    progress(Math.floor(95*(index+1)/count));
+  }
+  form.delete("file");form.set("index",String(count));
+  try{
+    const result=await api<{id:string;name:string}>("uploads",form,"PUT");
+    progress(100);return result;
+  }finally{localStorage.removeItem(key)}
+}

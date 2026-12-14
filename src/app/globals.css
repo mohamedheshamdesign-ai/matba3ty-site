@@ -1,4 +1,11 @@
 @import "tailwindcss";
+.print-sheet {display:none}
+@media print {
+  body:has(.print-sheet) *:not(:has(.print-sheet),.print-sheet,.print-sheet *){display:none!important}
+  .print-sheet {display:block;width:100%;overflow-wrap:anywhere}
+  .print-sheet tr {break-inside:avoid}
+  .print-sheet table {table-layout:fixed}
+}
 .section.container {
   padding-inline: 32px;
 }

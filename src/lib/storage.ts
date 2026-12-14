@@ -24,6 +24,8 @@ export interface Order {
   payment: "cod" | "transfer";
   receiptId?: string;
   paymentVerified: boolean;
+  proof?: { id: string; sentAt: string; approvedAt?: string; feedback?: string };
+  salesAgent?: string;
   status: OrderStatus;
   createdAt: string;
   history: { status: OrderStatus; date: string }[];
@@ -34,7 +36,7 @@ export interface Upload {
   name: string;
   size: number;
   mime: string;
-  purpose: "design" | "receipt";
+  purpose: "design" | "receipt" | "proof";
   path: string;
   orderId?: string;
   createdAt: string;
@@ -80,7 +82,8 @@ function initial(): State {
     priceHistory: [],
   };
 }
-const dataPath = path.join(process.cwd(), ".data", "development.json");
+const run = process.env.MATBA3TY_TEST_RUN;
+const dataPath = path.join(process.cwd(), ".data", run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json");
 async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (isDemo()) {
     try {

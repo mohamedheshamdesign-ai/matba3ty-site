@@ -1,5 +1,10 @@
 # Progress
 
+## Phase 5, local order loop
+- Added version-specific proof approval, revision requests, private proof download, fresh-price reorders, sales desk order entry, print layouts, resumable 1 MiB parts and isolated browser state.
+- Traced a first-visit checkout failure to two competing guest cookies. Pricing no longer issues a cookie. Fixed a permissions issue in delegated staff management and cleared stale uploads during replacement.
+- Passed lint, strict typecheck, 21 unit cases, 8 Playwright cases (390 and 1440 CSS pixels) and production build. Storage and Auth checks use local fake data. Private upload parts need a retention policy on the target project.
+
 ## Master brief audit, 2026-12-14
 - Baseline passed lint, typecheck, 21 Vitest cases, 6 Playwright cases and production build. Browser tests ran against local fake data. Existing app files were largely untracked. Preserved earlier deletions and excluded runtime data and the nested repository from staging.
 - Verified byte equality of the three calculator modules against reference/shared. Reviewed reference inventory, build notes and pricing contract. The shop logo is available from the live storefront. Its sitemap returns HTTP 500.

@@ -10,6 +10,7 @@ import {
 } from "./schema";
 import { audit, mutate, readState, type Order, type State } from "./storage";
 import { authorize, digest, HttpError } from "./security";
+import {publicCatalog} from "./pricing";
 
 export const sections = [
   "papers",
@@ -86,6 +87,7 @@ export async function adminState(person: Staff) {
   const settings = allowed(person, "settings");
   const finance = allowed(person, "finance");
   return {
+    salesCatalog:allowed(person,"orders")?publicCatalog(state.config):undefined,
     person,
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -163,10 +165,12 @@ export async function updateSection(
 export async function saveStaff(person: Staff, raw: unknown) {
   authorize(person, "staff");
   const record = staffSchema.parse(raw);
+  if (person.role!=="owner" && (record.id===person.id || record.role==="owner" || record.permissions.length)) throw new HttpError(403,"تغيير الصلاحيات للمالك فقط.");
   if (record.id === person.id && (!record.active || record.role !== "owner"))
     throw new HttpError(400, "مينفعش توقف صلاحيات حسابك الحالي.");
   return mutate((state) => {
     const previous = state.staff.find((item) => item.id === record.id);
+    if(person.role!=="owner" && (previous?.role==="owner"||previous?.permissions.length))throw new HttpError(403,"تعديل هذا الحساب للمالك فقط.");
     if (!previous) throw new HttpError(404, "الحساب مش موجود.");
     const next = state.staff.map((item) =>
       item.id === record.id ? record : item,

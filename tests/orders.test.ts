@@ -38,7 +38,10 @@ describe("order boundaries", () => {
     const result = calculateOrder(state, input, sessionHash);
     const order: Order = { ...result, id: randomUUID(), number: "MT-FAKE", tokenHash: "private-token", sessionHash, idempotencyKey: input.idempotencyKey, customer: input.customer, payment: "transfer", paymentVerified: false, status: "approved", createdAt: new Date().toISOString(), history: [] };
     expect(() => transition(order, "production")).toThrow();
-    order.paymentVerified = true; transition(order, "production");
+    order.paymentVerified = true;
+    expect(() => transition(order, "production")).toThrow();
+    order.proof = { id: randomUUID(), sentAt: order.createdAt, approvedAt: order.createdAt };
+    transition(order, "production");
     expect(order.status).toBe("production");
     expect(() => transition(order, "delivered")).toThrow();
     const exposed = JSON.stringify(publicOrder(order));

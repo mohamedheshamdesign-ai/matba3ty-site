@@ -2,7 +2,7 @@ import "server-only";
 import Decimal from "decimal.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { checkoutSchema, type OrderStatus } from "./schema";
-import { audit, mutate, type Order, type State } from "./storage";
+import { audit, isDemo, mutate, type Order, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 
@@ -13,6 +13,7 @@ export function calculateOrder(
 ) {
   const input = checkoutSchema.parse(raw);
   const config = state.config;
+  if(input.payment==="cod" && input.receiptId)throw new HttpError(400,"الدفع عند الاستلام لا يحتاج إيصال.");
   const shipping = config.shipping.find(
     (item) => item.id === input.shippingId && item.enabled,
   );
@@ -89,7 +90,7 @@ export function calculateOrder(
     total: subtotal.minus(discount).plus(shipping.fee).toString(),
   };
 }
-export async function createOrder(raw: unknown, sessionHash: string) {
+export async function createOrder(raw: unknown, sessionHash: string, salesAgent?: string) {
   const input = checkoutSchema.parse(raw);
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
@@ -105,6 +106,7 @@ export async function createOrder(raw: unknown, sessionHash: string) {
         total: existing.total,
         existing: true,
       };
+    if (!isDemo() && !state.config.settings.pricesVerified) throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
     if (
       !input.expectedTotal ||
@@ -117,6 +119,7 @@ export async function createOrder(raw: unknown, sessionHash: string) {
     const now = new Date().toISOString();
     const order: Order = {
       ...priced,
+      salesAgent,
       id: randomUUID(),
       number: `MT-${randomBytes(5).toString("hex").toUpperCase()}`,
       tokenHash: digest(token),
@@ -139,7 +142,7 @@ export async function createOrder(raw: unknown, sessionHash: string) {
       )
         file.orderId = order.id;
     });
-    audit(state, "guest", "order.created", order.number);
+    audit(state, salesAgent || "guest", "order.created", order.number);
     return {
       id: order.id,
       number: order.number,
@@ -162,6 +165,8 @@ export function transition(order: Order, status: OrderStatus) {
   };
   if (!next[order.status].includes(status))
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if ((status === "approved" || status === "production") && !order.proof?.approvedAt)
+    throw new HttpError(400, "لازم العميل يعتمد النسخة النهائية الأول.");
   if (
     status === "production" &&
     order.payment === "transfer" &&
@@ -176,6 +181,7 @@ export function publicOrder(order: Order) {
     id: order.id,
     number: order.number,
     status: order.status,
+    proof: order.proof,
     createdAt: order.createdAt,
     history: order.history,
     lines: order.lines.map(({ productName, options, quantity, price }) => ({

@@ -1,0 +1,2618 @@
+{
+  "cats": [
+    {
+      "slug": "office-printing-stationary",
+      "name": "مطبوعات الشركات والمكاتب"
+    },
+    {
+      "slug": "food-packaging",
+      "name": "التغليف والعبوات"
+    },
+    {
+      "slug": "medical-clinics",
+      "name": "المطبوعات الطبية"
+    },
+    {
+      "slug": "gifts-events",
+      "name": "الهدايا والمناسبات"
+    },
+    {
+      "slug": "advertising",
+      "name": "الدعاية والإعلان"
+    },
+    {
+      "slug": "graphic-design",
+      "name": "التصميم"
+    },
+    {
+      "slug": "logo-brand-design",
+      "name": "تصميم هوية وبراند"
+    },
+    {
+      "slug": "industrial-packaging",
+      "name": "التغليف الصناعي والتجاري"
+    },
+    {
+      "name": "تصميم السوشيال ميديا",
+      "slug": "social-media-designs"
+    },
+    {
+      "name": "تصميم مطبوعات وتغليف",
+      "slug": "printing-packaging-designs"
+    }
+  ],
+  "products": [
+    {
+      "slug": "printing-letterheads",
+      "name": "ليترهيد (أوراق رسمية)",
+      "price": 800,
+      "thumb": "https://files.easy-orders.net/1767729467953148127.jpg",
+      "categories": [
+        "medical-clinics",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "الألوان",
+          "choices": [
+            "1 لون",
+            "2 لون",
+            "4 لون"
+          ]
+        },
+        {
+          "name": "المقاس",
+          "choices": [
+            "A4",
+            "A5"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "1000",
+            "2000",
+            "4000"
+          ]
+        },
+        {
+          "name": "خامة الطباعة",
+          "choices": [
+            " 80 جرام ",
+            "100 جرام "
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 1400,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1900,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 2400,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "4000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 600,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 650,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 800,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A4",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 750,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 850,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1400,
+          "sale": 0,
+          "choices": [
+            "1 لون",
+            "A5",
+            "4000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1100,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1700,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 2300,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 2700,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A4",
+            "4000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 950,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1100,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1699,
+          "sale": 0,
+          "choices": [
+            "2 لون",
+            "A5",
+            "4000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1900,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 2200,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 2400,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 3000,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 3400,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A4",
+            "4000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1600,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "1000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1700,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "1000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "2000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 1900,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "2000",
+            "100 جرام "
+          ]
+        },
+        {
+          "price": 2200,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "4000",
+            " 80 جرام "
+          ]
+        },
+        {
+          "price": 2400,
+          "sale": 0,
+          "choices": [
+            "4 لون",
+            "A5",
+            "4000",
+            "100 جرام "
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "rubber-stamps",
+      "name": "اكلاشيهات (أختام)",
+      "price": 300,
+      "thumb": "https://files.easy-orders.net/1767730995259256575.jpg",
+      "categories": [
+        "medical-clinics",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "حجم الأكلاشيه",
+          "choices": [
+            "صغير",
+            "وسط",
+            "كبير",
+            "دائرى",
+            "مربع"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 300,
+          "sale": 0,
+          "choices": [
+            "صغير"
+          ]
+        },
+        {
+          "price": 320,
+          "sale": 0,
+          "choices": [
+            "وسط"
+          ]
+        },
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "دائرى"
+          ]
+        },
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "مربع"
+          ]
+        },
+        {
+          "price": 350,
+          "sale": 0,
+          "choices": [
+            "كبير"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-business-cards",
+      "name": "كروت شخصية ",
+      "price": 150,
+      "thumb": "https://files.easy-orders.net/1767730546919441305.jpg",
+      "categories": [
+        "medical-clinics",
+        "gifts-events",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "الكمية",
+          "choices": [
+            "100",
+            "200",
+            "500",
+            "1000",
+            "2000"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "1000"
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "2000"
+          ]
+        },
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "100"
+          ]
+        },
+        {
+          "price": 300,
+          "sale": 0,
+          "choices": [
+            "200"
+          ]
+        },
+        {
+          "price": 650,
+          "sale": 0,
+          "choices": [
+            "500"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-stickers",
+      "name": "استكرات وملصقات",
+      "price": 1,
+      "thumb": "https://files.easy-orders.net/1767730686175530503.jpg",
+      "categories": [
+        "industrial-packaging",
+        "medical-clinics",
+        "gifts-events",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "نوع الإستكر",
+          "choices": [
+            "ورق",
+            "بلاستيك"
+          ]
+        },
+        {
+          "name": "طبقة الحماية",
+          "choices": [
+            "بدون",
+            "سلفان مط",
+            "سلفان لامع "
+          ]
+        },
+        {
+          "name": "كام x كام",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "ورق",
+            "بدون",
+            "user will enter"
+          ]
+        },
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "ورق",
+            "سلفان مط",
+            "user will enter"
+          ]
+        },
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "ورق",
+            "سلفان لامع ",
+            "user will enter"
+          ]
+        },
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "بلاستيك",
+            "بدون",
+            "user will enter"
+          ]
+        },
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "بلاستيك",
+            "سلفان مط",
+            "user will enter"
+          ]
+        },
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "بلاستيك",
+            "سلفان لامع ",
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "notebook-covers-printing",
+      "name": "اغلفة مذكرات",
+      "price": 150,
+      "thumb": "https://files.easy-orders.net/1785416166320230876.png",
+      "categories": [
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "نوع الورق",
+          "choices": [
+            "كوشيه 250",
+            "كوشيه 300"
+          ]
+        },
+        {
+          "name": "مقاس الوجه",
+          "choices": [
+            "A3",
+            "A4"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "500",
+            "1000",
+            "10",
+            "50",
+            "100",
+            "2000"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 6000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "500"
+          ]
+        },
+        {
+          "price": 4900,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "1000"
+          ]
+        },
+        {
+          "price": 8300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "2000"
+          ]
+        },
+        {
+          "price": 750,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "50"
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "100"
+          ]
+        },
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "10"
+          ]
+        },
+        {
+          "price": 750,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "50"
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "100"
+          ]
+        },
+        {
+          "price": 6000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "500"
+          ]
+        },
+        {
+          "price": 4300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "1000"
+          ]
+        },
+        {
+          "price": 7200,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A3",
+            "2000"
+          ]
+        },
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A3",
+            "10"
+          ]
+        },
+        {
+          "price": 100,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "10"
+          ]
+        },
+        {
+          "price": 100,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "10"
+          ]
+        },
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "50"
+          ]
+        },
+        {
+          "price": 800,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "100"
+          ]
+        },
+        {
+          "price": 3000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "500"
+          ]
+        },
+        {
+          "price": 2900,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "1000"
+          ]
+        },
+        {
+          "price": 4300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "A4",
+            "2000"
+          ]
+        },
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "50"
+          ]
+        },
+        {
+          "price": 800,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "100"
+          ]
+        },
+        {
+          "price": 3000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "500"
+          ]
+        },
+        {
+          "price": 3200,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "1000"
+          ]
+        },
+        {
+          "price": 4900,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "A4",
+            "2000"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-flyers",
+      "name": "فلاير",
+      "price": 2700,
+      "thumb": "https://files.easy-orders.net/1787325954781278362.jpg",
+      "categories": [
+        "medical-clinics",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "عدد",
+          "choices": [
+            "2000",
+            "4000"
+          ]
+        },
+        {
+          "name": "عدد الأوجه",
+          "choices": [
+            "وجه",
+            "وجهين"
+          ]
+        },
+        {
+          "name": "مقاس ",
+          "choices": [
+            "A5",
+            "A4"
+          ]
+        },
+        {
+          "name": "وزن الورقة",
+          "choices": [
+            "115",
+            "200",
+            "300"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 2700,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A4",
+            "115"
+          ]
+        },
+        {
+          "price": 3700,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A4",
+            "200"
+          ]
+        },
+        {
+          "price": 5000,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A4",
+            "300"
+          ]
+        },
+        {
+          "price": 2100,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A5",
+            "115"
+          ]
+        },
+        {
+          "price": 3200,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A5",
+            "300"
+          ]
+        },
+        {
+          "price": 2800,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A5",
+            "115"
+          ]
+        },
+        {
+          "price": 3900,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A5",
+            "300"
+          ]
+        },
+        {
+          "price": 3300,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A5",
+            "200"
+          ]
+        },
+        {
+          "price": 4000,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A4",
+            "115"
+          ]
+        },
+        {
+          "price": 6000,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A4",
+            "200"
+          ]
+        },
+        {
+          "price": 8300,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A4",
+            "300"
+          ]
+        },
+        {
+          "price": 2700,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A5",
+            "115"
+          ]
+        },
+        {
+          "price": 4900,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A5",
+            "300"
+          ]
+        },
+        {
+          "price": 4800,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A4",
+            "115"
+          ]
+        },
+        {
+          "price": 6800,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A4",
+            "200"
+          ]
+        },
+        {
+          "price": 9000,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A4",
+            "300"
+          ]
+        },
+        {
+          "price": 5600,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A5",
+            "300"
+          ]
+        },
+        {
+          "price": 3500,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A5",
+            "115"
+          ]
+        },
+        {
+          "price": 2600,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجه",
+            "A5",
+            "200"
+          ]
+        },
+        {
+          "price": 4500,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجهين",
+            "A5",
+            "200"
+          ]
+        },
+        {
+          "price": 4100,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A4",
+            "200"
+          ]
+        },
+        {
+          "price": 5600,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A4",
+            "300"
+          ]
+        },
+        {
+          "price": 3700,
+          "sale": 0,
+          "choices": [
+            "4000",
+            "وجه",
+            "A5",
+            "200"
+          ]
+        },
+        {
+          "price": 3500,
+          "sale": 0,
+          "choices": [
+            "2000",
+            "وجهين",
+            "A4",
+            "115"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "educational-notes-printing",
+      "name": "طباعة مذكرات",
+      "price": 1,
+      "thumb": "https://files.easy-orders.net/1778871097934793582.jpg",
+      "categories": [
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "عدد الورق",
+          "choices": [
+            "user will enter"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 1,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-presentation-folders",
+      "name": "فولدرات",
+      "price": 3496,
+      "thumb": "https://files.easy-orders.net/1787325935485316686.png",
+      "categories": [
+        "medical-clinics",
+        "office-printing-stationary"
+      ],
+      "options": [
+        {
+          "name": "خامة الطباعة",
+          "choices": [
+            "كوشيه 200",
+            "كوشيه 250",
+            "كوشيه 300"
+          ]
+        },
+        {
+          "name": "شكل الطباعة",
+          "choices": [
+            "وجه",
+            "وجهين"
+          ]
+        },
+        {
+          "name": "نوع الفولدر",
+          "choices": [
+            "بدون جيب",
+            "جيب + وردة"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "500",
+            "1000",
+            "2000."
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 3500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 5400,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 9200,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "بدون جيب",
+            "2000."
+          ]
+        },
+        {
+          "price": 4000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 6100,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 10600,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجه",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 8300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 9000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 15000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 3800,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 6100,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 6000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 10300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "بدون جيب",
+            "2000."
+          ]
+        },
+        {
+          "price": 4300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 6800,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 12000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجه",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 6000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 6600,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 9000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 15000,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "بدون جيب",
+            "2000."
+          ]
+        },
+        {
+          "price": 6500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 9700,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 16300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 250",
+            "وجهين",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 4100,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 11500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "بدون جيب",
+            "2000."
+          ]
+        },
+        {
+          "price": 17700,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 4700,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 7500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 13300,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجه",
+            "جيب + وردة",
+            "2000."
+          ]
+        },
+        {
+          "price": 6200,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 9400,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "بدون جيب",
+            "1000"
+          ]
+        },
+        {
+          "price": 15900,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "بدون جيب",
+            "2000."
+          ]
+        },
+        {
+          "price": 6800,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "جيب + وردة",
+            "500"
+          ]
+        },
+        {
+          "price": 10500,
+          "sale": 0,
+          "choices": [
+            "كوشيه 300",
+            "وجهين",
+            "جيب + وردة",
+            "1000"
+          ]
+        },
+        {
+          "price": 5600,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "بدون جيب",
+            "500"
+          ]
+        },
+        {
+          "price": 13600,
+          "sale": 0,
+          "choices": [
+            "كوشيه 200",
+            "وجهين",
+            "بدون جيب",
+            "2000."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "logo-design",
+      "name": "تصميم لوجو ",
+      "price": 250,
+      "thumb": "https://files.easy-orders.net/1785669978834658555.jpg",
+      "categories": [
+        "social-media-designs",
+        "graphic-design",
+        "logo-brand-design",
+        "food-packaging",
+        "printing-packaging-designs"
+      ],
+      "options": [
+        {
+          "name": "التصميم",
+          "choices": [
+            "لوجو سريع",
+            "لوجو احترافي براندنج",
+            "لوجو احترافى براندنج مصاحب لهوية كاملة"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 2000,
+          "sale": 0,
+          "choices": [
+            "لوجو احترافي براندنج"
+          ]
+        },
+        {
+          "price": 5000,
+          "sale": 0,
+          "choices": [
+            "لوجو احترافى براندنج مصاحب لهوية كاملة"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "لوجو سريع"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "print-design",
+      "name": "تصميم مطبوعات ورقية (خدمة تصميم)",
+      "price": 99,
+      "thumb": "https://files.easy-orders.net/1785670017196236125.jpg",
+      "categories": [
+        "logo-brand-design",
+        "food-packaging",
+        "printing-packaging-designs"
+      ],
+      "options": [
+        {
+          "name": "ما تريد تصميمه",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 99,
+          "sale": 0,
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "custom-boxes-design",
+      "name": "تصميم العلب والكراتين",
+      "price": 500,
+      "thumb": "https://files.easy-orders.net/1787409045317250861.jpg",
+      "categories": [
+        "food-packaging",
+        "printing-packaging-designs"
+      ],
+      "options": [],
+      "variants": []
+    },
+    {
+      "slug": "printing-canvas",
+      "name": "كانفاس",
+      "price": 250,
+      "thumb": "https://files.easy-orders.net/1785609124261177261.jpg",
+      "categories": [
+        "advertising"
+      ],
+      "options": [
+        {
+          "name": "كام  x  كام",
+          "choices": [
+            "user will enter"
+          ]
+        },
+        {
+          "name": "نوع الخامة",
+          "choices": [
+            "مط",
+            "جليتر"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "مط"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "جليتر"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-seethrough",
+      "name": "سي ثرو ",
+      "price": 250,
+      "thumb": "https://files.easy-orders.net/1776200587830115672.jpg",
+      "categories": [
+        "advertising"
+      ],
+      "options": [
+        {
+          "name": "كام  x  كام",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-banners",
+      "name": "بانر",
+      "price": 150,
+      "thumb": "https://files.easy-orders.net/1785608346241381869.jpg",
+      "categories": [
+        "advertising"
+      ],
+      "options": [
+        {
+          "name": "كام  x  كام",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-flex",
+      "name": "فيليكس ( بانر مضئ )",
+      "price": 200,
+      "thumb": "https://files.easy-orders.net/1785609016290543476.jpg",
+      "categories": [
+        "advertising"
+      ],
+      "options": [
+        {
+          "name": "كام  x  كام",
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 200,
+          "sale": 0,
+          "choices": [
+            "user will enter"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-vinyl",
+      "name": "فينيل",
+      "price": 150,
+      "thumb": "https://files.easy-orders.net/1785608860352289913.jpg",
+      "categories": [
+        "advertising"
+      ],
+      "options": [
+        {
+          "name": "كام  x  كام",
+          "choices": [
+            "user will enter"
+          ]
+        },
+        {
+          "name": "طبقة الحماية",
+          "choices": [
+            "بدون",
+            "سلفان مط",
+            "سلفان لامع "
+          ]
+        },
+        {
+          "name": "نوع الفينيل ",
+          "choices": [
+            "ابيض عادي",
+            "شفاف"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "بدون",
+            "ابيض عادي"
+          ]
+        },
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "بدون",
+            "شفاف"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "سلفان مط",
+            "ابيض عادي"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "سلفان مط",
+            "شفاف"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "سلفان لامع ",
+            "ابيض عادي"
+          ]
+        },
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "user will enter",
+            "سلفان لامع ",
+            "شفاف"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "certificates-printing",
+      "name": "شهادات",
+      "price": 150,
+      "thumb": "https://files.easy-orders.net/1785415630708086104.png",
+      "categories": [
+        "medical-clinics"
+      ],
+      "options": [
+        {
+          "name": "الشكل",
+          "choices": [
+            "عادي",
+            "شكل مخصص"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "10",
+            "100",
+            "500",
+            "1000",
+            "2000",
+            "4000"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 7500,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "2000"
+          ]
+        },
+        {
+          "price": 150,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "10"
+          ]
+        },
+        {
+          "price": 750,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "100"
+          ]
+        },
+        {
+          "price": 3300,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "500"
+          ]
+        },
+        {
+          "price": 3200,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "1000"
+          ]
+        },
+        {
+          "price": 4900,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "2000"
+          ]
+        },
+        {
+          "price": 8300,
+          "sale": 0,
+          "choices": [
+            "عادي",
+            "4000"
+          ]
+        },
+        {
+          "price": 3200,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "500"
+          ]
+        },
+        {
+          "price": 4600,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "1000"
+          ]
+        },
+        {
+          "price": 500,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "10"
+          ]
+        },
+        {
+          "price": 5000,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "100"
+          ]
+        },
+        {
+          "price": 10,
+          "sale": 0,
+          "choices": [
+            "شكل مخصص",
+            "4000"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "printing-prescriptions",
+      "name": "روشيتات",
+      "price": 800,
+      "thumb": "https://files.easy-orders.net/1767730819555308452.jpg",
+      "categories": [
+        "medical-clinics"
+      ],
+      "options": [
+        {
+          "name": "خامة الطباعة",
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "ورق أبيض 100 جرام"
+          ]
+        },
+        {
+          "name": "الألوان",
+          "choices": [
+            "1 لون",
+            "2 لون",
+            "4 لون"
+          ]
+        },
+        {
+          "name": "المقاس",
+          "choices": [
+            "B5",
+            "A5"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "20 دفتر",
+            "40 دفتر"
+          ]
+        },
+        {
+          "name": "خامة الطباعة",
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "ورق أبيض 100 جرام"
+          ]
+        },
+        {
+          "name": "الألوان",
+          "choices": [
+            "1 لون",
+            "2 لون",
+            "4 لون"
+          ]
+        },
+        {
+          "name": "المقاس",
+          "choices": [
+            "B5",
+            "A5"
+          ]
+        },
+        {
+          "name": "الكمية",
+          "choices": [
+            "20 دفتر",
+            "40 دفتر"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 1100,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "1 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "1 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "1 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "1 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1400,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "2 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2100,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "2 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1300,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "2 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "1 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2000,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "1 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1000,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "1 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 1700,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "1 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "2 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 2100,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "4 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2800,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "4 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1900,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "4 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2500,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 80 جرام ",
+            "4 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1550,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "2 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2400,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "2 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 1400,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "2 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2000,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "2 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 2200,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "4 لون",
+            "B5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 3000,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "4 لون",
+            "B5",
+            "40 دفتر"
+          ]
+        },
+        {
+          "price": 2050,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "4 لون",
+            "A5",
+            "20 دفتر"
+          ]
+        },
+        {
+          "price": 2700,
+          "sale": 0,
+          "choices": [
+            "ورق أبيض 100 جرام",
+            "4 لون",
+            "A5",
+            "40 دفتر"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "visual-identity",
+      "name": "هوية بصرية",
+      "price": 2000,
+      "thumb": "https://files.easy-orders.net/1785416302696055875.png",
+      "categories": [
+        "logo-brand-design",
+        "printing-packaging-designs"
+      ],
+      "options": [
+        {
+          "name": "نوع الهوية",
+          "choices": [
+            "هوية بسيطه (شعار فقط مع الخطوط والألوان والجايدلاين)",
+            "هوية متوسطه (شعار مع دليل خطوط وألوان ودليل مطبوعات كاملة خاصة بالعمل )",
+            "هوية شاملة ( لوجو + مطبوعات + سوشيال ميديا + كفرات الصفحات + قوالب للنشر )"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 2500,
+          "sale": 0,
+          "choices": [
+            "هوية بسيطه (شعار فقط مع الخطوط والألوان والجايدلاين)"
+          ]
+        },
+        {
+          "price": 5000,
+          "sale": 0,
+          "choices": [
+            "هوية متوسطه (شعار مع دليل خطوط وألوان ودليل مطبوعات كاملة خاصة بالعمل )"
+          ]
+        },
+        {
+          "price": 10000,
+          "sale": 0,
+          "choices": [
+            "هوية شاملة ( لوجو + مطبوعات + سوشيال ميديا + كفرات الصفحات + قوالب للنشر )"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "facebook-design",
+      "name": "فيسبوك",
+      "price": 250,
+      "thumb": "https://files.easy-orders.net/1776200729168554482.jpg",
+      "categories": [
+        "social-media-designs"
+      ],
+      "options": [
+        {
+          "name": "عدد التصميمات",
+          "choices": [
+            "1",
+            "2",
+            "4",
+            "8",
+            "12"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "1"
+          ]
+        },
+        {
+          "price": 499,
+          "sale": 0,
+          "choices": [
+            "2"
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "4"
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "8"
+          ]
+        },
+        {
+          "price": 2500,
+          "sale": 0,
+          "choices": [
+            "12"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "instagram-design",
+      "name": "انستجرام",
+      "price": 250,
+      "thumb": "https://files.easy-orders.net/1778870811052128851.jpg",
+      "categories": [
+        "social-media-designs"
+      ],
+      "options": [
+        {
+          "name": "عدد التصميمات",
+          "choices": [
+            "1",
+            "2",
+            "4",
+            "8",
+            "12"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 250,
+          "sale": 0,
+          "choices": [
+            "1"
+          ]
+        },
+        {
+          "price": 499,
+          "sale": 0,
+          "choices": [
+            "2"
+          ]
+        },
+        {
+          "price": 900,
+          "sale": 0,
+          "choices": [
+            "4"
+          ]
+        },
+        {
+          "price": 1800,
+          "sale": 0,
+          "choices": [
+            "8"
+          ]
+        },
+        {
+          "price": 2500,
+          "sale": 0,
+          "choices": [
+            "12"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "catalogue-design",
+      "name": "تصميم كتالوج",
+      "price": 400,
+      "thumb": "https://files.easy-orders.net/1785416189935313641.jpg",
+      "categories": [
+        "printing-packaging-designs"
+      ],
+      "options": [
+        {
+          "name": "عدد الصفح",
+          "choices": [
+            "4",
+            "8",
+            "12",
+            "16",
+            "20",
+            "24",
+            "28",
+            "32"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "price": 2800,
+          "sale": 0,
+          "choices": [
+            "32"
+          ]
+        },
+        {
+          "price": 400,
+          "sale": 0,
+          "choices": [
+            "4"
+          ]
+        },
+        {
+          "price": 700,
+          "sale": 0,
+          "choices": [
+            "8"
+          ]
+        },
+        {
+          "price": 1000,
+          "sale": 0,
+          "choices": [
+            "12"
+          ]
+        },
+        {
+          "price": 1200,
+          "sale": 0,
+          "choices": [
+            "16"
+          ]
+        },
+        {
+          "price": 1500,
+          "sale": 0,
+          "choices": [
+            "20"
+          ]
+        },
+        {
+          "price": 2000,
+          "sale": 0,
+          "choices": [
+            "24"
+          ]
+        },
+        {
+          "price": 2500,
+          "sale": 0,
+          "choices": [
+            "28"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "bag-design",
+      "name": "تصميم أكياس ",
+      "price": 200,
+      "thumb": "https://files.easy-orders.net/1787408993648508190.jpg",
+      "categories": [
+        "printing-packaging-designs"
+      ],
+      "options": [],
+      "variants": []
+    }
+  ]
+}

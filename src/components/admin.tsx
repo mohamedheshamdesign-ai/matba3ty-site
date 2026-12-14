@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, egp } from "@/lib/client";
+import { api, egp, uploadFile } from "@/lib/client";
+import {QuickOrder, PrintOrder} from "./sales";
 import { Editor } from "./admin-editor";
 import {
   permissions,
@@ -27,6 +28,7 @@ const sectionNames = {
 };
 type Section = keyof typeof sectionNames;
 type Tab =
+  | "pos"
   | Section
   | "overview"
   | "orders"
@@ -46,7 +48,7 @@ const permissionNames = {
 };
 const flow: Record<OrderStatus, OrderStatus[]> = {
   new: ["design_review", "cancelled"],
-  design_review: ["approved", "cancelled"],
+  design_review: ["cancelled"],
   approved: ["production", "cancelled"],
   production: ["ready"],
   ready: ["shipped"],
@@ -182,6 +184,7 @@ export function Admin({ demo }: { demo: boolean }) {
       ["simulator", "محاكي الأسعار"],
       ["history", "سجل الأسعار"],
     );
+  if (can("orders")) nav.splice(1,0,["pos","طلب سريع"]);
   if (can("settings")) nav.push(["settings", sectionNames.settings]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
@@ -306,6 +309,7 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "simulator" && config && <Simulator config={config} />}
         {tab === "orders" && <Orders data={data} action={action} busy={busy} />}
+        {tab==="pos" && data.salesCatalog && <QuickOrder catalog={data.salesCatalog} refresh={refresh}/>}
         {tab === "customers" && <Customers orders={data.orders} />}
         {tab === "reports" && data.report && (
           <section className="panel stack">
@@ -862,9 +866,7 @@ function Orders({
         <section className="panel stack invoice">
           <div className="row between">
             <h2 dir="ltr">{order.number}</h2>
-            <button className="button secondary" onClick={() => window.print()}>
-              طباعة بيان الطلب
-            </button>
+            <PrintOrder order={order}/>
           </div>
           <p>
             {order.customer.name} ·{" "}
@@ -901,6 +903,11 @@ function Orders({
                 ? "تحويل تمت مراجعته"
                 : "تحويل في انتظار المراجعة"}
           </p>
+          {data.permissions.includes("orders") && <>
+            {order.proof && <><a className="text-link" href={`/api/v1/admin/files/${order.proof.id}`}>تحميل آخر نسخة للمراجعة</a>
+              <p className="notice">{order.proof.feedback || (order.proof.approvedAt?"العميل اعتمد النسخة النهائية":"في انتظار موافقة العميل من صفحة التتبّع")}</p></>}
+            {order.status==="design_review" && <ProofUpload key={order.id} id={order.id} action={action} busy={busy}/>}
+          </>}
           {order.receiptId && data.permissions.includes("finance") && (
             <>
               <a
@@ -962,6 +969,15 @@ function Orders({
       )}
     </div>
   );
+}
+function ProofUpload({id,action,busy}:{id:string;action:Action;busy:boolean}){
+  const [progress,setProgress]=useState(0);
+  return <form className="stack" onSubmit={event=>{
+    event.preventDefault();const form=event.currentTarget;const file=new FormData(form).get("file");
+    if(file instanceof File)action(async()=>{setProgress(0);const proof=await uploadFile(file,"proof",setProgress);await api("admin/orders",{id,proofId:proof.id},"PATCH");form.reset()},"المعاينة متاحة للعميل من صفحة التتبّع.");
+  }}><label className="field">نسخة المراجعة لكل بنود الطلب<input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg"/></label>
+  {busy&&<progress max={100} value={progress}/>}
+  <button className="button" disabled={busy}>نشر المعاينة للعميل</button></form>
 }
 function Customers({ orders }: { orders: Data["orders"] }) {
   const customers = new Map<

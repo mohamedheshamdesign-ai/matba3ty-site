@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { LineInput } from "@/lib/schema";
-import { api, egp } from "@/lib/client";
+import { uploadFile, egp } from "@/lib/client";
 
 export type CartItem = LineInput & {
   key: string;
@@ -383,6 +383,7 @@ export function ProductBuilder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [percent,setPercent]=useState(0);
   const [added, setAdded] = useState(false);
   async function change(next: LineInput) {
     setLine(next);
@@ -422,10 +423,9 @@ export function ProductBuilder({
     setBusy(true);
     setError("");
     try {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("purpose", "design");
-      const result = await api<{ id: string; name: string }>("uploads", form);
+      setAdded(false);setFileName("");setPercent(0);
+      setLine(previous=>({...previous,uploadId:undefined}));
+      const result = await uploadFile(file,"design",setPercent);
       setLine((previous) => ({ ...previous, uploadId: result.id }));
       setFileName(result.name);
     } catch (error) {
@@ -580,8 +580,9 @@ export function ProductBuilder({
               type="file"
               accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
               disabled={busy}
-              onChange={(event) => upload(event.target.files?.[0])}
+              onChange={(event) => {upload(event.target.files?.[0]);event.target.value=""}}
             />
+            {busy && <progress max={100} value={percent}>{percent}%</progress>}
             <small>
               {fileName || "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
             </small>

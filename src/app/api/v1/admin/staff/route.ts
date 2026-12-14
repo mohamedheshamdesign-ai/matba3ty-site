@@ -22,6 +22,7 @@ export async function POST(request: Request) {
         role: z.enum(["owner", "accountant", "sales"]),
       })
       .parse(await body(request));
+    if(person.role!=="owner" && input.role==="owner")throw new HttpError(403,"إضافة مالك للمالك فقط.");
     let id: string = randomUUID();
     if (!isDemo()) {
       const { data, error } = await supabase().auth.admin.createUser({

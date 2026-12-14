@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import { Trash2, ArrowUpLeft, Check } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { StoreFrame, readCart, saveCart, type CartItem } from "./store";
-import { api, egp } from "@/lib/client";
+import { api, egp, uploadFile } from "@/lib/client";
 
 interface Totals {
   subtotal: string;
@@ -31,6 +32,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   const [shippingId, setShipping] = useState(catalog.shipping[0]?.id || "");
   const [payment, setPayment] = useState("cod");
   const [receiptId, setReceipt] = useState<string>();
+  const [progress,setProgress]=useState(0);
   const [discountCode, setDiscount] = useState("");
   const [totals, setTotals] = useState<Totals>();
   const [error, setError] = useState("");
@@ -74,7 +76,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
       customer,
       shippingId,
       payment,
-      receiptId,
+      receiptId:payment==="transfer"?receiptId:undefined,
       discountCode,
       idempotencyKey,
     };
@@ -83,10 +85,8 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
     if (!file) return;
     setBusy(true);
     try {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("purpose", "receipt");
-      const result = await api<{ id: string }>("uploads", form);
+      invalidate();setReceipt(undefined);setProgress(0);
+      const result = await uploadFile(file,"receipt",setProgress);
       setReceipt(result.id);
       invalidate();
     } catch (error) {
@@ -293,8 +293,9 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
                           type="file"
                           accept=".pdf,.png,.jpg,.jpeg"
                           disabled={busy}
-                          onChange={(event) => receipt(event.target.files?.[0])}
+                          onChange={(event) => {receipt(event.target.files?.[0]);event.target.value=""}}
                         />
+                        {busy && !receiptId && <progress value={progress} max={100}/>}
                         {receiptId && <small>تم رفع الإيصال</small>}
                       </label>
                     </>
@@ -360,6 +361,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   );
 }
 interface Tracked {
+  proof?:{id:string;feedback?:string;approvedAt?:string};
   number: string;
   status: OrderStatus;
   history: { status: OrderStatus; date: string }[];
@@ -373,9 +375,32 @@ interface Tracked {
   }[];
 }
 export function Tracking({ catalog }: { catalog: PublicCatalog }) {
+  const router=useRouter();
   const [number, setNumber] = useState("");
   const [token, setToken] = useState("");
   const [order, setOrder] = useState<Tracked>();
+  const [reviewed,setReviewed]=useState("");
+  const [feedback,setFeedback]=useState("");
+  async function respond(action:"download"|"revise"|"approve"|"reorder"){
+    if(!order)return;
+    const data={number:order.number,token,action,proofId:order.proof?.id,feedback};
+    setBusy(true);setError("");
+    try{
+      if(action==="reorder"){
+        const {items}=await api<{items:CartItem[]}>("tracking",data,"PATCH");
+        const all=[...readCart(),...items];
+        if(all.length>20)throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+        saveCart(all);router.push("/cart");
+      }else if(action==="download"){
+        const response=await fetch("/api/v1/tracking",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+        if(!response.ok)throw new Error("حدّث الطلب وحمّل المعاينة من جديد.");
+        const link=document.createElement("a");
+        if(response.headers.get("content-type")?.includes("json"))link.href=(await response.json()).url;
+        else {const blob=await response.blob();link.href=URL.createObjectURL(blob);link.download=`${order.number}.${blob.type.split("/")[1]}`;setTimeout(()=>URL.revokeObjectURL(link.href),60000)}
+        link.click();setReviewed(order.proof!.id);
+      }else setOrder(await api<Tracked>("tracking",data,"PATCH"));
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -425,7 +450,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               dir="ltr"
               value={number}
               maxLength={40}
-              onChange={(event) => setNumber(event.target.value)}
+              onChange={(event) => {setOrder(undefined);setNumber(event.target.value)}}
             />
           </label>
           <label className="field">
@@ -434,7 +459,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               dir="ltr"
               value={token}
               maxLength={64}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={(event) => {setOrder(undefined);setToken(event.target.value)}}
             />
             <small>تقدر تسيبه فاضي لو بتتابع من نفس المتصفح.</small>
           </label>
@@ -467,6 +492,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               </p>
             ))}
             <strong>إجمالي الطلب: {egp(order.total)}</strong>
+            {order.status==="design_review" && (!order.proof?<p>هنعرض نسخة للمراجعة هنا قبل الطباعة.</p>:order.proof.feedback?<p>طلبت تعديل النسخة. ملاحظاتك: {order.proof.feedback}</p>:<>
+              <button disabled={busy} className="button secondary" onClick={()=>respond("download")}>تحميل نسخة المراجعة</button>
+              <button disabled={busy||reviewed!==order.proof.id} className="button" onClick={()=>respond("approve")}>راجعت النسخة وأوافق على طباعتها</button>
+              <label className="field">ملاحظات للمطبعة<textarea maxLength={500} value={feedback} onChange={e=>setFeedback(e.target.value)}/></label>
+              <button disabled={busy||!feedback.trim()} className="button secondary" onClick={()=>respond("revise")}>طلب تعديل</button>
+            </>)}
+            <button disabled={busy} className="button secondary" onClick={()=>respond("reorder")}>أعد الطلب بنفس الملفات بالسعر الحالي</button>
           </section>
         )}
       </div>

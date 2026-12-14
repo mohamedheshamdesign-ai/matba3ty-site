@@ -1,3 +1,7 @@
+## Owner update, 14 December 2026 — product transformation
+
+Resume work on the existing application. Use the specialist team to audit the full buyer and staff experience, extend competitor evidence where useful, rank ten improvements and implement the most valuable safe changes. Inspect desktop and phone screenshots, test Arabic RTL and English LTR, preserve pricing and quotation rules, and obtain independent review. Use fictional local data only. The previous configuration-only scope is complete. Production rebuilds, pushes, deployments, spending and access to private settings remain excluded.
+
 ## Owner update, 14 December 2026 — OpenCode team
 
 Scope this upgrade to the project OpenCode environment and its handoff documents. Preserve the website, owner configuration and local model access. Use the Matba3ty Orchestrator by default for new work. The owner authorizes automatic specialist delegation and independent review on significant tasks, including natural-language requests. Apply the five quality checks and the browser correction cycle in `.opencode/agents/matba3ty.md`. Keep costs, external writes, builds, pushes and deployment subject to the owner's existing restrictions. Record operational assumptions separately from verified shop facts.

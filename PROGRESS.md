@@ -1,5 +1,12 @@
 # Progress
 
+## Product transformation, 14 December 2026
+
+- Completed baseline at `.data/mb-staff/` with 12 further states and no selected axe or width issues. Inspected phone orders, desktop sales and marketing category. Ranked ten findings in `docs/product/transformation-audit.md` and extended `docs/research/competitor-benchmark.md`. Next implement record selection safety, assisted configuration and page review, then verify with fictional journeys.
+- `.data/mb-baseline/` contains 28 Chromium states at 390 and 1440px. No width overflow or selected axe violations in that sample. Inspected phone home, English article, flyer and quote and desktop flyer. Both quote handoffs lost quantity, dimensions and notes. `/admin` exceeded the network-idle timeout. Next retry that route with a visible sign-in check, then rank the audit.
+- Verified `127.0.0.1:3100` belongs to `.data/counter-qa` and the home response reports demo mode. Reviewed `docs/research/competitor-benchmark.md` and requested ten independent audit slices. Added ignored `.data/transform.cjs` for the new captures. Canva's public card entry returned a browser gate. No owner design file supplied. Next inspect captures and compare selected specifications with the quote form.
+- Resumed after `74776cd`. Updated `DIRECTIVE.md` for the authorized application work. Hosted restore still requires an approved empty target per `NEEDS.md`. Compared 131 paths with `.data/counter-qa`. Application files match and only two unrelated unit tests differ. Preserved 241 deletions, two edits and 18 untracked entries. Next capture new browser evidence for the ordering and staff paths and rank findings.
+
 ## OpenCode team setup, 14 December 2026
 
 - **Local team checkpoint `ba158ca`** includes `.opencode/`, `AGENTS.md`, `DIRECTIVE.md`, `NEEDS.md`, `REPORT.md` and `PROGRESS.md`. Staged whitespace and final live verification passed. Git returned to the original 241 deletions, two modifications and 18 untracked entries. No website edits, build, push or deployment. The default team is ready for the next owner request. Optional Superdesign sign-in and offline Qwen details are in `NEEDS.md`. Hosted restore remains pending separate authorization and an empty test project.

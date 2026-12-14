@@ -1,5 +1,11 @@
 # Print buying benchmark
 
+## Follow-up on assisted orders, 14 December 2026
+
+The [Printmasters card configurator](https://printmastersonline.com/product/businesscards/) separates existing artwork and design help. [PetaPen](https://petapen.com/en/printing) explains orientation and distinguishes document and image limits. [Copy Corner](https://copycorner.org/order) advertises pricing before sign-in. A text fetch could not reproduce its interactive estimate. The [Canva card page](https://www.canva.com/business-cards/) showed an unsupported-browser notice and `/print/business-cards/` returned 404. Canva configuration, uploads and checkout remain unverified. The existing VistaPrint and MOO observations below cover the same research date.
+
+Use the Matba3ty card task of 250 pieces, 90 × 50 mm, 350 gsm coated stock, two sides and no optional finish as a comparison check. Matching stock, quantity, proof, tax and freight to the same Egyptian destination were not established across these offers. No price advantage is claimed. The useful distinction is continuity. In Matba3ty's demo both tested widths dropped flyer details when switching to a quote. Keep public choices editable and avoid requiring an app, payment or completed artwork at that point.
+
 Observed public pages in Chromium on 14 December 2026 at 390px and 1440px. Followed public product, delivery, cart and tracking entry points where accessible. No orders, uploads, sign-ins or payment attempts were made on other stores. Details behind those steps are unknown. A landing page or app listing describes the publisher's intended experience. It cannot establish delivery quality or checkout reliability.
 
 | Area | Competitor implementation | Strength | Weakness or uncertainty | Matba3ty decision |

@@ -85,7 +85,15 @@ export function Checkout({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [changedDuringConfirmation, setChangedDuringConfirmation] =
+    useState(false);
+  const hasConflicts = items.some((item) => item.confirmedIn);
   const [needsCheck, setNeedsCheck] = useState(false);
+  const [repricing, setRepricing] = useState("");
+  const [quantityError, setQuantityError] = useState<{
+    key: string;
+    message: string;
+  }>();
   const [idempotencyKey, setIdempotency] = useState("");
   useEffect(() => {
     const load = () => {
@@ -114,6 +122,43 @@ export function Checkout({
     setTotals(undefined);
     setReceipt(undefined);
     setError("");
+  }
+  async function changeQuantity(item: CartItem, quantity: number) {
+    if (busy || needsCheck || item.packId || quantity === item.quantity) return;
+    setBusy(true);
+    setRepricing(item.key);
+    setQuantityError(undefined);
+    try {
+      const { price, options } = await api<Pick<CartItem, "price" | "options">>(
+        "quote",
+        {
+          productId: item.productId,
+          sizeId: item.sizeId,
+          paperId: item.paperId,
+          sides: item.sides,
+          finishingIds: item.finishingIds,
+          ink: item.ink,
+          turnaround: item.turnaround,
+          quantity,
+        },
+      );
+      if (JSON.stringify(items) !== JSON.stringify(readCart()))
+        throw new Error("السلة اتغيّرت. راجع البنود الأول.");
+      const next = items.map((line) =>
+        line === item ? { ...line, quantity, price, options } : line,
+      );
+      saveCart(next);
+      setItems(next);
+      invalidate();
+    } catch {
+      setQuantityError({
+        key: item.key,
+        message: "تعذّر تحديث السعر. راجع الكمية وحاول تاني.",
+      });
+    } finally {
+      setBusy(false);
+      setRepricing("");
+    }
   }
   function payload() {
     return {
@@ -169,7 +214,7 @@ export function Checkout({
   }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || hasConflicts) return;
     setBusy(true);
     setError("");
     try {
@@ -206,8 +251,17 @@ export function Checkout({
           "mt_last_order",
           JSON.stringify({ number: result.number }),
         );
-        const submitted = new Set(items.map((item) => item.key));
-        saveCart(readCart().filter((item) => !submitted.has(item.key)));
+        const submitted = new Map(items.map((item) => [item.key, item]));
+        const remaining = readCart().flatMap((item) => {
+          const original = submitted.get(item.key);
+          if (!original) return [item];
+          if (JSON.stringify(original) === JSON.stringify(item)) return [];
+          return [{ ...item, confirmedIn: result.number }];
+        });
+        setChangedDuringConfirmation(
+          remaining.some((item) => item.confirmedIn === result.number),
+        );
+        saveCart(remaining);
       }
     } catch (error) {
       setError((error as Error).message);
@@ -235,6 +289,12 @@ export function Checkout({
           <h1 className="page-title">طلبك وصلنا!</h1>
           <p>هنراجع التصميم والمواصفات قبل الطباعة.</p>
           <strong dir="ltr">{confirmation.number}</strong>
+          {changedDuringConfirmation && (
+            <p className="notice" role="alert">
+              فيه تعديل في السلة بعد الإرسال. التعديل مش ضمن الطلب المؤكد. راجع
+              الطلب قبل ما تطلب تاني.
+            </p>
+          )}
           <p className="price">{egp(confirmation.total)}</p>
           {payment === "paymob" && paymob && confirmation.token && (
             <PayButton {...confirmation} />
@@ -282,40 +342,96 @@ export function Checkout({
           <fieldset className="stack" disabled={busy}>
             <section className="panel stack">
               <h2>مطبوعاتك</h2>
-              {items.map((item, index) => (
-                <article className="cart-item" key={item.key}>
-                  <div>
-                    <h3>{totals?.lines[index]?.productName ?? item.name}</h3>
-                    <p>
-                      {totals?.lines[index]?.options ?? item.options} ·{" "}
-                      {item.packId ? "باقة واحدة" : `${item.quantity} قطعة`}
-                    </p>
-                    <small className="muted">{item.fileName}</small>
-                    {item.artworkNote && <p>{item.artworkNote}</p>}
-                  </div>
-                  <div>
-                    <strong>
-                      {egp(totals?.lines[index]?.price ?? item.price)}
-                    </strong>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`إزالة ${item.name}`}
-                      onClick={() => {
-                        const next = items.filter(
-                          (value) => value.key !== item.key,
-                        );
-                        setItems(next);
-                        saveCart(next);
-                        invalidate();
-                        setIdempotency(next[0]?.key || crypto.randomUUID());
-                      }}
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                </article>
-              ))}
+              {items.map((item, index) => {
+                const product = catalog.products.find(
+                  (p) => p.id === item.productId,
+                );
+                const editable =
+                  product &&
+                  !item.confirmedIn &&
+                  !product.listed &&
+                  !item.packId &&
+                  product.quantities.length > 1 &&
+                  product.quantities.includes(item.quantity);
+                return (
+                  <article className="cart-item" key={item.key}>
+                    <div>
+                      <h3>{totals?.lines[index]?.productName ?? item.name}</h3>
+                      <p>
+                        {totals?.lines[index]?.options ?? item.options}
+                        {!editable &&
+                          (item.packId
+                            ? " · باقة واحدة"
+                            : ` · ${item.quantity} قطعة`)}
+                      </p>
+                      {editable && (
+                        <label className="cart-quantity">
+                          الكمية
+                          <select
+                            aria-label={`كمية ${item.name}، البند ${index + 1}`}
+                            disabled={
+                              needsCheck || (payment === "transfer" && !!totals)
+                            }
+                            value={item.quantity}
+                            onChange={(event) =>
+                              changeQuantity(item, Number(event.target.value))
+                            }
+                          >
+                            {product.quantities.map((value) => (
+                              <option key={value} value={value}>
+                                {value} قطعة
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {repricing === item.key && (
+                        <p role="status">جاري تحديث السعر…</p>
+                      )}
+                      {quantityError?.key === item.key && (
+                        <p role="alert" className="error">
+                          {quantityError.message}
+                        </p>
+                      )}
+                      <small className="muted">
+                        <bdi>{item.fileName}</bdi>
+                      </small>
+                      {item.artworkNote && <p>{item.artworkNote}</p>}
+                      {item.confirmedIn && (
+                        <p role="alert" className="notice">
+                          الكمية دي اتغيّرت أثناء تأكيد طلب{" "}
+                          <bdi>{item.confirmedIn}</bdi>. التعديل مش ضمن الطلب.{" "}
+                          <Link className="text-link" href="/track">
+                            راجع الطلب
+                          </Link>{" "}
+                          واحذف البند ده عشان تكمّل.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <strong aria-live="polite">
+                        {egp(totals?.lines[index]?.price ?? item.price)}
+                      </strong>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`إزالة ${item.name}`}
+                        onClick={() => {
+                          const next = items.filter(
+                            (value) => value.key !== item.key,
+                          );
+                          setItems(next);
+                          saveCart(next);
+                          invalidate();
+                          setIdempotency(next[0]?.key || crypto.randomUUID());
+                        }}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
               <small className="muted">
                 {totals
                   ? "راجع المبالغ المحدثة قبل تأكيد الطلب."
@@ -522,7 +638,9 @@ export function Checkout({
             )}
             <button
               disabled={
-                busy || Boolean(totals && payment === "transfer" && !receiptId)
+                hasConflicts ||
+                busy ||
+                Boolean(totals && payment === "transfer" && !receiptId)
               }
               className="button"
               type="submit"
@@ -570,6 +688,16 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [number, setNumber] = useState("");
   const [token, setToken] = useState("");
   const [order, setOrder] = useState<Tracked>();
+  const [latestStatuses, setLatestStatuses] = useState<
+    Record<string, OrderStatus>
+  >({});
+  function showOrder(result: Tracked) {
+    setOrder(result);
+    setLatestStatuses((previous) => ({
+      ...previous,
+      [result.number]: result.status,
+    }));
+  }
   const [reviewed, setReviewed] = useState("");
   const [feedback, setFeedback] = useState("");
   const [history, setHistory] = useState<{
@@ -587,6 +715,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   ) {
     setBusy(true);
     setQError("");
+    if (!decision) setQuote(undefined);
     try {
       const result = await api<Quote>(
         "quotations",
@@ -594,7 +723,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           number: reference,
           token: code,
           action: "lookup",
-          version: quote?.version,
+          version: decision ? quote?.version : undefined,
           decision,
         },
         decision ? "PATCH" : "POST",
@@ -631,6 +760,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     setError("");
     try {
       if (action === "reorder") {
+        if (readCart().length + order.lines.length > 20)
+          throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
         const { items } = await api<{ items: CartItem[] }>(
           "tracking",
           data,
@@ -659,7 +790,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         }
         link.click();
         setReviewed(order.proof!.id);
-      } else setOrder(await api<Tracked>("tracking", data, "PATCH"));
+      } else showOrder(await api<Tracked>("tracking", data, "PATCH"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -674,7 +805,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         const last = JSON.parse(
           localStorage.getItem("mt_last_order") || "null",
         );
-        if (last?.number) setNumber(last.number);
+        if (last?.number) setNumber((current) => current || last.number);
       } catch {}
       void api<NonNullable<typeof history>>("history", {})
         .then((recent) => {
@@ -706,7 +837,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               <button
                 className="history-row"
                 key={o.number}
+                disabled={busy}
                 onClick={() => {
+                  setError("");
                   setNumber(o.number);
                   setToken("");
                   setOrder(undefined);
@@ -714,7 +847,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   setReviewed("");
                 }}
               >
-                <bdi>{o.number}</bdi> · {statusLabels[o.status]}
+                <bdi>{o.number}</bdi> ·{" "}
+                {statusLabels[latestStatuses[o.number] ?? o.status]}
               </button>
             ))}
           </details>
@@ -726,7 +860,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             setBusy(true);
             setError("");
             try {
-              setOrder(await api<Tracked>("tracking", { number, token }));
+              showOrder(await api<Tracked>("tracking", { number, token }));
             } catch (error) {
               setError((error as Error).message);
               setOrder(undefined);
@@ -741,6 +875,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               required
               dir="ltr"
               value={number}
+              disabled={busy}
               maxLength={40}
               onChange={(event) => {
                 setOrder(undefined);
@@ -755,6 +890,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             <input
               dir="ltr"
               value={token}
+              disabled={busy}
+              type="password"
+              autoComplete="off"
               maxLength={64}
               onChange={(event) => {
                 setOrder(undefined);

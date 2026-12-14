@@ -112,6 +112,8 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await secondTab.goto("/cart");
   await expect(secondTab.locator(".cart-item")).toHaveCount(1);
   await page.route("**/api/v1/orders", async route => {
+    await secondTab.locator('.cart-quantity select').selectOption('500');
+    await expect(secondTab.locator('.cart-quantity select')).toHaveValue('500');
     await secondTab.evaluate(() => {
       const cart = JSON.parse(localStorage.getItem("mt_cart")!);
       const extra = {...cart[0], key:crypto.randomUUID(), name:"Fake second job"};
@@ -125,7 +127,11 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
     page.getByRole("heading", { name: "طلبك وصلنا!" }),
   ).toBeVisible();
   const last = await (await confirmed).json();
-  await expect(secondTab.locator(".cart-item")).toHaveCount(1);
+  await expect(secondTab.locator(".cart-item")).toHaveCount(2);
+  await expect(secondTab.locator('.cart-item [role=alert]')).toContainText(last.number);
+  await expect(secondTab.locator('.order-summary button[type=submit]')).toBeDisabled();
+  await expect(secondTab.locator('.cart-item').first()).toContainText('500');
+  await secondTab.locator('.cart-item button').first().click();
   await expect(secondTab.locator(".cart-item")).toContainText("Fake second job");
   await secondTab.locator(".cart-item button").click();
   await secondTab.close();
@@ -206,6 +212,7 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   expect((await download).suggestedFilename()).toBe(`${last.number}.pdf`);
   await page.getByRole("button",{name:"راجعت النسخة وأوافق على طباعتها"}).click();
   await expect(page.locator(".badge")).toHaveText("تمت الموافقة");
+  await expect(page.locator(".history-row").filter({hasText:last.number})).toContainText("تمت الموافقة");
   await page.getByRole("button",{name:/أعد الطلب/}).click();
   await expect(page.locator(".cart-item")).toHaveCount(1);
   await page.goto("/");
@@ -228,6 +235,32 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   ).toBeGreaterThanOrEqual(18);
   const restored=await (await request.get("/api/v1/admin")).json();
   expect(restored.config.papers).toEqual(data.config.papers);
+  await page.goto('/admin');
+  await page.getByRole('button',{name:'الطلبات',exact:true}).click();
+  await page.getByRole('button',{name:last.number,exact:true}).click();
+  const filters=page.locator('.admin-main .panel.row').first();
+  await filters.locator('input').fill('fictional unmatched');
+  await expect(page.locator('.invoice')).toHaveCount(0);
+  await filters.locator('input').fill(last.number);
+  await expect(page.locator('.invoice')).toHaveCount(0);
+  await page.getByRole('button',{name:last.number,exact:true}).click();
+  await expect(page.locator('.invoice')).toBeVisible();
+  await filters.locator('select').selectOption('new');
+  await expect(page.locator('.invoice')).toHaveCount(0);
+  await page.getByRole('button',{name:'الورق',exact:true}).click();
+  const upload=page.locator('input[accept=".xlsx"]');
+  const workbook=await request.get('/api/v1/admin/excel');
+  const fixture={name:'first.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await workbook.body()};
+  await upload.setInputFiles(fixture);
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.route('**/api/v1/admin/excel',async route=>{await pending;await route.continue()});
+  await page.getByRole('button',{name:'مراجعة الاستيراد'}).click();
+  await expect(upload).toBeDisabled();release();
+  await expect(page.locator('.json-preview')).toBeVisible();
+  await upload.setInputFiles({...fixture,name:'second.xlsx'});
+  await expect(page.locator('.json-preview')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'اعتماد بيانات الاستيراد'})).toHaveCount(0);
 });
 
 test("API protects cost, private files, origin, stale quotes and duplicate orders", async ({

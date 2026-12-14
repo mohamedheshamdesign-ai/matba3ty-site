@@ -5,10 +5,11 @@ test("search, price modes, private quotation history and offline recovery", asyn
   page,
   context,
   browser,
-}) => {
+  baseURL,
+}, info) => {
   test.setTimeout(75000);
   const history = await page.request.post("/api/v1/history", {
-    headers: { Origin: "http://127.0.0.1:3100" },
+    headers: { Origin: new URL(baseURL!).origin },
   });
   expect(history.status()).toBe(200);
   expect(await history.json()).toEqual({ orders: [], quotes: [] });
@@ -44,13 +45,11 @@ test("search, price modes, private quotation history and offline recovery", asyn
   await page.locator('[name="width"]').fill("80");
   await page.locator('[name="height"]').fill("50");
   const artwork = Buffer.from("%PDF-1.5 fake reference");
-  await page
-    .locator("main input[type=file]")
-    .setInputFiles({
-      name: "example.pdf",
-      mimeType: "application/pdf",
-      buffer: artwork,
-    });
+  await page.locator("main input[type=file]").setInputFiles({
+    name: "example.pdf",
+    mimeType: "application/pdf",
+    buffer: artwork,
+  });
   await expect(page.getByText("example.pdf", { exact: true })).toBeVisible();
   await page.locator("main fieldset > button").click();
   await page.locator('[name="quantity"]').last().fill("10");
@@ -62,7 +61,25 @@ test("search, price modes, private quotation history and offline recovery", asyn
   await page.locator("main button[type=submit]").click();
   await expect(page.locator("main code")).toBeVisible();
   const reference = await page.locator("main strong[dir=ltr]").innerText();
+  const plain = await page.request.post("/api/v1/quotations", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      key: crypto.randomUUID(),
+      name: "Fictional buyer",
+      phone: "01000000000",
+      destination: "",
+      items: [1, 2].map((quantity) => ({
+        product: "flyers",
+        quantity,
+        notes: "",
+        files: [],
+      })),
+    },
+  });
+  expect(plain.status()).toBe(201);
+  const plainNumber = (await plain.json()).number;
   const staff = await browser.newPage();
+  let preview = "";
   try {
     await staff.goto(new URL("/admin", page.url()).href);
     await staff.locator("input[name=email]").fill("fake@example.invalid");
@@ -90,10 +107,56 @@ test("search, price modes, private quotation history and offline recovery", asyn
     expect(file.quotationId).toBe(reference);
     await record.locator("[name=total]").fill("345.50");
     await record.locator("[name=message]").fill("Fake terms with delivery");
+    await record.locator("input[type=checkbox]").check();
+    const amounts = record.locator("[name=amount]");
+    await amounts.nth(0).fill("200.15");
+    await amounts.nth(1).fill("100.10");
+    await amounts.nth(2).fill("45.24");
+    await expect(record.locator("form button")).toBeDisabled();
+    await amounts.nth(2).fill("45.25");
+    await expect(record.locator("form button")).toBeEnabled();
+    await record.locator("[name=message]").fill("X".repeat(1000));
+    await expect(record.locator("form button")).toBeDisabled();
+    await record.locator("[name=message]").fill("Fake terms with delivery");
+    const draft = record.locator(".offer-preview .whitespace");
+    await expect(draft).toHaveCSS("white-space", "pre-wrap");
+    preview = (await draft.textContent()) ?? "";
+    expect(preview.split("\n")).toEqual([
+      "Fake terms with delivery",
+      "",
+      expect.stringMatching(/^البند 1 \(الكمية 200\) — .+/),
+      expect.stringMatching(/^البند 2 \(الكمية 10\) — .+/),
+      expect.stringMatching(/^التسليم — .+/),
+    ]);
+    await record.locator("input[type=checkbox]").uncheck();
+    await expect(record.locator(".offer-preview")).toHaveCount(0);
+    await expect(record.locator("form button")).toBeEnabled();
+    await record.locator("input[type=checkbox]").check();
+    expect(await draft.textContent()).toBe(preview);
+    await staff.setViewportSize(page.viewportSize()!);
+    await record.screenshot({ path: info.outputPath("mixed-offer.png") });
+    expect(
+      await staff.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
     await record.locator("form button").click();
+    await expect(record.locator("form")).toHaveCount(0);
     await expect(record.locator(".offer")).toContainText(
       "Fake terms with delivery",
     );
+    expect(await record.locator(".offer .whitespace").textContent()).toBe(
+      preview,
+    );
+    const other = staff
+      .locator("article.brief")
+      .filter({ hasText: plainNumber });
+    await other.locator("[name=total]").fill("123.45");
+    const longTerms = "Fictional terms ".repeat(63).slice(0, 999) + "X";
+    await other.locator("[name=message]").fill(longTerms);
+    await expect(other.locator("input[type=checkbox]")).not.toBeChecked();
+    await other.locator("form button").click();
+    await expect(other.locator(".offer .whitespace")).toHaveText(longTerms);
   } finally {
     await staff.close();
   }
@@ -103,9 +166,9 @@ test("search, price modes, private quotation history and offline recovery", asyn
     .filter({ hasText: reference })
     .click();
   await expect(page.getByText("Fake custom project")).toBeVisible();
-  await expect(page.locator("#quotes .offer")).toContainText(
-    "Fake terms with delivery",
-  );
+  const published = page.locator("#quotes .offer .whitespace");
+  await expect(published).toHaveCSS("white-space", "pre-wrap");
+  expect(await published.textContent()).toBe(preview);
   await page.locator("#quotes article .button").first().click();
   await expect(page.locator("#quotes article .button")).toHaveCount(0);
   await expect(page.locator("#quotes article .offer")).toBeVisible();
@@ -115,7 +178,9 @@ test("search, price modes, private quotation history and offline recovery", asyn
   expect(offline?.fromServiceWorker()).toBe(true);
   await expect(page.locator('main a[href="/track"]')).toBeVisible();
   await context.setOffline(false);
-  await page.reload();
+  await page.waitForFunction(() => navigator.onLine);
+  await page.locator('main a[href=""]').click();
+  await expect(page).toHaveURL(/\/cart$/);
   await expect(page.locator(".catalog-search")).toBeVisible();
 });
 
@@ -127,13 +192,11 @@ test("a real one-page PDF displays first-page measurements separately from staff
   const buffer = await page.pdf({ format: "A5" });
   await page.goto("/products/flyers");
   await expect(page.locator(".price")).toBeVisible();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "fake-flyer.pdf",
-      mimeType: "application/pdf",
-      buffer,
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "fake-flyer.pdf",
+    mimeType: "application/pdf",
+    buffer,
+  });
   await expect(page.locator(".file-check canvas")).toBeVisible({
     timeout: 30000,
   });

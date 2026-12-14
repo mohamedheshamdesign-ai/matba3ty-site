@@ -29,11 +29,17 @@ Changing a paper price affects every calculated product using it on the next quo
 
 ### Handle an incoming quotation
 
+When a buyer switches from a configured product, check the requested quantity, dimensions and editable notes. Artwork and private design comments stay behind. Ask for any references you need. Confirm piece counts separately for a pack.
+
+For a mixed request you can include a breakdown. Enter the selling amount for each entire line and enter delivery explicitly. The amounts must add up to the delivered total to the piastre. Read the preview before publishing. Both the terms and any breakdown are visible to the buyer and share the 1,000 character limit. Keep internal costs out. If the connection drops, refresh the queue and check the saved version before trying again.
+
 Open the quotation queue from the overview. Search by reference, customer or phone and filter by status. Check all items and open each attachment from its own line. Confirm feasibility, delivery cost and timing with production. Enter the full delivered amount in EGP and write the scope, delivery arrangement and validity terms before publishing. Published offers are visible in tracking. Tell the customer to check their reference. The WhatsApp link opens a draft. Staff must send it themselves.
 
 An accepted offer is a request to follow up. Confirm payment and execution with the buyer separately. Only a saved order belongs in sales and production. A rejected or superseded proposal needs a new request. Keep the original for reference.
 
 ### Fulfil an order
+
+Filtering an order out of the results closes its invoice and actions. Select the intended reference again before printing or changing status. If the buyer edited quantities in another tab during confirmation, compare the saved order to their request. A flagged cart line has an unsent edit. Reconcile the order before removing the flagged line or starting another run.
 
 If a buyer loses the connection while confirming, ask them to check receipt of the order on the same checkout screen. That button looks up the saved order. If they closed the page, have them check recent orders in `/track` from the original browser. Check the order and payment records before asking them to submit or pay again. A recovered confirmation shows the order number and keeps the private code hidden.
 
@@ -51,4 +57,4 @@ New backup downloads include a checksum. The offline checker in `DEPLOY.md` chec
 
 Give each employee a separate account. Sales handles orders. Accounting handles receipts and reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
 
-Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the preview before applying. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.
+Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the filename and preview before applying. Wait for validation before selecting another workbook. A change of file requires a new preview. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.

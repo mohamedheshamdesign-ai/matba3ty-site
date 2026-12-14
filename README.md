@@ -2,7 +2,7 @@
 
 An Arabic print storefront and staff dashboard for Egypt. The application lives in `src/app`. Server pricing, checkout, payments and staff rules live in `src/lib`.
 
-The local source package for backup checks and upload recovery is `release/matba3ty-source-1bf125c.zip`. Extract it to a new folder for a clean copy of this app. A full Git checkout also contains the older root app, which takes precedence over `src/app`.
+The earlier local package `release/matba3ty-source-1bf125c.zip` predates the ordering and quotation changes in `docs/product/transformation-audit.md`. Use the current workspace for those changes. A full Git checkout also contains the older root app, which takes precedence over `src/app`.
 
 For a local preview with fictional data, use Node 24 and PowerShell in this folder.
 

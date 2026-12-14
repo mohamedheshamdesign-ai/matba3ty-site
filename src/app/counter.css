@@ -484,6 +484,60 @@ details p {
 .quote-box .price {
   color: var(--magenta);
 }
+.job-price.quote-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 20px;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--magenta);
+  background: var(--paper);
+}
+.job-price .price-row,
+.quote-help,
+.page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.job-price .price-row {
+  margin-block-end: 4px;
+}
+.cart-quantity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 8px;
+}
+.cart-quantity select {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 6px;
+}
+.job-price.quote-box p,
+.quote-help {
+  font-size: var(--label);
+  line-height: 1.8;
+}
+.quote-help {
+  padding-block-start: 12px;
+  border-block-start: 1px dashed #9aa6bd;
+}
+.quote-help .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space);
+  min-height: 44px;
+  color: var(--magenta);
+  font-weight: 700;
+}
+.quote-help svg {
+  flex: none;
+}
 .finish-options label,
 .checkout-grid label:has(input[type="radio"]) {
   display: flex;
@@ -503,6 +557,35 @@ details p {
 .upload-box:focus-within {
   border-color: var(--magenta);
 }
+.upload-box:has(.picker-input) {
+  position: relative;
+}
+.upload-box input.picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.picker-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin-block: 12px;
+  background: var(--ink);
+  color: white;
+  border-radius: var(--control);
+}
+.picker-input:focus-visible + .picker-action {
+  outline: 3px solid var(--magenta);
+  outline-offset: 3px;
+}
+.picker-input:disabled + .picker-action {
+  background: var(--slate);
+}
 .file-check {
   display: flex;
   align-items: center;
@@ -516,8 +599,35 @@ details p {
   max-height: 170px;
   box-shadow: var(--lift);
 }
-.file-check div {
+.file-check > div {
   flex: 1 1 210px;
+}
+.file-check {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--control);
+  padding: 16px;
+  justify-content: center;
+}
+.file-check p {
+  margin-block: 4px;
+}
+.page-controls {
+  margin-block: 12px;
+}
+.page-controls button {
+  flex: 1 1 80px;
+  min-height: 44px;
+  border: 1px solid currentColor;
+  border-radius: var(--control);
+  font-weight: 700;
+  color: var(--magenta);
+  background: white;
+}
+.page-controls button:disabled {
+  color: var(--slate);
+  border-color: var(--line);
+  background: transparent;
 }
 .brief {
   max-width: 800px;
@@ -535,7 +645,8 @@ details p {
   border-bottom: 1px solid var(--line);
   padding-bottom: 12px;
 }
-.offer {
+.offer,
+.offer-preview {
   border-inline-start: 4px solid var(--cyan);
   background: #ebf9ff;
   padding: 16px;
@@ -744,9 +855,12 @@ details p {
     aspect-ratio: 1.55;
     width: 100%;
   }
-  .product-detail .quote-box {
-    border: 1px solid #c9d2e4;
+  .product-detail .job-price {
     padding: 14px;
+  }
+  .product-detail .quote-help {
+    align-items: start;
+    flex-direction: column;
   }
   .quote-box .price {
     font-size: 23px;

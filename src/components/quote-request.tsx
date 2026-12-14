@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { api, uploadFile, normalizePhone } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
+import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame } from "./store";
 import { type Quote, QuoteSummary, quoteMessage } from "./quote-summary";
 
@@ -24,11 +25,17 @@ type Item = ReturnType<typeof blank>;
 export function QuoteRequest({
   catalog,
   initial,
+  fields,
 }: {
   catalog: PublicCatalog;
   initial: string;
+  fields?: QuoteFields;
 }) {
-  const [items, setItems] = useState([blank("first", initial)]);
+  const [items, setItems] = useState(() => [
+    { ...blank("first", initial), ...fields },
+  ]);
+  const [carried, setCarried] = useState(!!fields);
+  const overLimit = items.some((item) => item.notes.length > 1000);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Quote & { token?: string }>();
@@ -67,7 +74,7 @@ export function QuoteRequest({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || overLimit) return;
     setError("");
     if (!review) {
       if (items.some((i) => !!i.width !== !!i.height))
@@ -155,7 +162,10 @@ export function QuoteRequest({
                       </strong>
                       {i.width && (
                         <p>
-                          {i.width} × {i.height} مم
+                          <bdi dir="ltr">
+                            {i.width} × {i.height}
+                          </bdi>{" "}
+                          مم
                         </p>
                       )}
                       <p>{i.notes}</p>
@@ -198,15 +208,34 @@ export function QuoteRequest({
                           </button>
                         )}
                       </div>
+                      {carried && i.id === "first" && (
+                        <p className="notice">
+                          نقلنا اختياراتك بس، من غير ملفات أو سعر. عدّل اللي
+                          محتاجه قبل الإرسال.
+                        </p>
+                      )}
                       <div className="grid two">
                         <label>
                           نوع المنتج
                           <select
                             name="product"
                             value={i.product}
-                            onChange={(e) =>
-                              change(i.id, { product: e.target.value })
-                            }
+                            onChange={(e) => {
+                              const product = e.target.value;
+                              if (carried && i.id === "first" && fields) {
+                                setCarried(false);
+                                const sameSize =
+                                  i.width === fields.width &&
+                                  i.height === fields.height;
+                                change(i.id, {
+                                  product,
+                                  ...(sameSize && { width: "", height: "" }),
+                                  ...(i.notes === fields.notes && {
+                                    notes: "",
+                                  }),
+                                });
+                              } else change(i.id, { product });
+                            }}
                           >
                             <option value="">طلب مخصص أو محتاج مساعدة</option>
                             {products.map((p) => (
@@ -258,18 +287,26 @@ export function QuoteRequest({
                         <textarea
                           name="notes"
                           required={!i.product}
-                          maxLength={1000}
+                          maxLength={i.notes.length > 1000 ? undefined : 1000}
+                          aria-invalid={i.notes.length > 1000}
                           placeholder="مثلاً هوزعها في معرض ومحتاج مساعدة في اختيار الورق"
                           value={i.notes}
                           onChange={(e) =>
                             change(i.id, { notes: e.target.value })
                           }
                         />
+                        {i.notes.length > 1000 && (
+                          <small className="error block mt-2" role="alert">
+                            اختصر المواصفات قبل المراجعة. الحد ١٠٠٠ حرف. عدد
+                            الحروف الزائدة {i.notes.length - 1000}.
+                          </small>
+                        )}
                       </label>
                       <label className="upload-box">
                         تصميم أو صورة مرجعية (اختياري)
                         <input
                           type="file"
+                          className="picker-input"
                           multiple
                           accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
                           disabled={i.files.length >= 3}
@@ -278,6 +315,12 @@ export function QuoteRequest({
                             e.target.value = "";
                           }}
                         />
+                        <span className="picker-action">اختار الملفات</span>
+                        <small role="status">
+                          {i.files.length
+                            ? `عدد الملفات المرفقة: ${i.files.length}`
+                            : "مفيش ملفات مرفقة"}
+                        </small>
                         <small>
                           لحد ٣ ملفات · كل ملف حتى ٢٠ ميجا · PDF / AI / PSD /
                           PNG / JPG
@@ -375,7 +418,11 @@ export function QuoteRequest({
                   )}
                 </p>
               )}
-              <button type="submit" className="button" disabled={!!busy}>
+              <button
+                type="submit"
+                className="button"
+                disabled={!!busy || overLimit}
+              >
                 {busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}
               </button>
             </form>

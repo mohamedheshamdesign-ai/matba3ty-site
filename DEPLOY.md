@@ -1,5 +1,7 @@
 # Prepare a private test release
 
+The archive below predates the ordering and quotation changes in `docs/product/transformation-audit.md`. Use the current workspace source set when preparing a later approved release.
+
 The local source package `release/matba3ty-source-1bf125c.zip` includes the quotation flow, PDF preview, app resources, checkout recovery, upload recovery and offline backup checker. Extract it into an empty folder. For an approved release, serve the manifest, worker and offline document from the application origin over HTTPS. Confirm the manifest can load from a product deep link. Test installation, updates and offline recovery on the target devices. Production build verification is still pending.
 
 The current workspace has pre-existing deletions of the older root app. A plain checkout of the branch can restore it and override `src/app`. Use the current source set below for the release. The owner must authorize deployment and any paid services.

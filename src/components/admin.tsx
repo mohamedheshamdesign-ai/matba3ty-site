@@ -430,6 +430,7 @@ function ResourceEditor({
   const [selected, setSelected] = useState(0);
   const [percent, setPercent] = useState(5);
   const [file, setFile] = useState<File>();
+  const [validating, setValidating] = useState(false);
   const [preview, setPreview] = useState<{ value: unknown; rows: number }>();
   const [importError, setImportError] = useState("");
   const records = Array.isArray(value)
@@ -502,7 +503,9 @@ function ResourceEditor({
     setSelected(records?.length || 0);
   }
   async function previewImport() {
-    if (!file) return;
+    if (!file || validating || busy) return;
+    setValidating(true);
+    setPreview(undefined);
     setImportError("");
     try {
       const form = new FormData();
@@ -512,6 +515,8 @@ function ResourceEditor({
       setPreview(await api("admin/excel", form));
     } catch (error) {
       setImportError((error as Error).message);
+    } finally {
+      setValidating(false);
     }
   }
   return (
@@ -615,18 +620,20 @@ function ResourceEditor({
             <input
               type="file"
               accept=".xlsx"
+              disabled={validating || busy}
               onChange={(event) => {
                 setFile(event.target.files?.[0]);
                 setPreview(undefined);
+                setImportError("");
               }}
             />
           </label>
           <button
             className="button secondary"
-            disabled={!file || busy}
+            disabled={!file || busy || validating}
             onClick={previewImport}
           >
-            مراجعة الاستيراد
+            {validating ? "جاري مراجعة الملف…" : "مراجعة الاستيراد"}
           </button>
           {importError && (
             <p className="error" role="alert">
@@ -636,7 +643,7 @@ function ResourceEditor({
           {preview && (
             <div className="stack">
               <p className="notice">
-                التحقق نجح: {preview.rows} صف. راجع القيم قبل الاعتماد.
+                <bdi>{file?.name}</bdi> · {preview.rows} صف. راجع القيم قبل الاعتماد.
               </p>
               <pre className="json-preview" dir="ltr">
                 {JSON.stringify(preview.value, null, 2)}
@@ -864,7 +871,13 @@ function Orders({
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string>();
-  const order = data.orders.find((item) => item.id === selected);
+  const matches = data.orders.filter(
+    (item) =>
+      (!filter || item.status === filter) &&
+      `${item.number} ${item.customer.name} ${item.customer.phone}`.includes(search),
+  );
+  const order = matches.find((item) => item.id === selected);
+  if (selected && !order) setSelected(undefined);
   return (
     <div className="stack">
       <div className="panel row">
@@ -902,14 +915,7 @@ function Orders({
             </tr>
           </thead>
           <tbody>
-            {data.orders
-              .filter(
-                (item) =>
-                  (!filter || item.status === filter) &&
-                  `${item.number} ${item.customer.name} ${item.customer.phone}`.includes(
-                    search,
-                  ),
-              )
+            {matches
               .slice()
               .reverse()
               .map((item) => (
@@ -933,6 +939,9 @@ function Orders({
           </tbody>
         </table>
         {!data.orders.length && <p>لسه مفيش طلبات.</p>}
+        {!!data.orders.length && !matches.length && (
+          <p role="status">مفيش طلبات مطابقة. غيّر البحث أو الحالة.</p>
+        )}
       </div>
       {order && (
         <section className="panel stack invoice">

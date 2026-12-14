@@ -26,12 +26,14 @@ import {
 import type { PublicCatalog } from "@/lib/pricing";
 import type { LineInput } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
+import { quoteLink } from "@/lib/quote-handoff";
 
 export type CartItem = LineInput & {
   key: string;
   name: string;
   options: string;
   fileName: string;
+  confirmedIn?: string;
   price: string;
 };
 export function readCart(): CartItem[] {
@@ -588,21 +590,25 @@ export function ProductBuilder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [uploadId, setUploadId] = useState<string>();
   const [file, setFile] = useState<File>();
+  const [failedFile, setFailedFile] = useState<File>();
+  const [invalidDrop, setInvalidDrop] = useState(false);
+  const [priceError, setPriceError] = useState("");
   const [note, setNote] = useState("");
   const size = catalog.sizes.find((s) => s.id === line.sizeId);
   const paper = catalog.papers.find((p) => p.id === line.paperId);
   const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
-  async function change(next: LineInput) {
+  function change(next: LineInput) {
     setLine(next);
     setQuote(null);
     setAdded(false);
-    setError("");
+    setPriceError("");
   }
   function calculate() {
     setQuote(null);
-    setError("");
+    setPriceError("");
     setRefresh((previous) => previous + 1);
   }
   useEffect(() => {
@@ -619,7 +625,14 @@ export function ProductBuilder({
         if (!response.ok) throw new Error(result.error);
         if (!controller.signal.aborted) setQuote(result);
       } catch (error) {
-        if (!controller.signal.aborted) setError((error as Error).message);
+        if (!controller.signal.aborted) {
+          setQuote(null);
+          setPriceError(
+            error instanceof TypeError
+              ? "تعذّر الاتصال. جرّب تاني."
+              : (error as Error).message,
+          );
+        }
       }
     }, 350);
     return () => {
@@ -629,18 +642,19 @@ export function ProductBuilder({
   }, [line, refresh]);
   async function upload(file?: File) {
     if (!file || busy) return;
-    setFile(file);
+    setInvalidDrop(false);
+    setFailedFile(undefined);
     setBusy(true);
     setError("");
     try {
       setAdded(false);
-      setFileName("");
       setPercent(0);
-      setLine((previous) => ({ ...previous, uploadId: undefined }));
       const result = await uploadFile(file, "design", setPercent);
-      setLine((previous) => ({ ...previous, uploadId: result.id }));
+      setUploadId(result.id);
+      setFile(file);
       setFileName(result.name);
     } catch (error) {
+      setFailedFile(file);
       setError((error as Error).message);
     } finally {
       setBusy(false);
@@ -716,6 +730,11 @@ export function ProductBuilder({
                       </option>
                     ))}
                   </select>
+                  {key === "paperId" && (
+                    <small className="muted">
+                      الجرام وزن المتر المربع، مش سُمك الورق.
+                    </small>
+                  )}
                 </label>
               ))}
               <label className="field">
@@ -801,35 +820,52 @@ export function ProductBuilder({
                 </label>
               ))}
           </fieldset>
-          <div className="quote-box">
-            <div aria-live="polite">
+          <div className="quote-box job-price">
+            <div aria-live="polite" aria-atomic="true">
               {quote ? (
                 <>
-                  <span className="price">{egp(quote.price)}</span>
-                  <p>
-                    {!product.listed && `${line.quantity} قطعة · `}
-                    {quote.options}
-                  </p>
+                  <div className="price-row">
+                    <strong>
+                      {product.listed
+                        ? "إجمالي الباقة"
+                        : `إجمالي ${line.quantity} قطعة`}
+                    </strong>
+                    <bdi className="price">{egp(quote.price)}</bdi>
+                  </div>
+                  <p>{quote.options}</p>
                   <p className="muted">
-                    {!product.listed && `${egp(quote.unitPrice)} للقطعة · `}{" "}
+                    {!product.listed && (
+                      <>
+                        <bdi>{egp(quote.unitPrice)}</bdi> للقطعة ·{" "}
+                      </>
+                    )}
                     الشحن بيتحسب عند الطلب
                   </p>
                 </>
               ) : (
-                <p>{error ? "راجع المواصفات" : "جاري حساب السعر…"}</p>
+                <p>{priceError || "جاري حساب السعر…"}</p>
               )}
             </div>
-            <button
-              className="button secondary"
-              disabled={busy}
-              onClick={calculate}
-            >
-              احسب السعر
-            </button>
+            {priceError && (
+              <button className="button secondary" onClick={calculate}>
+                إعادة حساب السعر
+              </button>
+            )}
+            <div className="quote-help">
+              <span>محتاج مقاس مختلف أو لسه معندكش تصميم؟</span>
+              <Link
+                className="text-link"
+                prefetch={false}
+                href={quoteLink(line)}
+              >
+                <ClipboardList size={19} aria-hidden="true" /> اطلب عرض سعر
+                بالمواصفات دي
+              </Link>
+              {(file || note || busy || failedFile) && (
+                <small>الملف وملاحظات التصميم مش هيتنقلوا لطلب التسعير.</small>
+              )}
+            </div>
           </div>
-          <Link className="text-link" href={`/quote?product=${product.id}`}>
-            كمية أو مقاس مختلف؟ اطلب عرض سعر
-          </Link>
           <details>
             <summary>الشحن حسب المحافظة</summary>
             {catalog.shipping.map((s) => (
@@ -847,14 +883,19 @@ export function ProductBuilder({
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              if (e.dataTransfer.files.length !== 1)
+              if (busy) return;
+              if (e.dataTransfer.files.length !== 1) {
+                setFailedFile(undefined);
+                setInvalidDrop(true);
                 setError(
                   "اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد.",
                 );
-              else void upload(e.dataTransfer.files[0]);
+              } else void upload(e.dataTransfer.files[0]);
             }}
           >
-            {fileName ? "استبدال التصميم" : "ارفع تصميمك أو اسحبه هنا"}
+            {fileName
+              ? "استبدال التصميم"
+              : "ارفع تصميمك عشان تضيف المنتج للسلة"}
             {size && (
               <small>
                 مقاس القص{" "}
@@ -866,6 +907,7 @@ export function ProductBuilder({
               </small>
             )}
             <input
+              className="picker-input"
               type="file"
               accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
               disabled={busy}
@@ -874,6 +916,9 @@ export function ProductBuilder({
                 event.target.value = "";
               }}
             />
+            <span className="picker-action">
+              {fileName ? "اختار ملف بديل" : "اختار ملف"}
+            </span>
             {busy && (
               <progress aria-label="تقدم رفع التصميم" max={100} value={percent}>
                 {percent}%
@@ -891,28 +936,56 @@ export function ProductBuilder({
           </label>
           {fileName && file && /\.pdf$/i.test(file.name) && (
             <ArtworkCheck
-              key={line.uploadId}
+              key={uploadId}
               file={file}
               size={size}
               sides={line.sides}
             />
           )}
-          {fileName && (
+          {fileName && !failedFile && !invalidDrop && (
             <button
+              disabled={busy}
               className="text-link"
               onClick={() => {
                 setFile(undefined);
                 setFileName("");
-                setLine({ ...line, uploadId: undefined });
+                setUploadId(undefined);
               }}
             >
               إزالة الملف
             </button>
           )}
-          {file && !fileName && !busy && !added && (
-            <button className="button secondary" onClick={() => upload(file)}>
-              إعادة محاولة الرفع
-            </button>
+          {(failedFile || invalidDrop) && (
+            <div className="stack notice">
+              <p role="alert">
+                {failedFile && (
+                  <>
+                    <bdi>{failedFile.name}</bdi> ·{" "}
+                  </>
+                )}
+                {error}
+              </p>
+              {fileName && (
+                <button
+                  className="button"
+                  onClick={() => {
+                    setFailedFile(undefined);
+                    setInvalidDrop(false);
+                    setError("");
+                  }}
+                >
+                  استخدم الملف السابق <bdi>{fileName}</bdi>
+                </button>
+              )}
+              {failedFile && (
+                <button
+                  className="button secondary"
+                  onClick={() => upload(failedFile)}
+                >
+                  إعادة محاولة الرفع
+                </button>
+              )}
+            </div>
           )}
           <label className="field">
             ملاحظات على التصميم (اختياري)
@@ -923,7 +996,7 @@ export function ProductBuilder({
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
-          {error && (
+          {error && !failedFile && !invalidDrop && (
             <p role="alert" className="error">
               {error}
             </p>
@@ -932,9 +1005,11 @@ export function ProductBuilder({
             className="button"
             disabled={
               busy ||
+              !!failedFile ||
+              invalidDrop ||
               added ||
               !quote ||
-              !line.uploadId ||
+              !uploadId ||
               !catalog.shipping.length
             }
             onClick={() => {
@@ -944,6 +1019,7 @@ export function ProductBuilder({
                 ...readCart(),
                 {
                   ...line,
+                  uploadId,
                   artworkNote: note,
                   key: crypto.randomUUID(),
                   name: product.name,
@@ -955,7 +1031,7 @@ export function ProductBuilder({
               setAdded(true);
               setFile(undefined);
               setNote("");
-              setLine((previous) => ({ ...previous, uploadId: undefined }));
+              setUploadId(undefined);
               setFileName("");
             }}
           >

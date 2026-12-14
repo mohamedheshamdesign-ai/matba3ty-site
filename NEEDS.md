@@ -31,6 +31,8 @@
 
 ## Business decisions and existing inputs
 
+- The optional mixed quotation breakdown now records staff-entered selling amounts and delivery in the terms. Confirm how to handle tax, quote validity, changes after acceptance, responsibility for converting an offer and permission to reuse earlier artwork before automating the next step. No conversion or payment starts on acceptance.
+
 - Name the person who handles quotations and confirm how long offers are valid, how an accepted offer becomes an order and how shoppers should be notified. Confirm which imported listings should accept inquiries. Confirm the two demonstration card images against actual thank-you and appointment samples.
 - Confirm the retention period for original artwork, quotation attachments, incomplete parts and backups. Provide an approved environment for physical installation and hosted restore tests before launch.
 

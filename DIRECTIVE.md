@@ -1,3 +1,7 @@
+## Owner update, 14 December 2026 — implementation checkpoint
+
+Verify the quotation line breaks, reconcile earlier results without repeating unchanged suites, review and commit only the documented implementation locally. Record the implementation hash and plan the next unfinished audit priority after committing. Preserve unrelated changes. No production build, push or deployment.
+
 ## Owner update, 14 December 2026 — product transformation
 
 Resume work on the existing application. Use the specialist team to audit the full buyer and staff experience, extend competitor evidence where useful, rank ten improvements and implement the most valuable safe changes. Inspect desktop and phone screenshots, test Arabic RTL and English LTR, preserve pricing and quotation rules, and obtain independent review. Use fictional local data only. The previous configuration-only scope is complete. Production rebuilds, pushes, deployments, spending and access to private settings remain excluded.

@@ -4,6 +4,8 @@
 
 ### Local recovery work after the packaged checkpoint
 
+`release/matba3ty-source-1bf125c.zip` includes the recovery work in `cb2f46f` and `1bf125c`. All 170 entries passed CRC and byte comparison with the workspace at packaging time. Its SHA-256 is `07d7048ca349d2313f37a5b074cf5e025d80588374328e0cb698d363841d29bc`. The archive precedes this verification entry. The earlier offline install result applies to `d419965`. Production build verification is pending.
+
 Resumed uploads now restart once if the server rejects assembly because the parts are missing or inconsistent. Invalid browser progress markers are ignored. A lost final response leaves the marker for a manual retry. Six new upload tests, targeted lint and strict TypeScript passed.
 
 Six targeted Playwright cases passed across desktop and mobile Chromium. Two worker checks used an older seeded cache and verified replacement, preservation of an unrelated cache, the public asset list and offline behavior. The four final quotation and upload cases verified a missing part, recovery, attachment count, staff download bytes, a matching backup checksum and the correct quotation link. Staff checks used the existing sign-in. These results cover a local demo and mobile emulation. A real installed app update on a phone remains open.

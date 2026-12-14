@@ -13,6 +13,8 @@ export class UnconfirmedResponse extends Error {
   }
 }
 
+class RequestConflict extends Error {}
+
 export async function api<T>(
   url: string,
   data?: unknown,
@@ -36,6 +38,7 @@ export async function api<T>(
   }).catch(interrupted);
   const result = await response.json().catch(interrupted);
   if (response.status >= 500) throw new UnconfirmedResponse(result?.error);
+  if (response.status === 409) throw new RequestConflict(result.error);
   if (!response.ok) throw new Error(result.error || "حصل خطأ. جرّب تاني.");
   return result as T;
 }
@@ -80,32 +83,57 @@ export async function uploadFile(
     name: file.name,
   }))
     form.set(name, value);
-  for (
-    let index = Number(localStorage.getItem(key)) || 0;
-    index < count;
-    index++
-  ) {
-    form.set("index", String(index));
-    form.set("file", file.slice(index * size, (index + 1) * size));
-    try {
-      await api("uploads", form, "PUT");
-    } catch {
-      throw new Error("الرفع توقف. اختار نفس الملف لاستكمال الرفع.");
-    }
-    localStorage.setItem(key, String(index + 1));
-    progress(Math.floor((95 * (index + 1)) / count));
-  }
-  form.delete("file");
-  form.set("index", String(count));
+  let start = 0;
   try {
-    const result = await api<{ id: string; name: string }>(
-      "uploads",
-      form,
-      "PUT",
-    );
-    progress(100);
-    return result;
-  } finally {
-    localStorage.removeItem(key);
+    const saved = Number(localStorage.getItem(key));
+    if (Number.isInteger(saved) && saved > 0 && saved <= count) start = saved;
+  } catch {
+    // A browser may allow uploads while blocking persistent storage.
   }
+  function remember(next: number) {
+    try {
+      if (next) localStorage.setItem(key, String(next));
+      else localStorage.removeItem(key);
+    } catch {
+      // Resume hints are optional. The server checks the assembled file.
+    }
+  }
+  async function transfer(
+    first: number,
+  ): Promise<{ id: string; name: string }> {
+    for (let index = first; index < count; index++) {
+      form.set("index", String(index));
+      form.set("file", file.slice(index * size, (index + 1) * size));
+      try {
+        await api("uploads", form, "PUT");
+      } catch {
+        throw new Error("الرفع توقف. اختار نفس الملف لاستكمال الرفع.");
+      }
+      remember(index + 1);
+      progress(Math.floor((95 * (index + 1)) / count));
+    }
+    form.delete("file");
+    form.set("index", String(count));
+    try {
+      const result = await api<{ id: string; name: string }>(
+        "uploads",
+        form,
+        "PUT",
+      );
+      remember(0);
+      progress(100);
+      return result;
+    } catch (error) {
+      if (error instanceof RequestConflict) {
+        remember(0);
+        // Only an explicit assembly rejection is safe to retry automatically.
+        if (first > 0) {
+          progress(0);
+          return transfer(0);
+        }
+      }
+      throw error;
+    }
+  }
+  return transfer(start);
 }

@@ -4,6 +4,10 @@
 
 ### Local recovery work after the packaged checkpoint
 
+Resumed uploads now restart once if the server rejects assembly because the parts are missing or inconsistent. Invalid browser progress markers are ignored. A lost final response leaves the marker for a manual retry. Six new upload tests, targeted lint and strict TypeScript passed.
+
+Six targeted Playwright cases passed across desktop and mobile Chromium. Two worker checks used an older seeded cache and verified replacement, preservation of an unrelated cache, the public asset list and offline behavior. The four final quotation and upload cases verified a missing part, recovery, attachment count, staff download bytes, a matching backup checksum and the correct quotation link. Staff checks used the existing sign-in. These results cover a local demo and mobile emulation. A real installed app update on a phone remains open.
+
 Two new backup tests passed. The export handler used fictional shop records, an in-memory state adapter and a simulated staff identity. The exported state survived a round trip through a fresh PGlite database using the shop migration. A second insert was refused. Checks covered order and quotation attachments, duplicate IDs, changed content, the audit record and older files without a checksum. Targeted lint and strict TypeScript passed. The offline command accepted a complete fictional file and returned exit code 1 for an incomplete file. The exercise did not restore Supabase Auth or file bytes. The ZIP below predates this work.
 
 ### Packaged checkout checkpoint

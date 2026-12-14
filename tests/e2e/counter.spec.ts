@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { checkBackup } from "../../src/lib/backup";
 
 test("search, price modes, private quotation history and offline recovery", async ({
   page,
@@ -42,12 +43,13 @@ test("search, price modes, private quotation history and offline recovery", asyn
   await page.locator("main details summary").click();
   await page.locator('[name="width"]').fill("80");
   await page.locator('[name="height"]').fill("50");
+  const artwork = Buffer.from("%PDF-1.5 fake reference");
   await page
     .locator("main input[type=file]")
     .setInputFiles({
       name: "example.pdf",
       mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.5 fake reference"),
+      buffer: artwork,
     });
   await expect(page.getByText("example.pdf", { exact: true })).toBeVisible();
   await page.locator("main fieldset > button").click();
@@ -70,9 +72,22 @@ test("search, price modes, private quotation history and offline recovery", asyn
     const record = staff
       .locator("article.brief")
       .filter({ hasText: reference });
-    await expect(record.locator('a[href^="/api/v1/admin/files/"]')).toHaveCount(
-      1,
+    const link = record.locator('a[href^="/api/v1/admin/files/"]');
+    await expect(link).toHaveCount(1);
+    const href = await link.getAttribute("href");
+    const download = await staff.request.get(new URL(href!, staff.url()).href);
+    expect(download.ok()).toBe(true);
+    expect((await download.body()).equals(artwork)).toBe(true);
+    const exported = await staff.request.get(
+      new URL("/api/v1/admin/backup", staff.url()).href,
     );
+    expect(exported.ok()).toBe(true);
+    const backup = await exported.json();
+    expect(checkBackup(backup).checksum).toBe("matched");
+    const file = backup.state.uploads.find(
+      (item: { id: string }) => item.id === href!.split("/").at(-1),
+    );
+    expect(file.quotationId).toBe(reference);
     await record.locator("[name=total]").fill("345.50");
     await record.locator("[name=message]").fill("Fake terms with delivery");
     await record.locator("form button").click();

@@ -5,8 +5,8 @@
 ### Local work without a production build
 
 - [x] Rehearsed a fictional dashboard export in empty local PostgreSQL. Checked saved orders, quotes, upload links and audit records. Hosted restore remains separate.
-- [ ] Check recovery from missing or interrupted upload parts and verify that completed artwork stays linked to the correct job.
-- [ ] Check the installable app's update path with an older public cache and a fresh worker. Keep offline operations read-only.
+- [x] Checked recovery from missing upload parts, the quotation attachment link and downloaded bytes in the local demo.
+- [x] Checked a fresh worker with a seeded older public cache, unrelated cached data and an offline request. Physical app updates still need testing.
 
 ### Owner configuration and external services
 

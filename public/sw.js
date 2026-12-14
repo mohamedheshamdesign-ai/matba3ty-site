@@ -1,4 +1,4 @@
-const cacheName = "matba3ty-static-1";
+const cacheName = "matba3ty-static-2";
 const resources = [
   "/offline.html",
   "/shop/icon-192.png",

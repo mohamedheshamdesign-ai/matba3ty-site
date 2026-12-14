@@ -1,5 +1,11 @@
 # Progress
 
+## Matba3ty directive, 2026-12-14
+- Saved the owner’s full brief in DIRECTIVE.md and reread the handoff. Continue from the working app. Local commits are approved. No push, deployment or rebuild.
+- Reviewed the live Easy Orders site, local storefront, public competitor flows and supplied calculator. Confirmed the three shared engine files match. Documented the audit, comparison and design direction under docs/.
+- Extended discovery, product help, uploads, order history, quotation records and staff responses. Added initial app manifest, icon set, offline fallback and English guide. Type checking passed on the first integrated version. Browser verification is pending.
+- Checked the final instruction against the source and restored its missing sentence. Next step is to exercise the customer and staff flows, inspect the responsive layouts and test the installation and offline behavior.
+
 ## Local demo dashboard sign-in, 2026-12-14
 - Reproduced the sign-in error at `localhost:3000/admin`. The demo expected `127.0.0.1:3000`. A temporary redirect now sends localhost visits to the configured local address in development demo mode.
 - Verified sign-in and refresh from both addresses on the running preview. Added the localhost sign-in and reload to the sales desk browser scenario. Lint, type checking, 30 unit tests and all 10 browser scenarios passed. The owner requested no rebuild, so the production build was skipped.

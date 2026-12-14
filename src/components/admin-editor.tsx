@@ -1,0 +1,257 @@
+"use client";
+
+const labels: Record<string, string> = {
+  id: "الكود الداخلي",
+  name: "الاسم",
+  unit: "وحدة شراء الورق",
+  pricePerUnit: "سعر وحدة الورق بالجنيه",
+  gsm: "الجرام",
+  sizeCm: "مقاس الورق بالسنتيمتر (32x45)",
+  sheetsPerReam: "عدد الشيتات في الرزمة",
+  width: "العرض بالملّي",
+  height: "الطول بالملّي",
+  sheetW: "عرض شيت الماكينة بالملّي",
+  sheetH: "طول شيت الماكينة بالملّي",
+  clickCostPerSheet: "تكلفة ضغطة الشيت",
+  setupCost: "تكلفة التجهيز",
+  setupSheets: "شيتات التجهيز",
+  runWastePct: "هالك الطباعة %",
+  finishingWastePct: "هالك التشطيب %",
+  basis: "أساس حساب التشطيب",
+  price: "سعر التشطيب",
+  minCharge: "أقل تكلفة تشطيب",
+  slug: "رابط المنتج",
+  description: "الوصف",
+  categoryId: "كود التصنيف",
+  color: "لون عرض المنتج",
+  artwork: "شكل عرض المنتج",
+  active: "نشط",
+  sizeIds: "أكواد المقاسات",
+  paperIds: "أكواد الورق",
+  finishingIds: "أكواد التشطيب",
+  machineId: "كود الماكينة",
+  sides: "الأوجه المتاحة",
+  quantities: "الكميات المتاحة",
+  pricing: "طريقة الربح",
+  method: "حساب الربح",
+  markupPct: "زيادة على التكلفة %",
+  marginPct: "هامش من سعر البيع %",
+  overheadPct: "مصاريف تشغيل %",
+  priceBreaks: "شرائح الكمية (للزيادة على التكلفة)",
+  minQty: "بداية الكمية",
+  fee: "رسوم الشحن",
+  enabled: "متاح",
+  code: "كود الخصم",
+  percent: "نسبة الخصم %",
+  minimum: "أقل مبلغ للخصم",
+  expires: "انتهاء الخصم (ISO)",
+  shopName: "اسم المطبعة",
+  headline: "عنوان الرئيسية",
+  banner: "نص الشريط العلوي",
+  whatsapp: "واتساب (201xxxxxxxxx)",
+  email: "البريد",
+  address: "العنوان",
+  transferInstructions: "تعليمات التحويل",
+  transferEnabled: "تفعيل التحويل اليدوي",
+  minimumOrder: "أقل طلب بالجنيه",
+  minJobPrice: "أقل سعر طباعة للصنف",
+  roundingStep: "تقريب السعر لأقرب",
+  pricesVerified: "اعتماد الأسعار بعد المراجعة",
+};
+const choices: Record<string, [string, string][]> = {
+  unit: [
+    ["sheet", "شيت"],
+    ["ream", "رزمة"],
+    ["kg", "كيلو"],
+  ],
+  basis: [
+    ["per-sheet", "لكل شيت"],
+    ["per-piece", "لكل قطعة"],
+    ["per-batch", "للدفعة"],
+    ["fixed", "ثابت"],
+  ],
+  method: [
+    ["markup", "زيادة على التكلفة"],
+    ["target_margin", "هامش من سعر البيع"],
+  ],
+  artwork: [
+    ["cards", "كروت"],
+    ["flyers", "فلاير"],
+    ["stationery", "مطبوعات مكتبية"],
+    ["packaging", "تغليف"],
+  ],
+  roundingStep: [
+    ["1", "١ جنيه"],
+    ["5", "٥ جنيه"],
+    ["10", "١٠ جنيه"],
+    ["25", "٢٥ جنيه"],
+  ],
+};
+export function Editor({
+  value,
+  onChange,
+  name = "",
+  path = "resource",
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+  name?: string;
+  path?: string;
+}) {
+  const label = labels[name] || name;
+  if (typeof value === "boolean")
+    return (
+      <label className="row">
+        <input
+          aria-label={label}
+          type="checkbox"
+          checked={value}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        {label}
+      </label>
+    );
+  if (Array.isArray(value)) {
+    if (
+      value.every(
+        (item) => typeof item === "string" || typeof item === "number",
+      ) &&
+      name !== "priceBreaks"
+    )
+      return (
+        <label className="field">
+          {label}
+          <input
+            dir="ltr"
+            value={value.join(", ")}
+            onChange={(event) =>
+              onChange(
+                event.target.value
+                  .split(",")
+                  .map((item) => item.trim())
+                  .filter(Boolean)
+                  .map((item) =>
+                    ["quantities", "sides"].includes(name)
+                      ? Number(item)
+                      : item,
+                  ),
+              )
+            }
+          />
+          <small>
+            افصل القيم بفاصلة إنجليزية. أكواد الموارد ظاهرة في قسمها.
+          </small>
+        </label>
+      );
+    return (
+      <fieldset className="stack">
+        <legend>{label}</legend>
+        {value.map((item, index) => (
+          <div key={index} className="panel stack">
+            <Editor
+              value={item}
+              path={`${path}-${index}`}
+              onChange={(next) =>
+                onChange(
+                  value.map((entry, position) =>
+                    position === index ? next : entry,
+                  ),
+                )
+              }
+            />
+          </div>
+        ))}
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => onChange([...value, { minQty: 1000, markupPct: 30 }])}
+        >
+          أضف شريحة كمية
+        </button>
+        <small>
+          لإلغاء شريحة غيّر بداية كميتها لقيمة خارج الكميات المعروضة، أو عدّلها
+          في Excel.
+        </small>
+      </fieldset>
+    );
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return (
+      <div className="editor-grid">
+        {Object.entries(record).map(([key, entry]) => (
+          <Editor
+            key={key}
+            name={key}
+            path={`${path}-${key}`}
+            value={entry}
+            onChange={(next) => {
+              if (key === "method")
+                onChange(
+                  next === "target_margin"
+                    ? { method: next, marginPct: 30 }
+                    : { method: next, markupPct: 40 },
+                );
+              else onChange({ ...record, [key]: next });
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (choices[name])
+    return (
+      <label className="field">
+        {label}
+        <select
+          value={String(value)}
+          onChange={(event) =>
+            onChange(
+              typeof value === "number"
+                ? Number(event.target.value)
+                : event.target.value,
+            )
+          }
+        >
+          {choices[name].map(([key, text]) => (
+            <option key={key} value={key}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  if (["description", "transferInstructions", "address"].includes(name))
+    return (
+      <label className="field">
+        {label}
+        <textarea
+          value={String(value ?? "")}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+    );
+  return (
+    <label className="field">
+      {label}
+      <input
+        id={path}
+        type={typeof value === "number" ? "number" : "text"}
+        step="any"
+        value={String(value ?? "")}
+        dir={
+          ["name", "headline", "banner", "shopName"].includes(name)
+            ? "rtl"
+            : "ltr"
+        }
+        onChange={(event) =>
+          onChange(
+            typeof value === "number"
+              ? Number(event.target.value)
+              : event.target.value,
+          )
+        }
+      />
+    </label>
+  );
+}

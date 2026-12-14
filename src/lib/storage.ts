@@ -1,0 +1,154 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { demoConfig } from "./seed";
+import type { ShopConfig, Staff, OrderStatus } from "./schema";
+import type { priceLine } from "./pricing";
+
+export type PricedLine = ReturnType<typeof priceLine>;
+export interface Order {
+  id: string;
+  number: string;
+  tokenHash: string;
+  sessionHash: string;
+  idempotencyKey: string;
+  customer: { name: string; phone: string; email: string; address: string };
+  lines: PricedLine[];
+  subtotal: string;
+  shipping: string;
+  shippingName: string;
+  discount: string;
+  total: string;
+  payment: "cod" | "transfer";
+  receiptId?: string;
+  paymentVerified: boolean;
+  status: OrderStatus;
+  createdAt: string;
+  history: { status: OrderStatus; date: string }[];
+}
+export interface Upload {
+  id: string;
+  sessionHash: string;
+  name: string;
+  size: number;
+  mime: string;
+  purpose: "design" | "receipt";
+  path: string;
+  orderId?: string;
+  createdAt: string;
+}
+export interface Audit {
+  id: string;
+  date: string;
+  actor: string;
+  action: string;
+  details: string;
+}
+export interface State {
+  config: ShopConfig;
+  staff: Staff[];
+  orders: Order[];
+  uploads: Upload[];
+  audit: Audit[];
+  priceHistory: {
+    id: string;
+    date: string;
+    actor: string;
+    before: ShopConfig;
+    after: ShopConfig;
+  }[];
+}
+export const isDemo = () =>
+  process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+export function supabase() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("راجع البيانات وحاول تاني.");
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+function initial(): State {
+  return {
+    config: structuredClone(demoConfig),
+    staff: [],
+    orders: [],
+    uploads: [],
+    audit: [],
+    priceHistory: [],
+  };
+}
+const dataPath = path.join(process.cwd(), ".data", "development.json");
+async function loadVersioned(): Promise<{ value: State; revision: number }> {
+  if (isDemo()) {
+    try {
+      return JSON.parse(await readFile(dataPath, "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT")
+        return { value: initial(), revision: 0 };
+      throw error;
+    }
+  }
+  const { data, error } = await supabase()
+    .from("shop_state")
+    .select("value,revision")
+    .eq("id", 1)
+    .single();
+  if (error || !data) throw new Error("راجع البيانات وحاول تاني.");
+  return { value: data.value as State, revision: data.revision as number };
+}
+export async function readState() {
+  return (await loadVersioned()).value;
+}
+let pending: Promise<unknown> = Promise.resolve();
+export function mutate<T>(
+  operation: (state: State) => T | Promise<T>,
+): Promise<T> {
+  const next = pending
+    .catch(() => undefined)
+    .then(async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const current = await loadVersioned();
+        const result = await operation(current.value);
+        if (isDemo()) {
+          await mkdir(path.dirname(dataPath), { recursive: true });
+          const temporary = `${dataPath}.${randomUUID()}.tmp`;
+          await writeFile(
+            temporary,
+            JSON.stringify({
+              value: current.value,
+              revision: current.revision + 1,
+            }),
+            { mode: 0o600 },
+          );
+          await rename(temporary, dataPath);
+          return result;
+        }
+        const { data, error } = await supabase().rpc("save_shop_state", {
+          expected_revision: current.revision,
+          next_value: current.value,
+        });
+        if (error) throw new Error("راجع البيانات وحاول تاني.");
+        if (data === true) return result;
+      }
+      throw new Error("راجع البيانات وحاول تاني.");
+    });
+  pending = next;
+  return next;
+}
+export function audit(
+  state: State,
+  actor: string,
+  action: string,
+  details: string,
+) {
+  state.audit.push({
+    id: randomUUID(),
+    date: new Date().toISOString(),
+    actor,
+    action,
+    details,
+  });
+}

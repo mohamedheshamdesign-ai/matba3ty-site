@@ -1,5 +1,10 @@
 # Progress
 
+## Master brief audit, 2026-12-14
+- Baseline passed lint, typecheck, 21 Vitest cases, 6 Playwright cases and production build. Browser tests ran against local fake data. Existing app files were largely untracked. Preserved earlier deletions and excluded runtime data and the nested repository from staging.
+- Verified byte equality of the three calculator modules against reference/shared. Reviewed reference inventory, build notes and pricing contract. The shop logo is available from the live storefront. Its sitemap returns HTTP 500.
+- Gaps found in customer proof approval, resumable upload, reorder, POS, owner setup, printing, legacy links and fake production seed. PLAN.md and DESIGN.md cover the continuation.
+
 ## 2026-12-14 - Audit
 - Read PROMPT.md and AGENTS.md. No previous progress file exists in this checkout.
 - Extensive pre-existing deletions and modified owner configuration are preserved and must stay unstaged.
@@ -8,13 +13,25 @@
 - Node 24 is installed. Use npm.cmd because npm.ps1 is blocked by PowerShell policy.
 - PLAN.md records phases. Starting foundation.
 
-## Implementation in progress
-- Built strict Next.js storefront, server-only reference pricing adapter and guest checkout with private uploads and immutable order snapshots.
-- Built permission-checked administration, dependent pricing, simulator, Excel validation, order workflow, staff, reports and backup export.
-- npm install completed. First validation passed lint but found three TypeScript errors; fixing these before testing and committing phases.
-- Database migration, bootstrap, browser tests and handoff documentation are still in progress. No live services or deployment have been used.
+## Phase 1 - Foundation complete
+- Commit: 5bebab2. Strict Next App Router, Tailwind, Zod, Decimal, licensed Arabic fonts, fictional catalog, reference adapter and parity tests.
+- Passed lint, strict TypeScript, 14 unit tests and production build at the phase checkpoint.
+
+## Phase 2 - Ordering complete locally
+- Arabic RTL catalog, live server pricing, checked private design uploads, cart, guest checkout, governorate shipping, COD/manual transfer receipts and private order tracking are implemented.
+- Checkout recalculates and requires the reviewed total; idempotency prevents duplicate orders. Stored prices remain unchanged when shared paper prices change.
+- Cost/profit data stays server-side. Origin checks, hashed guest credentials and rate limits protect customer APIs.
+- Validation checkpoint: lint, strict TypeScript, 21 unit tests and production build passed. Six desktop/mobile browser scenarios passed, including a real local checkout and price propagation.
+- Reviewed desktop/mobile screenshots and corrected mobile catalog gutters, quote refresh races and the admin mobile navigation. Playwright finishes cleanly when Windows process teardown is permitted; sandbox restrictions otherwise prevent its taskkill cleanup.
+
+## Phases 3 and 4 - Implemented; recording checkpoints
+- Administration, Excel exchange, staff permissions, order lifecycle and reporting are implemented and covered by local checks; phase commit pending.
+- SQL migration, bootstrap, SEO and Arabic handoff documents are written; live Supabase migration/Auth/RLS/Storage verification remains unavailable without authorized test-project credentials.
+- No .env.local access, deployment, paid services, real customer data or external messaging occurred.
 
 ## External dependencies
 - Live Supabase Auth, Postgres and Storage require URL/keys and a test project; never read .env.local without owner instruction.
 - Shop catalog prices, shipping fees, transfer instructions, contact details, branding and old URL inventory require owner verification before launch.
-- Paymob stays hidden. Deployment and spending are not authorized.
+- Paymob stays hidden and is not implemented or sandbox-tested; keys alone do not enable it. Payment-session/webhook work requires a confirmed sandbox integration and credentials.
+- Storage uses one revisioned JSONB document with compare-and-save; splitting orders/files/audit into paginated tables is necessary before significant growth. There is no automated restore, session refresh, password reset, professional artwork/virus inspection, shipping integration or tax invoicing.
+- Empty redirects.json requires the confirmed old URL inventory. Contact links and manual transfer remain hidden until configured. Deployment and spending are not authorized.

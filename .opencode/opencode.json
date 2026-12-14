@@ -1,0 +1,52 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "matba3ty",
+  "commands": {
+    "audit": { "agent": "matba3ty", "description": "Rank product and technical issues by evidence and customer impact", "template": "{file:./workflows/audit.md}" },
+    "design": { "agent": "matba3ty", "description": "Direct a page design from the buyer problem through visual review", "template": "{file:./workflows/design.md}" },
+    "ux": { "agent": "matba3ty", "description": "Examine a customer journey and recovery paths", "template": "{file:./workflows/ux.md}" },
+    "research": { "agent": "matba3ty", "description": "Compare the market on equivalent print specifications", "template": "{file:./workflows/research.md}" },
+    "commercial": { "agent": "matba3ty", "description": "Evaluate a commercial decision, quotation or conversion opportunity", "template": "{file:./workflows/commercial.md}" },
+    "implement": { "agent": "matba3ty", "description": "Deliver an approved change and independently verify the result", "template": "{file:./workflows/implement.md}" },
+    "visual-qa": { "agent": "matba3ty", "description": "Inspect responsive screenshots and accessibility evidence", "template": "{file:./workflows/visual-qa.md}" },
+    "release-check": { "agent": "matba3ty", "description": "Verify local release readiness without building or publishing", "template": "{file:./workflows/release-check.md}" }
+  },
+  "mcp": {
+    "servers": {
+      "context7": { "type": "remote", "url": "https://mcp.context7.com/mcp" },
+      "figma": { "type": "remote", "url": "https://mcp.figma.com/mcp" }
+    }
+  },
+  "providers": {
+    "local-qwen": {
+      "name": "Local Qwen3 Coder",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+      "models": {
+        "qwen3-coder": {
+          "modelID": "E:\\AI-Models\\Qwen3-Coder-30B\\Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "name": "Qwen3 Coder 30B A3B - Local",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 32768, "output": 4096 }
+        }
+      }
+    }
+  },
+  "permissions": [
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "*.env*", "effect": "deny" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "edit", "resource": "*.env*", "effect": "deny" },
+    { "action": "shell", "resource": "*.env*", "effect": "deny" },
+    { "action": "shell", "resource": "*git push*", "effect": "deny" },
+    { "action": "shell", "resource": "*next build*", "effect": "deny" },
+    { "action": "shell", "resource": "*run build*", "effect": "deny" },
+    { "action": "shell", "resource": "*run check", "effect": "deny" },
+    { "action": "shell", "resource": "*run check *", "effect": "deny" },
+    { "action": "shell", "resource": "*vercel*deploy*", "effect": "deny" },
+    { "action": "figma_*", "resource": "*", "effect": "ask" },
+    { "action": "figma_get_*", "resource": "*", "effect": "allow" },
+    { "action": "figma_create_session", "resource": "*", "effect": "allow" },
+    { "action": "figma_search_design_system", "resource": "*", "effect": "allow" }
+  ]
+}

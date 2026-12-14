@@ -1,0 +1,1 @@
+Run a visual review of $ARGUMENTS using mb-browser and mb-art-direction. Open the actual phone and desktop images. Ask mb-design and mb-qa for independent assessments. Compare hierarchy, RTL, focus, text clipping, interaction states and visual changes. Report exact evidence and corrections without editing the product.

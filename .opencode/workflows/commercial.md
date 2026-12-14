@@ -1,0 +1,1 @@
+Evaluate $ARGUMENTS with mb-commercial. Use mb-print and mb-quoting for production or pricing and mb-cro for purchase and repeat behavior. Return sourced assumptions, sensitivity or an experiment, guardrails and one decision. Keep the website, prices and accounts unchanged.

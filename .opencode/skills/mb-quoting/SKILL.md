@@ -1,0 +1,10 @@
+---
+name: mb-quoting
+description: Evaluate Matba3ty prices, quantity breaks, margins, B2B offers, freight, repeat purchases and uncertain production inputs.
+---
+Read NEEDS.md, docs/API.md and src/lib/{pricing,quotations,orders}.ts from the repository. Trace a selection from the active product to the server quote and saved snapshot. Confirm the unit and currency at each boundary. Preserve decimal precision and follow existing server rounding. Never expose cost or margin in customer output.
+
+- Use mb-prepress for physical feasibility. Partition by design and press setup before imposition. For a simple single-up family, base sheets per version equal ceiling(copies / approved pieces per sheet). Add verified make-ready and spoilage under the actual rule. Check whole-pack purchasing, duplex passes, finishing minimums and rounding at tier minus one, tier and tier plus one where valid. Flag a falling total or rising unit cost for review. Do not silently smooth imported tiers.
+- Reconcile fixed setup, stock, impression basis, finishing, packing, payment fees and seller-funded delivery. Contribution equals net revenue less attributable variable and job-specific costs. Divide by positive net revenue for contribution rate. Keep markup on cost separate. If a cost is unknown, show the missing input and sensitivity as a formula. Do not turn a demo price into a sales promise.
+- For B2B give a versioned offer with quantities per item, proof assumptions, line totals, tax basis, delivery by destination, explicit exclusions, owner, validity and acceptance state. Use pending when terms are unknown. Check the saved offer and current order transition before claiming acceptance creates an order. Avoid counting an inquiry as a sale.
+- For repeat orders revalidate stock, price, shipping, file access and approval. Show changes before reconfirmation. For an uncertain submission use the existing confirmation lookup before any retry. Report the source of each fact and keep unverified work on the quote path.

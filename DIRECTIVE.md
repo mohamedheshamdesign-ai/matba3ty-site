@@ -1,3 +1,7 @@
+## Owner update, 14 December 2026 — OpenCode team
+
+Scope this upgrade to the project OpenCode environment and its handoff documents. Preserve the website, owner configuration and local model access. Use the Matba3ty Orchestrator by default for new work. The owner authorizes automatic specialist delegation and independent review on significant tasks, including natural-language requests. Apply the five quality checks and the browser correction cycle in `.opencode/agents/matba3ty.md`. Keep costs, external writes, builds, pushes and deployment subject to the owner's existing restrictions. Record operational assumptions separately from verified shop facts.
+
 # MASTER PROJECT DIRECTIVE: MATBA3TY
 ## Transform Matba3ty into a Best-in-Class Printing E-commerce Platform and Installable App
 

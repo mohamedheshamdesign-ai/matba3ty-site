@@ -1,0 +1,1 @@
+Design $ARGUMENTS with mb-art-direction and mb-browser. Start with mb-ux, then brief mb-creative and mb-design on the decision and buyer evidence. Return a chosen composition, states, Arabic RTL behavior and reasons. For requested implementation involve mb-frontend and independent mb-qa, inspect phone and desktop screenshots, correct and recapture. Respect concept-only requests.

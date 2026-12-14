@@ -1,5 +1,10 @@
 # Owner inputs for launch
 
+## Optional OpenCode connections, 14 December 2026
+
+- Superdesign 0.14.0 is installed locally. To enable it, ask the Orchestrator to start Superdesign login and complete the browser sign-in. Keep authentication codes private. No design generation or paid usage was authorized. Figma and Context7 already connected.
+- The existing Qwen3-Coder profile is restored. Its loopback server on port 8080 was offline during verification. Recheck the served model ID when the local runtime is available. No local inference was verified. These two items do not block the default team.
+
 ## Remaining work by dependency
 
 ### Local work without a production build

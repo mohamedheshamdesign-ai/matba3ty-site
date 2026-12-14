@@ -1,0 +1,16 @@
+---
+name: mb-art-direction
+description: Guide original Matba3ty art direction, Arabic RTL typography, print photography, responsive components and visual correction from brief to inspected screens.
+---
+Use this sequence on every page. Keep the deliverable within the requested scope. The primary gathers tool evidence for read-only specialists.
+
+1. **Business problem.** Decide which buyer decision the screen should improve and which operational mistake to prevent. Name the primary action and a measurable outcome.
+2. **Customer research.** Apply mb-discovery. Separate current behavior and observed problems from hypotheses. Inspect the current phone screen before suggesting a remedy.
+3. **UX architecture.** Sketch the first three reading stops from the right, the next choice, escape to a quote and error recovery. Compare novice and experienced paths. Keep price basis, selected options and next action visible together. Preserve keyboard order when the grid collapses.
+4. **Visual design.** Read docs/design/design-system.md and inspect src/app/counter.css and actual samples. Compare two compositions for meaningful changes, such as a tactile sample-led spread and a compact comparison view. Set the focal crop, edge visibility, scale cue, whitespace and caption. Verify a sample represents the product. Keep accents functional. Choose a composition by the task, reject unverified claims and document any token change. Use existing design-system and frontend-design skills for component and layout work.
+   - Use the specified IBM Plex Sans Arabic weights. Preserve joining, allow diacritics room, avoid tracking Arabic, align to logical start and isolate phone numbers, prices, references, dimensions and file names. Mirror directional controls selectively. Check line wraps with long mixed-script labels and font fallback.
+   - Specify spacing from the existing scale, grid changes around 700 and 1000px, contrast for every text/background pair, status icons with text, and focus, pressed, selected, disabled, pending, failure, retry and success states. Motion must explain a state change and work with reduced motion.
+   - For an owner-supplied Figma file use the official server's design-to-code skill, session, context and screenshot. Reuse local components. For authorized Superdesign drafts, use the local CLI in `.opencode/tools/superdesign/node_modules/.bin`, check authentication and credit terms first, and use fictional briefs only. Without external drafts use local browser prototypes or the supplied reference. Never send private files or start a paid generation.
+5. **Implementation.** For requested code work map the chosen treatment to existing components with mb-next-store. Keep a stable image box, logical margins, usable touch areas and visible focus. Preserve the live demo notice.
+6. **Browser inspection.** Use mb-browser. Read the PNGs and compare hierarchy, text rhythm, color, alignment, grouping and reachable actions alongside the design reference. Inspect the first viewport and the full page.
+7. **Visual correction.** Record width, evidence path, mismatch, correction and new capture. Request a fresh independent verdict. Stop at concept delivery if implementation is outside scope. A screenshot that was never opened is insufficient evidence.

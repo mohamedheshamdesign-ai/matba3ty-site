@@ -1,0 +1,1 @@
+Review the customer experience of $ARGUMENTS with mb-ux and mb-commerce using mb-discovery. Map two contrasting buyers, uncertainties and error recovery. Verify the flow where possible. Give the biggest obstacle, evidence and a neutral usability task. Keep the application unchanged.

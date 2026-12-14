@@ -1,0 +1,1 @@
+Research $ARGUMENTS with mb-product and mb-commerce. Apply mb-discovery. Use dated public primary sources. Compare matching quantities, production specs, terms and shipping with mb-print when relevant. Report evidence gaps and the decision implied. No submissions or external writes.

@@ -1,5 +1,19 @@
 # Matba3ty review and test report
 
+## OpenCode team verification, 14 December 2026
+
+OpenCode 2.5.1 loaded the project overlay in `.opencode/opencode.json`. The current session switched to `matba3ty`. The location-scoped configuration and registry checks found the primary, 13 subagents, eight command bindings with matching expanded prompts and ten new skill bodies among 262 skills. A separate local test session activated all ten with model execution disabled for those messages. Five specialists returned live reports. Full model execution of every command and every role was outside this smoke test.
+
+| Perspective | Evidence and limits |
+| --- | --- |
+| Business | The print and commercial specialists independently kept a fictional 500-flyer job on the manual quotation path. Neither guaranteed a price or next-day delivery. |
+| Customer experience | The offline page showed recovery instructions with retry and tracking actions. First Tab focused Retry at both widths. Order submission and device installation were outside this check. |
+| Visual design | The primary and two independent specialists opened Chromium screenshots. At 390×844 and 1440×960 the RTL layout was readable, with no clipping. Six PNGs from `.data/mb-browser-QbGvSa` matched the earlier capture byte for byte. |
+| Engineering | Existing Playwright 1.66.0, Chromium 160 and axe-core 4.14.1 ran locally. Fixed the fixture icon path and delayed-image handling. A separate fictional fixture with a delayed, lazy image passed at both widths in `.data/mb-browser-kxvOHG`. No application or package manifest changes in the storefront. |
+| Reliability and privacy | Zero axe violations, overflow or page errors in these fixtures. The primary permission rules limit Figma to inspection and session setup. Specialists have no shell or nested delegation. Only three engineers have scoped edit grants. The primary still has general local shell access. Command filters support the owner rules and do not provide complete isolation. |
+
+Context7 returned current public documentation. Figma's account check succeeded without opening a design file. Superdesign 0.14.0 reported signed out. Local Qwen3-Coder is registered but its service did not answer. Public search returned HTTP 402. Used first-party documentation and repositories instead. No production build, push, deployment, purchase or design upload. The website release gates below are unchanged.
+
 ## Current local preview, 14 December 2026
 
 ### Local recovery work after the packaged checkpoint

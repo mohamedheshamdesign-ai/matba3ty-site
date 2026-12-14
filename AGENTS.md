@@ -1,4 +1,5 @@
 # Project rules
+- The owner requests automatic delegation for Matba3ty. For significant work, the Matba3ty Orchestrator selects relevant specialists and gets independent review of important changes. Follow `.opencode/agents/matba3ty.md` for routing and quality gates. Only the primary agent manages Git, progress, approvals and the final handoff. Specialists work only on their assigned slice and return evidence to the primary. The current request takes precedence over queued work.
 - Use plain English for owner replies, terminal messages, code, comments, documents and commits. Use Arabic RTL for the product UI.
 - Follow MASTER_PROMPT.md where it supersedes PROMPT.md. Verify each change with relevant local checks. Skip checks already completed on unchanged work. Production builds require explicit owner approval.
 - Ask before spending money or deploying. Record missing external inputs in NEEDS.md and continue independent work.

@@ -1,5 +1,5 @@
 import { body, handle, json } from "@/lib/http";
-import { calculateOrder } from "@/lib/orders";
+import { calculateOrder, reviewId } from "@/lib/orders";
 import { guardOrigin, HttpError, rateLimit, session } from "@/lib/security";
 import { isDemo, readState } from "@/lib/storage";
 
@@ -19,9 +19,12 @@ export async function POST(request: Request) {
       input?.reviewBeforeTransfer === true,
     );
     return json({
+      reviewId: reviewId(state, priced),
       lines: priced.lines.map(({ productName, options, price }) => ({ productName, options, price })),
       subtotal: priced.subtotal,
       shipping: priced.shipping,
+      shippingName: priced.shippingName,
+      shippingId: priced.shippingId,
       discount: priced.discount,
       total: priced.total,
     });

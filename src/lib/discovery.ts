@@ -1,6 +1,31 @@
 import type { PublicCatalog } from "./pricing";
 
 export type Listing = PublicCatalog["inquiries"][number];
+type SearchProduct = Listing | PublicCatalog['products'][number];
+const aliases = new Map([
+  ['business-cards','visiting cards بيزنس كارد'],['printing-business-cards','visiting cards بيزنس كارد'],
+  ['thank-you','thank you cards'],['appointment','appointment cards'],['flyers','brochures leaflets'],
+  ['printing-flyers','leaflets'],['printing-stickers','labels ستيكر ملصقات'],
+]);
+function pieceQuantities(item:SearchProduct) {
+  // Pack counts are not piece quantities.
+  return 'quantities' in item && !item.listed ? item.quantities : [];
+}
+export function minimumQuantity(item:SearchProduct) {
+  const quantities=pieceQuantities(item);
+  return quantities.length ? Math.min(...quantities) : undefined;
+}
+export function catalogFilter(query:string) {
+  const terms=query.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15)).trim().split(/\s+/);
+  const quantities=terms.filter(t=>/^\d+$/.test(t)).map(Number);
+  const words=terms.filter(t=>!/^\d+$/.test(t)).join(' ');
+  return (item:SearchProduct)=>{
+    if (!quantities.every(n=>pieceQuantities(item).includes(n))) return false;
+    if (!words || matches(item,words)) return true;
+    const alias=aliases.get(item.id);
+    return !!alias && matches({...item,englishName:`${item.englishName??''} ${alias}`,categoryId:'',otherCategories:[]},words);
+  };
+}
 export function description(item: Listing, catalog: PublicCatalog) {
   const repeated =
     item.description === catalog.settings.description ||
@@ -92,9 +117,13 @@ export function matches(item: Listing, query: string) {
   const text = fold(
     [
       item.name,
+      item.englishName,
+      item.shortDescription,
+      item.slug,
       item.id,
       item.description,
       uses[item.id],
+      ...purposes.filter(purpose => purpose.ids.includes(item.id)).map(purpose => purpose.name),
       item.categoryId,
       ...item.otherCategories,
     ].join(" "),

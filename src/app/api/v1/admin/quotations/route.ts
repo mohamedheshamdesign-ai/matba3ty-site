@@ -1,5 +1,5 @@
 import { body, handle, json } from "@/lib/http";
-import { guardOrigin, staff } from "@/lib/security";
+import { currentStaff, guardOrigin, staff } from "@/lib/security";
 import { mutate } from "@/lib/storage";
 import { offerQuote } from "@/lib/quotations";
 
@@ -8,6 +8,6 @@ export function PATCH(request: Request) {
     await guardOrigin(request);
     const actor = await staff("orders");
     const input = await body(request);
-    return json(await mutate((state) => offerQuote(state, input, actor.name)));
+    return json(await mutate((state) => offerQuote(state, input, currentStaff(state.staff,actor,"orders").name)));
   });
 }

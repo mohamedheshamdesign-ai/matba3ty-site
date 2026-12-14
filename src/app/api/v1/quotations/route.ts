@@ -11,8 +11,13 @@ import {
 export function POST(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
-    await rateLimit("quotation", 30, 900);
     const input = await body(request);
+    if (input?.action === "prepare") {
+      await rateLimit("quotation-prepare", 30, 900);
+      await session(true);
+      return json({ ready: true });
+    }
+    await rateLimit("quotation", 30, 900);
     const identity = await session(true);
     if (input?.action === "lookup")
       return json(customerView(findQuote(await readState(), input, identity)));

@@ -5,11 +5,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { GET } from "../src/app/api/v1/admin/backup/route";
 import { checkBackup, shopBackup } from "../src/lib/backup";
 import { createOrder } from "../src/lib/orders";
-import { calculateOrder } from "../src/lib/orders";
+import { calculateOrder, reviewId } from "../src/lib/orders";
 import { requestQuote } from "../src/lib/quotations";
 import { demoConfig } from "../src/lib/seed";
 import * as security from "../src/lib/security";
 import * as storage from "../src/lib/storage";
+import { homeEditor, homeVersion, saveHome } from '../src/lib/home-publishing';
+import { configSchema } from '../src/lib/schema';
+import { saveJob } from '../src/lib/job-management';
+import { publishProof } from '../src/lib/tracking';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -71,10 +75,12 @@ async function fixture() {
     shippingId: "cairo",
     idempotencyKey: randomUUID(),
   };
+  const before=calculateOrder(state,order,sessionHash);
+  await expect(createOrder({...order,expectedTotal:before.total},sessionHash)).rejects.toMatchObject({status:409});
   await createOrder(
     {
       ...order,
-      expectedTotal: calculateOrder(state, order, sessionHash).total,
+      expectedTotal: before.total, reviewId: reviewId(state,before),
     },
     sessionHash,
   );
@@ -100,6 +106,15 @@ async function fixture() {
 
 it("restores the dashboard export in a fresh database and preserves the full shop document", async () => {
   const original = await fixture();
+  const owner=original.staff[0];
+  const data=(await readFile('public/shop/printing-business-cards.webp')).toString('base64');
+  original.media=(['catalog','settings'] as const).map(scope=>({scope,data,id:`media-${security.digest(`${scope}:${data}`)}`}));
+  original.config.products[0].gallery=[original.media[0].id];
+  const {initial,version}=homeEditor(original);
+  saveHome(original,{action:'publish',version,value:{...initial,headline:'Published sample',heroImage:original.media[1].id}},owner);
+  saveHome(original,{action:'draft',version:homeVersion(original),value:{...initial,headline:'Separate draft',promoImage:original.media[1].id}},owner);
+  saveJob(original,{kind:'job',number:original.orders[0].number,value:{version:0,assignee:'Test staff',priority:'urgent',notes:'Test',checked:false}},owner.name);
+  const revision=homeVersion(original);
   const response = await GET();
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -135,10 +150,29 @@ it("restores the dashboard export in a fresh database and preserves the full sho
     expect(checkBackup(shopBackup(restored.rows[0].value))).toEqual(
       checkBackup(exported),
     );
+    const reloaded=restored.rows[0].value;
+    reloaded.config=configSchema.parse(reloaded.config);
+    expect(homeVersion(reloaded)).toBe(revision);
+    saveHome(reloaded,{action:'publish',version:revision,value:reloaded.homeDraft},owner);
+    expect(reloaded.previousHome?.headline).toBe('Published sample');
   } finally {
     await db.close();
   }
 }, 30000);
+
+it('resets quality approval and prevents stale edits after proof replacement',async()=>{
+  const state=await fixture();
+  const order=state.orders[0], actor=state.staff[0];
+  order.status='design_review';
+  const job={kind:'job',number:order.number,value:{version:0,assignee:'Test',priority:'normal',notes:'',checked:true}};
+  saveJob(state,job,actor.name);
+  const previous=order.job;
+  const id=randomUUID();
+  state.uploads.push({...state.uploads[0],id,orderId:undefined,sessionHash:security.digest(actor.id),purpose:'proof'});
+  publishProof(state,order.id,id,actor);
+  expect(order.job).toMatchObject({checked:false,version:2});
+  expect(()=>saveJob(state,{...job,value:previous},actor.name)).toThrow();
+});
 
 it("flags changes, incomplete links and duplicate IDs while accepting legacy backups", async () => {
   const state = await fixture();

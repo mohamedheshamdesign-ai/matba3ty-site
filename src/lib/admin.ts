@@ -8,10 +8,12 @@ import {
   type Staff,
   type Permission,
 } from "./schema";
-import { audit, mutate, readState, type Order, type State } from "./storage";
-import { authorize, digest, HttpError } from "./security";
+import { audit, mutate, readState, type Order } from "./storage";
+import { authorize, currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
 import { staffView } from "./quotations";
+import { homeEditor } from "./home-publishing";
+import { checkImages } from "./store-media";
 
 export const sections = [
   "papers",
@@ -35,28 +37,28 @@ export function allowed(person: Staff, permission: Permission) {
 export function configVersion(config: ShopConfig) {
   return digest(JSON.stringify(config));
 }
-export function orderView(order: Order, finance: boolean) {
-  const { tokenHash, sessionHash, idempotencyKey, checkoutHash, ...safe } = order;
-  void tokenHash;
-  void sessionHash;
-  void idempotencyKey;
-  void checkoutHash;
+export function orderView(order: Order, finance: boolean, orders: boolean) {
+  if (!orders && !finance) throw new HttpError(403, "غير مسموح.");
   return {
-    ...safe,
-    lines: safe.lines.map((line) =>
-      finance
-        ? line
-        : {
-            productName: line.productName,
-            options: line.options,
-            quantity: line.quantity,
-            price: line.price,
-            input: line.input,
-          },
-    ),
+    id: order.id, number: order.number, status: order.status,
+    createdAt: order.createdAt, history: order.history,
+    subtotal: order.subtotal, discount: order.discount, shipping: order.shipping,
+    shippingName: order.shippingName, total: order.total,
+    payment: order.payment, paymentVerified: order.paymentVerified,
+    paymentReversed: order.paymentReversed,
+    paymentStarted: order.paymentStarted,
+    receiptId: finance ? order.receiptId : undefined,
+    customer: orders ? order.customer : undefined,
+    proof: orders ? order.proof : undefined,
+    job: orders ? order.job : undefined,
+    lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
+      productName, options, quantity, price, unitPrice,
+      input: orders ? input : undefined,
+      ...(orders && finance ? { cost, profit, snapshot } : {}),
+    })),
   };
 }
-export function report(state: State) {
+export function report(state: {orders: Order[]; quotations?: {status: import('./quotations').Quotation['status']}[]}) {
   const active = state.orders.filter((order) => order.status !== "cancelled");
   const delivered = active.filter((order) => order.status === "delivered");
   const sum = (orders: Order[], field: "total" | "discount" | "shipping") =>
@@ -71,28 +73,62 @@ export function report(state: State) {
       ),
     new Decimal(0),
   );
-  const revenue = sum(delivered, "total").minus(sum(delivered, "shipping"));
+  const retained = delivered.filter(order => !order.paymentReversed);
+  const revenue = sum(retained, "total").minus(sum(retained, "shipping"));
+  const reversals = state.orders.filter(order=>order.paymentReversed);
+  const products = new Map<string,{name:string; orders:number; quantity:number; value:Decimal}>();
+  const phoneGroups = new Map<string, number>();
+  for (const order of retained) {
+    const phone = order.customer.phone;
+    phoneGroups.set(phone, (phoneGroups.get(phone) ?? 0) + 1);
+    const counted = new Set<string>();
+    for (const line of order.lines) {
+      const key = line.input.productId;
+      const product = products.get(key) ?? {name:line.productName, orders:0, quantity:0, value:new Decimal(0)};
+      if (!counted.has(key)) product.orders++;
+      counted.add(key);
+      product.quantity += line.quantity;
+      product.value = product.value.plus(line.price);
+      products.set(key,product);
+    }
+  }
+  const quotes = state.quotations ?? [];
+  const accepted = quotes.filter(q=>q.status==='accepted').length;
+  const decisions = accepted + quotes.filter(q=>q.status==='declined').length;
   return {
+    pending:quotes.filter(q=>q.status==='pending').length,
+    offered:quotes.filter(q=>q.status==='offered').length,
+    accepted, decisions,
+    acceptance: decisions ? new Decimal(accepted).times(100).div(decisions).toFixed(1) : null,
+    outstanding:active.length-delivered.length,
+    reversed:reversals.length, reversedValue:sum(reversals,'total').toString(),
+    average:retained.length ? revenue.div(retained.length).toFixed(2) : null,
+    repeatPhones:[...phoneGroups.values()].filter(count=>count>1).length,
+    products:[...products.values()].sort((a,b)=>b.value.cmp(a.value)).map(item=>({...item,value:item.value.toString()})),
     orders: active.length,
     delivered: delivered.length,
-    booked: sum(active, "total").toString(),
+    booked: sum(active.filter(order => !order.paymentReversed), "total").toString(),
     revenue: revenue.toString(),
     cost: cost.toString(),
     profit: revenue.minus(cost).toString(),
-    shipping: sum(delivered, "shipping").toString(),
-    discounts: sum(delivered, "discount").toString(),
+    shipping: sum(retained, "shipping").toString(),
+    discounts: sum(retained, "discount").toString(),
   };
 }
-export async function adminState(person: Staff) {
+export async function adminState(actor: Staff) {
   const state = await readState();
+  const person = currentStaff(state.staff,actor);
   const catalog = allowed(person, "catalog");
   const settings = allowed(person, "settings");
   const finance = allowed(person, "finance");
+  const orders = allowed(person, "orders");
   return {
     salesCatalog: allowed(person, "orders")
       ? publicCatalog(state.config)
       : undefined,
     person,
+    storefront: settings ? homeEditor(state) : undefined,
+    featured: catalog ? publicCatalog(state.config).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -107,13 +143,13 @@ export async function adminState(person: Staff) {
     ].filter((value) => allowed(person, value as Permission)),
     version: configVersion(state.config),
     config: catalog
-      ? state.config
+      ? settings ? state.config : {...state.config, settings: {pricesVerified:state.config.settings.pricesVerified}}
       : settings
         ? { settings: state.config.settings }
         : undefined,
     orders:
-      allowed(person, "orders") || finance
-        ? state.orders.map((order) => orderView(order, finance))
+      orders || finance
+        ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
     report: finance ? report(state) : undefined,
@@ -149,6 +185,7 @@ export async function updateSection(
 ) {
   authorize(person, section === "settings" ? "settings" : "catalog");
   return mutate((state) => {
+    currentStaff(state.staff, person, section === "settings" ? "settings" : "catalog");
     if (configVersion(state.config) !== version)
       throw new HttpError(
         409,
@@ -167,6 +204,18 @@ export async function updateSection(
     )
       throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
+    if (section === "settings") {
+      // Homepage publishing owns these fields once the first version is live.
+      const saved = before.settings;
+      after.settings.home = saved.home;
+      if (saved.home) {
+        const {headline,description,banner,email,whatsapp,address}=saved;
+        Object.assign(after.settings,{headline,description,banner,email,whatsapp,address});
+      }
+    }
+    if (section === "products") {
+      checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[])]).filter(Boolean),"catalog");
+    }
     if (
       after.settings.transferEnabled &&
       !after.settings.transferInstructions.trim()
@@ -197,6 +246,8 @@ export async function saveStaff(person: Staff, raw: unknown) {
   if (record.id === person.id && (!record.active || record.role !== "owner"))
     throw new HttpError(400, "مينفعش توقف صلاحيات حسابك الحالي.");
   return mutate((state) => {
+    const editor = currentStaff(state.staff, person, "staff");
+    if (editor.role !== person.role) throw new HttpError(403, "راجع صلاحيات الحساب.");
     const previous = state.staff.find((item) => item.id === record.id);
     if (
       person.role !== "owner" &&

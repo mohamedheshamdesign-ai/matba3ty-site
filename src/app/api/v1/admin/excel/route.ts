@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { handle, json } from "@/lib/http";
-import { guardOrigin, HttpError, staff } from "@/lib/security";
+import { currentStaff, guardOrigin, HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
-import { sections, configVersion, updateSection } from "@/lib/admin";
+import { allowed, sections, configVersion, updateSection } from "@/lib/admin";
 import { exportWorkbook, importWorkbook } from "@/lib/workbook";
 export async function GET() {
   return handle(async () => {
-    await staff("catalog");
-    const bytes = await exportWorkbook((await readState()).config);
+    const actor = await staff("catalog");
+    const state = await readState();
+    const person = currentStaff(state.staff,actor,'catalog');
+    const bytes = await exportWorkbook(state.config, allowed(person,'settings'));
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type":

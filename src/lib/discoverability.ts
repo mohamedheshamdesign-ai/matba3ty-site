@@ -1,0 +1,63 @@
+import type { Metadata } from 'next';
+import type { Listing } from './discovery';
+import type { ShopConfig } from './schema';
+
+export const site = new URL(process.env.SITE_URL || 'http://127.0.0.1:3000');
+export const previewOnly = site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
+export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
+
+export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
+  return {
+    title:english ? {absolute:`${title} | Matba3ty`} : title,
+    description,
+    alternates:{canonical:path},
+    openGraph:{title,description,url:path,locale:english?'en_EG':'ar_EG',type:'website'},
+  };
+}
+
+export function structured(value:unknown) {
+  return {__html:JSON.stringify(value).replace(/</g,'\\u003c')};
+}
+
+export function translated(product:{englishName?:string;englishDescription?:string}) {
+  return !!product.englishName?.trim() && !!product.englishDescription?.trim();
+}
+
+export function publicPaths(config:ShopConfig) {
+  const products=config.products.filter(p=>p.active || p.inquiries);
+  const categories=config.categories.filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
+  return ['/', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
+    ...categories.map(c=>`/?category=${c.id}`),
+    ...products.map(p=>`/products/${p.slug}`),
+    ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
+  ];
+}
+
+export function productInfo(product:Listing,copy:string,english=false):Metadata {
+  const ar=`/products/${product.slug}`;
+  const en=`/en${ar}`;
+  const canonical=english?en:ar;
+  const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || product.name;
+  const summary=(english?product.seoDescriptionEn:product.seoDescription) || copy;
+  const base=pageInfo(canonical,title,summary,english);
+  return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en}:undefined},
+    openGraph:{...base.openGraph,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
+      images:product.image?[{url:productPhoto(product.image),alt:english ? product.englishName : product.imageAlt || product.name}]:undefined},
+  };
+}
+
+function productPhoto(id:string) {
+  return new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`,site).href;
+}
+
+export function productData(product:Listing,copy:string,english=false) {
+  const name=english?product.englishName:product.name;
+  const url=new URL(`${english?'/en':''}/products/${product.slug}`,site).href;
+  return structured({'@context':'https://schema.org','@graph':[
+    {'@type':'Product',name,description:copy||undefined,url,image:product.image?productPhoto(product.image):undefined},
+    {'@type':'BreadcrumbList',itemListElement:[
+      {'@type':'ListItem',position:1,name:english?'Print ordering':'المطبوعات',item:new URL(english?'/en':'/',site).href},
+      {'@type':'ListItem',position:2,name,item:url},
+    ]},
+  ]});
+}

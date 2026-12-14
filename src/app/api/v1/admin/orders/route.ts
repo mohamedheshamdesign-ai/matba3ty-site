@@ -2,6 +2,7 @@ import { z } from "zod";
 import { body, handle, json } from "@/lib/http";
 import {
   guardOrigin,
+  currentStaff,
   HttpError,
   staff,
   session,
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     const person = await staff("orders");
     await rateLimit("pos", 100, 3600, person.id);
     return json(
-      await createOrder(await body(request), await session(), person.name),
+      await createOrder(await body(request), await session(), person),
       201,
     );
   });
@@ -42,6 +43,7 @@ export async function PATCH(request: Request) {
     const person = await staff(input.verifyPayment ? "finance" : "orders");
     return json(
       await mutate((state) => {
+        currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders");
         if (input.proofId)
           return publishProof(state, input.id, input.proofId, person);
         const order = state.orders.find((item) => item.id === input.id);

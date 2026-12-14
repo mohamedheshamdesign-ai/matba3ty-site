@@ -73,6 +73,7 @@ export async function startPayment(raw: unknown, identity: string) {
     const current = trackedOrder(state, input, identity);
     if (
       current.payment !== "paymob" ||
+      current.paymentReversed ||
       current.paymentVerified ||
       current.status === "cancelled" ||
       current.providerOrder ||
@@ -82,6 +83,7 @@ export async function startPayment(raw: unknown, identity: string) {
         409,
         "راجع حالة الدفع في التتبّع قبل أي محاولة جديدة.",
       );
+    cents(current.total);
     current.paymentStarted = true;
     audit(state, "guest", "payment.started", current.number);
     return current;

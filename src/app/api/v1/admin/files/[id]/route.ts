@@ -1,6 +1,6 @@
 import { handle } from "@/lib/http";
 import { allowed } from "@/lib/admin";
-import { HttpError, staff } from "@/lib/security";
+import { currentStaff, HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
 import { download } from "@/lib/uploads";
 export async function GET(
@@ -10,7 +10,8 @@ export async function GET(
   return handle(async () => {
     const person = await staff();
     const { id } = await context.params;
-    const file = (await readState()).uploads.find(
+    const state = await readState();
+    const file = state.uploads.find(
       (item) => item.id === id && (item.orderId || item.quotationId),
     );
     if (
@@ -18,8 +19,10 @@ export async function GET(
       !allowed(person, file.purpose === "receipt" ? "finance" : "orders")
     )
       throw new HttpError(404, "الملف مش متاح.");
+    currentStaff(state.staff,person,file.purpose === 'receipt' ? 'finance' : 'orders');
     const result = await download(file);
-    if ("url" in result && result.url) return Response.redirect(result.url);
+    if ("url" in result && result.url)
+      return new Response(null, { status: 302, headers: { Location: result.url, "Cache-Control": "no-store" } });
     return new Response(new Uint8Array(result.bytes!), {
       headers: {
         "Content-Type": "application/octet-stream",

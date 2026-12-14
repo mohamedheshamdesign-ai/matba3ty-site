@@ -1,0 +1,54 @@
+import { handle, json } from "@/lib/http";
+import { guardOrigin, HttpError, rateLimit, staff } from "@/lib/security";
+import { saveStoreMedia } from "@/lib/store-media";
+
+const maxBytes = 3 * 1024 * 1024;
+
+async function readImage(request: Request) {
+  const length = request.headers.get("content-length");
+  if (length !== null && !/^\d+$/.test(length))
+    throw new HttpError(400, "راجع حجم الصورة.");
+  const limit = length === null ? maxBytes : Number(length);
+  if (limit > maxBytes)
+    throw new HttpError(413, "حجم الصورة أكبر من ٣ ميجابايت.");
+  const reader = request.body?.getReader();
+  if (!reader) throw new HttpError(400, "اختار صورة للرفع.");
+
+  const bytes = Buffer.alloc(limit);
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (size + value.byteLength > limit) {
+      await reader.cancel();
+      throw new HttpError(413, "حجم الصورة أكبر من المسموح.");
+    }
+    bytes.set(value, size);
+    size += value.byteLength;
+  }
+  if (!size || (length !== null && size !== limit))
+    throw new HttpError(400, "رفع الصورة ما اكتملش. حاول تاني.");
+  return bytes.subarray(0, size);
+}
+
+export async function POST(request: Request) {
+  return handle(async () => {
+    await guardOrigin(request);
+    const scopes = new URL(request.url).searchParams.getAll("scope");
+    const scope = scopes[0];
+    if (scopes.length !== 1 || (scope !== "catalog" && scope !== "settings"))
+      throw new HttpError(400, "اختار قسم الصورة.");
+    const actor = await staff(scope);
+    await rateLimit("store-media", 30, 60, actor.id);
+    const mime = request.headers
+      .get("content-type")
+      ?.split(";")[0]
+      .trim()
+      .toLowerCase();
+    if (!mime || !["image/jpeg", "image/png", "image/webp"].includes(mime))
+      throw new HttpError(415, "اختار صورة JPEG أو PNG أو WebP.");
+    const bytes = await readImage(request);
+    const { id, created } = await saveStoreMedia(actor, scope, bytes, mime);
+    return json({ id }, created ? 201 : 200);
+  });
+}

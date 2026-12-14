@@ -1,11 +1,12 @@
 import { handle } from "@/lib/http";
 import { shopBackup } from "@/lib/backup";
-import { staff } from "@/lib/security";
+import { currentStaff, staff } from "@/lib/security";
 import { audit, mutate } from "@/lib/storage";
 export async function GET() {
   return handle(async () => {
     const person = await staff("backup");
     const snapshot = await mutate((state) => {
+      currentStaff(state.staff, person, "backup");
       audit(state, person.name, "backup.exported", "Full private shop backup");
       return structuredClone(state);
     });

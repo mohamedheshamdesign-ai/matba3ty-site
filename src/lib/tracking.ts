@@ -49,6 +49,7 @@ export function publishProof(
   if (!order || order.status !== "design_review" || !file)
     throw new HttpError(409, "راجع حالة الطلب وملف المعاينة.");
   file.orderId = order.id;
+  if (order.job) order.job = { ...order.job, checked: false, version: order.job.version + 1 };
   order.proof = { id: file.id, sentAt: new Date().toISOString() };
   audit(state, actor.name, "proof.sent", `${order.number} ${file.id}`);
   return { ok: true };

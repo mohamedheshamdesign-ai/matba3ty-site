@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { createRequire } from "node:module";
 import { type LineInput, type ShopConfig, lineSchema } from "./schema";
 import { isDemo } from "./storage";
+import { productImage } from "./product-image";
 
 const requireReference = createRequire(import.meta.url);
 export interface EngineResult {
@@ -90,6 +91,11 @@ export function priceLine(config: ShopConfig, input: LineInput) {
   const machine = config.machines.find(
     (item) => item.id === product.machineId,
   )!;
+  // The engine imposes on the configured machine sheet. A smaller stock
+  // cannot supply that layout, even if a single trimmed piece would fit.
+  const [short, long] = paper.sizeCm.split("x").map(cm => Number(cm) * 10).sort((a,b) => a-b);
+  if (short < Math.min(machine.sheetW, machine.sheetH) || long < Math.max(machine.sheetW, machine.sheetH))
+    throw new Error("مقاس الورق لا يناسب شيت الطباعة المحدد. اختار ورق تاني أو اطلب عرض سعر.");
   const spec = {
     method: "digital",
     qty: line.quantity,
@@ -144,20 +150,49 @@ export function publicQuote(config: ShopConfig, line: LineInput) {
   );
   return { productName, options, quantity, price, unitPrice, currency: "EGP" };
 }
+function publicHome({settings:{home},products,categories}:ShopConfig) {
+  if(!home)return;
+  const available=products.filter(p=>p.active||p.inquiries);
+  const safe=(link:string)=>{
+    if(link.startsWith("/products/")&&!available.some(p=>link===`/products/${p.slug}`))return "/#products";
+    if(link.startsWith("/?")&&!categories.some(c=>link===`/?category=${c.id}#products`))return "/#products";
+    return link;
+  };
+  const visible=(key:typeof home.order[number])=>!home.hidden.includes(key);
+  return {
+    order:home.order,hidden:home.hidden,footer:home.footer,social:home.social,
+    email:home.email,address:home.address,whatsapp:home.whatsapp,
+    headline:visible("hero")?home.headline:"",description:visible("hero")?home.description:"",
+    englishHeading:visible("hero")?home.englishHeading:"",heroImage:visible("hero")?home.heroImage:"",
+    button:visible("hero")?home.button:"",link:visible("hero")?safe(home.link):"",
+    secondary:visible("hero")?home.secondary:"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
+    announce:home.announce,announcement:home.announce?home.announcement:"",announcementEn:home.announce?home.announcementEn:"",
+    announcementLink:home.announce?safe(home.announcementLink):"",
+    promoTitle:visible("promo")?home.promoTitle:"",promoText:visible("promo")?home.promoText:"",
+    promoImage:visible("promo")?home.promoImage:"",promoLink:visible("promo")?safe(home.promoLink):"",
+    featuredTitle:visible("featured")?home.featuredTitle:"",count:home.count,
+    featured:visible("featured")?home.featured.filter(id=>available.some(p=>p.id===id)).slice(0,home.count):[],
+    categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id)):[],
+    stepsTitle:visible("steps")?home.stepsTitle:"",steps:visible("steps")?home.steps:[],
+    faqTitle:visible("faq")?home.faqTitle:"",faq:visible("faq")?home.faq:[],
+  };
+}
 export function publicCatalog(config: ShopConfig) {
+  const home=publicHome(config);
   const transferEnabled = config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
     checkoutOpen: isDemo() || config.settings.pricesVerified,
     inquiries: config.products.filter(p => !p.active && p.inquiries).map(
-      ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description }) =>
-        ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description }),
+      ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
+        ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
     ),
     categories: config.categories,
     products: config.products
       .filter((product) => product.active)
       .map(
         ({
+          gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,
@@ -177,6 +212,7 @@ export function publicCatalog(config: ShopConfig) {
           sides,
           quantities,
         }) => ({
+          gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,
@@ -184,7 +220,7 @@ export function publicCatalog(config: ShopConfig) {
           categoryId,
           color,
           artwork,
-          image,
+          image: productImage(id, image),
           otherCategories,
           colors,
           turnaround,
@@ -202,9 +238,10 @@ export function publicCatalog(config: ShopConfig) {
     finishing: config.finishing.map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
     settings: {
+      home,
       shopName:config.settings.shopName,
-      headline:config.settings.headline,
-      description:config.settings.description,
+      headline:home ? home.headline || config.settings.shopName : config.settings.headline,
+      description:home ? home.description : config.settings.description,
       about:config.settings.about,
       policyNote:config.settings.policyNote,
       artworkNote:config.settings.artworkNote,

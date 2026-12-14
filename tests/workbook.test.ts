@@ -4,6 +4,12 @@ import { exportWorkbook, importWorkbook, validateArchive } from "../src/lib/work
 import { demoConfig } from "../src/lib/seed";
 
 describe("Excel import safety", () => {
+  it('omits shop settings from catalog-only exports',async()=>{
+    const book=new ExcelJS.Workbook();
+    await book.xlsx.load(await exportWorkbook(demoConfig,false));
+    expect(book.getWorksheet('settings')).toBeUndefined();
+    expect(book.getWorksheet('products')).toBeDefined();
+  });
   it("round-trips decimal strings and nested product rules", async () => {
     const bytes = Buffer.from(await exportWorkbook(demoConfig));
     expect((await importWorkbook(bytes, demoConfig, "papers")).value).toEqual(demoConfig.papers);

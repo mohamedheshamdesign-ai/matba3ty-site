@@ -1,11 +1,34 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { randomBytes, randomUUID } from "node:crypto";
-import { checkoutSchema, type OrderStatus } from "./schema";
+import { isDeepStrictEqual } from "node:util";
+import { checkoutSchema, type OrderStatus, type Staff } from "./schema";
 import { audit, isDemo, mutate, type Order, type State } from "./storage";
-import { digest, HttpError, sameHash } from "./security";
+import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
+
+// Preview and creation require unused files. A saved checkout requires the
+// same private files, now attached to that specific order.
+function ownsUpload(
+  state: State,
+  id: string | undefined,
+  purpose: "design" | "receipt",
+  sessionHash: string,
+  orderId?: string,
+) {
+  if (!id) return false;
+  const files = state.uploads.filter((file) => file.id === id);
+  const [file] = files;
+  return (
+    files.length === 1 &&
+    file.purpose === purpose &&
+    file.orderId === orderId &&
+    !file.quotationId &&
+    !!file.sessionHash &&
+    sameHash(file.sessionHash, sessionHash)
+  );
+}
 
 export function calculateOrder(
   state: State,
@@ -41,17 +64,7 @@ export function calculateOrder(
   if (new Set(uploadIds).size !== uploadIds.length)
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   input.lines.forEach((line) => {
-    if (
-      !line.uploadId ||
-      !state.uploads.some(
-        (file) =>
-          file.id === line.uploadId &&
-          sameHash(file.sessionHash, sessionHash) &&
-          file.purpose === "design" &&
-          !file.quotationId &&
-          !file.orderId,
-      )
-    )
+    if (!ownsUpload(state, line.uploadId, "design", sessionHash))
       throw new HttpError(
         400,
         "ملف التصميم مستخدم أو انتهت جلسته. راجع طلباتك ثم ارفع الملف من جديد لو محتاج.",
@@ -59,26 +72,22 @@ export function calculateOrder(
   });
   if (
     input.receiptId &&
-    !state.uploads.some(
-      (file) =>
-        file.id === input.receiptId &&
-        sameHash(file.sessionHash, sessionHash) &&
-        file.purpose === "receipt" &&
-        !file.orderId,
-    )
+    !ownsUpload(state, input.receiptId, "receipt", sessionHash)
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
-  const lines = input.lines.map((line) => {
+  const lines = input.lines.map((line, index) => {
     try {
       return priceLine(config, line);
     } catch {
-      throw new HttpError(400, "مواصفات منتج في السلة اتغيرت. اختاره من جديد.");
+      throw new HttpError(400, `مواصفات المنتج رقم ${index+1} في السلة اتغيرت. اختاره من جديد.`);
     }
   });
   const subtotal = lines.reduce(
     (sum, line) => sum.plus(line.price),
     new Decimal(0),
   );
+  if ([shipping.fee, ...lines.map(line => line.price)].some(value => new Decimal(value).decimalPlaces() > 2))
+    throw new HttpError(400, "السعر أو الشحن يحتاج مراجعة. اطلب عرض سعر قبل الدفع.");
   if (subtotal.lt(config.settings.minimumOrder))
     throw new HttpError(
       400,
@@ -103,15 +112,29 @@ export function calculateOrder(
       .div(100)
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
   }
+  const total = subtotal.minus(discount).plus(shipping.fee);
+  if (total.lte(0)) throw new HttpError(400, "راجع الإجمالي قبل تأكيد الطلب.");
   return {
     input,
     lines,
     subtotal: subtotal.toString(),
+    shippingId: shipping.id,
     shipping: shipping.fee,
     shippingName: shipping.name,
     discount: discount.toString(),
-    total: subtotal.minus(discount).plus(shipping.fee).toString(),
+    total: total.toString(),
   };
+}
+// Compare the job the buyer saw, including physical changes behind stable IDs.
+export function reviewId(state: State, priced: ReturnType<typeof calculateOrder>) {
+  const jobs = priced.lines.map(({ input, productName, options, price }) => {
+    const paper = state.config.papers.find(item => item.id === input.paperId);
+    const size = state.config.sizes.find(item => item.id === input.sizeId);
+    return [input, productName, options, price, size?.width, size?.height, paper?.gsm, paper?.sizeCm];
+  });
+  const { customer, shippingId, payment, discountCode, idempotencyKey } = priced.input;
+  return digest(JSON.stringify([jobs, customer, shippingId, payment, discountCode, idempotencyKey,
+    priced.shippingName, priced.shipping, priced.discount, priced.total]));
 }
 type CheckoutInput = ReturnType<typeof checkoutSchema.parse>;
 
@@ -127,25 +150,69 @@ function checkoutHash(input: CheckoutInput) {
   );
 }
 
+function staffOrderMatches(
+  state: State,
+  order: Order,
+  input: CheckoutInput,
+  sessionHash: string,
+  agent: Staff,
+) {
+  // A legacy display name alone cannot establish who submitted the sale.
+  if (
+    !order.id ||
+    !order.salesAgent ||
+    !order.salesAgentIdHash ||
+    !sameHash(order.salesAgentIdHash, digest(agent.id)) ||
+    !order.sessionHash ||
+    !sameHash(order.sessionHash, sessionHash) ||
+    !isDeepStrictEqual(order.customer, input.customer) ||
+    !input.reviewId ||
+    !input.expectedTotal ||
+    !new Decimal(input.expectedTotal).eq(order.total) ||
+    order.payment !== input.payment ||
+    order.receiptId !== input.receiptId ||
+    order.lines.length !== input.lines.length
+  )
+    return false;
+
+  return (
+    input.lines.every(
+      ({ uploadId }, index) =>
+        order.lines[index].input.uploadId === uploadId &&
+        ownsUpload(state, uploadId, "design", sessionHash, order.id),
+    ) &&
+    (!input.receiptId ||
+      ownsUpload(state, input.receiptId, "receipt", sessionHash, order.id))
+  );
+}
+
 export function savedConfirmation(
   state: State,
   input: CheckoutInput,
   sessionHash: string,
-  salesAgent?: string,
+  agent?: Staff,
 ) {
-  const order = state.orders.find(
+  // Preserve guest session scoping. A staff key reused in a different
+  // session must conflict before a retry can create another order.
+  const matches = state.orders.filter(
     (item) =>
       item.idempotencyKey === input.idempotencyKey &&
-      sameHash(item.sessionHash, sessionHash),
+      (agent !== undefined || sameHash(item.sessionHash, sessionHash)),
   );
+  const [order] = matches;
   if (!order) return null;
   if (
-    order.salesAgent !== salesAgent ||
-    order.checkoutHash !== checkoutHash(input)
+    matches.length !== 1 ||
+    order.checkoutHash !== checkoutHash(input) ||
+    (agent
+      ? !staffOrderMatches(state, order, input, sessionHash, agent)
+      : order.salesAgent !== undefined || order.salesAgentIdHash !== undefined)
   )
     throw new HttpError(
       409,
-      "استلمنا الطلب الأول. راجع تفاصيله في التتبّع قبل إرسال طلب جديد.",
+      agent
+        ? "تعذّر تأكيد الطلب. راجع قائمة الطلبات قبل تسجيل طلب جديد."
+        : "استلمنا الطلب الأول. راجع تفاصيله في التتبّع قبل إرسال طلب جديد.",
     );
   return {
     id: order.id,
@@ -158,19 +225,21 @@ export function savedConfirmation(
 export async function createOrder(
   raw: unknown,
   sessionHash: string,
-  salesAgent?: string,
+  employee?: Staff,
 ) {
   const input = checkoutSchema.parse(raw);
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
-    const existing = savedConfirmation(state, input, sessionHash, salesAgent);
+    const agent = employee && currentStaff(state.staff, employee, "orders");
+    const existing = savedConfirmation(state, input, sessionHash, agent);
     if (existing) return existing;
     if (!isDemo() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
     if (
       !input.expectedTotal ||
-      !new Decimal(input.expectedTotal).eq(priced.total)
+      !new Decimal(input.expectedTotal).eq(priced.total) ||
+      input.reviewId !== reviewId(state, priced)
     )
       throw new HttpError(
         409,
@@ -179,7 +248,8 @@ export async function createOrder(
     const now = new Date().toISOString();
     const order: Order = {
       ...priced,
-      salesAgent,
+      salesAgent: agent?.name,
+      salesAgentIdHash: agent && digest(agent.id),
       id: randomUUID(),
       number: `MT-${randomBytes(5).toString("hex").toUpperCase()}`,
       tokenHash: digest(token),
@@ -203,7 +273,7 @@ export async function createOrder(
       )
         file.orderId = order.id;
     });
-    audit(state, salesAgent || "guest", "order.created", order.number);
+    audit(state, agent?.name || "guest", "order.created", order.number);
     return {
       id: order.id,
       number: order.number,
@@ -234,7 +304,7 @@ export function transition(order: Order, status: OrderStatus) {
   if (
     status === "production" &&
     order.payment !== "cod" &&
-    !order.paymentVerified
+    (!order.paymentVerified || order.paymentReversed)
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   order.status = status;
@@ -261,5 +331,6 @@ export function publicOrder(order: Order) {
     payment: order.payment,
     paymentVerified: order.paymentVerified,
     paymentStarted: order.paymentStarted,
+    paymentReversed: order.paymentReversed,
   };
 }

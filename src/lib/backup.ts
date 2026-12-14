@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { configSchema, staffSchema } from "./schema";
+import { homeSchema } from "./home-content";
 import type { State } from "./storage";
 
 const format = "matba3ty-backup-v1";
@@ -20,6 +21,9 @@ export function shopBackup(state: State) {
 
 // Parse only fields needed to check links. Preserve the full original JSON for restore.
 const snapshot = z.object({
+  homeDraft: homeSchema.optional(),
+  previousHome: homeSchema.optional(),
+  media: z.array(z.object({id:z.string().regex(/^media-[a-f0-9]{64}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1).max(273068)})).default([]),
   config: configSchema,
   staff: z.array(staffSchema),
   audit: z.array(z.object({ action: z.string(), date: z.string() })),
@@ -69,7 +73,15 @@ export function checkBackup(raw: unknown) {
   )
     throw new Error("Backup checksum mismatch");
 
-  const { orders, uploads, quotations = [] } = snapshot.parse(backup.state);
+  const { orders, uploads, quotations = [], media, config, homeDraft, previousHome } = snapshot.parse(backup.state);
+  const assets = new Map(media.map(item=>[item.id,item.scope]));
+  if (assets.size!==media.length || Buffer.byteLength(JSON.stringify(media))>4*1024*1024 || media.some(item=>
+    item.id!==`media-${createHash("sha256").update(`${item.scope}:${item.data}`).digest("hex")}`))
+    throw new Error("Invalid storefront image registry");
+  for(const product of config.products) for(const key of [product.image,...(product.gallery||[])])
+    if(key.startsWith("media-")&&assets.get(key)!=="catalog")throw new Error("Missing product image");
+  for(const home of [config.settings.home,homeDraft,previousHome]) if(home) for(const key of [home.heroImage,home.promoImage])
+    if(key.startsWith("media-")&&assets.get(key)!=="settings")throw new Error("Missing homepage image");
   const files = new Map(uploads.map((file) => [file.id, file]));
   const orderIds = new Set(orders.map((order) => order.id));
   const quoteNumbers = new Set(quotations.map((quote) => quote.number));

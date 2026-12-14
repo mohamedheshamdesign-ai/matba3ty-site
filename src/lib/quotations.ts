@@ -1,6 +1,8 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import Decimal from "decimal.js";
+import { egp } from "./client";
 import { audit, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 
@@ -34,6 +36,8 @@ export const lookup = z.object({
   token: z.string().max(64).default(""),
 });
 const responseSchema = z.object({
+  amounts:z.array(z.string().regex(/^\d{1,8}(\.\d{1,2})?$/)).max(9).optional(),
+  draftVersion: z.number().int().nonnegative().default(0),
   number: z.string().max(32),
   version: z.number().int().positive(),
   message: z.string().trim().min(3).max(1000),
@@ -43,6 +47,7 @@ const responseSchema = z.object({
     .refine((v) => /[1-9]/.test(v)),
 });
 export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
+  draft?: import("./job-management").OfferDraft;
   items: (z.infer<typeof requestSchema>["items"][number] & { title: string })[];
   number: string;
   createdAt: string;
@@ -75,6 +80,7 @@ export function staffView(q: Quotation) {
   const summary = customerView(q);
   return {
     ...summary,
+    draft: q.draft,
     name: q.name,
     phone: q.phone,
     items: summary.items.map((item, n) => ({
@@ -86,10 +92,10 @@ export function staffView(q: Quotation) {
 export function requestQuote(state: State, raw: unknown, identity: string) {
   const input = requestSchema.parse(raw);
   const queue = (state.quotations ??= []);
-  const existing = queue.find(
-    (q) => q.key === input.key && sameHash(q.sessionHash, identity),
-  );
+  const existing = queue.find((q) => q.key === input.key);
   if (existing) {
+    if (!sameHash(existing.sessionHash, identity))
+      throw new HttpError(409, "تعذّر تأكيد الطلب. راجع طلبات التسعير من المتصفح الأصلي قبل إرسال طلب جديد.");
     const original = requestSchema.parse(existing);
     if (JSON.stringify(original) !== JSON.stringify(input))
       throw new HttpError(
@@ -150,11 +156,23 @@ export function findQuote(state: State, raw: unknown, identity: string) {
   return q;
 }
 export function offerQuote(state: State, raw: unknown, actor: string) {
-  const { number, version, message, total } = responseSchema.parse(raw);
+  const { number, version, message, total, draftVersion, amounts } = responseSchema.parse(raw);
   const q = state.quotations?.find((q) => q.number === number);
-  if (!q || q.version !== version || q.status !== "pending")
+  if (!q || q.version !== version || q.status !== "pending" || (q.draft?.version ?? 0) !== draftVersion)
     throw new HttpError(409, "حدّث عروض الأسعار وراجع الحالة.");
-  q.offer = { message, total };
+  let terms=message;
+  if(amounts){
+    if(amounts.length!==q.items.length+1 || !amounts.reduce((sum,value)=>sum.plus(value),new Decimal(0)).eq(total))
+      throw new HttpError(400,"راجع مجموع البنود والتسليم.");
+    terms += "\n\n"+amounts.map((value,index)=>{
+      const item=q.items[index];
+      const label=item?`البند ${index+1} (الكمية ${item.quantity})`:"التسليم";
+      return `${label} — ${egp(value)}`;
+    }).join("\n");
+    if(terms.length>1000)throw new HttpError(400,"اختصر النص قبل النشر.");
+  }
+  q.offer = { message:terms, total };
+  delete q.draft;
   q.status = "offered";
   q.version++;
   audit(state, actor, "quotation.offered", number);

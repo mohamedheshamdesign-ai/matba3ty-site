@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { calculateOrder, transition, publicOrder } from "../src/lib/orders";
+import { calculateOrder, transition, publicOrder, reviewId, savedConfirmation } from "../src/lib/orders";
+import { digest } from "../src/lib/security";
+import { checkoutSchema, type Staff } from "../src/lib/schema";
 import { demoConfig } from "../src/lib/seed";
 import type { Order, State } from "../src/lib/storage";
 
@@ -11,6 +13,53 @@ function fixture() {
   return { state, input, sessionHash };
 }
 describe("order boundaries", () => {
+  it('uses the enabled zone and invalidates review on a same-price rename',()=>{
+    const {state,input,sessionHash}=fixture();
+    const zone=state.config.shipping.find(s=>s.id===input.shippingId)!;
+    const first=calculateOrder(state,{...input,shipping:'0',shippingName:'Fake override'},sessionHash);
+    const reviewed=reviewId(state,first);
+    expect(first).toMatchObject({shippingId:zone.id,shippingName:zone.name,shipping:zone.fee});
+    zone.name='Renamed test area';
+    expect(reviewId(state,calculateOrder(state,input,sessionHash))).not.toBe(reviewed);
+    expect(first.shippingName).not.toBe(zone.name);
+    zone.enabled=false;
+    expect(()=>calculateOrder(state,input,sessionHash)).toThrow();
+  });
+  it('matches the signed-in seller and original attachment even after a catalog change',()=>{
+    const {state,input,sessionHash}=fixture();
+    const actor:Staff={id:randomUUID(),name:'Demo sales',active:true,permissions:[],role:'sales'};
+    const price=calculateOrder(state,input,sessionHash);
+    const reviewed=checkoutSchema.parse({...input,expectedTotal:price.total,reviewId:reviewId(state,price)});
+    const order:Order={...price,id:randomUUID(),number:'MT-DEMO',createdAt:new Date().toISOString(),history:[],customer:input.customer,payment:'cod',paymentVerified:false,status:'new',tokenHash:'unused',sessionHash,idempotencyKey:input.idempotencyKey,checkoutHash:digest(JSON.stringify(reviewed)),salesAgent:actor.name,salesAgentIdHash:digest(actor.id)};
+    state.orders.push(order);
+    state.uploads[0].orderId=order.id;
+    state.config.products=[];
+    const lookup=()=>savedConfirmation(state,reviewed,sessionHash,{...actor,name:'Renamed'});
+    expect(lookup()).toEqual({id:order.id,number:order.number,existing:true,total:price.total});
+    expect(()=>savedConfirmation(state,reviewed,sessionHash,{...actor,id:randomUUID()})).toThrow();
+    expect(()=>savedConfirmation(state,reviewed,'different',actor)).toThrow();
+    expect(()=>savedConfirmation(state,reviewed,sessionHash)).toThrow();
+    state.uploads[0].orderId=randomUUID();
+    expect(lookup).toThrow();
+    state.uploads[0].orderId=order.id;
+    state.orders[0]={...order,salesAgentIdHash:undefined};
+    expect(lookup).toThrow();
+  });
+  it("distinguishes a new stock with the same ID, name and price", () => {
+    const {state,input,sessionHash}=fixture();
+    const before=calculateOrder(state,input,sessionHash);
+    const review=reviewId(state,before);
+    state.config.papers[0].gsm=320;
+    const after=calculateOrder(state,input,sessionHash);
+    expect(after.total).toBe(before.total);
+    expect(reviewId(state,after)).not.toBe(review);
+  });
+  it("refuses fractional piastres before a transfer or payment can start", () => {
+    const {state,input,sessionHash}=fixture();
+    state.config.shipping[0].fee='60.005';
+    expect(()=>calculateOrder(state,input,sessionHash)).toThrow();
+    expect(state.orders).toHaveLength(0);
+  });
   it("refuses another guest's design and already bound files", () => {
     const { state, input, sessionHash } = fixture();
     expect(() => calculateOrder(state, input, "different-session")).toThrow();
@@ -41,6 +90,10 @@ describe("order boundaries", () => {
     order.paymentVerified = true;
     expect(() => transition(order, "production")).toThrow();
     order.proof = { id: randomUUID(), sentAt: order.createdAt, approvedAt: order.createdAt };
+    order.paymentReversed=true;
+    expect(()=>transition(order,'production')).toThrow();
+    expect(order.history).toHaveLength(0);
+    order.paymentReversed=false;
     transition(order, "production");
     expect(order.status).toBe("production");
     expect(() => transition(order, "delivered")).toThrow();

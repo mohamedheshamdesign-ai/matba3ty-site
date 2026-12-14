@@ -59,6 +59,7 @@ export async function staff(permission?: Permission): Promise<Staff> {
   return person;
 }
 export function authorize(person: Staff, permission?: Permission) {
+  if (!person.active) throw new HttpError(403, "غير مسموح.");
   const defaults: Record<Staff["role"], Permission[]> = {
     owner: ["catalog", "orders", "finance", "staff", "settings", "backup"],
     accountant: ["finance"],
@@ -73,6 +74,12 @@ export function authorize(person: Staff, permission?: Permission) {
   )
     throw new HttpError(403, "راجع البيانات وحاول تاني.");
   return true;
+}
+export function currentStaff(records:Staff[], actor:Staff, permission?:Permission) {
+  const current=isDemo()?actor:records.find(item=>item.id===actor.id);
+  if(!current)throw new HttpError(403,"غير مسموح.");
+  authorize(current,permission);
+  return current;
 }
 export async function guardOrigin(request: Request) {
   const origin = request.headers.get("origin");

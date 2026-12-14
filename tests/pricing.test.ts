@@ -31,6 +31,11 @@ describe("reference engine parity", () => {
     expect((old.snapshot.spec as { paper: { pricePerUnit: string } }).paper.pricePerUnit).toBe("6.50");
   });
   it("rejects invalid combinations and duplicate finishing", () => {
+    const stock=structuredClone(demoConfig);
+    stock.papers[0].sizeCm='10x10';
+    expect(()=>priceLine(stock,line)).toThrow();
+    stock.papers[0].sizeCm='45x32';
+    expect(priceLine(stock,line).price).toBe(priceLine(demoConfig,line).price);
     expect(() => priceLine(demoConfig, { ...line, paperId: "coated-170" })).toThrow();
     expect(() => priceLine(demoConfig, { ...line, finishingIds: ["matte", "matte"] })).toThrow();
   });

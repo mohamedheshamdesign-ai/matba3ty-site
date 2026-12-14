@@ -4,16 +4,17 @@ import { configSchema, type ShopConfig } from "./schema";
 import { sections, type Section } from "./admin";
 import { HttpError } from "./security";
 
-export async function exportWorkbook(config: ShopConfig) {
+export async function exportWorkbook(config: ShopConfig, includeSettings = true) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Matba3ty";
   for (const section of sections) {
+    if (section === 'settings' && !includeSettings) continue;
     const sheet = workbook.addWorksheet(section, {
       views: [{ rightToLeft: true }],
     });
     const records =
       section === "settings" ? [config.settings] : config[section];
-    const keys = [...new Set(records.flatMap((record) => Object.keys(record)))];
+    const keys = [...new Set(records.flatMap((record) => Object.keys(record)))].filter(key=>key!=="home");
     sheet.addRow(keys);
     for (const record of records)
       sheet.addRow(
@@ -110,6 +111,7 @@ export async function importWorkbook(
         ].includes(key)
       )
         value = String(value);
+      if (key === "gallery" && value === null) return;
       record[key] = value === null ? "" : value;
     });
     records.push(record);

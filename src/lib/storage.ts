@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { demoConfig } from "./seed";
 import { importedConfig } from "./catalog-import";
 import type { Quotation } from "./quotations";
@@ -12,6 +13,7 @@ import type { priceLine } from "./pricing";
 
 export type PricedLine = ReturnType<typeof priceLine>;
 export interface Order {
+  job?: import("./job-management").Job;
   id: string;
   number: string;
   tokenHash: string;
@@ -22,6 +24,7 @@ export interface Order {
   lines: PricedLine[];
   subtotal: string;
   shipping: string;
+  shippingId?: string;
   shippingName: string;
   discount: string;
   total: string;
@@ -39,6 +42,7 @@ export interface Order {
     feedback?: string;
   };
   salesAgent?: string;
+  readonly salesAgentIdHash?: string;
   status: OrderStatus;
   createdAt: string;
   history: { status: OrderStatus; date: string }[];
@@ -63,6 +67,9 @@ export interface Audit {
   details: string;
 }
 export interface State {
+  homeDraft?: import("./home-content").HomeContent;
+  previousHome?: import("./home-content").HomeContent;
+  media?: import("./store-media").StoreMedia[];
   quotations?: Quotation[];
   config: ShopConfig;
   staff: Staff[];
@@ -146,17 +153,25 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {
-  const state = (await loadVersioned()).value;
+  const state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
   state.config = configSchema.parse(state.config);
   return state;
+}
+// The local demo serves media and admin routes from separate module instances.
+// Share the lock, never the decoded data. A read must close its file before
+// Windows can replace the snapshot, and a writer owns the entire transaction.
+const demoQueue = Symbol.for(`matba3ty.demo.snapshot:${dataPath}`);
+function withDemoSnapshot<T>(work: () => Promise<T>): Promise<T> {
+  const host = globalThis as typeof globalThis & { [demoQueue]?: Promise<void> };
+  const next = (host[demoQueue] ?? Promise.resolve()).then(work);
+  host[demoQueue] = next.then(() => undefined, () => undefined);
+  return next;
 }
 let pending: Promise<unknown> = Promise.resolve();
 export function mutate<T>(
   operation: (state: State) => T | Promise<T>,
 ): Promise<T> {
-  const next = pending
-    .catch(() => undefined)
-    .then(async () => {
+  const commit = async () => {
       for (let attempt = 0; attempt < 5; attempt++) {
         const current = await loadVersioned();
         current.value.config = configSchema.parse(current.value.config);
@@ -172,7 +187,22 @@ export function mutate<T>(
             }),
             { mode: 0o600 },
           );
-          await rename(temporary, dataPath);
+          // Local Windows readers may briefly hold the destination open.
+          // Retry only the atomic replacement, never the business operation.
+          for (let retry = 0; ; retry++) {
+            try {
+              await rename(temporary, dataPath);
+              break;
+            } catch (error) {
+              const code = (error as NodeJS.ErrnoException).code;
+              if (process.platform !== "win32" || retry >= 5 ||
+                  !["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) {
+                console.error("Demo snapshot replacement failed", code, retry);
+                throw error;
+              }
+              await delay(20 * 2 ** retry);
+            }
+          }
           return result;
         }
         const { data, error } = await supabase().rpc("save_shop_state", {
@@ -183,7 +213,9 @@ export function mutate<T>(
         if (data === true) return result;
       }
       throw new Error("راجع البيانات وحاول تاني.");
-    });
+  };
+  if (isDemo()) return withDemoSnapshot(commit);
+  const next = pending.catch(() => undefined).then(commit);
   pending = next;
   return next;
 }

@@ -56,6 +56,7 @@ const input = {
 it("binds quote attachments once and returns a single reference on replay", () => {
   const state = sample();
   const first = requestQuote(state, input, identity);
+  expect(() => requestQuote(state, input, digest('lost-session'))).toThrow();
   expect(requestQuote(state, input, identity)).toMatchObject({
     number: first.number,
   });

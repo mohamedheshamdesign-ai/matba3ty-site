@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { homeSchema } from "./home-content";
 
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
 const id = z.string().regex(/^[a-z0-9-]{1,70}$/);
@@ -46,6 +47,17 @@ export const pricingSchema = z.discriminatedUnion("method", [
   }),
 ]);
 export const productSchema = z.object({
+  gallery: z.array(id).max(5).optional(),
+  englishName: z.string().trim().max(120).optional(),
+  shortDescription: z.string().trim().max(250).optional(),
+  seoTitle: z.string().trim().max(120).optional(),
+  seoDescription: z.string().trim().max(300).optional(),
+  imageAlt: z.string().trim().max(170).optional(),
+  socialTitle: z.string().trim().max(120).optional(),
+  socialDescription: z.string().trim().max(300).optional(),
+  englishDescription: z.string().trim().max(800).optional(),
+  seoTitleEn: z.string().trim().max(120).optional(),
+  seoDescriptionEn: z.string().trim().max(300).optional(),
   inquiries: z.boolean().default(false),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
@@ -126,6 +138,7 @@ export const configSchema = z
       }),
     ),
     settings: z.object({
+      home: homeSchema.optional(),
       about: z.string().max(4000).default(""),
       policyNote: z.string().max(4000).default(""),
       artworkNote: z.string().max(4000).default(""),
@@ -175,7 +188,7 @@ export const configSchema = z
     for (const product of config.products) {
       if (
         product.listed &&
-        (!product.packs.length ||
+        ((product.active && !product.packs.length) ||
           new Set(product.packs.map((p) => p.id)).size !==
             product.packs.length ||
           product.packs.some(
@@ -194,7 +207,7 @@ export const configSchema = z
         ctx.addIssue({ code: "custom", message: "Missing category" });
       if (
         !config.categories.some((item) => item.id === product.categoryId) ||
-        (!product.listed &&
+        (product.active && !product.listed &&
           (!product.sizeIds.length ||
             !product.paperIds.length ||
             !config.machines.some((item) => item.id === product.machineId))) ||
@@ -242,6 +255,7 @@ export const checkoutSchema = z.object({
   receiptId: z.uuid().optional(),
   discountCode: z.string().max(30).default(""),
   expectedTotal: money.optional(),
+  reviewId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   idempotencyKey: z.uuid(),
 });
 export const statuses = [

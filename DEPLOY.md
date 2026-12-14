@@ -31,6 +31,10 @@ The callback is `POST /api/v1/paymob/webhook` with the provider HMAC query param
 
 ## Operations and rollback
 
+Include `scripts/check-backup.ts` in future source packages. From the current workspace, check a fictional export with `node --import tsx scripts/check-backup.ts .data/fictional-backup-complete.json`. The command reads the file locally, prints counts and exits with code 1 on failure. Older exports show `unavailable` for the checksum. Compare those against independent backup records. A matching checksum detects accidental changes and does not establish who created the file.
+
+For a future authorized restore rehearsal, use an empty test project. Restore the matching Auth and private object backups separately. Preserve staff IDs and object paths. Compare the restored records and distinct object paths with the backup, including artwork reused by reorders. Verify attachment downloads, proofs and receipts before resuming checkout. Never replace an occupied shop with the test snapshot.
+
 Before launch, verify the approved redirect inventory, backups and restore, private object retention and storage limits. Set an expiry policy for abandoned `parts` objects. Keep finalized artwork referenced by reorders. Schedule cleanup of expired request limit rows. Monitor database size and write conflicts because each write replaces the shop document.
 
 If orders need to stop, disable price verification. Keep the existing store available until the new checkout is verified. For rollback, pause checkout, reconcile in-flight payments, restore the last working application and preserve new order data. Obtain approval before switching domains or restoring a database.

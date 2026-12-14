@@ -2,6 +2,12 @@
 
 ## Current local preview, 14 December 2026
 
+### Local recovery work after the packaged checkpoint
+
+Two new backup tests passed. The export handler used fictional shop records, an in-memory state adapter and a simulated staff identity. The exported state survived a round trip through a fresh PGlite database using the shop migration. A second insert was refused. Checks covered order and quotation attachments, duplicate IDs, changed content, the audit record and older files without a checksum. Targeted lint and strict TypeScript passed. The offline command accepted a complete fictional file and returned exit code 1 for an incomplete file. The exercise did not restore Supabase Auth or file bytes. The ZIP below predates this work.
+
+### Packaged checkout checkpoint
+
 This update extends the existing source. `release/matba3ty-source-d419965.zip` contains the source for the checkout recovery checkpoint. The dated archive under `release/` predates it. The latest owner instruction excludes a production rebuild, push and deployment. The earlier build result below applies only to the older release.
 
 All 165 files passed ZIP integrity checks and matched the selected workspace files byte for byte at packaging time. The archive SHA-256 is `6efe9a6d16dfecadf6bf6b1a10040371a78358b97ebbf02c40dbe3fa2e95365d`. The archive is local. Its copy of this report and the progress log precede this verification entry.
@@ -14,7 +20,7 @@ Search supports Arabic and English identifiers. The purpose guide compares curre
 
 ### Desktop and mobile checks
 
-* The latest source passed lint, strict TypeScript, all 34 Vitest cases and all 16 Chromium browser cases. The isolated copy matched the working copy across 121 files. Desktop and mobile checks included first-visit history, manifest discovery, quotation decisions, offline recovery and a second tab adding an item during checkout.
+* The checkout checkpoint passed lint, strict TypeScript, all 34 Vitest cases and all 16 Chromium browser cases. The isolated copy matched the working copy across 121 files. Desktop and mobile checks included first-visit history, manifest discovery, quotation decisions, offline recovery and a second tab adding an item during checkout.
 * On both screen sizes, a simulated connection loss before submission left the cart intact. When the server saved the order but the browser lost the reply, checking the order returned the original reference and left exactly one order in history. Retrying with an edited address returned a conflict. This check requires the original checkout screen. After closing it, use recent orders in tracking. Orders saved before the new comparison was added also require tracking.
 * Measured document width on home, flyer, cart, tracking, quotation, English guide and dashboard login at 320, 360, 390, 412, 430, 768, 1024, 1280 and 1440 CSS pixels. Found no document overflow in the checked sample. Reviewed desktop and phone screenshots. Keyboard focus reached the skip link. Escape closed the menu and restored focus.
 * Automated axe checks found no violations for the selected WCAG A and AA rules on the seven customer entry screens, including installation, plus the staff login. The expanded comparison was also checked at 360px. Screen-reader testing, physical phone keyboards, other browsers and a full WCAG audit remain open.

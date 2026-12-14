@@ -1,5 +1,31 @@
 # Owner inputs for launch
 
+## Remaining work by dependency
+
+### Local work without a production build
+
+- [x] Rehearsed a fictional dashboard export in empty local PostgreSQL. Checked saved orders, quotes, upload links and audit records. Hosted restore remains separate.
+- [ ] Check recovery from missing or interrupted upload parts and verify that completed artwork stays linked to the correct job.
+- [ ] Check the installable app's update path with an older public cache and a fresh worker. Keep offline operations read-only.
+
+### Owner configuration and external services
+
+- [ ] Authorize a dedicated Supabase test project and configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL` and one-time `OWNER_SETUP_TOKEN` privately. Verify hosted migration, owner setup, staff roles, recovery email, database policies, private uploads and expiring links. Rehearse restoring Auth, shop records and private objects together on an approved empty target.
+- [ ] Provide approved retention periods, storage limits and a file scanning policy. Configure and test expiration of abandoned parts and request limits. Verify backup schedules and recovery procedures. Measure hosted latency and concurrent writes before scaling.
+- [ ] Authorize a Paymob merchant sandbox and HTTPS callback origin. Configure `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_INTEGRATION_ID` and `PAYMOB_HMAC_SECRET` privately. Follow `DEPLOY.md` for sandbox gating, merchant order matching, returns, webhook delivery, cancellation, interruption, duplicate events and reversals. Keep live payments disabled.
+- [ ] Confirm the catalog, production costs, shipping, payment methods, legacy URL export, artwork guidance, brand, notifications and quote decisions below. Confirm which external messaging, courier, tax and rush options actually apply. Test only approved services with fictional data.
+- [ ] Arrange approved HTTPS staging for installed app checks, cross-browser and assistive technology testing. Collect field performance and conversion evidence when available.
+
+### Physical devices
+
+- [ ] On Android Chrome and iPhone Safari, install from the approved HTTPS origin. Open from the home screen, follow a deep link, select a file, interrupt and resume an upload, check offline recovery, reconnect, track a fictional order and reopen after an update. Check the keyboard, screen reader, safe areas and session continuity on each device.
+
+### Prohibited under current instructions
+
+- Production builds, including `npm.cmd run check`, GitHub pushes and deployment. Staging and external account operations need separate authorization. Keep `.env.local` closed. No real data, payments, spending, production changes or recording of unrelated deletions.
+
+## Business decisions and existing inputs
+
 - Name the person who handles quotations and confirm how long offers are valid, how an accepted offer becomes an order and how shoppers should be notified. Confirm which imported listings should accept inquiries. Confirm the two demonstration card images against actual thank-you and appointment samples.
 - Confirm the retention period for original artwork, quotation attachments, incomplete parts and backups. Provide an approved environment for physical installation and hosted restore tests before launch.
 

@@ -1420,4 +1420,6 @@ Most importantly:
 
 Keep improving the existing app. Preserve the full brief above. Use English for communication and project notes. Local Git commits are approved. Skip production rebuilds, pushes and deployments.
 
-For continuity across chats, read `AGENTS.md`, this directive and `PROGRESS.md`. Resume at the first unfinished step. After every step, write the result and the next action at the top of `PROGRESS.md`. Keep these instructions current if the owner changes them.
+Before other work, read `AGENTS.md`, this directive, `PROGRESS.md` and `NEEDS.md`. Check `REPORT.md` and `DEPLOY.md` for the scope of previous verification. Skip completed work and checks on unchanged work. If the next release check is blocked, continue the highest-priority safe local task with fictional data. Never open `.env.local` without explicit authorization.
+
+After every step, put the result, exact files, tests and outcomes, available commit hashes, blockers and next action at the top of `PROGRESS.md`. Update the report and owner input list as evidence changes. Review both staged and unstaged paths before local commits. Preserve unrelated deletions, owner configuration, reference files and generated `next-env.d.ts` changes. Keep these rules current across chats.

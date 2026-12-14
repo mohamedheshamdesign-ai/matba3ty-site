@@ -47,6 +47,8 @@ For a counter sale, open Quick Order, add each design and its options, enter del
 
 ## Staff and records
 
+New backup downloads include a checksum. The offline checker in `DEPLOY.md` checks the shop records and attachment references. Keep a separate copy of the private files and account data. The backup checker never changes the shop.
+
 Give each employee a separate account. Sales handles orders. Accounting handles receipts and reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
 
 Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the preview before applying. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.

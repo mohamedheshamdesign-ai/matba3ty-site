@@ -1,12 +1,13 @@
 # Project rules
 - Use plain English for owner replies, terminal messages, code, comments, documents and commits. Use Arabic RTL for the product UI.
-- Follow MASTER_PROMPT.md where it supersedes PROMPT.md. Run lint, type checking, unit and browser tests, and build at each checkpoint.
+- Follow MASTER_PROMPT.md where it supersedes PROMPT.md. Verify each change with relevant local checks. Skip checks already completed on unchanged work. Production builds require explicit owner approval.
 - Ask before spending money or deploying. Record missing external inputs in NEEDS.md and continue independent work.
 - Never print, commit or send secrets. Do not open .env.local unless the owner asks.
 - Use only fake test data.
 - Work only inside this folder. Ask before deleting files or running unfamiliar commands.
-- On resuming, read AGENTS.md, DIRECTIVE.md and the newest entry in PROGRESS.md. Check Git status and continue the first unfinished step. Preserve unrelated work and skip completed steps.
-- Update PROGRESS.md after each step with the result, any unfinished checks and the next action. Record changes to the owner's instructions separately from the original brief in DIRECTIVE.md. Keep NEEDS.md and REPORT.md current when blockers or verified results change.
+- First read AGENTS.md, DIRECTIVE.md, PROGRESS.md and NEEDS.md. Review REPORT.md, DEPLOY.md and Git status. Resume the first unfinished action. If blocked, continue the highest-priority safe local work.
+- Update PROGRESS.md immediately after each step. Put the newest entry first with exact paths, checks and actual results, commit hash when available, blockers and next action. Record changes to the owner's instructions separately from the original brief in DIRECTIVE.md. Keep NEEDS.md and REPORT.md current.
+- Review staged and unstaged paths before committing. Preserve legacy deletions, owner configuration, reference files and generated next-env.d.ts changes.
 - Local commits are approved after each working phase. The owner has asked to skip production rebuilds, pushes and deployments. Run the other checks locally with fake data.
 
 <!-- BEGIN:nextjs-agent-rules -->

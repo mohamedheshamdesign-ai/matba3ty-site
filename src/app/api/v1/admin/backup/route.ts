@@ -1,4 +1,5 @@
 import { handle } from "@/lib/http";
+import { shopBackup } from "@/lib/backup";
 import { staff } from "@/lib/security";
 import { audit, mutate } from "@/lib/storage";
 export async function GET() {
@@ -8,19 +9,12 @@ export async function GET() {
       audit(state, person.name, "backup.exported", "Full private shop backup");
       return structuredClone(state);
     });
-    return new Response(
-      JSON.stringify({
-        format: "matba3ty-backup-v1",
-        exportedAt: new Date().toISOString(),
-        state: snapshot,
-      }),
-      {
-        headers: {
-          "Content-Type": "application/json",
-          "Content-Disposition": 'attachment; filename="matba3ty-backup.json"',
-          "Cache-Control": "no-store",
-        },
+    return new Response(JSON.stringify(shopBackup(snapshot)), {
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Disposition": 'attachment; filename="matba3ty-backup.json"',
+        "Cache-Control": "no-store",
       },
-    );
+    });
   });
 }

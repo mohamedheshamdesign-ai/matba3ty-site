@@ -1,0 +1,133 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { configSchema, staffSchema } from "./schema";
+import type { State } from "./storage";
+
+const format = "matba3ty-backup-v1";
+
+function checksum(state: unknown) {
+  return createHash("sha256").update(JSON.stringify(state)).digest("hex");
+}
+
+export function shopBackup(state: State) {
+  return {
+    format,
+    exportedAt: new Date().toISOString(),
+    state,
+    stateSha256: checksum(state),
+  };
+}
+
+// Parse only fields needed to check links. Preserve the full original JSON for restore.
+const snapshot = z.object({
+  config: configSchema,
+  staff: z.array(staffSchema),
+  audit: z.array(z.object({ action: z.string(), date: z.string() })),
+  priceHistory: z.array(z.object({ date: z.string() })),
+  orders: z.array(
+    z.object({
+      id: z.uuid(),
+      number: z.string().min(1),
+      lines: z
+        .array(z.object({ input: z.object({ uploadId: z.uuid() }) }))
+        .min(1),
+      receiptId: z.uuid().optional(),
+      proof: z.object({ id: z.uuid() }).optional(),
+    }),
+  ),
+  quotations: z
+    .array(
+      z.object({
+        number: z.string().min(1),
+        items: z.array(z.object({ files: z.array(z.uuid()) })).min(1),
+      }),
+    )
+    .optional(),
+  uploads: z.array(
+    z.object({
+      id: z.uuid(),
+      path: z.string().min(1),
+      purpose: z.enum(["design", "receipt", "proof"]),
+      orderId: z.uuid().optional(),
+      quotationId: z.string().optional(),
+    }),
+  ),
+});
+
+export function checkBackup(raw: unknown) {
+  const backup = z
+    .object({
+      format: z.literal(format),
+      exportedAt: z.iso.datetime(),
+      stateSha256: z.string().optional(),
+      state: z.record(z.string(), z.unknown()),
+    })
+    .parse(raw);
+  if (
+    backup.stateSha256 !== undefined &&
+    checksum(backup.state) !== backup.stateSha256
+  )
+    throw new Error("Backup checksum mismatch");
+
+  const { orders, uploads, quotations = [] } = snapshot.parse(backup.state);
+  const files = new Map(uploads.map((file) => [file.id, file]));
+  const orderIds = new Set(orders.map((order) => order.id));
+  const quoteNumbers = new Set(quotations.map((quote) => quote.number));
+  if (
+    files.size !== uploads.length ||
+    orderIds.size !== orders.length ||
+    new Set(orders.map((order) => order.number)).size !== orders.length ||
+    quoteNumbers.size !== quotations.length
+  )
+    throw new Error("Duplicate record identifier");
+
+  const linked = new Set<string>();
+  function checkLink(
+    id: string,
+    purpose: State["uploads"][number]["purpose"],
+    orderId?: string,
+    quotationId?: string,
+  ) {
+    const file = files.get(id);
+    if (
+      !file ||
+      linked.has(id) ||
+      file.purpose !== purpose ||
+      file.orderId !== orderId ||
+      file.quotationId !== quotationId
+    )
+      throw new Error("Missing, reused or mismatched attachment");
+    linked.add(id);
+  }
+  for (const order of orders) {
+    for (const line of order.lines)
+      checkLink(line.input.uploadId, "design", order.id);
+    if (order.receiptId) checkLink(order.receiptId, "receipt", order.id);
+    if (order.proof) checkLink(order.proof.id, "proof", order.id);
+  }
+  for (const quote of quotations) {
+    for (const item of quote.items) {
+      for (const id of item.files)
+        checkLink(id, "design", undefined, quote.number);
+    }
+  }
+  for (const file of uploads) {
+    // Earlier proof versions remain attached after a replacement is published.
+    if (
+      file.purpose === "proof" &&
+      file.orderId &&
+      orderIds.has(file.orderId) &&
+      !file.quotationId
+    )
+      continue;
+    if ((file.orderId || file.quotationId) && !linked.has(file.id))
+      throw new Error("Attachment points to a missing record");
+  }
+  return {
+    checksum: backup.stateSha256 === undefined ? "unavailable" : "matched",
+    orders: orders.length,
+    quotations: quotations.length,
+    uploads: uploads.length,
+    distinctObjects: new Set(uploads.map((file) => file.path)).size,
+  };
+}

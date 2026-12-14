@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
 import { QuickOrder, PrintOrder } from "./sales";
 import { Editor } from "./admin-editor";
+import { QuoteDesk } from "./quote-desk";
 import { firstLine, Options } from "./options";
 import Image from "next/image";
 import {
@@ -30,6 +31,7 @@ const sectionNames = {
 };
 type Section = keyof typeof sectionNames;
 type Tab =
+  | "quotations"
   | "pos"
   | Section
   | "overview"
@@ -188,7 +190,7 @@ export function Admin({ demo }: { demo: boolean }) {
       ["simulator", "محاكي الأسعار"],
       ["history", "سجل الأسعار"],
     );
-  if (can("orders")) nav.splice(1, 0, ["pos", "طلب سريع"]);
+  if (can("orders")) nav.splice(1, 0, ["pos", "طلب سريع"], ["quotations", "عروض الأسعار"]);
   if (can("settings")) nav.push(["settings", sectionNames.settings]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
@@ -264,6 +266,9 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "overview" && (
           <>
+            {can("orders") && <button className="button secondary" onClick={() => setTab("quotations")}>
+              طلبات بانتظار التسعير · {data.quotations.filter(q => q.status === "pending").length}
+            </button>}
             <div className="stats">
               <div className="panel">
                 <small>الطلبات اللي تقدر تشوفها</small>
@@ -313,6 +318,7 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "simulator" && config && <Simulator config={config} />}
         {tab === "orders" && <Orders data={data} action={action} busy={busy} />}
+        {tab === "quotations" && <QuoteDesk quotes={data.quotations} refresh={refresh} />}
         {tab === "pos" && data.salesCatalog && (
           <QuickOrder catalog={data.salesCatalog} refresh={refresh} />
         )}
@@ -481,6 +487,7 @@ function ResourceEditor({
         slug: next.id,
         active: false,
         image: "",
+        inquiries: false,
         packs: [],
         listed: false,
         otherCategories: [],
@@ -945,6 +952,7 @@ function Orders({
                 {line.productName} · {line.quantity} قطعة · {egp(line.price)}
               </strong>
               <p>{line.options}</p>
+              {line.input.artworkNote && <p className="notice">ملاحظة التصميم — {line.input.artworkNote}</p>}
               {line.input.uploadId && data.permissions.includes("orders") && (
                 <a
                   href={`/api/v1/admin/files/${line.input.uploadId}`}

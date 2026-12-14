@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       input?.reviewBeforeTransfer === true,
     );
     return json({
+      lines: priced.lines.map(({ productName, options, price }) => ({ productName, options, price })),
       subtotal: priced.subtotal,
       shipping: priced.shipping,
       discount: priced.discount,

@@ -4,6 +4,8 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { demoConfig } from "./seed";
+import { importedConfig } from "./catalog-import";
+import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
 import type { ShopConfig, Staff, OrderStatus } from "./schema";
 import type { priceLine } from "./pricing";
@@ -49,6 +51,7 @@ export interface Upload {
   purpose: "design" | "receipt" | "proof";
   path: string;
   orderId?: string;
+  quotationId?: string;
   createdAt: string;
 }
 export interface Audit {
@@ -59,6 +62,7 @@ export interface Audit {
   details: string;
 }
 export interface State {
+  quotations?: Quotation[];
   config: ShopConfig;
   staff: Staff[];
   orders: Order[];
@@ -82,9 +86,19 @@ export function supabase() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+function withSamples(config:ShopConfig) {
+  if (config.products.some(p => p.id === "printing-stickers") || config.categories.some(c=>c.id === "office-printing-stationary")) return config;
+  const imported = importedConfig();
+  config.categories.push(...imported.categories.filter(c => !config.categories.some(existing=>existing.id===c.id)));
+  config.products.push(...imported.products.filter((item) =>
+    !["printing-business-cards", "printing-flyers"].includes(item.id) && !config.products.some(p=>p.id===item.id || p.slug===item.slug),
+  ));
+  return config;
+}
 function initial(): State {
+  const config = withSamples(structuredClone(demoConfig));
   return {
-    config: structuredClone(demoConfig),
+    config,
     staff: [],
     orders: [],
     uploads: [],
@@ -101,7 +115,9 @@ const dataPath = path.join(
 async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (isDemo()) {
     try {
-      return JSON.parse(await readFile(dataPath, "utf8"));
+      const saved = JSON.parse(await readFile(dataPath, "utf8"));
+      withSamples(saved.value.config);
+      return saved;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         return { value: initial(), revision: 0 };

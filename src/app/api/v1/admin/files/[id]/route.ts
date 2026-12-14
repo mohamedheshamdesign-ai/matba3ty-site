@@ -11,7 +11,7 @@ export async function GET(
     const person = await staff();
     const { id } = await context.params;
     const file = (await readState()).uploads.find(
-      (item) => item.id === id && item.orderId,
+      (item) => item.id === id && (item.orderId || item.quotationId),
     );
     if (
       !file ||

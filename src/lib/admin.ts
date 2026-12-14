@@ -11,6 +11,7 @@ import {
 import { audit, mutate, readState, type Order, type State } from "./storage";
 import { authorize, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
+import { staffView } from "./quotations";
 
 export const sections = [
   "papers",
@@ -91,6 +92,7 @@ export async function adminState(person: Staff) {
       ? publicCatalog(state.config)
       : undefined,
     person,
+    quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
     demo:
       process.env.NODE_ENV !== "production" &&
       process.env.MATBA3TY_DEMO === "true",

@@ -8,6 +8,8 @@ On a phone, swipe across the dark menu to reach all sections. Save each section 
 
 ## Prepare a product
 
+The product editor has separate controls for active sale and collecting inquiries while sale is closed. New imports allow inquiries and keep sale off. Review those settings for existing installations. A custom inquiry can describe a job without naming a listed product. The shop still needs verified prices before direct checkout opens outside demo mode.
+
 The imported catalog starts closed. Under Products, select an item. Each bundle lists its original choices and selling price in Egyptian pounds. Enter your actual cost for every bundle and check the price. Seven imported choices show EGP 1. Keep them inactive until you confirm how to quote them. Check that each service makes sense with the required artwork upload.
 
 For a product priced from paper, enter the paper, size, machine and finishing first. Use millimetres for print dimensions and centimetres for the paper sheet, such as `32x45`. Check the purchase unit and weight. Turn off bundle pricing on the product, select the resources and set quantities, sides, overhead and markup or target margin. A markup adds a percentage to cost. A target margin measures profit as a share of the selling price.
@@ -24,6 +26,14 @@ Changing a paper price affects every calculated product using it on the next quo
 4. Test an order in a private test environment. Mark prices verified only when you are ready to accept orders. Turn verification off to pause new production orders.
 
 ## Process an order
+
+### Handle an incoming quotation
+
+Open the quotation queue from the overview. Search by reference, customer or phone and filter by status. Check all items and open each attachment from its own line. Confirm feasibility, delivery cost and timing with production. Enter the full delivered amount in EGP and write the scope, delivery arrangement and validity terms before publishing. Published offers are visible in tracking. Tell the customer to check their reference. The WhatsApp link opens a draft. Staff must send it themselves.
+
+An accepted offer is a request to follow up. Confirm payment and execution with the buyer separately. Only a saved order belongs in sales and production. A rejected or superseded proposal needs a new request. Keep the original for reference.
+
+### Fulfil an order
 
 1. Open Orders, search by name, phone or order number and select the number. Download the artwork. Move the order to design review.
 2. Upload one PDF, PNG or JPG proof covering every line. Tell the customer to open `/track` with their order number and private tracking code. Sending a proof makes it available there. It does not send a message.

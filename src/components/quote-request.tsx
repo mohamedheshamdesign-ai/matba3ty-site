@@ -1,0 +1,110 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { api, uploadFile, normalizePhone } from "@/lib/client";
+import type { PublicCatalog } from "@/lib/pricing";
+import { StoreFrame } from "./store";
+import { type Quote, QuoteSummary, quoteMessage } from "./quote-summary";
+
+type Attachment = { id: string; name: string };
+function blank(id: string, product = "") {
+  return {id, product, quantity:"", width:"", height:"", notes:"", files:[] as Attachment[]};
+}
+type Item = ReturnType<typeof blank>;
+
+export function QuoteRequest({catalog, initial}: {catalog: PublicCatalog; initial: string}) {
+  const [items,setItems] = useState([blank("first",initial)]);
+  const [busy,setBusy] = useState("");
+  const [error,setError] = useState("");
+  const [result,setResult] = useState<Quote & {token?:string}>();
+  const [review,setReview] = useState(false);
+  const [contact,setContact] = useState({name:"", phone:"", destination:""});
+  const key = useRef("");
+  const products = [...catalog.products,...catalog.inquiries];
+  function change(id:string, patch: Partial<Item>) {
+    setItems(prev => prev.map(item => item.id === id ? {...item,...patch} : item));
+  }
+  async function attach(item:Item, files:File[]) {
+    setError("");
+    if (files.length + item.files.length > 3) return setError("ارفع لحد ٣ ملفات لكل بند.");
+    const attached = [...item.files];
+    try {
+      for (const file of files) {
+        setBusy("جاري الرفع…");
+        const saved = await uploadFile(file,"design", percent => setBusy(`${file.name} · ${percent}%`));
+        attached.push(saved);
+        change(item.id,{files:[...attached]});
+      }
+    } catch (e) {setError((e as Error).message);} finally {setBusy("");}
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    if (!review) {
+      if (items.some(i => !!i.width !== !!i.height)) return setError("اكتب العرض والارتفاع مع بعض بالملّيمتر، أو سيب الاتنين فاضيين.");
+      if (items.some(i => !i.product && !i.notes.trim())) return setError("اوصف الطلب المخصص في الملاحظات.");
+      setReview(true);
+      window.scrollTo(0,0);
+      return;
+    }
+    setBusy("جاري إرسال المواصفات…");
+    key.current ||= crypto.randomUUID();
+    try {
+      const response = await api<Quote & {token?:string}>("quotations", {
+        key:key.current,...contact,items:items.map(i => ({...i,quantity:Number(i.quantity),width:i.width ? Number(i.width) : undefined,height:i.height ? Number(i.height) : undefined,files:i.files.map(f => f.id)})),
+      });
+      setResult(response);
+      window.scrollTo(0,0);
+    } catch (err) {setError((err as Error).message);} finally {setBusy("");}
+  }
+  return <StoreFrame catalog={catalog}>
+    <div className="brief stack">
+      {result ? <section className="panel stack" role="status">
+        <h1 className="page-title">استلمنا طلب التسعير</h1>
+        <QuoteSummary quote={result} />
+        <p>هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار. احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني.</p>
+        {result.token && <code className="token" dir="ltr">{result.token}</code>}
+        <Link className="button" href="/track#quotes">متابعة عروض الأسعار</Link>
+        {catalog.settings.whatsapp && <a className="text-link" target="_blank" rel="noreferrer" href={quoteMessage(result,catalog.settings.whatsapp)}>كمّل على واتساب بملخص المواصفات</a>}
+      </section> : <>
+        <div><h1 className="page-title">{review ? "راجع طلب التسعير" : "محتاج عرض سعر؟"}</h1>
+        <p className="muted">احكي لنا عايز تطبع إيه. هنراجع الخامات والكمية والتسليم قبل تحديد السعر. مفيش دفع أو التزام بالطباعة دلوقتي.</p></div>
+        <form className="stack" onSubmit={submit}>
+          {review ? <section className="panel stack">
+            {items.map(i => <div className="brief-line" key={i.id}>
+              <strong>{products.find(p => p.id === i.product)?.name || "طلب مخصص"} × {i.quantity}</strong>
+              {i.width && <p>{i.width} × {i.height} مم</p>}<p>{i.notes}</p>
+              {i.files.map(f => <div dir="auto" key={f.id}>{f.name}</div>)}
+            </div>)}
+            <p>{contact.name} · <bdi>{contact.phone}</bdi> · {contact.destination}</p>
+            <button className="text-link" type="button" disabled={!!busy} onClick={() => setReview(false)}>تعديل المواصفات</button>
+          </section> : <fieldset className="stack" disabled={!!busy}>
+            {items.map((i,n) => <section className="panel stack" key={i.id}>
+              <div className="row between"><h2>المطبوع {n+1}</h2>{items.length>1 && <button className="icon-button" type="button" aria-label={`حذف البند ${n+1}`} onClick={() => setItems(items.filter(v => v.id!==i.id))}><Trash2 /></button>}</div>
+              <div className="grid two">
+                <label>نوع المنتج<select name="product" value={i.product} onChange={e => change(i.id,{product:e.target.value})}><option value="">طلب مخصص أو محتاج مساعدة</option>{products.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+                <label>الكمية المطلوبة<input type="number" inputMode="numeric" name="quantity" min="1" max="10000000" required value={i.quantity} onChange={e => change(i.id,{quantity:e.target.value})}/></label>
+              </div>
+              <details open={i.width || i.height ? true : undefined}><summary>مقاس خاص بالملّيمتر (اختياري)</summary><div className="grid two">
+                {(["width","height"] as const).map(k => <label key={k}>{k === "width" ? "العرض" : "الارتفاع"} بالملّيمتر<input type="number" min="0.1" step="0.1" max="100000" name={k} value={i[k]} onChange={e => change(i.id,{[k]:e.target.value})}/></label>)}
+              </div></details>
+              <label>الاستخدام والمواصفات المطلوبة<textarea name="notes" required={!i.product} maxLength={1000} placeholder="مثلاً هوزعها في معرض ومحتاج مساعدة في اختيار الورق" value={i.notes} onChange={e => change(i.id,{notes:e.target.value})}/></label>
+              <label className="upload-box">تصميم أو صورة مرجعية (اختياري)<input type="file" multiple accept=".pdf,.ai,.psd,.png,.jpg,.jpeg" disabled={i.files.length>=3} onChange={e => {void attach(i,Array.from(e.target.files ?? []));e.target.value="";}}/><small>لحد ٣ ملفات · كل ملف حتى ٢٠ ميجا · PDF / AI / PSD / PNG / JPG</small></label>
+              {i.files.map(f => <div className="row between" key={f.id}><bdi>{f.name}</bdi><button type="button" className="text-link" onClick={() => change(i.id,{files:i.files.filter(x => x.id!==f.id)})}>إزالة</button></div>)}
+            </section>)}
+            {items.length<8 && <button type="button" className="button secondary" onClick={() => setItems([...items,blank(crypto.randomUUID())])}><Plus/>أضف مطبوع تاني</button>}
+            <section className="panel stack"><h2>التواصل والتسليم</h2>
+              <label>الاسم<input name="name" autoComplete="name" required minLength={2} maxLength={100} value={contact.name} onChange={e => setContact({...contact,name:e.target.value})}/></label>
+              <label>رقم الموبايل المصري<input name="phone" type="tel" autoComplete="tel" dir="ltr" pattern="01[0125][0-9]{8}" title="رقم موبايل مصري من ١١ رقم" required value={contact.phone} onChange={e => setContact({...contact,phone:normalizePhone(e.target.value)})}/></label>
+              <label>المنطقة والموعد المفضل (اختياري)<input name="destination" maxLength={200} value={contact.destination} onChange={e => setContact({...contact,destination:e.target.value})}/></label>
+            </section>
+          </fieldset>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="submit" className="button" disabled={!!busy}>{busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}</button>
+        </form>
+      </>}
+    </div>
+  </StoreFrame>;
+}

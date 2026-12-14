@@ -1,3 +1,7 @@
+export function normalizePhone(value: string) {
+  return value.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\s()-]/g, "").replace(/^(?:\+20|0020|20)(?=1)/,"0");
+}
+
 export async function api<T>(
   url: string,
   data?: unknown,
@@ -15,7 +19,7 @@ export async function api<T>(
         : data instanceof FormData
           ? data
           : JSON.stringify(data),
-  });
+  }).catch(() => { throw new Error("تعذّر الاتصال. راجع التتبّع قبل إعادة الإرسال أو الدفع."); });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "حصل خطأ. جرّب تاني.");
   return result as T;
@@ -32,9 +36,10 @@ export async function uploadFile(
   purpose: "design" | "receipt" | "proof",
   progress: (percent: number) => void,
 ) {
+  if (file.size < 8 || file.size > 20 * 1024 * 1024) throw new Error("اختار ملف غير فارغ بحجم لحد ٢٠ ميجا.");
+  if (!(purpose === "design" ? /\.(pdf|ai|psd|png|jpe?g)$/i : /\.(pdf|png|jpe?g)$/i).test(file.name))
+    throw new Error("الصيغة مش مدعومة. صدّر الملف بصيغة PDF أو PNG أو JPG وجرب تاني.");
   const size = 1024 * 1024;
-  if (file.size < 8 || file.size > 20 * size)
-    throw new Error("اختار ملف صالح بحجم لحد ٢٠ ميجا.");
   const hash = Array.from(
     new Uint8Array(
       await crypto.subtle.digest("SHA-256", await file.arrayBuffer()),

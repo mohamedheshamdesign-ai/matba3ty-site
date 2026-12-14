@@ -1,0 +1,27 @@
+import type { customerView } from "@/lib/quotations";
+import { egp } from "@/lib/client";
+
+export type Quote = ReturnType<typeof customerView>;
+export const quoteLabels = { pending: "بانتظار التسعير", offered: "عرض جاهز للمراجعة", accepted: "تم قبول العرض", declined: "تم رفض العرض" };
+
+export function QuoteSummary({ quote }: { quote: Quote }) {
+  return <>
+    <div className="row between"><strong dir="ltr">{quote.number}</strong><span className="badge">{quoteLabels[quote.status]}</span></div>
+    {quote.items.map((item, index) => <div className="brief-line" key={index}>
+      <strong>{item.title} × {item.quantity}</strong>
+      {item.width && <span> · <bdi dir="ltr">{item.width} × {item.height}</bdi> مم</span>}
+      {!!item.fileCount && <span> · عدد الملفات {item.fileCount}</span>}
+      {item.notes && <p className="whitespace">{item.notes}</p>}
+    </div>)}
+    {quote.destination && <p>التسليم المطلوب — {quote.destination}</p>}
+    {quote.offer && <div className="offer"><strong>الإجمالي شامل التسليم {egp(quote.offer.total)}</strong><p className="whitespace">{quote.offer.message}</p></div>}
+  </>;
+}
+
+export function quoteMessage(quote: Quote, phone: string) {
+  const text = [`عرض سعر ${quote.number}`, ...quote.items.map(i =>
+    `${i.title} × ${i.quantity}${i.width ? ` — ${i.width} × ${i.height} مم` : ""}`),
+    quote.offer ? `شامل التسليم ${egp(quote.offer.total)}` : "برجاء مراجعة المواصفات والتسليم",
+  ].join("\n");
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}

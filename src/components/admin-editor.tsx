@@ -37,6 +37,7 @@ const labels: Record<string, string> = {
   color: "لون عرض المنتج",
   artwork: "شكل عرض المنتج",
   active: "نشط",
+  inquiries: "استقبال استفسارات عند إيقاف البيع المباشر",
   sizeIds: "أكواد المقاسات",
   paperIds: "أكواد الورق",
   finishingIds: "أكواد التشطيب",

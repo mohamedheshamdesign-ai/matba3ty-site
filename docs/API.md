@@ -5,6 +5,10 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 | Endpoint | Contract |
 | --- | --- |
 | GET `/api/v1/catalog` | Public product choices, labels, shipping and shop settings; no cost resources. |
+| POST `/api/v1/quotations` | Save a brief with a UUID `key`, customer name, phone, destination and items. Returns a reference and a private code once. With `action=lookup`, send a reference and originating session or code to read the current offer. |
+| PATCH `/api/v1/quotations` | Decide an offered version using `number`, optional `token`, `version` and `decision` of `accepted` or `declined`. A decision creates no order or payment. |
+| PATCH `/api/v1/admin/quotations` | Staff with orders permission publish a pending version using the number, current version, positive EGP total and terms. The same permission grants the queue and attached file access. |
+| POST `/api/v1/history` | Return the most recent 20 guest orders and 20 quotations in this browser session. Includes only reference, date and status. |
 | POST `/api/v1/quote` | `LineInput` returns a server quote and option labels. This request never creates a guest session. |
 | PUT `/api/v1/uploads` | Multipart file parts with hash, name, purpose, size and zero-based index. Submit the part count as index to assemble and verify. Proof files require orders permission. |
 | POST `/api/v1/setup` | One-time owner setup using a private setup token, username, password and recovery email. |

@@ -1,0 +1,96 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { audit, type State } from "./storage";
+import { digest, HttpError, sameHash } from "./security";
+
+const length = z.number().positive().max(100000).optional();
+const requestSchema = z.object({
+  key: z.uuid(),
+  name: z.string().trim().min(2).max(100),
+  phone: z.string().regex(/^01[0125]\d{8}$/),
+  destination: z.string().trim().max(200),
+  items: z.array(z.object({
+    product: z.string().max(70),
+    quantity: z.number().int().positive().max(10000000),
+    width: length, height: length,
+    notes: z.string().trim().max(1000),
+    files: z.array(z.uuid()).max(3),
+  }).refine(i => Boolean(i.width) === Boolean(i.height) && (i.product || i.notes))).min(1).max(8),
+});
+export const lookup = z.object({ number: z.string().trim().toUpperCase().max(32), token: z.string().max(64).default("") });
+const responseSchema = z.object({
+  number: z.string().max(32), version: z.number().int().positive(),
+  message: z.string().trim().min(3).max(1000),
+  total: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).refine(v => /[1-9]/.test(v)),
+});
+export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
+  items: (z.infer<typeof requestSchema>["items"][number] & { title: string })[];
+  number: string; createdAt: string; sessionHash: string; tokenHash: string;
+  version: number; status: "pending" | "offered" | "accepted" | "declined";
+  offer?: { total: string; message: string };
+};
+
+export function customerView(q: Quotation) {
+  return {
+    number: q.number, status: q.status, version: q.version, createdAt: q.createdAt,
+    offer: q.offer, destination: q.destination,
+    items: q.items.map(({title, quantity, width, height, notes, files}) =>
+      ({title, quantity, width, height, notes, fileCount: files.length})),
+  };
+}
+export function staffView(q: Quotation) {
+  const summary = customerView(q);
+  return { ...summary, name: q.name, phone: q.phone, items: summary.items.map((item,n) => ({...item, files:q.items[n].files})) };
+}
+export function requestQuote(state: State, raw: unknown, identity: string) {
+  const input = requestSchema.parse(raw);
+  const queue = state.quotations ??= [];
+  const existing = queue.find(q => q.key === input.key && sameHash(q.sessionHash, identity));
+  if (existing) return customerView(existing);
+  const items = input.items.map(item => {
+    const product = state.config.products.find(p => p.id === item.product && (p.active || p.inquiries));
+    if (item.product && !product) throw new HttpError(400, "راجع المنتج أو اختار طلب مخصص.");
+    return { ...item, title: product?.name || "طلب مخصص" };
+  });
+  const ids = items.flatMap(item => item.files);
+  const uploads = state.uploads.filter(f => ids.includes(f.id) && f.purpose === "design" &&
+    sameHash(f.sessionHash, identity) && !f.orderId && !f.quotationId);
+  if (uploads.length !== ids.length) throw new HttpError(409, "ملف مكرر أو مستخدم. احذفه من العرض وارفعه من جديد.");
+  const token = randomBytes(32).toString("hex");
+  const quote: Quotation = {
+    ...input, items, number: `Q-${randomBytes(6).toString("hex").toUpperCase()}`,
+    sessionHash: identity, tokenHash: digest(token), createdAt: new Date().toISOString(),
+    status: "pending", version: 1,
+  };
+  uploads.forEach(f => { f.quotationId = quote.number; });
+  queue.push(quote);
+  audit(state,"guest","quotation.created",quote.number);
+  return { ...customerView(quote), token };
+}
+export function findQuote(state: State, raw: unknown, identity: string) {
+  const { number, token } = lookup.parse(raw);
+  const q = state.quotations?.find(q => q.number === number &&
+    (sameHash(q.sessionHash, identity) || sameHash(q.tokenHash, digest(token))));
+  if (!q) throw new HttpError(404, "راجع رقم عرض السعر والرمز الخاص بيك.");
+  return q;
+}
+export function offerQuote(state: State, raw: unknown, actor: string) {
+  const { number, version, message, total } = responseSchema.parse(raw);
+  const q = state.quotations?.find(q => q.number === number);
+  if (!q || q.version !== version || q.status !== "pending") throw new HttpError(409, "حدّث عروض الأسعار وراجع الحالة.");
+  q.offer = { message, total };
+  q.status = "offered";
+  q.version++;
+  audit(state, actor, "quotation.offered", number);
+  return staffView(q);
+}
+export function decideQuote(state: State, raw: unknown, identity: string) {
+  const input = lookup.extend({version: z.number().int(), decision: z.enum(["accepted","declined"])}).parse(raw);
+  const q = findQuote(state, input, identity);
+  if (q.status !== "offered" || q.version !== input.version) throw new HttpError(409, "افتح آخر نسخة من العرض الأول.");
+  q.status = input.decision;
+  q.version++;
+  audit(state, "guest", `quotation.${q.status}`, q.number);
+  return customerView(q);
+}

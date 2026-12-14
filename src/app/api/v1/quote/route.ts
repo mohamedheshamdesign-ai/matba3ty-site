@@ -1,5 +1,5 @@
 import { publicQuote } from "@/lib/pricing";
-import { readState } from "@/lib/storage";
+import { readState, isDemo } from "@/lib/storage";
 import { lineSchema } from "@/lib/schema";
 import { guardOrigin, rateLimit, HttpError } from "@/lib/security";
 import { body, handle, json } from "@/lib/http";
@@ -9,8 +9,11 @@ export async function POST(request: Request) {
     await guardOrigin(request);
     await rateLimit("quote-ip", 600, 60);
     const input = lineSchema.parse(await body(request));
+    const { config } = await readState();
+    if (!isDemo() && !config.settings.pricesVerified)
+      throw new HttpError(409, "التسعير المباشر متوقف. اطلب عرض سعر للمراجعة.");
     try {
-      return json(publicQuote((await readState()).config, input));
+      return json(publicQuote(config, input));
     } catch (error) {
       throw new HttpError(400, (error as Error).message);
     }

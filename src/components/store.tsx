@@ -2,15 +2,15 @@
 import Link from "next/link";
 import Image from "next/image";
 import { firstLine, Options } from "./options";
-import { useEffect, useState } from "react";
+import { ArtworkCheck } from "./artwork-check";
+import { useEffect, useRef, useState } from "react";
+import { matches, printIndex, uses } from "@/lib/discovery";
 import {
   ArrowUpLeft,
   ShoppingBag,
   Menu,
   X,
-  Check,
-  Package,
-  Truck,
+  Search, ChevronLeft, ChevronRight, ClipboardList, Calculator,
   FileCheck,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -36,8 +36,17 @@ export function saveCart(items: CartItem[]) {
   window.dispatchEvent(new Event("cart-change"));
 }
 
-export function Header({ catalog }: { catalog: PublicCatalog }) {
+export function Header({ catalog, query = "" }: { catalog: PublicCatalog; query?: string }) {
   const [open, setOpen] = useState(false);
+  const [count,setCount] = useState(0);
+  const menu = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const update = () => setCount(readCart().length);
+    const timer = window.setTimeout(update,0);
+    window.addEventListener("cart-change",update);
+    window.addEventListener("storage",update);
+    return () => {window.clearTimeout(timer);window.removeEventListener("cart-change",update);window.removeEventListener("storage",update);};
+  },[]);
   return (
     <>
       <a className="skip" href="#main">
@@ -46,7 +55,7 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
       {catalog.settings.banner && (
         <div className="announcement">{catalog.settings.banner}</div>
       )}
-      <header className="site-header">
+      <header className="site-header" onKeyDown={e => { if(e.key === "Escape" && open) {setOpen(false);menu.current?.focus();} }}>
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
             <Image
@@ -57,36 +66,37 @@ export function Header({ catalog }: { catalog: PublicCatalog }) {
               priority
             />
           </Link>
+          <form role="search" action="/#products" className="catalog-search">
+            <input name="q" type="search" defaultValue={query} aria-label="ابحث عن مطبوعات" placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…" maxLength={80} />
+            <button aria-label="بحث"><Search size={21} /></button>
+          </form>
           <nav
+            id="shop-menu"
+            onClick={() => setOpen(false)}
             className={open ? "nav open" : "nav"}
             aria-label="القائمة الرئيسية"
           >
             <Link href="/#products" onClick={() => setOpen(false)}>
               كل المطبوعات
             </Link>
-            {catalog.categories.slice(0, 3).map((item) => (
-              <Link
-                key={item.id}
-                href={`/?category=${item.id}#products`}
-                onClick={() => setOpen(false)}
-              >
-                {item.name}
-              </Link>
-            ))}
+            <Link href="/quote">طلب عرض سعر</Link>
             <Link href="/track">تتبّع طلبك</Link>
-            <Link href="/contact">تواصل معنا</Link>
+            <Link href="/guide">دليل الطباعة</Link>
           </nav>
           <div className="row">
             <Link className="bag" href="/cart" aria-label="سلة المشتريات">
               <ShoppingBag size={21} />
               <span>السلة</span>
+              {count>0 && <b>{count}</b>}
             </Link>
             <button
               type="button"
               className="menu-button"
+              ref={menu}
+              aria-controls="shop-menu"
               onClick={() => setOpen(!open)}
               aria-expanded={open}
-              aria-label="فتح القائمة"
+              aria-label={open ? "إغلاق القائمة" : "فتح القائمة"}
             >
               {open ? <X /> : <Menu />}
             </button>
@@ -133,6 +143,8 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
         </div>
         <div>
           <Link href="/about">عن مطبعتي</Link>
+          <Link href="/en" lang="en">English guide</Link>
+          <Link href="/install">تثبيت التطبيق</Link>
           <Link href="/admin">دخول الإدارة</Link>
         </div>
       </div>
@@ -148,12 +160,14 @@ export function Artwork({
   color = "#eacbde",
   hero = false,
   eager = false,
+  alt = "",
 }: {
   kind?: string;
   image?: string;
   color?: string;
   hero?: boolean;
   eager?: boolean;
+  alt?: string;
 }) {
   const fallback: Record<string, string> = {
     cards: "printing-business-cards",
@@ -165,12 +179,13 @@ export function Artwork({
     <div
       className={`artwork art-${kind} ${hero ? "hero-art" : ""}`}
       style={{ backgroundColor: color }}
-      aria-hidden="true"
+      aria-hidden={!alt}
     >
       <Image
         fill
         src={`/shop/${image || fallback[kind]}.webp`}
-        alt=""
+        alt={alt}
+        fetchPriority={eager || hero ? "high" : "auto"}
         sizes={
           hero
             ? "(max-width:700px) 95vw, 560px"
@@ -189,59 +204,67 @@ export function Artwork({
     </div>
   );
 }
+function Samples({ catalog }: {catalog:PublicCatalog}) {
+  const [index,setIndex] = useState(0);
+  const items = printIndex(catalog);
+  const samples = ["printing-presentation-folders","flyers","printing-flyers","business-cards","printing-business-cards","printing-stickers"].flatMap(id=>items.filter(p=>p.id===id));
+  const sample = samples[index];
+  if (!sample) return <Artwork hero image="printing-presentation-folders" alt="نموذج حافظة مستندات مطبعتي" />;
+  return <div className="samples">
+    <Link href={`/products/${sample.slug}`}><Artwork hero kind={sample.artwork} image={sample.image} alt={sample.name} /></Link>
+    <div className="sample-caption">
+      <button aria-label="النموذج السابق" onClick={() => setIndex((index+samples.length-1)%samples.length)}><ChevronRight /></button>
+      <Link aria-live="polite" href={`/products/${sample.slug}`}>{sample.name} <ArrowUpLeft size={17}/></Link>
+      <button aria-label="النموذج التالي" onClick={() => setIndex((index+1)%samples.length)}><ChevronLeft /></button>
+    </div>
+  </div>;
+}
 export function Home({
   catalog,
   category,
+  query,
 }: {
   catalog: PublicCatalog;
   category?: string;
+  query: string;
 }) {
-  const [active, setActive] = useState(category || "all");
-  const products = catalog.products.filter(
-    (item) =>
-      active === "all" ||
-      item.categoryId === active ||
-      item.otherCategories?.includes(active),
-  );
+  const [mode,setMode] = useState("all");
+  const [sort,setSort] = useState(false);
+  const all = printIndex(catalog);
+  const categories = catalog.categories.filter(c => all.some(p => p.categoryId===c.id || p.otherCategories.includes(c.id)));
+  const products = all.filter(item => matches(item,query) &&
+    (!category || item.categoryId === category || item.otherCategories.includes(category)) &&
+    (mode === "all" || (mode === "instant") === item.instant));
+  if (sort) products.sort((a,b) => a.name.localeCompare(b.name,"ar"));
+  const filtered = !!(category || query);
   return (
     <>
-      <Header catalog={catalog} />
+      <Header catalog={catalog} query={query} />
       <main id="main">
+        {!filtered && <div className="sample-stage">
         <section className="container hero">
           <div className="hero-copy">
             <h1>{catalog.settings.headline}</h1>
-            <p>{catalog.settings.description}</p>
+            <p>{catalog.demo ? "اختار المنتج وشوف سعره، أو ابعت لنا فكرتك لو محتاج مساعدة في المقاس والخامة." : catalog.settings.description}</p>
+            <div className="row">
             <Link href="#products" className="button">
-              اختار مطبوعاتك <ArrowUpLeft size={21} />
+              تصفّح المطبوعات <ChevronLeft size={21} />
             </Link>
-            <div className="hero-proof">
-              <span>
-                <Check size={16} /> سعر واضح قبل الطلب
-              </span>
-              <span>
-                <Check size={16} /> خامات على اختيارك
-              </span>
+            <Link href="/quote" className="button secondary"><ClipboardList size={20}/> اطلب عرض سعر</Link>
             </div>
           </div>
-          <Artwork hero image="printing-presentation-folders" color="#172039" />
+          <Samples catalog={catalog}/>
         </section>
-        <div className="trust-strip">
-          <div className="container row between">
-            <span>
-              <FileCheck /> مراجعة ملفك قبل الطباعة
-            </span>
-            <span>
-              <Package /> كميات تناسب شغلك
-            </span>
-            <span>
-              <Truck /> توصيل لحد بابك
-            </span>
-          </div>
-        </div>
+        </div>}
         <section className="section container" id="products">
           <div className="row between section-heading">
             <div>
-              <h2>اختار نوع الطباعة</h2>
+              {filtered ? <h1 className="page-title">{query ? <>نتائج البحث عن «<bdi>{query}</bdi>»</> : categories.find(c => c.id===category)?.name || "المطبوعات"}</h1> : <h2>إيه اللي محتاج تطبعه؟</h2>}
+              <p role="status">{products.length} نتيجة · اختار منتج عشان تشوف التفاصيل</p>
+            </div>
+            <div className="filters">
+              <select aria-label="طريقة التسعير" value={mode} onChange={e=>setMode(e.target.value)}><option value="all">كل طرق التسعير</option><option value="instant">سعر فوري</option><option value="request">عرض سعر</option></select>
+              <select aria-label="ترتيب المنتجات" value={sort?"name":"default"} onChange={e=>setSort(e.target.value==="name")}><option value="default">ترتيب المطبعة</option><option value="name">حسب الاسم</option></select>
             </div>
           </div>
           <div
@@ -249,32 +272,22 @@ export function Home({
             role="group"
             aria-label="تصنيف المطبوعات"
           >
-            <button
-              className={active === "all" ? "active" : ""}
-              onClick={() => setActive("all")}
-            >
-              كل المطبوعات
-            </button>
-            {catalog.categories.map((item) => (
-              <button
+            <Link href="/#products" aria-current={!filtered ? "page" : undefined}>الكل</Link>
+            {categories.map((item) => (
+              <Link
                 key={item.id}
-                className={active === item.id ? "active" : ""}
-                onClick={() => setActive(item.id)}
+                href={`/?category=${item.id}#products`}
+                aria-current={category===item.id ? "page" : undefined}
               >
                 {item.name}
-              </button>
+              </Link>
             ))}
           </div>
           <div className="product-grid">
             {!products.length && (
-              <p>
-                مفيش منتجات متاحة هنا حاليًا.{" "}
-                <Link className="text-link" href="/contact">
-                  تواصل معنا
-                </Link>
-              </p>
+              <div className="panel stack no-results"><strong>مفيش مطبوعات مطابقة. جرّب كلمة أقصر أو غيّر التصنيف.</strong><Link href="/#products" className="button secondary" onClick={()=>setMode("all")}>عرض كل المنتجات</Link><Link className="text-link" href="/quote">اوصف لنا اللي محتاجه</Link></div>
             )}
-            {products.map((product) => (
+            {products.map((product,index) => (
               <Link
                 className="product-card"
                 href={`/products/${product.slug}`}
@@ -282,21 +295,16 @@ export function Home({
               >
                 <div className="product-picture">
                   <Artwork
+                    eager={filtered && index===0}
                     kind={product.artwork}
                     color={product.color}
                     image={product.image}
                   />
-                  <span className="picture-arrow">
-                    <ArrowUpLeft size={21} />
-                  </span>
                 </div>
                 <h3>{product.name}</h3>
-                {product.description &&
-                  product.description !== catalog.settings.description && (
-                    <p>{product.description}</p>
-                  )}
-                <span className="product-cta">
-                  المواصفات والسعر <ArrowUpLeft size={16} />
+                <p>{(product.description !== catalog.settings.description && product.description) || uses[product.id]}</p>
+                <span className={product.instant ? "product-cta" : "product-cta manual"}>
+                  {product.instant ? <><Calculator size={17}/> احسب السعر</> : <><ClipboardList size={17}/> اطلب عرض سعر</>}
                 </span>
               </Link>
             ))}
@@ -306,9 +314,7 @@ export function Home({
           <div>
             <div className="eyebrow">بسيطة من أولها لآخرها</div>
             <h2>
-              شغلك له طابع.
-              <br />
-              خلّي مطبوعاتك تقول كده.
+              من الملف للمطبعة
             </h2>
             <Link href="/guide" className="text-link">
               دليلك لملف طباعة مظبوط ↖
@@ -319,7 +325,7 @@ export function Home({
               <b>01</b>
               <div>
                 <h3>على اختيارك</h3>
-                <p>مقاس وخامة وتشطيب. اختار التفاصيل وشوف السعر فورًا.</p>
+                <p>اختار المواصفات وشوف السعر أو اطلب تسعير من الفريق.</p>
               </div>
             </li>
             <li>
@@ -332,8 +338,8 @@ export function Home({
             <li>
               <b>03</b>
               <div>
-                <h3>لحد عندك</h3>
-                <p>كمّل بياناتك وتابع طلبك خطوة بخطوة.</p>
+                <h3>اعتمد المعاينة</h3>
+                <p>تابع طلبك وراجع النسخة النهائية قبل ما نبدأ الطباعة.</p>
               </div>
             </li>
           </ol>
@@ -354,7 +360,7 @@ export function StoreFrame({
     <>
       <Header catalog={catalog} />
       <main id="main" className="container section">
-        {!catalog.settings.pricesVerified && (
+        {catalog.demo && !catalog.settings.banner && (
           <p className="notice">
             نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.
           </p>
@@ -382,6 +388,10 @@ export function ProductBuilder({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [file,setFile] = useState<File>();
+  const [note,setNote] = useState("");
+  const size = catalog.sizes.find(s=>s.id===line.sizeId);
+  const paper = catalog.papers.find(p=>p.id===line.paperId);
   const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
   async function change(next: LineInput) {
@@ -418,7 +428,8 @@ export function ProductBuilder({
     };
   }, [line, refresh]);
   async function upload(file?: File) {
-    if (!file) return;
+    if (!file || busy) return;
+    setFile(file);
     setBusy(true);
     setError("");
     try {
@@ -442,9 +453,10 @@ export function ProductBuilder({
         <Link href="/#products">المطبوعات</Link> / {product.name}
       </div>
       <div className="grid two product-detail">
-        <div>
+        <div className="product-sample">
           <Artwork
             eager
+            alt={product.name}
             kind={product.artwork}
             color={product.color}
             image={product.image}
@@ -462,9 +474,9 @@ export function ProductBuilder({
         </div>
         <div className="stack">
           <div>
-            <div className="eyebrow">تفاصيل على مزاجك</div>
+            <div className="eyebrow">{product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}</div>
             <h1 className="page-title">{product.name}</h1>
-            <p className="muted">{product.description}</p>
+            <p className="muted">{product.description || uses[product.id]}</p>
           </div>
           <Options product={product} line={line} change={change} />
           {!product.listed && (
@@ -539,6 +551,11 @@ export function ProductBuilder({
               </label>
             </div>
           )}
+          {paper && <details className="advice"><summary>إزاي أختار الورق والتشطيب؟</summary>
+            <p>الجرام هو وزن متر مربع. الورق الأثقل من نفس النوع غالبًا أمتن. الأخف مناسب للتوزيع والأثقل بيدي إحساس أقوى في الإيد.</p>
+            {product.finishingIds.includes("matte") && <p>السلوفان المط طبقة بتقلل انعكاس الضوء. لو هتكتب على الورق بالقلم اسألنا قبل اختياره.</p>}
+            {product.finishingIds.includes("rounded") && <p>الزوايا الدائرية بتشيل حدة الأطراف. سيب مساحة كفاية حوالين الكلام.</p>}
+          </details>}
           <fieldset
             className="finish-options"
             hidden={product.listed || !product.finishingIds.length}
@@ -571,13 +588,14 @@ export function ProductBuilder({
               {quote ? (
                 <>
                   <span className="price">{egp(quote.price)}</span>
+                  <p>{!product.listed && `${line.quantity} قطعة · `}{quote.options}</p>
                   <p className="muted">
                     {!product.listed && `${egp(quote.unitPrice)} للقطعة · `}{" "}
                     الشحن بيتحسب عند الطلب
                   </p>
                 </>
               ) : (
-                <p>احسب سعر مواصفاتك الحالية</p>
+                <p>{error ? "راجع المواصفات" : "جاري حساب السعر…"}</p>
               )}
             </div>
             <button
@@ -588,8 +606,11 @@ export function ProductBuilder({
               احسب السعر
             </button>
           </div>
-          <label className="upload-box">
-            ارفع تصميمك
+          <Link className="text-link" href={`/quote?product=${product.id}`}>كمية أو مقاس مختلف؟ اطلب عرض سعر</Link>
+          <details><summary>الشحن حسب المحافظة</summary>{catalog.shipping.map(s=><p key={s.id}>{s.name} · {egp(s.fee)}</p>)}<p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p></details>
+          <label className="upload-box" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if(e.dataTransfer.files.length!==1) setError("اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد."); else void upload(e.dataTransfer.files[0]);}}>
+            {fileName ? "استبدال التصميم" : "ارفع تصميمك أو اسحبه هنا"}
+            {size && <small>مقاس القص <bdi dir="ltr">{size.width} × {size.height}</bdi> مم · سيب ٣ مم زيادة من كل ناحية. {line.sides===2 && "اجمع الوجهين في ملف واحد."}</small>}
             <input
               type="file"
               accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
@@ -600,14 +621,18 @@ export function ProductBuilder({
               }}
             />
             {busy && (
-              <progress max={100} value={percent}>
+              <progress aria-label="تقدم رفع التصميم" max={100} value={percent}>
                 {percent}%
               </progress>
             )}
             <small>
-              {fileName || "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
+              {fileName ? <>تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة</> : "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
             </small>
           </label>
+          {fileName && file && /\.pdf$/i.test(file.name) && <ArtworkCheck key={line.uploadId} file={file} size={size} sides={line.sides}/>}
+          {fileName && <button className="text-link" onClick={()=>{setFile(undefined);setFileName("");setLine({...line,uploadId:undefined});}}>إزالة الملف</button>}
+          {file && !fileName && !busy && !added && <button className="button secondary" onClick={()=>upload(file)}>إعادة محاولة الرفع</button>}
+          <label className="field">ملاحظات على التصميم (اختياري)<textarea maxLength={500} rows={2} value={note} onChange={e=>setNote(e.target.value)} /></label>
           {error && (
             <p role="alert" className="error">
               {error}
@@ -615,12 +640,14 @@ export function ProductBuilder({
           )}
           <button
             className="button"
-            disabled={busy || added || !quote || !line.uploadId}
+            disabled={busy || added || !quote || !line.uploadId || !catalog.shipping.length}
             onClick={() => {
+              if(readCart().length>=20) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
               saveCart([
                 ...readCart(),
                 {
                   ...line,
+                  artworkNote:note,
                   key: crypto.randomUUID(),
                   name: product.name,
                   fileName,
@@ -629,12 +656,15 @@ export function ProductBuilder({
                 },
               ]);
               setAdded(true);
+              setFile(undefined);
+              setNote("");
               setLine((previous) => ({ ...previous, uploadId: undefined }));
               setFileName("");
             }}
           >
-            أضف للسلة <ShoppingBag size={19} />
+            أضف للسلة {quote && <span aria-hidden="true"> · {egp(quote.price)}</span>} <ShoppingBag size={19} />
           </button>
+          {!catalog.shipping.length && <p className="notice">الشحن متوقف مؤقتًا. تقدر تطلب عرض سعر.</p>}
           {added && (
             <p role="status" className="notice">
               اتضاف للسلة.{" "}

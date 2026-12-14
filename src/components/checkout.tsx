@@ -7,9 +7,11 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { StoreFrame, readCart, saveCart, type CartItem } from "./store";
-import { api, egp, uploadFile } from "@/lib/client";
+import { api, egp, uploadFile, normalizePhone } from "@/lib/client";
+import { QuoteSummary, quoteMessage, quoteLabels, type Quote } from "./quote-summary";
 
 interface Totals {
+  lines: {price:string; productName:string; options:string}[];
   subtotal: string;
   shipping: string;
   discount: string;
@@ -75,9 +77,10 @@ export function Checkout({
   const [idempotencyKey, setIdempotency] = useState("");
   useEffect(() => {
     const load = () => {
-      setItems(readCart());
+      const cart = readCart();
+      setItems(cart);
       setLoaded(true);
-      setIdempotency(crypto.randomUUID());
+      setIdempotency(cart[0]?.key || crypto.randomUUID());
     };
     const timer = window.setTimeout(load, 0);
     return () => window.clearTimeout(timer);
@@ -101,7 +104,9 @@ export function Checkout({
           finishingIds,
           quantity,
           uploadId,
+          artworkNote,
         }) => ({
+          artworkNote,
           productId,
           packId,
           ink,
@@ -155,7 +160,7 @@ export function Checkout({
           expectedTotal: totals.total,
         });
         setConfirmation(result);
-        localStorage.setItem("mt_last_order", JSON.stringify(result));
+        localStorage.setItem("mt_last_order", JSON.stringify({number:result.number}));
         saveCart([]);
       }
     } catch (error) {
@@ -191,7 +196,7 @@ export function Checkout({
     );
   return (
     <StoreFrame catalog={catalog}>
-      <h1 className="page-title">خطوة أخيرة لفكرتك.</h1>
+      <h1 className="page-title">سلة المشتريات</h1>
       {!loaded ? (
         <p>بنجهّز السلة…</p>
       ) : !items.length ? (
@@ -201,22 +206,25 @@ export function Checkout({
             اختار مطبوعاتك
           </Link>
         </div>
+      ) : !catalog.checkoutOpen || !catalog.shipping.length ? (
+        <div className="panel stack"><p>الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك للتسعير.</p><Link className="button" href="/quote">طلب عرض سعر</Link></div>
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">
-          <div className="stack">
+          <fieldset className="stack" disabled={busy}>
             <section className="panel stack">
               <h2>مطبوعاتك</h2>
-              {items.map((item) => (
+              {items.map((item,index) => (
                 <article className="cart-item" key={item.key}>
                   <div>
-                    <h3>{item.name}</h3>
+                    <h3>{totals?.lines[index]?.productName ?? item.name}</h3>
                     <p>
-                      {item.options} · {item.quantity} قطعة
+                      {totals?.lines[index]?.options ?? item.options} · {item.packId ? "باقة واحدة" : `${item.quantity} قطعة`}
                     </p>
                     <small className="muted">{item.fileName}</small>
+                    {item.artworkNote && <p>{item.artworkNote}</p>}
                   </div>
                   <div>
-                    <strong>{egp(item.price)}</strong>
+                    <strong>{egp(totals?.lines[index]?.price ?? item.price)}</strong>
                     <button
                       type="button"
                       className="icon-button"
@@ -236,9 +244,8 @@ export function Checkout({
                   </div>
                 </article>
               ))}
-              <small className="muted">
-                السعر النهائي بيتراجع من السيرفر قبل تأكيد الطلب.
-              </small>
+              <small className="muted">{totals ? "راجع المبالغ المحدثة قبل تأكيد الطلب." : "هنراجع الأسعار الحالية قبل التأكيد."} الحد الأدنى للمطبوعات {egp(catalog.settings.minimumOrder)}</small>
+              <Link className="text-link" href="/#products">إضافة مطبوعات تانية</Link>
             </section>
             <section className="panel stack">
               <h2>نوصل لك فين؟</h2>
@@ -255,6 +262,9 @@ export function Checkout({
                     <input
                       name={key}
                       type={type}
+                      pattern={key==="phone"?"01[0125][0-9]{8}":undefined}
+                      title={key==="phone"?"رقم موبايل مصري من ١١ رقم":undefined}
+                      dir={key==="name"?"auto":"ltr"}
                       required={key !== "email"}
                       autoComplete={
                         key === "name"
@@ -265,7 +275,7 @@ export function Checkout({
                       }
                       value={customer[key]}
                       onChange={(event) => {
-                        setCustomer({ ...customer, [key]: event.target.value });
+                        setCustomer({ ...customer, [key]: key==="phone"?normalizePhone(event.target.value):event.target.value });
                         invalidate();
                       }}
                     />
@@ -373,13 +383,14 @@ export function Checkout({
                 </>
               )}
             </section>
-          </div>
+          </fieldset>
           <aside className="panel stack order-summary">
             <h2>ملخص الطلب</h2>
             <label className="field">
               كود الخصم (اختياري)
               <input
                 value={discountCode}
+                disabled={busy}
                 maxLength={30}
                 onChange={(event) => {
                   setDiscount(event.target.value);
@@ -411,7 +422,7 @@ export function Checkout({
             )}
             {error && (
               <p role="alert" className="error">
-                {error}
+                {error} <Link className="text-link" href="/track">راجع آخر طلباتك</Link>
               </p>
             )}
             {totals && payment === "transfer" && !receiptId && (
@@ -463,6 +474,19 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [order, setOrder] = useState<Tracked>();
   const [reviewed, setReviewed] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [history,setHistory] = useState<{orders:{number:string;status:OrderStatus}[];quotes:{number:string;status:Quote["status"]}[]}>();
+  const [quote,setQuote] = useState<Quote>();
+  const [qNumber,setQNumber] = useState("");
+  const [qToken,setQToken] = useState("");
+  const [qError,setQError] = useState("");
+  async function reviewQuote(decision?:"accepted"|"declined", reference=qNumber, code=qToken) {
+    setBusy(true);setQError("");
+    try {
+      const result = await api<Quote>("quotations",{number:reference,token:code,action:"lookup",version:quote?.version,decision},decision?"PATCH":"POST");
+      setQuote(result);
+      setHistory(prev=>prev && {...prev,quotes:prev.quotes.map(q=>q.number===result.number ? {...q,status:result.status}:q)});
+    } catch(err) {setQError((err as Error).message);setQuote(undefined);} finally {setBusy(false);}
+  }
   async function respond(
     action: "download" | "revise" | "approve" | "reorder",
   ) {
@@ -521,11 +545,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         const last = JSON.parse(
           localStorage.getItem("mt_last_order") || "null",
         );
-        if (last) {
-          setNumber(last.number);
-          setToken(last.token || "");
-        }
+        if (last?.number) setNumber(last.number);
       } catch {}
+      void api<NonNullable<typeof history>>("history",{}).then(recent=>{
+        setHistory(recent);
+        setNumber(n=>n||recent.orders[0]?.number||"");
+        setQNumber(n=>n||recent.quotes[0]?.number||"");
+      }).catch(()=>setHistory(undefined));
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -535,10 +561,12 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         <div>
           <div className="eyebrow">معاك خطوة بخطوة</div>
           <h1 className="page-title">طلبك وصل لفين؟</h1>
+          <a className="text-link" href="#quotes">متابعة عروض الأسعار</a>
           <p className="muted">
             اكتب رقم الطلب ورمز التتبّع اللي ظهر لك بعد التأكيد.
           </p>
         </div>
+        {!!history?.orders.length && <details><summary>آخر الطلبات على المتصفح ده</summary>{history.orders.map(o=><button className="history-row" key={o.number} onClick={()=>{setNumber(o.number);setToken("");setOrder(undefined);setFeedback("");setReviewed("");}}><bdi>{o.number}</bdi> · {statusLabels[o.status]}</button>)}</details>}
         <form
           className="panel stack"
           onSubmit={async (event) => {
@@ -564,7 +592,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               maxLength={40}
               onChange={(event) => {
                 setOrder(undefined);
-                setNumber(event.target.value);
+                setNumber(event.target.value.trim().toUpperCase());
+                setFeedback("");setReviewed("");
               }}
             />
           </label>
@@ -606,10 +635,12 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </ol>
             {order.lines.map((line, index) => (
               <p key={index}>
-                {line.productName} — {line.quantity} قطعة · {egp(line.price)}
+                {line.productName} — {line.options} · الكمية {line.quantity} · {egp(line.price)}
               </p>
             ))}
             <strong>إجمالي الطلب: {egp(order.total)}</strong>
+            <p className="muted">{nextStep[order.status]}</p>
+            {order.paymentStarted && !order.paymentVerified && <p className="notice">عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.</p>}
             {order.payment !== "cod" && (
               <p>
                 {order.paymentVerified ? "تم تأكيد الدفع" : "الدفع غير مؤكد"}
@@ -668,7 +699,28 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </button>
           </section>
         )}
+        <section className="stack" id="quotes">
+          <h2>عروض الأسعار</h2>
+          {!!history?.quotes.length && <div>{history.quotes.map(q=><button key={q.number} className="history-row" disabled={busy} onClick={()=>{setQNumber(q.number);setQToken("");void reviewQuote(undefined,q.number,"");}}><bdi>{q.number}</bdi> · {quoteLabels[q.status]}</button>)}</div>}
+          <form className="panel stack" onSubmit={e=>{e.preventDefault();void reviewQuote();}}>
+            <label>رقم عرض السعر<input name="quoteNumber" dir="ltr" required maxLength={32} disabled={busy} value={qNumber} onChange={e=>{setQNumber(e.target.value);setQuote(undefined);}} /></label>
+            <label>رمز العرض لو بتستخدم جهاز تاني<input name="quoteToken" type="password" autoComplete="off" dir="ltr" maxLength={64} disabled={busy} value={qToken} onChange={e=>{setQToken(e.target.value);setQuote(undefined);}} /></label>
+            <button className="button" disabled={busy}>عرض التفاصيل</button>
+            {qError && <p role="alert" className="error">{qError}</p>}
+          </form>
+          {quote && <article className="panel stack brief" aria-live="polite">
+            <QuoteSummary quote={quote}/>
+            {quote.status==="offered" && <><p>الموافقة بتبلغ الفريق بقرارك. هنأكد معاك التنفيذ والدفع بشكل منفصل.</p><div className="row"><button className="button" disabled={busy} onClick={()=>reviewQuote("accepted")}>أوافق على العرض</button><button className="button secondary" disabled={busy} onClick={()=>reviewQuote("declined")}>رفض العرض</button></div></>}
+            {quote.status==="accepted" && <p>وصلت موافقتك للفريق. التنفيذ والدفع في انتظار التأكيد.</p>}
+            {catalog.settings.whatsapp && <a href={quoteMessage(quote,catalog.settings.whatsapp)} className="text-link" target="_blank" rel="noreferrer">متابعة العرض على واتساب</a>}
+          </article>}
+          <Link href="/quote" className="text-link">طلب عرض سعر جديد</Link>
+        </section>
       </div>
     </StoreFrame>
   );
 }
+
+const nextStep:Record<OrderStatus,string> = {
+  new:"استلمنا الطلب. الخطوة الجاية مراجعة التصميم.",design_review:"راجع المعاينة هنا لما تكون جاهزة.",approved:"النسخة معتمدة. التنفيذ بعد تأكيد أي دفعة مطلوبة.",production:"الطباعة بدأت. تابع الحالة هنا لحد ما تجهز.",ready:"الطباعة جاهزة وفي انتظار الشحن.",shipped:"الطلب خرج للتوصيل.",delivered:"تم التسليم. تقدر تعيد الطلب بالأسعار الحالية.",cancelled:"الطلب اتلغى. لو دفعت تواصل مع المطبعة لمراجعة المبلغ.",
+};

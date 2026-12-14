@@ -82,8 +82,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       id: "business-cards",
       slug: "business-cards",
       name: "كروت شخصية",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
+      description: "عرّف الناس بشغلك وسيب لهم بيانات التواصل بعد كل مقابلة.",
       categoryId: "business",
       color: "#eacbde",
       artwork: "cards",
@@ -102,8 +101,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       id: "flyers",
       slug: "flyers",
       name: "فلايرات وبروشور",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
+      description: "ورقة إعلانية لتوزيع العروض والتعريف بخدماتك في المعارض.",
       categoryId: "marketing",
       color: "#b9d9df",
       artwork: "flyers",
@@ -122,8 +120,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       id: "thank-you",
       slug: "thank-you",
       name: "كروت شكر",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
+      description: "رسالة قصيرة مع كل شحنة أو هدية لعملائك.",
       categoryId: "packaging",
       color: "#e2dcba",
       artwork: "packaging",
@@ -142,8 +139,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       id: "appointment",
       slug: "appointment",
       name: "كروت مواعيد",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
+      description: "ذكّر زوار العيادة أو المكتب بميعاد الزيارة الجاية.",
       categoryId: "business",
       color: "#ccd0e7",
       artwork: "stationery",

@@ -25,6 +25,7 @@ export function importedConfig() {
       color: "#172039",
       artwork: "cards",
       active: false,
+      inquiries: true,
       listed: true,
       packs: p.variants.length
         ? p.variants.map((v, i) => ({

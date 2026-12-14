@@ -22,7 +22,7 @@ export function calculateOrder(
   const shipping = config.shipping.find(
     (item) => item.id === input.shippingId && item.enabled,
   );
-  if (!shipping) throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if (!shipping) throw new HttpError(400, "اختار محافظة متاحة للشحن أو اطلب عرض سعر لمنطقتك.");
   if (
     input.payment === "transfer" &&
     (!config.settings.transferEnabled ||
@@ -44,10 +44,11 @@ export function calculateOrder(
           file.id === line.uploadId &&
           sameHash(file.sessionHash, sessionHash) &&
           file.purpose === "design" &&
+          !file.quotationId &&
           !file.orderId,
       )
     )
-      throw new HttpError(400, "راجع البيانات وحاول تاني.");
+      throw new HttpError(400, "ملف التصميم مستخدم أو انتهت جلسته. راجع طلباتك ثم ارفع الملف من جديد لو محتاج.");
   });
   if (
     input.receiptId &&
@@ -81,7 +82,7 @@ export function calculateOrder(
         Date.parse(item.expires) > Date.now() &&
         subtotal.gte(item.minimum),
     );
-    if (!code) throw new HttpError(400, "راجع البيانات وحاول تاني.");
+    if (!code) throw new HttpError(400, "الكود غير صالح للطلب ده. راجع شروطه أو امسحه وكمّل.");
     discount = subtotal
       .times(code.percent)
       .div(100)

@@ -46,6 +46,7 @@ export const pricingSchema = z.discriminatedUnion("method", [
   }),
 ]);
 export const productSchema = z.object({
+  inquiries: z.boolean().default(false),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),
@@ -215,6 +216,7 @@ export const configSchema = z
   });
 export type ShopConfig = z.infer<typeof configSchema>;
 export const lineSchema = z.object({
+  artworkNote: z.string().trim().max(500).optional(),
   packId: id.optional(),
   ink: title.optional(),
   turnaround: title.optional(),

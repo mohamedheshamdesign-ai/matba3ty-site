@@ -1,0 +1,26 @@
+import { body, handle, json } from "@/lib/http";
+import { guardOrigin, rateLimit, session } from "@/lib/security";
+import { mutate, readState } from "@/lib/storage";
+import { customerView, decideQuote, findQuote, requestQuote } from "@/lib/quotations";
+
+export function POST(request: Request) {
+  return handle(async () => {
+    await guardOrigin(request);
+    await rateLimit("quotation", 30, 900);
+    const input = await body(request);
+    const identity = await session(true);
+    if (input?.action === "lookup")
+      return json(customerView(findQuote(await readState(), input, identity)));
+    await rateLimit("quotation-create", 10, 900, identity);
+    return json(await mutate(state => requestQuote(state, input, identity)), 201);
+  });
+}
+export function PATCH(request: Request) {
+  return handle(async () => {
+    await guardOrigin(request);
+    await rateLimit("quotation-decision", 20, 900);
+    const identity = await session(true);
+    const input = await body(request);
+    return json(await mutate(state => decideQuote(state, input, identity)));
+  });
+}

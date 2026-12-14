@@ -147,6 +147,12 @@ export function publicQuote(config: ShopConfig, line: LineInput) {
 export function publicCatalog(config: ShopConfig) {
   const transferEnabled = config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
+    demo: isDemo(),
+    checkoutOpen: isDemo() || config.settings.pricesVerified,
+    inquiries: config.products.filter(p => !p.active && p.inquiries).map(
+      ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description }) =>
+        ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description }),
+    ),
     categories: config.categories,
     products: config.products
       .filter((product) => product.active)
@@ -192,7 +198,7 @@ export function publicCatalog(config: ShopConfig) {
         }),
       ),
     papers: config.papers.map(({ id, name, gsm }) => ({ id, name, gsm })),
-    sizes: config.sizes.map(({ id, name }) => ({ id, name })),
+    sizes: config.sizes.map(({ id, name, width, height }) => ({ id, name, width, height })),
     finishing: config.finishing.map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
     settings: {

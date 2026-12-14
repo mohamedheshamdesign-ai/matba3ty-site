@@ -63,7 +63,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
             {order.lines.map((line, i) => (
               <tr key={i}>
                 <td>{line.productName}</td>
-                <td>{line.options}</td>
+                <td>{line.options}{job && line.input.artworkNote && <p>{line.input.artworkNote}</p>}</td>
                 <td>{line.quantity}</td>
                 <td>{job ? line.input.uploadId : egp(line.price)}</td>
               </tr>

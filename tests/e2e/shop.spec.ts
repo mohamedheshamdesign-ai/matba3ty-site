@@ -84,7 +84,6 @@ async function login(request: APIRequestContext) {
 }
 test("guest orders, owner updates paper, historical price stays fixed", async ({
   page,
-  request,
 }, info) => {
   await page.goto("/products/business-cards");
   await expect(
@@ -109,17 +108,22 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
     .getByLabel("العنوان بالتفصيل")
     .fill("عنوان وهمي للاختبار ١٢٣ القاهرة");
   await page.getByRole("button", { name: "راجع الإجمالي" }).click();
+  const confirmed = page.waitForResponse(r=>r.url().endsWith("/api/v1/orders") && r.request().method()==="POST");
   await page.getByRole("button", { name: "تأكيد الطلب" }).click();
   await expect(
     page.getByRole("heading", { name: "طلبك وصلنا!" }),
   ).toBeVisible();
-  const last = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("mt_last_order")!),
-  );
+  const last = await (await confirmed).json();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("mt_last_order")!))).toEqual({number:last.number});
   await page.goto("/track");
   await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
-  await expect(page.getByText(last.number, { exact: true })).toBeVisible();
-  await login(request);
+  await expect(page.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(last.number);
+  const request = page.request;
+  await page.goto("/admin");
+  await page.locator('input[name=email]').fill('owner@example.invalid');
+  await page.locator('input[name=password]').fill('fake-testing-password');
+  await page.locator('.login button').click();
+  await expect(page.locator('main.admin-main h1')).toBeVisible();
   const data = await (await request.get("/api/v1/admin")).json();
   const originalPaper = data.config.papers[0].pricePerUnit;
   const oldQuote = await (
@@ -148,13 +152,6 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
     after.orders.find((order: { id: string }) => order.id === last.id).total,
   ).toBe(last.total);
   await page.goto("/admin");
-  await page
-    .getByLabel("البريد", { exact: true })
-    .fill("owner@example.invalid");
-  await page
-    .getByLabel("كلمة المرور", { exact: true })
-    .fill("fake-testing-password");
-  await page.getByRole("button", { name: "دخول", exact: true }).click();
   await expect(page.getByRole("heading", { name: /نظرة/ })).toBeVisible();
   expect(
     await page.evaluate(

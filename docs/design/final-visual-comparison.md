@@ -19,6 +19,8 @@ All paths below are relative to `.data/visual-audit/`. Keep this directory local
 
 The 301 states include 135 public and login states and 166 staff states. Each has a first screen, full page and measurements. `handoff/comparison-history.json` matches all 278 `accepted/` states on browser, route and viewport. It also matches 92 identically named states in the original four-width `before/` set, all 135 `reviewed/` states and all 31 `resumed/` states. The 56 numbered older admin tabs were excluded from automatic name matching. The original four-width set has no 768 or 1024 captures. `closing-originals.json` records checksums for 1,804 existing evidence files.
 
+After cleanup, `handoff/clean-1593/` contains the final screenshots. The first viewport, full page and lower product rows matched `handoff/painted/` byte for byte at all six widths. The ten additional admin captures show the overview, orders, quotations, products and storefront editor at 390 and 1440. The original 25 products remain and the fictional queues are empty.
+
 Against `accepted/`, 222 first screens and 227 full pages differed in the initial comparison. The new 23 states cover missing-photo products, menus and expanded editor summaries. Staff dates, counts, references and statuses vary with the fictional runs. The counts in `handoff/comparison.json` describe file differences. Reviewers looked at comparison sheets and individual captures to judge the changes. For full homepage imagery use `handoff/painted/` in place of the initial full-page frames.
 
 ## Decisions and checks

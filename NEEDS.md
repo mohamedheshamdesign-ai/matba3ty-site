@@ -9,6 +9,8 @@
 
 ### Local work without a production build
 
+- [x] Completed the [six-width comparison](docs/design/final-visual-comparison.md) and checked the previously flagged order, wizard and image states. Keep the local screenshots and fictional recovery archive out of release packages.
+- [x] Archived verified test fixtures and confirmed the original home, 25 products and original configuration at demo revision 1593. The [cleanup record](REPORT.md) separates active demo counts from earlier test runs. No owner data decision is needed for this completed local archive.
 - [x] Rehearsed a fictional dashboard export in empty local PostgreSQL. Checked saved orders, quotes, upload links and audit records. Hosted restore remains separate.
 - [x] Checked recovery from missing upload parts, the quotation attachment link and downloaded bytes in the local demo.
 - [x] Checked a fresh worker with a seeded older public cache, unrelated cached data and an offline request. Physical app updates still need testing.
@@ -33,7 +35,8 @@
 
 - The optional mixed quotation breakdown now records staff-entered selling amounts and delivery in the terms. Confirm how to handle tax, quote validity, changes after acceptance, responsibility for converting an offer and permission to reuse earlier artwork before automating the next step. No conversion or payment starts on acceptance.
 
-- Name the person who handles quotations and confirm how long offers are valid, how an accepted offer becomes an order and how shoppers should be notified. Confirm which imported listings should accept inquiries. Confirm the two demonstration card images against actual thank-you and appointment samples.
+- Name the person who handles quotations and confirm how long offers are valid, how an accepted offer becomes an order and how shoppers should be notified. Confirm which imported listings should accept inquiries. Supply approved photographs for the thank-you and appointment cards. Both currently show an explicit unavailable-image message.
+- On the approved HTTPS host, verify that missing Arabic and English product URLs receive the intended status and remain excluded from indexing. Both local probes returned HTTP 200 with noindex. Recheck the published sitemap, canonical URLs and public image links with the approved catalog.
 - Confirm the retention period for original artwork, quotation attachments, incomplete parts and backups. Provide an approved environment for physical installation and hosted restore tests before launch.
 
 - Please confirm the current store logo and supply official brand colors if different. The reference folder contains calculator branding.

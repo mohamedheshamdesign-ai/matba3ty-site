@@ -1,3 +1,11 @@
+## Owner update, 15 December 2026 — final comparison and cleanup
+
+Compare preserved and current shop and admin screenshots at all six widths with creative, design and QA review. Correct material visual defects only. Archive only proven temporary demo fixtures, preserve the original homepage, all 25 products and prices, owner files and real records, and verify the public shop again. Update the delivery documents and make reviewed local commits. No private environment access, production database changes, production build, spending, push or deployment.
+
+## Owner update, 15 December 2026 — resume local verification
+
+Resume the existing final quality and delivery work from the safe stop. Keep the local scope and all release restrictions.
+
 ## Owner update, 15 December 2026 — safe stop
 
 Finish only the current small step, record the next step, save a local checkpoint without secrets and stop any servers started in this session. Pause until asked to resume. No push or deployment.

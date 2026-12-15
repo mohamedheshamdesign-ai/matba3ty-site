@@ -1,5 +1,38 @@
 # Matba3ty review and test report
 
+## Verified fictional cleanup, 15 December 2026
+
+Only the isolated loopback demo under `.data/counter-qa/.data/` changed. Revision 1593 retains the original published homepage, its four featured products in order, all 25 original product records, paper and shipping prices, complete shop configuration and unchanged empty staff list. The complete catalog response matched the one before cleanup. There are four priced and 21 inquiry listings. The staff response and phone and desktop screenshots show empty order and quotation queues.
+
+| Scope | Archived locally |
+|---|---|
+| Active demo at revision 1592 | 13 inactive test products (seven samples and six copies), seven catalog media records, one test homepage rollback version, 75 orders, 44 quotations, 184 upload references to 173 objects, 528 audit events and 88 configuration history entries. No active draft or public sample remained. |
+| Seven earlier isolated test runs | 42 orders, 16 quotations, 124 upload references to 106 objects, 365 audit events and 36 history entries. These were separate from the active demo. |
+| Recovery evidence | Three failed product saves already represented in the earlier test history, plus 382 upload parts. All 327 assembled groups matched known session and content hashes. Eight existing screenshots stayed in place. |
+
+The checks tied products, customer and order inputs, quotation lines, upload content, audit events and configuration changes to the fictional tests. The failed saves matched the archived order, quotation and upload records. Their last changes concerned only sample products. `src/lib/backup.ts` verified attachment associations and checksums for all eight snapshots. A verified copy of all 672 files preceded the replacement. The exact displaced revision was retained. The archive and recovery instructions are in `.data/visual-audit/fixtures-1592/` and excluded from Git. No production database or real customer records were used.
+
+After cleanup, the 57 discovery checks in `.data/visual-audit/meta-clean-1593.json` and the 108 product image associations across 52 views in `photos-clean-1593.json` matched their earlier results byte for byte. All 18 storefront screenshots in `handoff/clean-1593/` matched the settled pre-cleanup images. The two separate missing URLs still returned 200 with no product and noindex. Hosted status verification remains open. The full transaction suite was left at its last successful run to keep the demo empty.
+
+## Visual acceptance, 15 December 2026
+
+The [six-width comparison](docs/design/final-visual-comparison.md) records the inspection of storefront and staff screenshots. The Creative Director, UI/UX Designer and QA Engineer cleared the reviewed layouts after follow-up. The 301 current states matched all 278 baseline contexts and added 23 states. The original evidence remains intact. The staff captures show fictional work queues before cleanup.
+
+The last order opened by keyboard at all six widths and focus reached the matching invoice. None of 34 tested visible controls was covered. Keyboard and touch checks confirmed the in-flow wizard controls and prefilled inquiry path. Scrolling through all homepage rows confirmed 27 painted images per width. Thank-you and appointment cards still need approved photos. These results cover Chromium viewports. Physical devices and assistive technologies remain separate launch checks.
+
+## Final local verification, 15 December 2026
+
+The isolated demo used the backend in `12f1d6f` and the storefront, dashboard and browser tests in `a924565`. The 108 checked files matched the workspace, including `next.config.ts` and `redirects.json`. Type checking and lint passed after the last edits. The unchanged unit suite had 64 passes across 17 files in `.data/visual-audit/verified-units.log`. The final browser run passed all 58 cases in seven files in 7.9 minutes, split evenly between desktop Chromium and phone emulation. See `.data/visual-audit/delivery-5.log` and `delivery-5/.last-run.json`.
+
+| Area | Observed result | Limits |
+|---|---|---|
+| Business value | An employee created a private product, checked the preview, published it, took a fictional order, duplicated the product as a draft and archived the original. The order kept its recorded amount. Staff can distinguish delivered value, reversals and quotation decisions. | No measured sales lift or approved production costs. Quotation acceptance still needs staff follow-up. |
+| Customer experience | Changing the live delivery fee invalidated the open review. A fresh preview supplied the new zone, fee and total. The historical invoice kept its original total. Buyer and staff recovery preserved the reviewed job and its files. | Recovery depends on the original session or tracking credentials. Keep the page open during reconciliation. |
+| Engineering | A failed Windows file replacement had left a complete temporary revision outside the saved demo state. Serialized reads and writes, bounded replacement retries and a test with 11 concurrent media requests verified one separate draft. Save feedback now receives keyboard focus after rendering. | This test covers the local file store. Hosted concurrency requires separate evidence. |
+| Reliability and privacy | The late original sale was recovered after a revised submission also lost its response. Tests verified one creation audit event, the attached bytes and refusal of mismatched details. After an intercepted payment interruption the buyer had to recheck tracking. Both cached and emergency offline responses worked. | No provider transaction took place. Hosted permissions, backups, payment reconciliation and installed app updates still require approved environments. |
+
+The previous `delivery-4` run had nine checkout and three login responses with status 429. The final run used one worker after the limits cleared. No limit was relaxed. Keep the [discovery audit](docs/seo/technical-seo-audit.md), [measurement definitions](docs/seo/measurement-plan.md) and [launch dependencies](NEEDS.md) with this record. No production build, push, deployment or external write ran.
+
 ## Two-tab recovery, 14 December 2026
 
 The demo saved two 250-piece lines. The buyer changed one to 500 and added another job elsewhere. A lost response previously led to a new total review. The new recovery screen checks the original submitted details and total in memory. The test interrupted the first lookup and failed the last-reference write. Tracking still showed the two original quantities and total. The changed line stayed blocked with its order number, the unchanged line left the cart and the addition survived. One create and zero payment requests were observed. A null lookup offers a further check, tracking or deliberate return to review. Closing the page loses the in-memory snapshot. Use same-session tracking before resubmission.

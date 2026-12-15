@@ -1,5 +1,13 @@
 # Implementation and release order
 
+## Local handoff on 15 December 2026
+
+The requested local comparison, test cleanup and storefront verification are complete. The [visual report](../design/final-visual-comparison.md) covers 301 states at six widths. Independent reviews cleared the editor controls, order focus and catalog image concerns. The unchanged application passed TypeScript, lint and 58 browser cases. The previous unchanged unit run passed 64 cases.
+
+The [cleanup record](../../REPORT.md) covers the reversible archive at revision 1592 and the empty queues at revision 1593. All 25 original products, prices, homepage sections and four featured choices were preserved. The 57 discovery checks, 108 image associations and 18 homepage captures matched after cleanup. Keep further transaction tests isolated from this clean demo.
+
+Remaining work depends on [owner decisions and approved external environments](../../NEEDS.md). Verify operating prices and policies, obtain the two missing photos, rehearse hosted recovery, test sandbox payments, check redirects and missing URLs, and verify installation and accessibility on physical devices. Production build, push and deployment each require separate approval.
+
 | Priority | Stage | Evidence or exit condition |
 |---|---|---|
 | 1 | Inventory and price boundaries | Review live pages, archived data, demo state and Pro engine. No inferred production price |
@@ -19,7 +27,11 @@ The combined failure reproduced on 14 December 2026. The demo returned 201 befor
 3. Require one order and the original confirmed total in tracking. Remove only unchanged submitted lines. Preserve unrelated additions and flag the changed line with the recovered reference. Block its resubmission until reconciled. Also check an unsaved request, a failed lookup and an unavailable last-order storage write. Keep the buyer's work and a clear next action in each case.
 4. Stop after targeted desktop and emulated phone tests, lint, TypeScript, and independent QA and data integrity review. Keep the previous independent recovery and cross-tab cases passing. No production services are needed.
 
-Next check the staff queue when publication succeeds but its refresh fails. Reproduce by interrupting only the refresh. The stale form should lead staff to the saved offer before any retry. This is a smaller follow-up with a version check already in place. Rank 10 of the [audit](../product/transformation-audit.md) still needs shop decisions for validity and supervised conversion. Acceptance continues to trigger manual follow-up.
+## Staff and publishing recovery after `a924565`
+
+The staff quotation check in `tests/e2e/admin-recovery.spec.ts` drops the reply after the server publishes the offer. It then interrupts the first refresh. A second lookup must show the saved terms, version and total with one publication and one audit entry. The form stays unavailable during reconciliation. Rank 10 of the [audit](../product/transformation-audit.md) still needs shop decisions for validity and supervised conversion. Acceptance continues to trigger manual follow-up.
+
+Keep the same file and sale reference through a lost Quick Order confirmation. Verify the original seller and session, compare the stored file bytes, and recover the earlier submission if a revision also loses its reply. A later fee change must invalidate the active review without changing the saved invoice. The product editor test in `tests/e2e/merchandising.spec.ts` also keeps writes locked when a recovery refresh loses a race with a failed manual request.
 
 ## Follow-up work
 

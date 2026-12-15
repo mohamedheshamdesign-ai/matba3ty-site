@@ -19,9 +19,9 @@ import {
   type OrderStatus,
 } from "@/lib/schema";
 import type { adminState } from "@/lib/admin";
-import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
+import { isStaging } from "@/lib/staging";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
-import { StagingPaymentSimulator } from "./staging-controls";
+import { StagingPaymentResult } from "./staging-controls";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
 export type EditorGuard = {
@@ -435,10 +435,7 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && config && <Simulator config={config} />}
-        {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} onDemoPayment={(id, demoPayment) => setData((current) => current && ({
-          ...current,
-          orders: current.orders.map((order) => order.id === id ? { ...order, demoPayment } : order),
-        }))} />}
+        {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} />}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={setUncertain} reconcile={refresh} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           savedDraft={(number,draft)=>setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}))} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
@@ -1002,13 +999,11 @@ function Orders({
   action,
   busy,
   target,
-  onDemoPayment,
 }: {
   data: Data;
   action: Action;
   busy: boolean;
   target?: QueueTarget;
-  onDemoPayment: (id: string, outcome: DemoOutcome) => void;
 }) {
   const [filter, setFilter] = useState(target?.status || "");
   const [search, setSearch] = useState(target?.search || "");
@@ -1186,20 +1181,7 @@ function Orders({
                   ? "تحويل تمت مراجعته"
                   : "تحويل في انتظار المراجعة"}
           </p>
-          {(order as typeof order & { demoPayment?: DemoOutcome }).demoPayment && (
-            <p role="status">
-              نتيجة الدفع التجريبية:{" "}
-              {outcomeLabels[(order as typeof order & { demoPayment: DemoOutcome }).demoPayment]}
-            </p>
-          )}
-          {isStaging() && data.permissions.includes("orders") && (
-            <StagingPaymentSimulator
-              key={order.id}
-              number={order.number}
-              demoPayment={(order as typeof order & { demoPayment?: DemoOutcome }).demoPayment}
-              onOutcome={(demoPayment) => onDemoPayment(order.id, demoPayment)}
-            />
-          )}
+          <StagingPaymentResult order={order} />
           {data.permissions.includes("orders") && order.proof && (
             <>
               {order.proof && (

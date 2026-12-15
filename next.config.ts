@@ -7,6 +7,8 @@ if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_
 }
 
 const config: NextConfig = {
+  // The private draft serves its own compressed photography behind the access gate.
+  ...(staging ? { images: { unoptimized: true } } : {}),
   poweredByHeader: false,
   devIndicators: false,
   // Keep the canonical and share tags in the initial head. A fast navigation
@@ -16,7 +18,9 @@ const config: NextConfig = {
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["exceljs"],
   outputFileTracingIncludes: {
-    "/*": ["./src/lib/vendor/*.js", "./src/lib/vendor/package.json"],
+    "/*": ["./src/lib/vendor/*.js", "./src/lib/vendor/package.json",
+      ...(staging ? ["./node_modules/@img/sharp-linux-x64/**/*", "./node_modules/@img/sharp-libvips-linux-x64/**/*"] : []),
+    ],
   },
   async redirects() {
     const legacy = redirects.map((entry: { source: string; destination: string }) => ({

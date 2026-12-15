@@ -12,6 +12,7 @@ import { demoConfig } from "./seed";
 import { audit, type Order, type State, type Upload } from "./storage";
 import { customerAction, publishProof } from "./tracking";
 import { validateFile } from "./uploads";
+import { homeEditor } from "./home-publishing";
 
 type StagingObject = { path: string; bytes: Buffer; contentType: string };
 
@@ -89,6 +90,7 @@ export function stagingFixtures(owner: Staff): { state: State; objects: StagingO
   const state: State = {
     config, staff: [actor], orders: [], quotations, uploads: [], audit: [], priceHistory: [],
   };
+  config.settings.home = homeEditor(state).initial;
   // Stable references and event times let an interrupted seed be compared on retry.
   let sequence = 0;
   const uuid = () => `f17e0001-0000-4000-8000-${String(++sequence).padStart(12, "0")}`;
@@ -118,12 +120,12 @@ export function stagingFixtures(owner: Staff): { state: State; objects: StagingO
 
   // Use historical records because checkout and quote submission require a dialable phone.
   const jobs = [
-    ["delivered", "business-cards", 500, "الأزرق"],
-    ["ready", "appointment", 250, "الأخضر"],
-    ["production", "flyers", 500, "البرتقالي"],
-    ["approved", "thank-you", 250, "البنفسجي"],
-    ["design_review", "business-cards", 1000, "الوردي"],
-    ["new", "flyers", 250, "الأصفر"],
+    ["delivered", "business-cards", 500, "منى عادل"],
+    ["ready", "appointment", 250, "حسن فهمي"],
+    ["production", "flyers", 500, "دينا طارق"],
+    ["approved", "thank-you", 250, "عمر أحمد"],
+    ["design_review", "business-cards", 1000, "سارة سمير"],
+    ["new", "flyers", 250, "منى عادل"],
   ] as const;
   for (const [target, productId, quantity, label] of jobs) {
     const number = `MT-F${String(state.orders.length + 1).padStart(9, "0")}`;
@@ -187,9 +189,9 @@ export function stagingFixtures(owner: Staff): { state: State; objects: StagingO
   }
 
   const briefs = [
-    ["accepted", "printing-letterheads", "الفضي", 210, 297, "960"],
-    ["offered", "printing-presentation-folders", "الذهبي", 220, 310, "1250"],
-    ["pending", "printing-stickers", "السماوي", 50, 50, ""],
+    ["accepted", "printing-letterheads", "أمل سامي", 210, 297, "960"],
+    ["offered", "printing-presentation-folders", "علي ياسر", 220, 310, "1250"],
+    ["pending", "printing-stickers", "ندى أحمد", 50, 50, ""],
   ] as const;
   for (const [target, product, label, width, height, total] of briefs) {
     const number = `Q-F${String(quotations.length + 1).padStart(11, "0")}`;

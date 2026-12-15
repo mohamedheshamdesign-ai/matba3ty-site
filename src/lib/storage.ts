@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { demoConfig } from "./seed";
 import { isStaging, type DemoOutcome } from "./staging";
-import { stagingConfig } from "./staging-server";
+import { hasPreviewAccess, stagingConfig } from "./staging-server";
 import { importedConfig } from "./catalog-import";
 import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
@@ -138,6 +138,7 @@ const dataPath = path.join(
   run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json",
 );
 async function loadVersioned(): Promise<{ value: State; revision: number }> {
+  if (isStaging() && !(await hasPreviewAccess())) throw new Error("Private preview");
   if (isDemo()) {
     try {
       const saved = JSON.parse(await readFile(dataPath, "utf8"));

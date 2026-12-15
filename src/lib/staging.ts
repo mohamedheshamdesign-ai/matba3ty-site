@@ -1,6 +1,6 @@
 // This public switch is fixed when the preview bundle is built. It carries no credentials.
 export const isStaging = () => process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
-export const stagingNotice = "STAGING ENVIRONMENT — DEMO ONLY — NO REAL PAYMENTS OR ORDERS.";
+export { stagingNotice } from "./staging-access";
 export const outcomes = ["pending", "success", "failed", "cancelled"] as const;
 export type DemoOutcome = typeof outcomes[number];
 type EventName = "product_viewed" | "search_performed" | "add_to_cart" | "begin_checkout" |

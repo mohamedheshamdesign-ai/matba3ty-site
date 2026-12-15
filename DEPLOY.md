@@ -2,9 +2,19 @@
 
 ## Private draft only, 15 December 2026
 
-Paused before any build or deployment. See the safe stop in `PROGRESS.md` before resuming. The empty Netlify project and dedicated Supabase organization already exist.
+Open [the private storefront](https://preview--matba3ty-demo-f1562b86.netlify.app/) or [the administration dashboard](https://preview--matba3ty-demo-f1562b86.netlify.app/admin). Use only fictional information and test files. A simulated payment changes only the test result on the order. Use the activity log to inspect test messages.
+
+Double-click `Preview-Access.cmd` on the original Windows account. The first password opens the preview. The second signs `preview-owner` into the dashboard. Close the helper after use. The preview gate expires after 12 hours and the admin login can expire separately. If the normal link times out, use the bottom button in the helper. It opens both pages in a separate Chrome or Edge profile and selects a working Netlify address for this hostname only. HTTPS checks stay enabled. The address may change over time. Never continue past a certificate warning. Browser profiles retain sessions, so sign out and keep the computer private.
+
+After entering the preview password on Android, use Chrome's menu and choose Install app or Add to Home screen. On iPhone, use Safari's Share menu and choose Add to Home Screen, then Open as Web App if offered. Save private tracking codes before switching sessions. The offline screen does not submit orders or upload files. If the link times out on Wi-Fi, try mobile data. No DNS change is required.
+
+The dedicated staging project and administrator now exist. The schema has been applied once. Do not repeat creation or initialization. Use `scripts/staging-data.ts verify` under the private operator session for a count-only readback. `reset confirm-revision-N` replaces only the marked staging shop document at the reviewed revision and restores the 14 fixture objects if missing. Preserve test edits with an export before an intentional reset. Other private objects and Auth identities remain in place.
 
 Keep the existing Easy Orders domain untouched. No linked deployment project was found. [Vercel first deployment behavior](https://vercel.com/docs/deployments/environments#first-deployment) rules out starting with a new Vercel project for this preview. Use a separate [Netlify draft alias](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/) and a new Supabase test project under the owner's free entitlements. Do not publish a production deploy or attach a domain. The historical setup, payment and build instructions below are outside this staging scope.
+
+Copy `scripts/staging-netlify.toml` as `netlify.toml` to the isolated release directory only. It explicitly routes every request through `netlify/edge-functions/preview.js`. Keep the server function, edge bundle and static assets from the same build. Verify the hosted route and function inventories; a ready status alone can describe an incomplete static deploy. Never publish the draft to the project's main URL.
+
+The isolated build uses `NEXT_PUBLIC_MATBA3TY_STAGING=true` with the exact preview `SITE_URL`. The draft runtime receives those values, `STAGING_PROJECT_REF` and two private settings, `STAGING_PASSWORD` and `STAGING_SERVICE_ROLE_KEY`. Never include the administrator password in the deployment. The Windows account protects the local password files. Keep `.data/` out of all publishing and shared backups. No owner bootstrap token or Paymob keys are used by staging. Include the Linux Sharp packages matching the lockfile in the isolated workspace. Provide the release directory's absolute `.netlify/functions-internal` path to the Netlify CLI. The default function lookup selected an empty directory during these tests. Confirm `deploy-preview` context, one server function, one edge function and an empty production publish field.
 
 ## Previous release notes
 

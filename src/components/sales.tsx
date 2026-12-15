@@ -215,12 +215,12 @@ export function QuickOrder({
         <code className="token" dir="ltr">
           {ticket.token}
         </code></> : <p>التصميم مرتبط بالطلب الأصلي. رمز التتبّع الخاص مش متاح هنا. راجع المسؤول لتنسيق اعتماد التصميم مع العميل.</p>}
-        {isStaging() && (
+        {isStaging() && ticket.token && (
           <StagingPaymentSimulator
             number={ticket.number}
             token={ticket.token}
             demoPayment={ticket.demoPayment}
-            onOutcome={(demoPayment) => setTicket((current) => current && ({ ...current, demoPayment }))}
+            onOutcome={(demoPayment) => setTicket((current) => current?.number === ticket.number ? { ...current, demoPayment } : current)}
           />
         )}
         {error && <p role="status">{error}</p>}

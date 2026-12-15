@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { HttpError } from "./security";
+import { hasPreviewAccess } from "./staging-server";
 
 export function json(value: unknown, status = 200) {
   return NextResponse.json(value, {
@@ -35,6 +36,7 @@ export async function handle(
   operation: () => Promise<Response>,
 ): Promise<Response> {
   try {
+    if (!(await hasPreviewAccess())) return json({error:"المعاينة خاصة."}, 401);
     return await operation();
   } catch (error) {
     if (error instanceof HttpError)

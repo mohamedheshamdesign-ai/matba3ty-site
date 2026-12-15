@@ -1,3 +1,7 @@
+## Owner update, 15 December 2026 — resume private staging
+
+Continue the separate private preview from the safe stop. The staging-only authorization and all production protections remain in force.
+
 ## Owner update, 15 December 2026 — staging paused
 
 Finish the current small step only, save a local checkpoint without secrets, record the exact next step and stop any servers started during this session. No push or deployment. Wait for the owner to resume.

@@ -2,7 +2,10 @@
 
 ## Private preview access, 15 December 2026
 
-Staging is paused at the owner's request. Both provider logins succeeded. The new Supabase organization still needs a dedicated test project. The noninteractive creation attempt failed at password input. Keep credentials in the providers' private flows. No Paymob account, bank details, tax documents or domain change are needed for this preview.
+Both provider logins succeeded and the separate staging project is healthy. Keep credentials in the providers' private flows. No Paymob account, bank details, tax documents or domain change are needed for this preview.
+
+- [x] Verified the hosted Next.js server, password gate, private admin login, test transactions and database readback through regional Netlify endpoints. See `REPORT.md`.
+- [ ] Confirm the provider-generated preview URL opens on an independent network with ordinary routing, including the owner's Android and iPhone. This PC's default Netlify route timed out. The optional button in `Preview-Access.cmd` reached both pages in Chrome using a different Netlify address. Physical installation and standalone session handling remain open.
 
 ## Optional OpenCode connections, 14 December 2026
 
@@ -21,11 +24,12 @@ Staging is paused at the owner's request. Both provider logins succeeded. The ne
 
 ### Owner configuration and external services
 
-- [ ] Verify the dedicated Supabase staging migration, owner setup, staff roles, database policies, private uploads and expiring links. Rehearse restoring Auth, shop records and private objects together on an approved empty target. Recovery email testing requires an isolated delivery sink.
+- [x] Applied the staging migration, created the staging owner, checked database permissions and verified a private upload and authenticated download against the original bytes.
+- [ ] Verify additional staff roles and timed link expiry. Rehearse restoring Auth, shop records and private objects together on an approved empty target. Recovery email testing requires an isolated delivery sink.
 - [ ] Provide approved retention periods, storage limits and a file scanning policy. Configure and test expiration of abandoned parts and request limits. Verify backup schedules and recovery procedures. Measure hosted latency and concurrent writes before scaling.
 - [ ] Authorize a Paymob merchant sandbox and HTTPS callback origin. Configure `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_INTEGRATION_ID` and `PAYMOB_HMAC_SECRET` privately. Follow `DEPLOY.md` for sandbox gating, merchant order matching, returns, webhook delivery, cancellation, interruption, duplicate events and reversals. Keep live payments disabled.
 - [ ] Confirm the catalog, production costs, shipping, payment methods, legacy URL export, artwork guidance, brand, notifications and quote decisions below. Confirm which external messaging, courier, tax and rush options actually apply. Test only approved services with fictional data.
-- [ ] Arrange approved HTTPS staging for installed app checks, cross-browser and assistive technology testing. Collect field performance and conversion evidence when available.
+- [ ] Complete the installed app and assistive technology checks on physical devices. Collect field performance and conversion evidence when available.
 
 ### Physical devices
 

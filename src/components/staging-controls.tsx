@@ -24,8 +24,10 @@ export function StagingPaymentSimulator({
   number,
   token,
   demoPayment,
+  onOutcome,
   disabled = false,
 }: StagingOrder & {
+  onOutcome?: (outcome: DemoOutcome) => void;
   token?: string;
   disabled?: boolean;
 }) {
@@ -53,6 +55,7 @@ export function StagingPaymentSimulator({
           if (!outcomes.includes(result?.outcome)) throw new Error();
           setOutcome(result.outcome);
           setSavedOutcome(result.outcome);
+          onOutcome?.(result.outcome);
         } catch {
           setError("تعذّر تأكيد حفظ النتيجة. راجع التتبّع وجرّب تاني.");
         } finally {

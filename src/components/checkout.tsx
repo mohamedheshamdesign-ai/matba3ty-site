@@ -1054,7 +1054,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 demoPayment={order.demoPayment}
                 onOutcome={(demoPayment) =>
                   setOrder((current) =>
-                    current ? { ...current, demoPayment } : current,
+                    current?.number === order.number ? { ...current, demoPayment } : current,
                   )
                 }
               />

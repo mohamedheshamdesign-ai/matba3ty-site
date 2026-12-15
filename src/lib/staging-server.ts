@@ -1,5 +1,11 @@
 import "server-only";
 import { isStaging } from "./staging";
+import { cookie, validTicket } from "./staging-access";
+import { cookies } from "next/headers";
+
+export async function hasPreviewAccess() {
+  return !isStaging() || validTicket(stagingConfig(), (await cookies()).get(cookie)?.value);
+}
 
 export function stagingConfig() {
   const origin = process.env.SITE_URL ?? "";

@@ -1,4 +1,4 @@
-import { debugEvent } from "./staging";
+import { debugEvent, outcomes } from "./staging";
 
 export function normalizePhone(value: string) {
   return value
@@ -46,7 +46,10 @@ export async function api<T>(
     if (url === "orders") debugEvent("demo_order_created");
     if (url === "quotations") debugEvent("quotation_submitted");
   }
-  if (url === "staging/payment") debugEvent(`demo_payment_${result.outcome}`);
+  if (url === "staging/payment") {
+    const outcome = outcomes.find(value => value === result?.outcome);
+    if (outcome) debugEvent(`demo_payment_${outcome}`);
+  }
   return result as T;
 }
 export const egp = (amount: string | number) =>

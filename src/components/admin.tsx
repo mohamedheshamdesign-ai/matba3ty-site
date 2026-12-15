@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
 import { QuickOrder, PrintOrder } from "./sales";
 import { Editor } from "./admin-editor";
+import { HomeEditor } from "./home-editor";
+import { ProductManager } from "./product-manager";
+import { JobEditor } from "./job-editor";
 import { QuoteDesk } from "./quote-desk";
 import { firstLine, Options } from "./options";
 import Image from "next/image";
@@ -16,8 +19,17 @@ import {
   type OrderStatus,
 } from "@/lib/schema";
 import type { adminState } from "@/lib/admin";
+import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
+export type EditorGuard = {
+  section: "products" | "storefront";
+  version: string;
+  changed: () => boolean;
+};
+function canLeaveEditor(editor: EditorGuard | null) {
+  return !editor?.changed() || window.confirm("فيه تعديلات لسه ما اتحفظتش. تكمّل من غير ما تحفظها؟");
+}
 const sectionNames = {
   papers: "الورق",
   sizes: "المقاسات",
@@ -31,6 +43,7 @@ const sectionNames = {
 };
 type Section = keyof typeof sectionNames;
 type Tab =
+  | "storefront"
   | "quotations"
   | "pos"
   | Section
@@ -64,21 +77,128 @@ export function Admin({ demo }: { demo: boolean }) {
   const [data, setData] = useState<Data>();
   const [login, setLogin] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
+  const [menu,setMenu] = useState(false);
+  const [pendingSale,setPendingSale] = useState(false);
+  function leaveSale(){
+    return !pendingSale || window.confirm('فيه طلب سريع لسه مفتوح. لو خرجت، ممكن تفقد نتيجة التسجيل أو رمز التتبّع. تخرج؟');
+  }
+  useEffect(()=>{
+    if(!pendingSale)return;
+    function warn(event:BeforeUnloadEvent){event.preventDefault();event.returnValue=true;}
+    const navigation=(window as Window & {navigation?:EventTarget}).navigation;
+    function traverse(event:Event){
+      const move=event as Event & {navigationType:string;destination:{sameDocument:boolean};hashChange:boolean};
+      if(move.cancelable && move.navigationType==='traverse' && move.destination.sameDocument && !move.hashChange &&
+        !window.confirm('الرجوع ممكن يضيّع نتيجة الطلب السريع أو رمز التتبّع. تخرج؟'))event.preventDefault();
+    }
+    window.addEventListener('beforeunload',warn);
+    navigation?.addEventListener('navigate',traverse);
+    return ()=>{window.removeEventListener('beforeunload',warn);navigation?.removeEventListener('navigate',traverse);};
+  },[pendingSale]);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [target, setTarget] = useState<QueueTarget>();
+  const [refreshWarning, setRefreshWarning] = useState("");
+  const refreshVersion = useRef(0);
+  const editorGuard = useRef<EditorGuard>(null);
+  const [editorReset, setEditorReset] = useState(0);
+
+  useEffect(() => {
+    if (tab !== "products" && tab !== "storefront") return;
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (!editorGuard.current?.changed()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    // Back and Forward between App Router pages can stay in the same document.
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    function traverse(event: Event) {
+      const { navigationType, destination, hashChange } = event as Event & {
+        navigationType: string; destination: { sameDocument: boolean }; hashChange: boolean;
+      };
+      if (event.cancelable && navigationType === "traverse" && destination.sameDocument &&
+          !hashChange && !canLeaveEditor(editorGuard.current)) event.preventDefault();
+    }
+    window.addEventListener("beforeunload", beforeUnload);
+    navigation?.addEventListener("navigate", traverse);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      navigation?.removeEventListener("navigate", traverse);
+    };
+  }, [tab]);
+  const publishedQuotes = useRef(new Map<string, Data["quotations"][number]>());
+  const [uncertain, setUncertain] = useState<Record<string, { total: string; message: string }>>({});
+  function open(section: Tab, selection?: QueueTarget) {
+    if (section !== tab && !canLeaveEditor(editorGuard.current)) return;
+    setMenu(false);
+    setTarget(selection);
+    setTab(section);
+    setNotice("");
+    setError("");
+    requestAnimationFrame(() => {
+      const detail = selection?.id
+        ? document.querySelector<HTMLElement>(`.invoice[data-order-id="${CSS.escape(selection.id)}"] h2`)
+        : undefined;
+      (detail || document.querySelector<HTMLElement>(".admin-main h1"))?.focus();
+    });
+  }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  async function refresh() {
+  async function refresh(discard?: EditorGuard) {
+    const requestVersion = ++refreshVersion.current;
     const response = await fetch("/api/v1/admin");
+    if (requestVersion !== refreshVersion.current) return;
     if (response.status === 401 || response.status === 403) {
+      publishedQuotes.current.clear();
+      setUncertain({});
+      setPendingSale(false);
       setData(undefined);
+      setTarget(undefined);
+      setRefreshWarning("");
       setTab("overview");
       setLogin(true);
       return;
     }
     const result = await response.json();
+    if (requestVersion !== refreshVersion.current) return;
     if (!response.ok) throw new Error(result.error);
-    setData(result);
+    // A slow response must not discard work started after the confirmation.
+    const editor = editorGuard.current;
+    const version = editor?.section === "storefront" ? result.storefront?.version
+      : result.permissions.includes("catalog") ? result.version : undefined;
+    if (editor && editor !== discard && version && editor.version !== version && !canLeaveEditor(editor))
+      throw new Error("التحديث اتلغى. تعديلاتك لسه موجودة.");
+    const quotations = result.quotations.map((quote: Data["quotations"][number]) => {
+      const published = publishedQuotes.current.get(quote.number);
+      if (!published) return quote;
+      if (quote.version >= published.version) {
+        publishedQuotes.current.delete(quote.number);
+        return quote;
+      }
+      return published;
+    });
+    if (editor && editor === discard) setEditorReset((current) => current + 1);
+    setData({ ...result, quotations });
+    setRefreshWarning("");
     setLogin(false);
+    return quotations as Data["quotations"];
+  }
+  async function requireRefresh() {
+    if (await refresh() === undefined) throw new Error('تحديث البيانات لسه ما اكتملش. جرّب تاني.');
+  }
+  async function published(saved: Data["quotations"][number]) {
+    publishedQuotes.current.set(saved.number, saved);
+    setData((current) => current && ({
+      ...current,
+      quotations: current.quotations.map((quote) =>
+        quote.number === saved.number && quote.version < saved.version ? saved : quote,
+      ),
+    }));
+    try {
+      await refresh();
+    } catch {
+      setRefreshWarning("العرض اتنشر. تعذّر تحديث باقي القائمة. حدّث البيانات من غير ما تنشر تاني.");
+    }
   }
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -89,19 +209,31 @@ export function Admin({ demo }: { demo: boolean }) {
   async function action(
     operation: () => Promise<unknown>,
     message = "اتحفظت التغييرات.",
+    discard?: EditorGuard | null,
   ) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
       await operation();
-      await refresh();
+      try {
+        if (await refresh(discard ?? undefined) === undefined) return;
+      } catch (error) {
+        if (discard !== undefined) throw error;
+        setRefreshWarning(`${message} تعذّر تحديث البيانات. أعد التحديث من غير تكرار العملية.`);
+        return;
+      }
       setNotice(message);
     } catch (error) {
       setError((error as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  function refreshManually() {
+    const editor = editorGuard.current;
+    if (!canLeaveEditor(editor)) return;
+    void action(async () => undefined, "اتحدّثت البيانات.", editor?.changed() ? editor : null);
   }
   if (login)
     return (
@@ -165,7 +297,8 @@ export function Admin({ demo }: { demo: boolean }) {
     );
   if (!data)
     return (
-      <main className="container section">
+      <main className="login panel stack" aria-busy={!error}>
+        <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
         <p role="status">{error || "بنفتح لوحة الإدارة…"}</p>
         {error && (
           <button
@@ -181,7 +314,8 @@ export function Admin({ demo }: { demo: boolean }) {
   const config = data.config as ShopConfig | undefined;
   const nav: [Tab, string][] = [["overview", "نظرة عامة"]];
   if (can("orders") || can("finance"))
-    nav.push(["orders", "الطلبات"], ["customers", "العملاء"]);
+    nav.push(["orders", "الطلبات"]);
+  if (can("orders")) nav.push(["customers", "العملاء"]);
   if (can("catalog"))
     nav.push(
       ...Object.entries(sectionNames)
@@ -191,35 +325,49 @@ export function Admin({ demo }: { demo: boolean }) {
       ["history", "سجل الأسعار"],
     );
   if (can("orders")) nav.splice(1, 0, ["pos", "طلب سريع"], ["quotations", "عروض الأسعار"]);
-  if (can("settings")) nav.push(["settings", sectionNames.settings]);
+  if (can("settings")) nav.push(["storefront", "واجهة المتجر"], ["settings", "إعدادات التشغيل"]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <Link href="/" className="wordmark">
+        <Link href="/" className="wordmark" onNavigate={(event) => {
+          if (!canLeaveEditor(editorGuard.current) || !leaveSale()) event.preventDefault();
+        }}>
           <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
         </Link>
         <small>{data.person.name}</small>
-        <nav aria-label="أقسام الإدارة">
-          {nav.map(([key, name]) => (
+        <button className="admin-menu-button" ref={menuButton} aria-controls="admin-navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>أقسام الإدارة · {nav.find(([key])=>key===tab)?.[1]} <span aria-hidden="true">{menu?"−":"+"}</span></button>
+        <nav id="admin-navigation" aria-label="أقسام الإدارة" data-open={menu} onClick={event=>{
+          const section = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-section]')?.dataset.section;
+          if (section) open(section as Tab);
+        }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
+          {([
+            ["شغل اليوم",["overview","pos","quotations","orders","customers"]],
+            ["المتجر",["products","storefront","categories"]],
+            ["الإنتاج والتسعير",["papers","sizes","machines","finishing","shipping","discounts","simulator","history"]],
+            ["الإدارة",["reports","settings","staff","audit"]],
+          ] as [string,Tab[]][]).map(([label,keys],index)=>{
+            const links=nav.filter(([key])=>keys.includes(key)).map(([key, name]) => (
             <button
               key={key}
+              data-section={key}
+              aria-current={tab === key ? "page" : undefined}
               className={tab === key ? "active" : ""}
-              onClick={() => {
-                setTab(key);
-                setNotice("");
-                setError("");
-              }}
             >
               {name}
             </button>
-          ))}
+          ));
+          if(!links.length)return null;
+          return index<2 ? <div key={label} className="admin-group">{links}</div> : <details key={label} open={keys.includes(tab)}><summary>{label}</summary>{links}</details>;
+          })}
         </nav>
         <Link className="text-link" href="/" target="_blank">
           افتح المتجر ↗
         </Link>
+        <details className="admin-tools">
+        <summary>أدوات الحساب</summary>
         {can("backup") && (
           <a className="text-link" href="/api/v1/admin/backup">
             تحميل نسخة احتياطية
@@ -227,23 +375,24 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         <button
           className="button secondary"
-          onClick={() =>
-            action(() => api("auth", undefined, "DELETE"), "تم الخروج.")
-          }
+          onClick={() => {
+            if (canLeaveEditor(editorGuard.current) && leaveSale()) void action(() => api("auth", undefined, "DELETE"), "تم الخروج.");
+          }}
         >
           تسجيل الخروج
         </button>
+        </details>
       </aside>
       <main className="admin-main" id="main">
         <div className="row between">
           <div>
             <div className="eyebrow">مساحة شغلك</div>
-            <h1>{nav.find(([key]) => key === tab)?.[1]}</h1>
+            <h1 tabIndex={-1}>{nav.find(([key]) => key === tab)?.[1]}</h1>
           </div>
           <button
-            className="button secondary"
+            className="text-link refresh-data"
             disabled={busy}
-            onClick={() => action(async () => undefined, "اتحدّثت البيانات.")}
+            onClick={refreshManually}
           >
             تحديث البيانات
           </button>
@@ -264,49 +413,16 @@ export function Admin({ demo }: { demo: boolean }) {
             {notice}
           </p>
         )}
-        {tab === "overview" && (
-          <>
-            {can("orders") && <button className="button secondary" onClick={() => setTab("quotations")}>
-              طلبات بانتظار التسعير · {data.quotations.filter(q => q.status === "pending").length}
-            </button>}
-            <div className="stats">
-              <div className="panel">
-                <small>الطلبات اللي تقدر تشوفها</small>
-                <strong>{data.orders.length}</strong>
-              </div>
-              <div className="panel">
-                <small>محتاج مراجعة</small>
-                <strong>
-                  {
-                    data.orders.filter((order) =>
-                      ["new", "design_review"].includes(order.status),
-                    ).length
-                  }
-                </strong>
-              </div>
-              {data.report && (
-                <div className="panel">
-                  <small>مبيعات الطلبات المسلّمة بدون شحن</small>
-                  <strong>{egp(data.report.revenue)}</strong>
-                </div>
-              )}
-            </div>
-            <section className="panel stack">
-              <h2>من الخامة للمطبوع.</h2>
-              <p>
-                عدّل سعر الورق أو تكلفة الماكينة، والمنتجات المرتبطة بيها تتسعّر
-                من جديد فورًا. الطلبات القديمة بتحتفظ بحسابها وقت التأكيد.
-              </p>
-              <p>
-                راجع محاكي الأسعار قبل اعتماد الأسعار أو تشغيل الطلبات الحقيقية.
-              </p>
-              <Link className="text-link" href="/guide">
-                شوف دليل تجهيز ملفات الطباعة ↖
-              </Link>
-            </section>
-          </>
+        {refreshWarning && (
+          <div className="refresh-warning notice row between" role="alert">
+            {refreshWarning}
+            <button className="button secondary" disabled={busy} onClick={refreshManually}>إعادة التحديث</button>
+          </div>
         )}
-        {Object.hasOwn(sectionNames, tab) && config && (
+        {tab === "overview" && <WorkQueue data={data} open={open} />}
+        {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab !== "products" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
           <ResourceEditor
             key={`${tab}-${data.version}`}
             section={tab as Section}
@@ -317,17 +433,20 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && config && <Simulator config={config} />}
-        {tab === "orders" && <Orders data={data} action={action} busy={busy} />}
-        {tab === "quotations" && <QuoteDesk quotes={data.quotations} refresh={refresh} />}
-        {tab === "pos" && data.salesCatalog && (
-          <QuickOrder catalog={data.salesCatalog} refresh={refresh} />
+        {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} />}
+        {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={setUncertain} reconcile={refresh} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
+          savedDraft={(number,draft)=>setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}))} />}
+        {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
+        {(tab === "pos" || pendingSale) && data.salesCatalog && (
+          <div hidden={tab !== 'pos'}>
+            <QuickOrder key={data.person.id} onPending={setPendingSale} catalog={data.salesCatalog} refresh={requireRefresh} />
+          </div>
         )}
-        {tab === "customers" && <Customers orders={data.orders} />}
+        {tab === "customers" && <Customers orders={data.orders} openOrders={(phone) => open("orders", { search: phone })} />}
         {tab === "reports" && data.report && (
           <section className="panel stack">
             <p>
-              الأرقام لكل الفترة. المبيعات والأرباح محسوبة للطلبات المسلّمة بس؛
-              الشحن متفصل، والخصومات متخصمة. ده تقرير تشغيل، مش إقرار ضريبي.
+              الأرقام لكل الفترة. قيمة المطبوعات المسلّمة بعد الخصم من غير الشحن. بنستبعد الطلبات اللي اتلغى دفعها أو اتردّ، وبنحتفظ بتكلفة إنتاجها لو اتسلّمت. الأرقام تقديرية ومش إثبات تحصيل أو صافي ربح.
             </p>
             <div className="stats">
               {Object.entries({
@@ -336,7 +455,12 @@ export function Admin({ demo }: { demo: boolean }) {
                 "طلبات محجوزة بالشحن": egp(data.report.booked),
                 "مبيعات مسلّمة": egp(data.report.revenue),
                 "تكلفة إنتاج مسلّمة": egp(data.report.cost),
-                "ربح بعد الخصم": egp(data.report.profit),
+                "المبيعات ناقص تكلفة الإنتاج": egp(data.report.profit),
+                "متوسط قيمة المطبوعات المسلّمة": data.report.average ? egp(data.report.average) : '—',
+                "طلبات قيد التنفيذ والمتابعة": String(data.report.outstanding),
+                "أرقام موبايل لها أكتر من طلب مسلّم": String(data.report.repeatPhones),
+                "طلبات بدفع ملغي أو مسترد": String(data.report.reversed),
+                "قيمة الطلبات دي بالشحن": egp(data.report.reversedValue),
                 "شحن الطلبات المسلّمة": egp(data.report.shipping),
                 "خصومات المسلّم": egp(data.report.discounts),
               }).map(([name, value]) => (
@@ -346,6 +470,13 @@ export function Admin({ demo }: { demo: boolean }) {
                 </div>
               ))}
             </div>
+            <h2>متابعة عروض الأسعار</h2>
+            <p>في انتظار التسعير {data.report.pending} · في انتظار الرد {data.report.offered} · قبول {data.report.accepted} من {data.report.decisions} قرار {data.report.acceptance && <bdi>({data.report.acceptance}%)</bdi>}</p>
+            <p>القبول مش عملية بيع. تكرار رقم الموبايل مؤشر تقريبي، لأن أكتر من عميل ممكن يستخدموا نفس الرقم.</p>
+            <h2>المطبوعات المسلّمة قبل خصم الطلب والشحن</h2>
+            {!data.report.products.length ? <p>لسه مفيش مبيعات مسلّمة محتسبة.</p> : data.report.products.map((product,index)=><div key={index} className="row between">
+              <span><strong>{product.name}</strong> · عدد الطلبات {product.orders} · إجمالي الكمية {product.quantity}</span><bdi>{egp(product.value)}</bdi>
+            </div>)}
           </section>
         )}
         {tab === "staff" && (
@@ -382,7 +513,7 @@ export function Admin({ demo }: { demo: boolean }) {
           </section>
         )}
         {tab === "audit" && (
-          <section className="panel table-wrap">
+          <section className="panel table-wrap" tabIndex={0} aria-label="سجل النشاط">
             <table>
               <thead>
                 <tr>
@@ -558,6 +689,7 @@ function ResourceEditor({
           >
             <Editor
               key={selected}
+              path={section==="settings" ? "operating" : "resource"}
               config={config}
               value={record}
               onChange={(next) =>
@@ -673,6 +805,7 @@ function ResourceEditor({
   );
 }
 function Simulator({ config }: { config: ShopConfig }) {
+  const calculation = useRef(0);
   const [productId, setProduct] = useState(config.products[0].id);
   const product = config.products.find((item) => item.id === productId)!;
   const [extras, setExtras] = useState(() => firstLine(product));
@@ -691,13 +824,13 @@ function Simulator({ config }: { config: ShopConfig }) {
   return (
     <form
       className="panel stack"
-      onChange={() => setResult(undefined)}
+      onChange={() => { calculation.current++; setResult(undefined); setError(""); }}
       onSubmit={async (event) => {
         event.preventDefault();
+        const current = ++calculation.current;
         setError("");
         try {
-          setResult(
-            await api(
+          const result = await api<{cost:string;price:string;profit:string;snapshot:unknown}>(
               "admin/simulate",
               product.listed
                 ? extras
@@ -710,10 +843,10 @@ function Simulator({ config }: { config: ShopConfig }) {
                     sides,
                     finishingIds,
                   },
-            ),
-          );
+            );
+          if (current === calculation.current) setResult(result);
         } catch (error) {
-          setError((error as Error).message);
+          if (current === calculation.current) setError((error as Error).message);
         }
       }}
     >
@@ -863,26 +996,40 @@ function Orders({
   data,
   action,
   busy,
+  target,
 }: {
   data: Data;
   action: Action;
   busy: boolean;
+  target?: QueueTarget;
 }) {
-  const [filter, setFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string>();
+  const [filter, setFilter] = useState(target?.status || "");
+  const [search, setSearch] = useState(target?.search || "");
+  const [oldest, setOldest] = useState(false);
+  const [selected, setSelected] = useState(target?.id);
+  const [expanded, setExpanded] = useState(false);
   const matches = data.orders.filter(
     (item) =>
       (!filter || item.status === filter) &&
-      `${item.number} ${item.customer.name} ${item.customer.phone}`.includes(search),
+      [item.number, item.customer?.name, item.customer?.phone].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
   const order = matches.find((item) => item.id === selected);
+  const orderId = order?.id;
   if (selected && !order) setSelected(undefined);
+  useEffect(() => {
+    if (!orderId) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>(`.invoice[data-order-id="${CSS.escape(orderId)}"] h2`);
+      heading?.focus();
+      heading?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [orderId]);
   return (
-    <div className="stack">
+    <div className="stack order-workspace">
       <div className="panel row">
         <label className="field">
-          بحث بالطلب أو العميل
+          {data.permissions.includes("orders") ? "بحث بالطلب أو العميل" : "بحث برقم الطلب"}
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -902,34 +1049,46 @@ function Orders({
             ))}
           </select>
         </label>
+        <label className="field">ترتيب الطلبات
+          <select value={oldest ? "old" : "new"} onChange={(event) => setOldest(event.target.value === "old")}>
+            <option value="new">الأحدث أولًا</option><option value="old">الأقدم أولًا</option>
+          </select>
+        </label>
+        <span role="status">عدد النتائج {matches.length}</span>
       </div>
-      <div className="panel table-wrap">
+      {matches.length > 4 && <button type="button" className="text-link expand-orders" aria-expanded={expanded} aria-controls="order-list" onClick={()=>setExpanded(!expanded)}>
+        {expanded ? "اختصر القائمة" : `اعرض كل الطلبات (${matches.length}) بدون تمرير داخل القائمة`}
+      </button>}
+      <div id="order-list" className="panel table-wrap order-list" data-expanded={expanded} tabIndex={0} aria-label="قائمة الطلبات" role="region">
         <table>
           <thead>
             <tr>
               <th>الطلب</th>
-              <th>العميل</th>
+              {data.permissions.includes("orders") && <th>العميل</th>}
               <th>الحالة</th>
               <th>الإجمالي</th>
               <th>التاريخ</th>
             </tr>
           </thead>
           <tbody>
-            {matches
-              .slice()
-              .reverse()
+            {(oldest ? matches : matches.slice().reverse())
               .map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} aria-current={selected === item.id ? "true" : undefined}>
                   <td>
                     <button
+                      data-job={item.id}
                       className="text-link"
-                      onClick={() => setSelected(item.id)}
+                      onClick={() => {
+                          setSelected(item.id);
+                          setExpanded(false);
+                        requestAnimationFrame(() => document.querySelector<HTMLElement>(".invoice h2")?.focus());
+                      }}
                     >
                       {item.number}
                     </button>
                   </td>
-                  <td>{item.customer.name}</td>
-                  <td>{statusLabels[item.status]}</td>
+                  {item.customer && <td>{item.customer.name}</td>}
+                  <td><span className="job-status">{statusLabels[item.status]}</span></td>
                   <td>{egp(item.total)}</td>
                   <td>
                     {new Date(item.createdAt).toLocaleDateString("ar-EG")}
@@ -944,25 +1103,29 @@ function Orders({
         )}
       </div>
       {order && (
-        <section className="panel stack invoice">
+      <section className="panel stack invoice" data-order-id={order.id}>
           <div className="row between">
-            <h2 dir="ltr">{order.number}</h2>
-            <PrintOrder order={order} />
+            <h2 dir="ltr" tabIndex={-1}>{order.number}</h2>
+            <button className="text-link" onClick={() => {setSelected(undefined);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus());}}>إغلاق التفاصيل</button>
           </div>
-          <p>
+          <div className="next-step">
+            {(!['cancelled','delivered'].includes(order.status) || order.paymentReversed || !order.customer) && <span>{statusLabels[order.status]}</span>}
+            <h3>{nextStep(order, data.permissions)}</h3>
+          </div>
+          {order.customer && <p>
             {order.customer.name} ·{" "}
             <span dir="ltr">{order.customer.phone}</span>
             <br />
             {order.customer.address} · {order.shippingName}
-          </p>
+          </p>}
           {order.lines.map((line, index) => (
-            <div key={index}>
+            <div key={index} className="job-line">
               <strong>
                 {line.productName} · {line.quantity} قطعة · {egp(line.price)}
               </strong>
               <p>{line.options}</p>
-              {line.input.artworkNote && <p className="notice">ملاحظة التصميم — {line.input.artworkNote}</p>}
-              {line.input.uploadId && data.permissions.includes("orders") && (
+              {line.input?.artworkNote && <p className="notice">ملاحظة التصميم — {line.input.artworkNote}</p>}
+              {line.input?.uploadId && data.permissions.includes("orders") && (
                 <a
                   href={`/api/v1/admin/files/${line.input.uploadId}`}
                   className="text-link"
@@ -972,6 +1135,31 @@ function Orders({
               )}
             </div>
           ))}
+          {order.receiptId && data.permissions.includes("finance") && (
+            <div className="finance-action">
+              <a className="text-link" href={`/api/v1/admin/files/${order.receiptId}`}>{order.paymentVerified ? 'عرض إيصال التحويل' : 'راجع إيصال التحويل'} ↓</a>
+              {!order.paymentVerified && <button className="button secondary" disabled={busy} onClick={() =>
+                action(() => api("admin/orders", { id: order.id, verifyPayment: true }, "PATCH"))
+              }>تأكيد استلام التحويل</button>}
+            </div>
+          )}
+          {data.permissions.includes("orders") && (
+            <div className="job-actions" role="group" aria-label="الخطوة التالية في التنفيذ">
+              {flow[order.status].filter((status) => status !== "production" ||
+                (order.proof?.approvedAt && !order.paymentReversed && (order.payment === "cod" || order.paymentVerified))).map((status) => (
+                <button
+                  className={status === "cancelled" ? "button secondary cancel-job" : "button"}
+                  disabled={busy}
+                  key={status}
+                  onClick={() => {
+                    if (status === "cancelled" && !window.confirm(`تأكيد إلغاء الطلب ${order.number}؟`)) return;
+                    void action(() => api("admin/orders", { id: order.id, status }, "PATCH"));
+                  }}
+                >{statusLabels[status]}</button>
+              ))}
+              {order.status === "design_review" && <ProofUpload key={order.id} id={order.id} action={action} busy={busy} />}
+            </div>
+          )}
           <p>
             الطباعة {egp(order.subtotal)} · الخصم {egp(order.discount)} · الشحن{" "}
             {egp(order.shipping)}
@@ -979,17 +1167,17 @@ function Orders({
           <strong>الإجمالي {egp(order.total)}</strong>
           <p>
             الدفع:{" "}
-            {order.payment === "cod"
+            {order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. راجع الحسابات." : order.payment === "cod"
               ? "عند الاستلام"
               : order.payment === "paymob"
                 ? order.paymentVerified
                   ? "باي موب مؤكد"
-                  : "باي موب غير مؤكد"
+                  : order.paymentStarted ? "باي موب بانتظار التأكيد" : "لم يبدأ الدفع الإلكتروني"
                 : order.paymentVerified
                   ? "تحويل تمت مراجعته"
                   : "تحويل في انتظار المراجعة"}
           </p>
-          {data.permissions.includes("orders") && (
+          {data.permissions.includes("orders") && order.proof && (
             <>
               {order.proof && (
                 <>
@@ -1007,61 +1195,10 @@ function Orders({
                   </p>
                 </>
               )}
-              {order.status === "design_review" && (
-                <ProofUpload
-                  key={order.id}
-                  id={order.id}
-                  action={action}
-                  busy={busy}
-                />
-              )}
             </>
           )}
-          {order.receiptId && data.permissions.includes("finance") && (
-            <>
-              <a
-                className="text-link"
-                href={`/api/v1/admin/files/${order.receiptId}`}
-              >
-                تحميل إيصال التحويل ↙
-              </a>
-              {!order.paymentVerified && (
-                <button
-                  className="button secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    action(() =>
-                      api(
-                        "admin/orders",
-                        { id: order.id, verifyPayment: true },
-                        "PATCH",
-                      ),
-                    )
-                  }
-                >
-                  اعتماد التحويل بعد مراجعة الإيصال
-                </button>
-              )}
-            </>
-          )}
-          {data.permissions.includes("orders") && (
-            <div className="row">
-              {flow[order.status].map((status) => (
-                <button
-                  className="button secondary"
-                  disabled={busy}
-                  key={status}
-                  onClick={() =>
-                    action(() =>
-                      api("admin/orders", { id: order.id, status }, "PATCH"),
-                    )
-                  }
-                >
-                  {statusLabels[status]}
-                </button>
-              ))}
-            </div>
-          )}
+          {data.permissions.includes("orders") && <JobEditor key={`${order.id}-${order.job?.version}`} number={order.number} initial={order.job} refresh={action}/>}
+          <PrintOrder order={order} />
           <ol className="timeline">
             {order.history.map((item, index) => (
               <li key={index}>
@@ -1116,12 +1253,14 @@ function ProofUpload({
     </form>
   );
 }
-function Customers({ orders }: { orders: Data["orders"] }) {
+function Customers({ orders, openOrders }: { orders: Data["orders"]; openOrders: (phone: string) => void }) {
+  const [query, setQuery] = useState("");
   const customers = new Map<
     string,
     { name: string; phone: string; count: number }
   >();
   orders.forEach((order) => {
+    if (!order.customer) return;
     const previous = customers.get(order.customer.phone);
     customers.set(order.customer.phone, {
       name: order.customer.name,
@@ -1129,8 +1268,13 @@ function Customers({ orders }: { orders: Data["orders"] }) {
       count: (previous?.count || 0) + 1,
     });
   });
+  const visible = [...customers.values()].filter((customer) =>
+    `${customer.name} ${customer.phone}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
-    <section className="panel table-wrap">
+    <section className="panel table-wrap" tabIndex={0} aria-label="العملاء">
+      <label className="field">بحث باسم العميل أو الموبايل<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      {!visible.length && <p role="status">مفيش عملاء مطابقين.</p>}
       <table>
         <thead>
           <tr>
@@ -1140,11 +1284,11 @@ function Customers({ orders }: { orders: Data["orders"] }) {
           </tr>
         </thead>
         <tbody>
-          {[...customers.values()].map((customer) => (
+          {visible.map((customer) => (
             <tr key={customer.phone}>
               <td>{customer.name}</td>
               <td dir="ltr">{customer.phone}</td>
-              <td>{customer.count}</td>
+              <td><button className="text-link" onClick={() => openOrders(customer.phone)}>عرض الطلبات ({customer.count})</button></td>
             </tr>
           ))}
         </tbody>

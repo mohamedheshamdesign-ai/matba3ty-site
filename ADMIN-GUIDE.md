@@ -4,11 +4,17 @@
 
 Visit `/admin`. On first setup, enter the private setup code from your installer. Choose a username of 3 to 32 English letters, numbers, hyphens or underscores, your recovery email and a password of at least 12 characters. Sign in with that username or email. Supabase manages the account. If you lose access, ask the person managing Supabase to start account recovery.
 
-On a phone, swipe across the dark menu to reach all sections. Save each section before switching. If someone else changed it first, refresh and check their changes before saving again.
+On a phone, open the dark administration menu. Daily tasks and the shop are first. Expand the production and management groups for less frequent tasks. Save before switching. If someone else changed the record, refresh and check their changes before saving again.
+
+The overview lists overdue work first, followed by urgent jobs. Filter by priority or status, open the order number and check the next action. Expand production follow-up to set the operator, internal due date, priority, private notes and quality check. Save and reopen the record. A replacement proof clears the check and needs a fresh customer decision. Use the order list expansion control or search to reach older jobs.
+
+## Publish the homepage
+
+Open Storefront with settings permission. Edit the headline and English guide heading, announcement and links. Add available products or categories, then use the row arrows to set the order. The display count limits the visible featured products. Open section order to show or hide a section. Check both preview widths before publishing. Drafts are private. Publishing changes the public site. Restore puts the previous version in the form for review. Check any missing products or substituted links before publishing it again. If a save response is uncertain, refresh the data and inspect the version first.
 
 ## Prepare a product
 
-The product editor has separate controls for active sale and collecting inquiries while sale is closed. New imports allow inquiries and keep sale off. Review those settings for existing installations. A custom inquiry can describe a job without naming a listed product. The shop still needs verified prices before direct checkout opens outside demo mode.
+Choose Products and Add product. Give it an Arabic name, optional English name, category and description. Keep the generated identifiers unless there is a reason to change the public link. Upload the cover first. Use Review to check and save a private draft before the specifications are ready. Choose Request a quote for public jobs that need staff pricing. Use Instant price only after verifying production choices and costs. Save at Review and check the public category. A duplicate starts as a private draft. Archive hides an item while retaining the historical orders. The shop still needs verified prices before direct checkout opens outside demo mode.
 
 The imported catalog starts closed. Under Products, select an item. Each bundle lists its original choices and selling price in Egyptian pounds. Enter your actual cost for every bundle and check the price. Seven imported choices show EGP 1. Keep them inactive until you confirm how to quote them. Check that each service makes sense with the required artwork upload.
 
@@ -58,3 +64,9 @@ New backup downloads include a checksum. The offline checker in `DEPLOY.md` chec
 Give each employee a separate account. Sales handles orders. Accounting handles receipts and reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
 
 Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the filename and preview before applying. Wait for validation before selecting another workbook. A change of file requires a new preview. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.
+
+## Quick order recovery and reporting
+
+If a confirmation disappears, leave the dashboard open. Choose the check action in Quick Order. Compare the number and amount with Orders. A lookup can be repeated after a connection failure. If nothing is found, check the queue before deliberately resending the identical submission or returning to price review. A changed price needs explicit confirmation. Switching dashboard sections retains the ticket until starting a new one. Closing the page loses this temporary state. Never create another job to obtain a missing tracking code. Ask the responsible manager to reconcile the customer and proof handoff.
+
+The finance report separates all-time booked value including shipping, delivered print value after discounts, shipping, retained delivered costs, payment reversals and quote decisions. Read the [definitions](docs/seo/measurement-plan.md) before using these measures. The reported contribution excludes unrecorded expenses.

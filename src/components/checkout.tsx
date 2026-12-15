@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Trash2, ArrowUpLeft, Check } from "lucide-react";
@@ -22,9 +22,12 @@ import {
 } from "./quote-summary";
 
 interface Totals {
+  reviewId: string;
   lines: { price: string; productName: string; options: string }[];
   subtotal: string;
   shipping: string;
+  shippingName: string;
+  shippingId: string;
   discount: string;
   total: string;
 }
@@ -38,29 +41,29 @@ let trackingHandoff = "";
 function PayButton({ number, token }: { number: string; token?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  if (error)
+    return (
+      <p role="alert" className="error">
+        {error} راجع حالة الدفع في تتبّع الطلب قبل أي محاولة تانية.
+      </p>
+    );
   return (
-    <>
-      <button
-        className="button"
-        disabled={pending}
-        onClick={async () => {
-          setPending(true);
-          try {
-            const result = await api<{ url: string }>("paymob", {
-              number,
-              token,
-            });
-            window.location.href = result.url;
-          } catch (e) {
-            setError((e as Error).message);
-            setPending(false);
-          }
-        }}
-      >
-        الدفع عبر باي موب
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </>
+    <button
+      className="button"
+      disabled={pending}
+      onClick={async () => {
+        setPending(true);
+        try {
+          const result = await api<{ url: string }>("paymob", { number, token });
+          if (!result?.url) throw new UnconfirmedResponse();
+          window.location.href = result.url;
+        } catch (e) {
+          setError((e as Error).message || "تعذّر تأكيد بدء الدفع.");
+        }
+      }}
+    >
+      الدفع عبر باي موب
+    </button>
   );
 }
 export function Checkout({
@@ -81,6 +84,7 @@ export function Checkout({
   const [shippingId, setShipping] = useState(catalog.shipping[0]?.id || "");
   const [payment, setPayment] = useState("cod");
   const [receiptId, setReceipt] = useState<string>();
+  const reviewVersion = useRef(0);
   const [progress, setProgress] = useState(0);
   const [discountCode, setDiscount] = useState("");
   const [totals, setTotals] = useState<Totals>();
@@ -95,6 +99,7 @@ export function Checkout({
     items: CartItem[];
   }>();
   const [notFound, setNotFound] = useState(false);
+  const [previousSubmission, setPreviousSubmission] = useState<typeof pending>();
   const [lookupError, setLookupError] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
   const [repricing, setRepricing] = useState("");
@@ -115,6 +120,7 @@ export function Checkout({
       if (event.key !== "mt_cart" && event.key !== null) return;
       load();
       setTotals(undefined);
+      reviewVersion.current++;
       setReceipt(undefined);
       setError("السلة اتغيّرت في صفحة تانية. راجع البنود والإجمالي من جديد.");
     }
@@ -125,12 +131,14 @@ export function Checkout({
     };
   }, []);
   function invalidate() {
+    reviewVersion.current++;
     setTotals(undefined);
     setReceipt(undefined);
     setError("");
   }
   async function changeQuantity(item: CartItem, quantity: number) {
     if (busy || pending || item.packId || quantity === item.quantity) return;
+    invalidate();
     setBusy(true);
     setRepricing(item.key);
     setQuantityError(undefined);
@@ -155,7 +163,6 @@ export function Checkout({
       );
       saveCart(next);
       setItems(next);
-      invalidate();
     } catch {
       setQuantityError({
         key: item.key,
@@ -205,13 +212,14 @@ export function Checkout({
   }
   async function receipt(file?: File) {
     if (!file) return;
+    const version = reviewVersion.current;
     setBusy(true);
     try {
       setError("");
       setReceipt(undefined);
       setProgress(0);
       const result = await uploadFile(file, "receipt", setProgress);
-      setReceipt(result.id);
+      if (reviewVersion.current === version) setReceipt(result.id);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -260,6 +268,7 @@ export function Checkout({
       if (!saved?.number || saved.total !== pending.submission.expectedTotal)
         throw new UnconfirmedResponse();
       confirmed(saved, pending.items);
+      setPayment(pending.submission.payment);
     } catch (error) {
       setLookupError((error as Error).message);
     } finally {
@@ -282,7 +291,7 @@ export function Checkout({
         if (JSON.stringify(items) === JSON.stringify(readCart()))
           setTotals(preview);
       } else {
-        const submission = { ...payload(), expectedTotal: totals.total };
+        const submission = { ...payload(), expectedTotal: totals.total, reviewId: totals.reviewId };
         try {
           const result = await api<Confirmation>("orders", submission);
           if (!result?.number || result.total !== submission.expectedTotal)
@@ -298,7 +307,8 @@ export function Checkout({
         }
       }
     } catch (error) {
-      setError((error as Error).message);
+      setError(receiptId ? `${(error as Error).message} لو حوّلت المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.` : (error as Error).message);
+      setReceipt(undefined);
       setTotals(undefined);
     } finally {
       setBusy(false);
@@ -359,7 +369,9 @@ export function Checkout({
           <button className="button" type="submit" disabled={busy}>تحقّق من استلام الطلب</button>
           <small>التحقّق مش هيعمل طلب جديد أو يخصم أي مبلغ. سيب الصفحة مفتوحة لحد ما تتأكد.</small>
           <Link className="text-link" href="/track" target="_blank" rel="noopener">راجع آخر طلباتك في صفحة جديدة</Link>
-          {notFound && <button className="button secondary" type="button" onClick={() => {
+          {notFound && <button className="button secondary" type="button" disabled={busy} onClick={() => {
+            setPreviousSubmission(pending);
+            invalidate();
             setPending(undefined);
             setError("راجع الطلبات السابقة قبل ما تأكّد أو تدفع تاني.");
           }}>ارجع لمراجعة السلة</button>}
@@ -369,6 +381,12 @@ export function Checkout({
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
+      {previousSubmission && <button type="button" className="text-link" disabled={busy} onClick={() => {
+        invalidate();
+        setPending(previousSubmission);
+        setNotFound(false);
+        setLookupError("تحقّق من استلام الطلب الأصلي قبل أي إرسال جديد.");
+      }}>راجع تأكيد الطلب الأصلي</button>}
       {!loaded ? (
         <p>بنجهّز السلة…</p>
       ) : !items.length ? (
@@ -392,7 +410,9 @@ export function Checkout({
         <form onSubmit={submit} className="grid checkout-grid">
           <fieldset className="stack" disabled={busy}>
             <section className="panel stack">
-              <h2>مطبوعاتك</h2>
+              <div className="row between"><h2>مطبوعاتك</h2>
+                <a className="text-link" href={totals ? '#review-total' : '#delivery'}>{totals ? 'عرض الإجمالي' : 'كمّل بيانات التوصيل'}</a>
+              </div>
               {items.map((item, index) => {
                 const product = catalog.products.find(
                   (p) => p.id === item.productId,
@@ -471,8 +491,11 @@ export function Checkout({
                           const next = items.filter(
                             (value) => value.key !== item.key,
                           );
+                          try { saveCart(next); } catch {
+                            setError("تعذّر تحديث السلة. راجع مساحة التخزين وحاول تاني.");
+                            return;
+                          }
                           setItems(next);
-                          saveCart(next);
                           invalidate();
                           setIdempotency(next[0]?.key || crypto.randomUUID());
                         }}
@@ -492,9 +515,10 @@ export function Checkout({
               <Link className="text-link" href="/#products">
                 إضافة مطبوعات تانية
               </Link>
+              <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>
             </section>
             <section className="panel stack">
-              <h2>نوصل لك فين؟</h2>
+              <h2 id="delivery" tabIndex={-1}>نوصل لك فين؟</h2>
               <div className="grid two">
                 {(
                   [
@@ -548,7 +572,7 @@ export function Checkout({
                   >
                     {catalog.shipping.map((item) => (
                       <option value={item.id} key={item.id}>
-                        {item.name} — {egp(item.fee)}
+                        {totals?.shippingId === item.id ? `${totals.shippingName} — ${egp(totals.shipping)}` : `${item.name} — ${egp(item.fee)}`}
                       </option>
                     ))}
                   </select>
@@ -640,7 +664,7 @@ export function Checkout({
               )}
             </section>
           </fieldset>
-          <aside className="panel stack order-summary">
+          <aside id="review-total" tabIndex={-1} className="panel stack order-summary">
             <h2>ملخص الطلب</h2>
             <label className="field">
               كود الخصم (اختياري)
@@ -656,12 +680,15 @@ export function Checkout({
             </label>
             {totals ? (
               <>
+                {totals.lines.map((line, index) => <small key={items[index].key} className="review-spec">
+                  <bdi>{line.productName}</bdi> · {items[index].quantity} قطعة · {line.options}
+                </small>)}
                 <div className="row between">
                   <span>المطبوعات</span>
                   <b>{egp(totals.subtotal)}</b>
                 </div>
                 <div className="row between">
-                  <span>الشحن</span>
+                  <span>الشحن · {totals.shippingName}</span>
                   <b>{egp(totals.shipping)}</b>
                 </div>
                 <div className="row between">
@@ -719,6 +746,7 @@ interface Tracked {
   payment: string;
   paymentVerified: boolean;
   paymentStarted?: boolean;
+  paymentReversed?: boolean;
   proof?: { id: string; feedback?: string; approvedAt?: string };
   number: string;
   status: OrderStatus;
@@ -911,6 +939,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             event.preventDefault();
             setBusy(true);
             setError("");
+            setOrder(undefined);
             try {
               showOrder(await api<Tracked>("tracking", { number, token }));
             } catch (error) {
@@ -984,18 +1013,19 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             ))}
             <strong>إجمالي الطلب: {egp(order.total)}</strong>
             <p className="muted">{nextStep[order.status]}</p>
-            {order.paymentStarted && !order.paymentVerified && (
+            {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.
               </p>
             )}
             {order.payment !== "cod" && (
               <p>
-                {order.paymentVerified ? "تم تأكيد الدفع" : "الدفع غير مؤكد"}
+                {order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. تواصل مع المطبعة قبل أي دفع جديد." : order.paymentVerified ? "تم تأكيد الدفع" : "الدفع غير مؤكد"}
               </p>
             )}
             {order.payment === "paymob" &&
               !order.paymentVerified &&
+              !order.paymentReversed &&
               !order.paymentStarted &&
               order.status !== "cancelled" && (
                 <PayButton number={order.number} token={token} />

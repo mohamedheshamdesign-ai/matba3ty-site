@@ -1,0 +1,55 @@
+import Link from 'next/link';
+import {Artwork,StoreFrame} from './store';
+import type {PublicCatalog} from '@/lib/pricing';
+import {translated} from '@/lib/discoverability';
+
+const answers = [
+  ['إيه الورق المناسب للكارت؟','لو الكارت هيتكتب عليه، اسأل عن خامة تقبل الكتابة وجرّب القلم على عيّنة. لو فيه صورة كبيرة، قارن انعكاس الضوء على العيّنة قبل ما تختار التشطيب.',
+    'Which stock works for a business card?','For appointment cards, try your pen on a sample of the finished surface. If a photograph fills the card, compare glare under the lighting where people will read it.'],
+  ['يعني إيه ٣٠٠ جرام؟','الجراماج هو وزن متر مربع من الورق. ورقتين وزن كل واحدة ٣٠٠ جم/م² ممكن يختلفوا في السُمك والصلابة حسب الخامة. قارن عيّنتين بنفس المقاس.',
+    'What does 300 GSM mean?','A square metre of this stock weighs 300 grams. Two stocks with the same weight can differ in thickness and stiffness. Compare samples cut to the same size.'],
+  ['أختار سلوفان مط ولا لامع؟','المط بيقلّل الانعكاس، واللامع بيعكس ضوء أكتر. راجع التشطيبات المتاحة للمنتج، واسأل عن توافقها مع الطي والكتابة لو محتاجهم.',
+    'Matte or gloss lamination?','Matte reduces glare. Gloss reflects more light. Check the finishes listed for your product and ask about folding or writing before choosing a film.'],
+  ['أختار مقاس وكمية الفلاير إزاي؟','اطبع تجربة بالحجم الفعلي. لو العنوان ورقم التواصل مش واضحين، قلّل الكلام أو كبّر المقاس. احسب عدد نقاط التوزيع × النسخ لكل نقطة. مثلًا ٥ أماكن × ٥٠ نسخة = ٢٥٠ فلاير. قارن بالكميات المتاحة.',
+    'How big a flyer and how many copies?','Print a sample at actual size. If the headline or phone number is hard to read, cut copy or increase the size. Five locations taking 50 copies each need 250 flyers. Compare your count with the listed runs.'],
+  ['إمتى أطلب عرض سعر؟','لو محتاج مقاس خاص أو تغليف، ابعت الاستخدام والكمية والأبعاد بعد التجميع. للعلب وضّح وزن المحتوى وطريقة الغلق. الفريق يراجع الخامة والتكلفة وموعد التسليم. قبول العرض لوحده ما بيسجّلش طلب ولا بيبدأ دفع.',
+    'When should I ask for a quote?','For custom sizes or packaging, send the intended use, quantity and assembled dimensions. For boxes, add the contents’ weight and closure. Staff check materials, cost and timing. Accepting a quote alone creates no order or charge.'],
+  ['إزاي أعرف التكلفة؟','للمنتجات المُسعّرة، اختار الخامة والمقاس والأوجه والكمية أو الباقة. راجع إجمالي المطبوعات والشحن وأي خصم قبل التأكيد. لو عندك موعد ثابت، اتأكد من ميعاد التسليم مع الفريق الأول.',
+    'How much will my print run cost?','Select the listed stock, size, sides and quantity or a pack. Review the current print total, delivery and any discount in EGP before confirming. Check a fixed deadline with the team first.'],
+] as const;
+const artwork = [
+  ['ليه مقاس الملف أكبر من مقاس القص؟','زيادة القص هي امتداد الخلفية برّه المقاس النهائي عشان ما يظهرش طرف أبيض بعد القص. لو الكارت ٩٠ × ٥٠ مم والمطلوب ٣ مم من كل ناحية، المساحة بالزيادة ٩٦ × ٥٦ مم. راجع أبعاد القص في الملف قبل ما تغيّر حجمه. اتأكد من الزيادة ومسافة الأمان مع المطبعة حسب المنتج.',
+    'Why is my PDF larger than the finished piece?','Bleed extends the background past the cut to avoid white edges. A 90 × 50 mm card with 3 mm requested on each edge covers 96 × 56 mm. Check the trim box before resizing. Confirm the bleed and safe area for the job.'],
+  ['أرفع التصميم بأي صيغة؟','يفضّل ملف PDF بخطوط مضمّنة وصفحة لكل وجه بالترتيب. بنقبل كمان PNG وJPG وPSD وملفات AI المتوافقة مع PDF أو PostScript. الحد الأقصى ٢٠ ميجابايت للملف. اتأكد من جودة الصور بالحجم الفعلي واسأل عن إعدادات اللون قبل التصدير.',
+    'Which file should I upload?','Use a PDF with embedded fonts and one page per side in print order. PNG, JPG, PSD and PDF or PostScript compatible AI designs are also supported, up to 20 MiB per file. Check image quality at final size and confirm colour settings before export.'],
+  ['لو الضهر غلط أعمل إيه؟','قبل إضافة المنتج للسلة، صحّح الصفحة التانية، وارفع الملف كامل تاني وراجع الوجهين والكمية. بعد الطلب، اطلب تعديل من صفحة التتبّع قبل اعتماد النسخة. ألوان الشاشة ممكن تختلف عن الطباعة.',
+    'What if the back is wrong?','Before adding to the cart, correct page two, replace the complete file and check both sides and quantity again. After ordering, request a revision in tracking before approving the latest proof. Screen and print colours can differ.'],
+  ['ينفع أكرّر الطلب؟','افتح التتبّع واختار الطلب السابق. لو متاح تكراره، راجع الملف والمواصفات والسعر الحالي وتكلفة الشحن. اعتمد نسخة الطباعة الجديدة حتى لو التصميم ما اتغيّرش.',
+    'Can I reorder?','Open the previous job in tracking. If repeat ordering is available, check the file, specifications, current price and shipping. Approve the new proof even when the artwork is unchanged.'],
+] as const;
+
+export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean}) {
+  const index=en?2:0;
+  const samples=[...catalog.products,...catalog.inquiries].filter(item=>['business-cards','flyers','printing-business-cards','printing-flyers'].includes(item.id)).slice(0,2);
+  return <StoreFrame catalog={catalog}>
+    <article dir={en?'ltr':'rtl'} lang={en?'en':'ar'} className="print-guide">
+      <div className="row between"><h1 className="page-title">{en?'Paper, print and artwork guide':'دليل اختيار الورق وتجهيز ملفات الطباعة'}</h1>
+        <Link className="text-link" href={en?'/guide':'/en/guide'} lang={en?'ar':'en'}>{en?'العربية':'English'}</Link></div>
+      <nav className="row"><a className="button" href="#choose">{en?'Help me choose':'ساعدني أختار'}</a><a className="button secondary" href="#artwork">{en?'Check my file':'راجع تجهيز الملف'}</a></nav>
+      <div className="guide-columns">
+        <div>
+          {[answers,artwork].map((group,i)=><section key={i}>
+            <h2 id={i?'artwork':'choose'} tabIndex={-1}>{i?(en?'Before printing':'قبل الطباعة'):(en?'Stock and quantities':'الخامة والكمية')}</h2>
+            {i===1 && !en && catalog.settings.artworkNote && <p className="notice whitespace">{catalog.settings.artworkNote}</p>}
+            {group.map(row=><section key={row[2]}><h3>{row[index]}</h3><p>{row[index+1]}</p></section>)}
+            {i===0?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<Link className="text-link" href="/track">{en?'Review a proof or reorder in Arabic':'راجع المعاينة أو كرّر طلبك'}</Link>}
+          </section>)}
+          <p className="muted">{en?'See the bleed and trim diagram for an example, with different card sizes':'مثال لحدود القص وزيادة الخلفية بمقاسات كروت مختلفة'} · <a className="text-link" lang="en" href="https://www.moo.com/us/business-cards/original" rel="noreferrer">MOO — Design guidelines</a></p>
+        </div>
+        <aside className="stack">{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
+          <Artwork image={p.image} kind={p.artwork} eager={p===samples[0]} alt={en?'':p.imageAlt}/><strong>{en?`${p.englishName || (p.id.includes('cards')?'Business cards':'Flyers')}${translated(p)?'':' (Arabic)'}`:p.name}</strong>
+        </Link>)}<Link className="text-link" href="/#products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
+      </div>
+    </article>
+  </StoreFrame>;
+}

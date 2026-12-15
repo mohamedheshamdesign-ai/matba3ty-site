@@ -1,8 +1,10 @@
+import { InstallGuidance } from "@/components/app-status";
 import { StoreFrame } from "@/components/store";
 import { readState } from "@/lib/storage";
 import { publicCatalog } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "تثبيت تطبيق مطبعتي" };
+import {pageInfo} from '@/lib/discoverability';
+export const metadata = pageInfo('/install','تثبيت تطبيق مطبعتي','خطوات إضافة مطبعتي للشاشة الرئيسية على الموبايل والرجوع لتتبّع الطلبات وعروض الأسعار.');
 export default async function Install() {
   return (
     <StoreFrame catalog={publicCatalog((await readState()).config)}>
@@ -12,17 +14,19 @@ export default async function Install() {
           افتح المطبوعات والسلة وتابع طلباتك من أيقونة واحدة. محتاج اتصال
           بالإنترنت للأسعار والملفات وإرسال الطلبات.
         </p>
-        <h2>آيفون وآيباد</h2>
-        <p>
-          افتح الموقع في سفاري، اضغط مشاركة، واختار إضافة إلى الشاشة الرئيسية.
-          فعّل الفتح كتطبيق لو ظهر الاختيار.
-        </p>
-        <h2>أندرويد والكمبيوتر</h2>
-        <p>
-          افتح الموقع في كروم أو إيدج. استخدم زر التثبيت لو ظهر أو اختار تثبيت
-          التطبيق من قائمة المتصفح. لو الخيار مش متاح، تقدر تستخدم الموقع من
-          المتصفح.
-        </p>
+        <InstallGuidance>
+          <h2>آيفون وآيباد</h2>
+          <p>
+            افتح الموقع في سفاري، اضغط مشاركة، واختار إضافة إلى الشاشة الرئيسية.
+            فعّل الفتح كتطبيق لو ظهر الاختيار.
+          </p>
+          <h2>أندرويد والكمبيوتر</h2>
+          <p>
+            افتح الموقع في كروم أو إيدج. استخدم زر التثبيت لو ظهر أو اختار تثبيت
+            التطبيق من قائمة المتصفح. لو الخيار مش متاح، تقدر تستخدم الموقع من
+            المتصفح.
+          </p>
+        </InstallGuidance>
         <p>
           احتفظ برقم الطلب ورمزه الخاص. التطبيق ممكن يفتح بجلسة مختلفة عن
           المتصفح.

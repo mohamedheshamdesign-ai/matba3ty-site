@@ -1,3 +1,27 @@
+## Owner update, 15 December 2026 — safe stop
+
+Finish only the current small step, record the next step, save a local checkpoint without secrets and stop any servers started in this session. Pause until asked to resume. No push or deployment.
+
+## Owner update, 15 December 2026 — final quality and delivery
+
+Finish the existing implementation only. Diagnose the duplicate save, isolate delivery fees, verify imagery, mobile actions, development indicators and hydration, restore the fictional demo, run the full local regression, six-width visual comparison and discoverability audit, then record reviewed local commits. Preserve the earlier evidence, history and unrelated work. No production build, external changes, private configuration access, spending, push or deployment.
+
+## Owner update, 15 December 2026 — autonomous local transformation
+
+Continue the existing shop through staff order recovery with attached artwork, expanded storefront and management controls, bilingual printing guidance, technical search and AI discovery, reporting and mobile quality. Use the installed team, dated public evidence and fictional local journeys. Inspect 360, 390, 768, 1024, 1280 and 1440 CSS pixels. Record measured outcomes and open dependencies separately. Preserve owner files and the existing demo. Local commits are approved. Keep private configuration closed. No production build, push, release, spending or external writes.
+
+## Owner update, 14 December 2026 — final acceptance and local delivery
+
+Finish the existing changes and prove the staff-to-store journeys, order recovery and privacy boundaries with fictional data. Investigate all five old failures, run the current full local suites, compare the four original widths, obtain all thirteen reviews, consolidate the Egyptian evidence and commit reviewed paths locally. Preserve unrelated work, the running demo and all release restrictions. Keep device and hosted checks separate.
+
+## Owner update, 14 December 2026 — full local transformation
+
+Continue through all locally possible phases. Prioritize a persistent, permission-checked storefront editor and guided product management, employee work queues, quotations, mobile ordering and verified recovery. Use all thirteen specialists. Preserve shop facts, existing data, owner files and running servers. Do not launch duplicate servers. Verify complete local journeys before declaring completion. Production builds and releases, external changes, spending and private configuration access remain excluded.
+
+## Owner update, 14 December 2026 — complete the transformation checkpoint
+
+Preserve `f5437b5` and all unrelated work. Finish the existing storefront and administration changes, correct finance projection types, quotation recovery and the fixture, and verify locally with fictional data. Compare the saved baseline to four final Chromium widths, fill only gaps in Egyptian research and commit the verified changes locally. Keep the existing restrictions on builds, external writes, private settings, spending, pushes and deployment.
+
 ## Owner update, 14 December 2026 — Egypt-first commerce and administration
 
 Verify the three handoff commits and live UI before design. Retain original and corrected screenshots under `.data/visual-audit/` at 1440, 1280, 390 and 360 CSS pixels. Investigate real public buying paths with about 70% Egyptian coverage. Implement customer, employee and mobile improvements in reviewed local checkpoints, including a reproduced two-tab lost checkout response. Use existing capabilities, server authority and fictional fixtures. Maintain the research, strategy, design, workflow and verification documents. Reuse local servers and tools. No production build, push, deployment, spending, real orders, external shop changes or private configuration access.

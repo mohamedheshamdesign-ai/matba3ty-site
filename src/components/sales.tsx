@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api, egp, uploadFile } from "@/lib/client";
+import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { orderView } from "@/lib/admin";
 import type { LineInput } from "@/lib/schema";
@@ -10,6 +10,7 @@ import { statusLabels } from "@/lib/schema";
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
   const job = kind === "job";
+  if (!order.customer) return null;
   return (
     <div className="row">
       <select
@@ -63,9 +64,9 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
             {order.lines.map((line, i) => (
               <tr key={i}>
                 <td>{line.productName}</td>
-                <td>{line.options}{job && line.input.artworkNote && <p>{line.input.artworkNote}</p>}</td>
+                <td>{line.options}{job && line.input?.artworkNote && <p>{line.input.artworkNote}</p>}</td>
                 <td>{line.quantity}</td>
-                <td>{job ? line.input.uploadId : egp(line.price)}</td>
+                <td>{job ? line.input?.uploadId : egp(line.price)}</td>
               </tr>
             ))}
           </tbody>
@@ -79,8 +80,10 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
             <strong>الإجمالي {egp(order.total)}</strong>
             {kind === "invoice" && (
               <p>
-                {order.payment === "cod"
+                {order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "cod"
                   ? "الدفع عند الاستلام"
+                  : order.payment === "paymob"
+                    ? order.paymentVerified ? "تم تأكيد الدفع الإلكتروني" : order.paymentStarted ? "الدفع الإلكتروني بانتظار التأكيد" : "لم يبدأ الدفع الإلكتروني"
                   : order.paymentVerified
                     ? "تم تأكيد التحويل"
                     : "قيد المراجعة"}
@@ -93,13 +96,25 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   );
 }
 
-type SaleLine = { line: LineInput; description: string; price: string };
+type SaleLine = { line: LineInput; description: string; price: string; filename: string };
+type Ticket = { number: string; total: string; token?: string; existing: boolean };
+type Submission = {
+  lines: LineInput[];
+  customer: {name:string; phone:string; address:string; email:string};
+  shippingId:string;
+  payment:string;
+  idempotencyKey:string;
+  expectedTotal:string;
+  reviewId:string;
+};
 export function QuickOrder({
   catalog,
   refresh,
+  onPending,
 }: {
   catalog: PublicCatalog;
   refresh: () => Promise<void>;
+  onPending: (pending:boolean) => void;
 }) {
   const [line, setLine] = useState<LineInput | undefined>(
     () => catalog.products[0] && initial(catalog.products[0]),
@@ -108,8 +123,66 @@ export function QuickOrder({
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [total, setTotal] = useState("");
-  const [ticket, setTicket] = useState<{ number: string; token?: string }>();
+  const [review, setReview] = useState<{
+    catalog: PublicCatalog;
+    total: string;
+    reviewId: string;
+    delivery: { id: string; fee: string; name: string };
+  }>();
+  // A dashboard refresh replaces the catalog. A preview started before that
+  // refresh must never override the new delivery options or enable confirmation.
+  const currentReview = review?.catalog === catalog ? review : undefined;
+  const reviewedShipping = currentReview?.delivery;
+  function invalidateReview() { setReview(undefined); }
+  const [ticket, setTicket] = useState<Ticket>();
+  const [pending, setPending] = useState<Submission>();
+  const [submittedLines, setSubmittedLines] = useState<SaleLine[]>([]);
+  const [missing, setMissing] = useState(false);
+  const [restore,setRestore]=useState<Submission>();
+  const [earlier, setEarlier] = useState<Submission[]>([]);
+  async function finish(result:Ticket) {
+    setTicket(result);
+    setPending(undefined);
+    setSubmittedLines([]);
+    onPending(true);
+    setRestore(undefined);
+    setEarlier([]);
+    setMissing(false);
+    try {await refresh();} catch {setError('اتسجّل الطلب، لكن قائمة الطلبات محتاجة تحديث.');}
+  }
+  async function submit(input:Submission) {
+    setMissing(false);
+    onPending(true);
+    try {
+      const result = await api<Ticket>('admin/orders',input);
+      if (!result?.number || !result.total) throw new UnconfirmedResponse();
+      await finish(result);
+    } catch (e) {
+      if(e instanceof UnconfirmedResponse) {
+        if (!pending) setSubmittedLines(lines);
+        setPending(input);
+        return;
+      }
+      if (!pending) {
+        onPending(earlier.length > 0);
+        setPending(undefined);
+      }
+      throw e;
+    }
+  }
+  async function lookup(input:Submission, earlierAttempt = false) {
+    setMissing(false);
+    const result = await api<{order:Ticket|null}>('admin/orders/recover',input).catch(error=>{
+      if(error instanceof UnconfirmedResponse)throw new Error('الاتصال اتقطع أثناء التحقّق. جرّب التحقّق تاني.');
+      throw error;
+    });
+    if(result?.order?.number && result.order.total)await finish(result.order);
+    else if(result?.order===null) {
+      if (earlierAttempt) setError('المحاولة دي لسه ما ظهرتش. راجع الطلبات قبل أي إرسال جديد.');
+      else setMissing(true);
+    }
+    else throw new UnconfirmedResponse();
+  }
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [progress, setProgress] = useState(0);
   async function run(fn: () => Promise<void>) {
@@ -119,7 +192,7 @@ export function QuickOrder({
       await fn();
     } catch (e) {
       setError((e as Error).message);
-      setTotal("");
+      invalidateReview();
     } finally {
       setBusy(false);
     }
@@ -127,26 +200,59 @@ export function QuickOrder({
   if (ticket)
     return (
       <section className="panel stack">
-        <h2>تم تسجيل الطلب {ticket.number}</h2>
-        <p>سلّم العميل رمز التتبّع الخاص لاعتماد التصميم</p>
+        <h2 tabIndex={-1} ref={el=>{el?.focus()}}>{ticket.existing ? 'الطلب مسجّل بالفعل' : 'تم تسجيل الطلب'} <bdi>{ticket.number}</bdi></h2>
+        <strong>الإجمالي <bdi>{egp(ticket.total)}</bdi></strong>
+        {ticket.token ? <><p>سلّم العميل رمز التتبّع الخاص لاعتماد التصميم</p>
         <code className="token" dir="ltr">
           {ticket.token}
-        </code>
+        </code></> : <p>التصميم مرتبط بالطلب الأصلي. رمز التتبّع الخاص مش متاح هنا. راجع المسؤول لتنسيق اعتماد التصميم مع العميل.</p>}
+        {error && <p role="status">{error}</p>}
         <button
           className="button"
-          onClick={() => {
+          disabled={busy}
+          onClick={() => run(async () => {
+            await refresh();
             setTicket(undefined);
+            onPending(false);
             setKey(crypto.randomUUID());
             setLines([]);
-            setTotal("");
-          }}
+            invalidateReview();
+            setLine(catalog.products[0] && initial(catalog.products[0]));
+            setProgress(0);
+            setError("");
+          })}
         >
           طلب جديد
         </button>
       </section>
     );
+  const previousChecks = earlier.map((attempt, index) =>
+    attempt.reviewId === pending?.reviewId ? null : (
+      <button key={attempt.reviewId} type="button" className="text-link" disabled={busy}
+        onClick={() => run(() => lookup(attempt, true))}>
+        {index === 0 ? 'تحقّق من الطلب الأصلي' : `تحقّق من المحاولة رقم ${index + 1}`}
+      </button>
+    ));
+  if (pending) return (
+    <section className="panel stack sale-outcome" aria-busy={busy} aria-labelledby="sale-outcome">
+      <h2 id="sale-outcome" tabIndex={-1} ref={el=>{el?.focus()}}>{busy ? 'جارٍ التحقّق من الطلب' : 'تسجيل الطلب لسه مش مؤكّد'}</h2>
+      <p>خلّي الصفحة مفتوحة. تحقّق من الطلب الأصلي قبل أي إرسال جديد. مش محتاج ترفع التصميم تاني.</p>
+      {submittedLines.map(item=><div key={item.line.uploadId}>{item.description} · <bdi>{item.filename}</bdi></div>)}
+      <strong>الإجمالي بعد الشحن <bdi>{egp(pending.expectedTotal)}</bdi></strong>
+      {error && <p role="alert" className="error">{error}</p>}
+      <button type="button" className="button" disabled={busy} onClick={()=>run(()=>lookup(pending))}>تحقّق من تسجيل الطلب</button>
+      {previousChecks}
+      {missing && <><p role="status">الطلب لسه ما ظهرش. ممكن يكون الحفظ مستمر. تحقّق تاني أو أعد إرسال نفس البيانات بنفس المرجع.</p>
+        <button type="button" className="button secondary" disabled={busy} onClick={()=>run(()=>submit(pending))}>إعادة إرسال نفس الطلب</button>
+        <button type="button" className="text-link" disabled={busy} onClick={()=>{
+          setEarlier(attempts => attempts.some(s => s.reviewId === pending.reviewId) ? attempts : [...attempts, pending]);
+          setLines(submittedLines);setRestore(pending);setPending(undefined);setMissing(false);invalidateReview();
+          setError('راجع الطلبات قبل التأكيد. هنحسب الإجمالي من جديد بنفس التصميم والمرجع.');
+        }}>الرجوع لمراجعة السعر والبيانات</button></>}
+    </section>
+  );
   if (!product || !line || !catalog.shipping.length)
-    return <p>فعّل المنتجات ومناطق الشحن أولاً.</p>;
+    return <><p>فعّل المنتجات ومناطق الشحن أولاً.</p>{previousChecks}{error && <p role="alert">{error}</p>}</>;
   return (
     <div className="grid two">
       <form
@@ -167,11 +273,12 @@ export function QuickOrder({
                 ...lines,
                 {
                   line: { ...line, uploadId: id },
+                  filename: file.name,
                   price: quote.price,
                   description: `${product.name} · ${line.quantity} · ${quote.options}`,
                 },
               ]);
-              setTotal("");
+              invalidateReview();
               form.reset();
             });
         }}
@@ -287,36 +394,39 @@ export function QuickOrder({
       </form>
       <form
         className="panel stack"
-        onChange={() => setTotal("")}
+        onChange={invalidateReview}
         onSubmit={(e) => {
           e.preventDefault();
           const values = new FormData(e.currentTarget);
           const input = {
             lines: lines.map((x) => x.line),
             customer: {
-              name: values.get("name"),
-              phone: values.get("phone"),
+              name: String(values.get("name") || ""),
+              phone: String(values.get("phone") || ""),
               email: "",
-              address: values.get("address"),
+              address: String(values.get("address") || ""),
             },
-            shippingId: values.get("shipping"),
+            shippingId: String(values.get("shipping") || ""),
             payment: "cod",
             idempotencyKey: key,
           };
           run(async () => {
-            if (!total)
-              setTotal(
-                (await api<{ total: string }>("orders/preview", input)).total,
-              );
+            if (!currentReview) {
+              const review = await api<{ total: string; shipping:string; shippingName:string; shippingId:string; reviewId: string; lines: {productName:string;options:string;price:string}[] }>("orders/preview", input);
+              setLines(lines.map(({line,filename}, index) => {
+                const {productName,options,price}=review.lines[index];
+                return {line,price,filename,description:`${productName} · ${line.quantity} · ${options}`};
+              }));
+              setReview({catalog, total:review.total, reviewId:review.reviewId,
+                delivery:{id:review.shippingId,fee:review.shipping,name:review.shippingName}});
+            }
             else {
-              setTicket(
-                await api("admin/orders", { ...input, expectedTotal: total }),
-              );
-              await refresh();
+              await submit({ ...input, expectedTotal: currentReview.total, reviewId: currentReview.reviewId });
             }
           });
         }}
       >
+        <fieldset className="stack" disabled={busy} style={{margin:0,padding:0,border:0,minWidth:0}}>
         <h2>الدفع عند الاستلام</h2>
         {!lines.length && <p>اختار المنتج وأضف التصميم.</p>}
         {lines.map((x, i) => (
@@ -327,7 +437,7 @@ export function QuickOrder({
               className="text-link"
               onClick={() => {
                 setLines(lines.filter((_, j) => j !== i));
-                setTotal("");
+                invalidateReview();
               }}
             >
               إزالة
@@ -336,34 +446,37 @@ export function QuickOrder({
         ))}
         <label>
           اسم العميل
-          <input name="name" required />
+          <input name="name" defaultValue={restore?.customer.name} required />
         </label>
         <label>
           الموبايل
-          <input name="phone" required type="tel" />
+          <input name="phone" defaultValue={restore?.customer.phone} required type="tel" />
         </label>
         <label>
           المحافظة
-          <select name="shipping">
+          <select name="shipping" defaultValue={restore?.shippingId}>
             {catalog.shipping.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} · {egp(s.fee)}
+                {reviewedShipping?.id === s.id ? `${reviewedShipping.name} · ${egp(reviewedShipping.fee)}` : `${s.name} · ${egp(s.fee)}`}
               </option>
             ))}
           </select>
         </label>
         <label>
           العنوان
-          <input name="address" minLength={10} required />
+          <input name="address" defaultValue={restore?.customer.address} minLength={10} required />
         </label>
+        {previousChecks}
+        {review && !currentReview && <p role="status">اتحدّثت البيانات. راجع الشحن والإجمالي من جديد.</p>}
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
         <button className="button" disabled={busy || !lines.length}>
-          {total ? `تأكيد الطلب ${egp(total)}` : "راجع الإجمالي"}
+          {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
+        </fieldset>
       </form>
     </div>
   );

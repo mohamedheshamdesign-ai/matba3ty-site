@@ -4,6 +4,9 @@ import redirects from "./redirects.json";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  // Keep the canonical and share tags in the initial head. A fast navigation
+  // can otherwise retain streamed category tags in the product page body.
+  htmlLimitedBots: /.*/,
   outputFileTracingRoot: process.cwd(),
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["exceljs"],

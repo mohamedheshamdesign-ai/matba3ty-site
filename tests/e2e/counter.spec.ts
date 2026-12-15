@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./staff-fixture";
 import { checkBackup } from "../../src/lib/backup";
 
 test("search, price modes, private quotation history and offline recovery", async ({
   page,
   context,
-  browser,
+  employee,
   baseURL,
 }, info) => {
   test.setTimeout(75000);
@@ -78,14 +78,12 @@ test("search, price modes, private quotation history and offline recovery", asyn
   });
   expect(plain.status()).toBe(201);
   const plainNumber = (await plain.json()).number;
-  const staff = await browser.newPage();
+  const staff = await employee.newPage();
   let preview = "";
   try {
     await staff.goto(new URL("/admin", page.url()).href);
-    await staff.locator("input[name=email]").fill("fake@example.invalid");
-    await staff.locator("input[name=password]").fill("fake-test-data");
-    await staff.locator(".login button").click();
-    await staff.locator(".admin-main > button.secondary").click();
+    await staff.locator(".pending-quotes").click();
+    await expect(staff.locator(".quote-queue select")).toHaveValue("pending");
     const record = staff
       .locator("article.brief")
       .filter({ hasText: reference });
@@ -140,8 +138,18 @@ test("search, price modes, private quotation history and offline recovery", asyn
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    let publishes = 0;
+    staff.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/admin/quotations") && request.method() === "PATCH") publishes++;
+    });
+    await staff.route("**/api/v1/admin", (route) => route.abort(), { times: 1 });
     await record.locator("form button").click();
     await expect(record.locator("form")).toHaveCount(0);
+    await expect(staff.locator(".refresh-warning")).toBeVisible();
+    await expect(record.locator(".offer")).toContainText("Fake terms with delivery");
+    await staff.locator(".refresh-warning button").click();
+    await expect(staff.locator(".refresh-warning")).toHaveCount(0);
+    expect(publishes).toBe(1);
     await expect(record.locator(".offer")).toContainText(
       "Fake terms with delivery",
     );
@@ -151,6 +159,7 @@ test("search, price modes, private quotation history and offline recovery", asyn
     const other = staff
       .locator("article.brief")
       .filter({ hasText: plainNumber });
+    await staff.locator('.quote-queue input[type="search"]').fill(plainNumber);
     await other.locator("[name=total]").fill("123.45");
     const longTerms = "Fictional terms ".repeat(63).slice(0, 999) + "X";
     await other.locator("[name=message]").fill(longTerms);

@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
+import { previewOnly } from "@/lib/discoverability";
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
-      disallow: ["/admin", "/api/", "/cart", "/track"],
+      allow: ["/", "/api/v1/media/"],
+      disallow: ["/api/"],
     },
-    sitemap: process.env.SITE_URL
-      ? `${process.env.SITE_URL}/sitemap.xml`
+    sitemap: !previewOnly && process.env.SITE_URL
+      ? new URL('/sitemap.xml',process.env.SITE_URL).href
       : undefined,
   };
 }

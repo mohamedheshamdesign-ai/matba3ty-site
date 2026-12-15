@@ -4,12 +4,11 @@ import { QuoteRequest } from "@/components/quote-request";
 import { quoteFields } from "@/lib/quote-handoff";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "طلب عرض سعر للطباعة",
-  description:
-    "اطلب تسعير مواصفات خاصة أو أكتر من منتج، وتابع الرد برقم العرض.",
-  alternates: { canonical: "/quote" },
-};
+import {pageInfo,previewOnly} from '@/lib/discoverability';
+export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string, unknown>>}) {
+  const prefilled=Object.keys(await searchParams).length>0;
+  return {...pageInfo('/quote','طلب عرض سعر للطباعة','اطلب تسعير مواصفات خاصة أو أكتر من منتج، وتابع الرد برقم العرض.'),robots:prefilled || previewOnly ? {index:false} : undefined};
+}
 
 export default async function QuotePage({
   searchParams,

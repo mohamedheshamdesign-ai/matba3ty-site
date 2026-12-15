@@ -1,0 +1,7 @@
+# Editorial ownership
+
+The product editor owns public names, summaries, body text, cover descriptions, SEO titles and social descriptions. The English product route requires both a name and description and uses independent English search fields. The storefront editor owns the bilingual announcement, English heading and paired FAQ translations. Preview on phone and desktop. Publish, check both language pages as a guest and restore through the form when needed. Hidden questions must disappear in both languages.
+
+The paired guides in `src/components/print-guide.tsx` are maintained together in source. They cover ten decisions from stock through reorder. The settings editor can add Arabic artwork instructions. A full article editor, named author directory and article archive remain outside the current implementation. Recheck affected guidance following a change to file formats, production, payment or delivery. Mark an example explicitly and remove any unsupported claim.
+
+Start with a real question from a support or ordering task. Give a direct answer, a worked example, a limit and an available next action. Compare folds using open and finished sizes. Ask for assembled dimensions and weight for packaging. Attach only rights-cleared photos. Validate answers with the shop operator before presenting fixed production limits. Review on 15 December 2026 covered software constraints and a [published example of bleed](https://www.moo.com/us/business-cards/original). The Adobe help endpoint returned 403. No professional endorsement is implied.

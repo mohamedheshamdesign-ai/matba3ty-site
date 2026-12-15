@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { AppStatus } from "@/components/app-status";
+import { previewOnly, site } from '@/lib/discoverability';
 import "./globals.css";
 import "./counter.css";
+import "./print-counter.css";
 
 export const viewport: Viewport = {
   themeColor: "#172039",
@@ -11,7 +13,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL || "http://127.0.0.1:3000"),
+  metadataBase: site,
+  robots:previewOnly ? {index:false} : undefined,
   appleWebApp: { capable: true, title: "مطبعتي", statusBarStyle: "default" },
   icons: { icon: "/shop/icon-192.png", apple: "/shop/icon-180.png" },
   title: { default: "مطبعتي | اطبع على ذوقك", template: "%s | مطبعتي" },

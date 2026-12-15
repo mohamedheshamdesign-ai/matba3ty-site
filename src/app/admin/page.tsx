@@ -3,6 +3,7 @@ import { Admin } from "@/components/admin";
 import { isDemo, supabase } from "@/lib/storage";
 import { needsSetup } from "@/lib/setup";
 import { OwnerSetup } from "@/components/owner-setup";
+import "./operations.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "إدارة مطبعتي",

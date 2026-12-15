@@ -1,5 +1,21 @@
 import { test, expect } from "@playwright/test";
 import redirects from "../../redirects.json";
+test('the phone menu releases the first shop action when keyboard focus leaves the header', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  const toggle = page.locator('.menu-button');
+  await toggle.click();
+  await expect(page.locator('#shop-menu a').first()).toBeFocused();
+  await toggle.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('main a[href]').first()).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  expect(await page.evaluate(() => {
+    const el = document.activeElement!;
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+  })).toBe(true);
+});
 test("legacy links reach their own destinations and product pages fit the screen", async ({
   request,
   page,
@@ -14,14 +30,49 @@ test("legacy links reach their own destinations and product pages fit the screen
   }
   await page.goto("/products/business-cards");
   await expect(page.locator(".price")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await page.evaluate(()=>document.fonts.ready);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `.data/screenshots/product-${info.project.name}.png`,
+    path: info.outputPath(`product-${info.project.name}.png`),
     fullPage: true,
   });
+});
+
+test('discovery suggests a supported quantity and restores focus',async({page},info)=>{
+  await page.goto('/');
+  const search=page.locator('input[type=search]');
+  await search.fill('كروت شخصية ٢٥٠');
+  const card=page.locator('.catalog-search a[href="/products/business-cards"]');
+  await expect(card).toBeVisible();
+  await search.press('ArrowDown');
+  await expect(card).toBeFocused();
+  await page.screenshot({path:info.outputPath('suggestions.png')});
+  await card.press('Escape');
+  await expect(search).toBeFocused();
+  await expect(card).toHaveCount(0);
+  await search.fill('business cards 250');
+  await search.press('Enter');
+  await expect(page.locator('a.product-card[href="/products/business-cards"]')).toBeVisible();
+  await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
+});
+
+test('guides link both languages and public product data avoids speculative offers',async({page,baseURL})=>{
+  for(const path of ['/guide','/en/guide','/products/business-cards','/products/shop-printing-stickers']){
+    await page.goto(path);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',`${baseURL}${path}`);
+    if(path.endsWith('guide')){
+      for(const [lang,target] of [['ar-EG','/guide'],['en-EG','/en/guide']])await expect(page.locator(`link[hreflang="${lang}"]`)).toHaveAttribute('href',`${baseURL}${target}`);
+      await expect(page.locator('article')).toHaveAttribute('dir',path.startsWith('/en')?'ltr':'rtl');
+    }else{
+      const data=JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
+      expect(data['@graph'][0]).toMatchObject({'@type':'Product',name:await page.locator('h1').innerText()});
+      expect(data['@graph'][0]).not.toHaveProperty('offers');
+      expect(data['@graph'][1]['@type']).toBe('BreadcrumbList');
+    }
+  }
 });

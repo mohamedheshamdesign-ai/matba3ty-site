@@ -2,7 +2,8 @@ import { StoreFrame } from "@/components/store";
 import { publicCatalog } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "الشحن وسياسة الطلبات" };
+import {pageInfo} from '@/lib/discoverability';
+export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
   const catalog = publicCatalog((await readState()).config);
   return (

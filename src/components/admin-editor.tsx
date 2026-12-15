@@ -112,6 +112,7 @@ export function Editor({
   config?: ShopConfig;
   path?: string;
 }) {
+  if (path.startsWith("operating-") && ["home","headline","description","banner","email","address","whatsapp"].includes(name)) return null;
   const label =
     name === "price" && path.includes("packs")
       ? "سعر الباقة"

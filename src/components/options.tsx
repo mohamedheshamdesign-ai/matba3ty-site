@@ -1,7 +1,7 @@
 import type { LineInput } from "@/lib/schema";
 import type { PublicCatalog } from "@/lib/pricing";
 
-type Product = PublicCatalog["products"][number];
+type Product = Pick<PublicCatalog["products"][number], "id" | "listed" | "packs" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround">;
 export function firstLine(product: Product): LineInput {
   return {
     productId: product.id,

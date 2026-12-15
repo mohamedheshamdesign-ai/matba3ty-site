@@ -3,22 +3,25 @@ import { readState } from "@/lib/storage";
 import { publicCatalog } from "@/lib/pricing";
 import { cache } from "react";
 import type { Metadata } from "next";
+import {pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
 const getCatalog = cache(async () => publicCatalog((await readState()).config));
 type Props = { searchParams: Promise<{ category?: string; q?: string }> };
 export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);
-  const category = catalog.categories.find((c) => c.id === query.category);
+  const category = catalog.categories.find((c) => c.id === query.category && [...catalog.products,...catalog.inquiries].some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
+  const path = category ? `/?category=${category.id}` : '/';
+  const title = category?.name || catalog.settings.headline;
+  const description = category ? `مطبوعات ${category.name} — ${[...catalog.products,...catalog.inquiries].filter(p=>p.categoryId===category.id||p.otherCategories.includes(category.id)).slice(0,3).map(p=>p.name).join('، ')}. قارن المنتجات وراجع طريقة التسعير لكل اختيار.` : catalog.settings.description || `اكتشف مطبوعات ${catalog.settings.shopName} واطلب عرض سعر حسب مواصفاتك.`;
+  const hero=catalog.settings.home?.heroImage;
+  const base=pageInfo(path,title,description);
   return {
-    title: category?.name || catalog.settings.headline,
-    description: category?.description || catalog.settings.description,
-    alternates: { canonical: category ? `/?category=${category.id}` : "/" },
-    robots: query.q || catalog.demo ? { index: false } : undefined,
+    ...base,
+    robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
     openGraph: {
-      title: category?.name || catalog.settings.headline,
-      locale: "ar_EG",
-      images: ["/shop/printing-presentation-folders.webp"],
+      ...base.openGraph,
+      images: hero ? [hero.startsWith('media-') ? `/api/v1/media/${hero}` : `/shop/${hero}.webp`] : undefined,
     },
   };
 }
@@ -29,19 +32,13 @@ export default async function HomePage({ searchParams }: Props) {
   const q = typeof query.q === "string" ? query.q.slice(0, 80) : "";
   return (
     <>
-      <script
+      {!category && !q && <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Store",
-            name: catalog.settings.shopName,
-            description: catalog.settings.description,
-            url: process.env.SITE_URL || undefined,
-            currenciesAccepted: "EGP",
-          }).replace(/</g, "\\u003c"),
-        }}
-      />
+        dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@graph':[
+          {'@type':'Organization','@id':`${site.origin}/#organization`,name:catalog.settings.shopName,url:site.origin,description:catalog.settings.description||undefined},
+          {'@type':'WebSite','@id':`${site.origin}/#website`,name:catalog.settings.shopName,url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`}},
+        ]})}
+      />}
       <Home
         key={`${category}:${q}`}
         catalog={catalog}

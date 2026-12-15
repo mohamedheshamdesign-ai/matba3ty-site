@@ -150,6 +150,19 @@ test("inspect the reverse and recover a failed replacement before repricing the 
   });
   await expect(add).toBeDisabled();
   await keep.click();
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='mt_cart'){
+        Storage.prototype.setItem=write;
+        throw new DOMException('Fictional storage limit','QuotaExceededError');
+      }
+      write.call(this,key,value);
+    };
+  });
+  await add.click();
+  await expect(page.locator('main [role=alert]')).toContainText('حفظ السلة');
+  await expect(add).toBeEnabled();
   await add.click();
   await page.locator('main a[href="/cart"]').click();
   await expect(page.locator(".cart-item")).toContainText("original.pdf");
@@ -166,6 +179,7 @@ test("inspect the reverse and recover a failed replacement before repricing the 
   await page.route("**/api/v1/quote", (r) => r.abort(), { times: 1 });
   await quantity.selectOption("250");
   await expect(page.locator(".cart-item [role=alert]")).toBeVisible();
+  await expect(page.locator(".order-summary .total")).toHaveCount(0);
   expect(await cart()).toEqual(original);
   await quantity.selectOption("250");
   await expect(quantity).toHaveValue("250");
@@ -178,6 +192,37 @@ test("inspect the reverse and recover a failed replacement before repricing the 
   await submit.click();
   await expect(page.locator(".order-summary .total")).toBeVisible();
   await inspect(page, "cart-review");
+});
+
+test('first file-free request survives a lost response without a second quotation',async({page,baseURL})=>{
+  await page.goto('/quote');
+  await page.fill('[name=quantity]','250');
+  await page.fill('[name=notes]','Fictional brief without artwork');
+  await page.fill('[name=name]','Fictional customer');
+  await page.fill('[name=phone]','01000000000');
+  const submit=page.locator('main button[type=submit]');
+  await submit.click();
+  let committed='';
+  let prepared=false;
+  await page.route('**/api/v1/quotations',async route=>{
+    if(route.request().postDataJSON().action==='prepare'){
+      prepared=true;
+      return route.continue();
+    }
+    expect(prepared).toBe(true);
+    if(committed)return route.continue();
+    const response=await route.fetch();
+    expect(response.status()).toBe(201);
+    committed=(await response.json()).number;
+    await route.abort();
+  });
+  await submit.click();
+  await expect(page.locator('main [role=alert]')).toBeVisible();
+  await submit.click();
+  await expect(page.locator('main')).toContainText('نفس المتصفح');
+  await expect(page.locator('main')).toContainText(committed);
+  const history=await page.request.post('/api/v1/history',{headers:{Origin:new URL(baseURL!).origin}});
+  expect((await history.json()).quotes).toMatchObject([{number:committed}]);
 });
 
 test("slow tracking keeps one reference and a full cart prevents reorder requests", async ({

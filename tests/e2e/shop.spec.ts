@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./staff-fixture";
+
+async function openSection(page:Page,name:string){
+  const menu=page.locator(".admin-menu-button");
+  await expect(page.locator(".admin-main")).toBeVisible();
+  if(await menu.isVisible() && await menu.getAttribute("aria-expanded")==="false")await menu.click();
+  const button=page.getByRole("button",{name,exact:true});
+  if(name==="الورق" && !(await button.isVisible())) await page.locator("#admin-navigation details").first().locator("summary").click();
+  await button.click();
+}
 
 const origin = "http://127.0.0.1:3100";
 test("sales desk signs in from localhost, resumes a file and prints only its selected document", async ({
@@ -14,7 +24,7 @@ test("sales desk signs in from localhost, resumes a file and prints only its sel
   await expect(page.locator("main.admin-main h1")).toBeVisible();
   await page.reload();
   await expect(page.locator("main.admin-main h1")).toBeVisible();
-  await page.getByRole("button", { name: "طلب سريع", exact: true }).click();
+  await openSection(page,"طلب سريع");
   const input = page.locator('input[name="design"]');
   await input.setInputFiles({
     name: "fake-pos.pdf",
@@ -39,7 +49,7 @@ test("sales desk signs in from localhost, resumes a file and prints only its sel
   await page.locator('[name="phone"]').fill("01000000000");
   await page.locator('[name="address"]').fill("Fake Sales Street 123");
   await page.screenshot({
-    path: `.data/screenshots/pos-${info.project.name}.png`,
+    path: info.outputPath(`pos-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "راجع الإجمالي" }).click();
@@ -47,10 +57,10 @@ test("sales desk signs in from localhost, resumes a file and prints only its sel
   const ticket = page.locator("h2").filter({ hasText: /MT-/ });
   await expect(ticket).toBeVisible();
   const number = (await ticket.innerText()).match(/MT-[A-F0-9]+/)![0];
-  await page.getByRole("button", { name: "الطلبات", exact: true }).click();
+  await openSection(page,"الطلبات");
   await page.getByRole("button", { name: number }).click();
   for (const kind of ["job", "invoice", "quote"]) {
-    await page.locator(".invoice select").selectOption(kind);
+    await page.locator('.invoice select[aria-label]').selectOption(kind);
     await page.emulateMedia({ media: "print" });
     await expect(page.locator(".print-sheet")).toBeVisible();
     await expect(page.locator(".admin-sidebar")).toBeHidden();
@@ -69,22 +79,10 @@ const line = {
   sides: 2,
   finishingIds: [],
 };
-async function login(request: APIRequestContext) {
-  expect(
-    (
-      await request.post("/api/v1/auth", {
-        headers,
-        data: {
-          email: "fake@example.invalid",
-          password: "fake-testing-password",
-        },
-      })
-    ).ok(),
-  ).toBe(true);
-}
 test("guest orders, owner updates paper, historical price stays fixed", async ({
-  page,
+  page: buyer, employee,
 }, info) => {
+  let page=buyer;
   await page.goto("/products/business-cards");
   await expect(
     page.getByRole("heading", { name: "كروت شخصية", exact: true }),
@@ -139,11 +137,10 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await page.goto("/track");
   await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
   await expect(page.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(last.number);
-  const request = page.request;
+  const seller=await employee.newPage();
+  page=seller;
+  const request = employee.request;
   await page.goto("/admin");
-  await page.locator('input[name=email]').fill('owner@example.invalid');
-  await page.locator('input[name=password]').fill('fake-testing-password');
-  await page.locator('.login button').click();
   await expect(page.locator('main.admin-main h1')).toBeVisible();
   const data = await (await request.get("/api/v1/admin")).json();
   const originalPaper = data.config.papers[0].pricePerUnit;
@@ -186,10 +183,10 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
         .evaluate((element) => element.getBoundingClientRect().height),
     ).toBeLessThan(400);
   await page.screenshot({
-    path: `.data/screenshots/admin-${info.project.name}.png`,
+    path: info.outputPath(`admin-${info.project.name}.png`),
     fullPage: true,
   });
-  await page.getByRole("button",{name:"الورق",exact:true}).click();
+  await openSection(page,"الورق");
   await page.locator("#resource-pricePerUnit").fill(originalPaper);
   await page.getByRole("button",{name:"حفظ الورق",exact:true}).click();
   await expect(page.getByText("اتحفظت التغييرات.")).toBeVisible();
@@ -199,12 +196,13 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   const display=new Intl.NumberFormat("ar-EG",{style:"currency",currency:"EGP",maximumFractionDigits:2});
   await expect(page.locator(".price")).toHaveText(display.format(Number(oldQuote.price)));
   await page.goto("/admin");
-  await page.getByRole("button",{name:"الطلبات",exact:true}).click();
+  await openSection(page,"الطلبات");
   await page.getByRole("button",{name:last.number,exact:true}).click();
   await page.getByRole("button",{name:"مراجعة التصميم",exact:true}).click();
   await page.locator(".invoice input[type=file]").setInputFiles({name:"fake-proof.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 simulated proof")});
   await page.getByRole("button",{name:"نشر المعاينة للعميل"}).click();
   await expect(page.getByText("تحميل آخر نسخة للمراجعة")).toBeVisible();
+  page=buyer;
   await page.goto("/track");
   await page.getByRole("button",{name:"تتبّع الطلب",exact:true}).click();
   const download=page.waitForEvent("download");
@@ -216,9 +214,10 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await page.getByRole("button",{name:/أعد الطلب/}).click();
   await expect(page.locator(".cart-item")).toHaveCount(1);
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await page.locator('#products').waitFor();
+  await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({
-    path: `.data/screenshots/store-${info.project.name}.png`,
+    path: info.outputPath(`store-${info.project.name}.png`),
     fullPage: true,
   });
   expect(
@@ -235,8 +234,9 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   ).toBeGreaterThanOrEqual(18);
   const restored=await (await request.get("/api/v1/admin")).json();
   expect(restored.config.papers).toEqual(data.config.papers);
+  page=seller;
   await page.goto('/admin');
-  await page.getByRole('button',{name:'الطلبات',exact:true}).click();
+  await openSection(page,"الطلبات");
   await page.getByRole('button',{name:last.number,exact:true}).click();
   const filters=page.locator('.admin-main .panel.row').first();
   await filters.locator('input').fill('fictional unmatched');
@@ -245,9 +245,9 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await expect(page.locator('.invoice')).toHaveCount(0);
   await page.getByRole('button',{name:last.number,exact:true}).click();
   await expect(page.locator('.invoice')).toBeVisible();
-  await filters.locator('select').selectOption('new');
+  await filters.locator('select').first().selectOption('new');
   await expect(page.locator('.invoice')).toHaveCount(0);
-  await page.getByRole('button',{name:'الورق',exact:true}).click();
+  await openSection(page,"الورق");
   const upload=page.locator('input[accept=".xlsx"]');
   const workbook=await request.get('/api/v1/admin/excel');
   const fixture={name:'first.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await workbook.body()};
@@ -261,6 +261,7 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await upload.setInputFiles({...fixture,name:'second.xlsx'});
   await expect(page.locator('.json-preview')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'اعتماد بيانات الاستيراد'})).toHaveCount(0);
+  await seller.close();
 });
 
 test("API protects cost, private files, origin, stale quotes and duplicate orders", async ({
@@ -327,7 +328,9 @@ test("API protects cost, private files, origin, stale quotes and duplicate order
   const preview = await (
     await request.post("/api/v1/orders/preview", { headers, data: body })
   ).json();
-  const orderInput = { ...body, expectedTotal: preview.total };
+  expect(preview.reviewId).toMatch(/^[0-9a-f]{64}$/);
+  const orderInput = { ...body, expectedTotal: preview.total, reviewId: preview.reviewId };
+  expect((await request.post('/api/v1/orders',{headers,data:{...orderInput,reviewId:'f'.repeat(64)}})).status()).toBe(409);
   const first = await (
     await request.post("/api/v1/orders", { headers, data: orderInput })
   ).json();
@@ -533,6 +536,12 @@ test("checking a lost confirmation keeps an unsent cart and finds a saved order 
   await expect(page.locator(".cart-item")).toHaveCount(1);
   await expect(page.locator(".order-summary .total")).toHaveCount(0);
   await review();
+  await page.getByRole('button',{name:'راجع تأكيد الطلب الأصلي'}).click();
+  await expect(page.getByRole('button',{name:'ارجع لمراجعة السلة'})).toHaveCount(0);
+  await page.getByRole('button',{name:'تحقّق من استلام الطلب'}).click();
+  await page.getByRole('button',{name:'ارجع لمراجعة السلة'}).click();
+  await expect(page.locator('.order-summary .total')).toHaveCount(0);
+  await review();
   const confirmation = await check();
   expect(reference).toMatch(/^MT-/);
   expect(confirmation.number).toBe(reference);
@@ -545,10 +554,10 @@ test("checking a lost confirmation keeps an unsent cart and finds a saved order 
 });
 
 test("manual transfer requires a receipt and finance verification; Excel preview is safe", async ({
-  request,
+  employee,
   playwright,
 }) => {
-  await login(request);
+  const request = employee.request;
   const original = await (await request.get("/api/v1/admin")).json();
   const settings = {
     ...original.config.settings,
@@ -626,7 +635,7 @@ test("manual transfer requires a receipt and finance verification; Excel preview
     ).json();
     const response = await guest.post("/api/v1/orders", {
       headers,
-      data: { ...withReceipt, expectedTotal: preview.total },
+      data: { ...withReceipt, expectedTotal: preview.total, reviewId: preview.reviewId },
     });
     expect(response.status()).toBe(201);
     const order = await response.json();

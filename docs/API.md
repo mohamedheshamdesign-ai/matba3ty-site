@@ -5,7 +5,7 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 | Endpoint | Contract |
 | --- | --- |
 | GET `/api/v1/catalog` | Public product choices, labels, shipping and shop settings; no cost resources. |
-| POST `/api/v1/quotations` | Save a brief with a UUID `key`, customer name, phone, destination and items. Returns a reference and a private code once. With `action=lookup`, send a reference and originating session or code to read the current offer. |
+| POST `/api/v1/quotations` | Send `action=prepare` before the first brief to establish the guest cookie. Send a UUID `key`, name, phone, destination and items. A same-session retry returns the original reference without repeating the code. A changed brief or different session with that key conflicts. Use `action=lookup` with the reference and session or private code. |
 | PATCH `/api/v1/quotations` | Decide an offered version using `number`, optional `token`, `version` and `decision` of `accepted` or `declined`. A decision creates no order or payment. |
 | PATCH `/api/v1/admin/quotations` | Staff with orders permission publish a pending version using the number, current version, positive EGP total and terms. The same permission grants the queue and attached file access. |
 | POST `/api/v1/history` | Return the most recent 20 guest orders and 20 quotations in this browser session. Includes only reference, date and status. |
@@ -14,11 +14,16 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 | POST `/api/v1/setup` | One-time owner setup using a private setup token, username, password and recovery email. |
 | PATCH `/api/v1/tracking` | Private order credentials and action `download`, `revise`, `approve` or `reorder`. Proof decisions require the current proof ID. |
 | POST `/api/v1/admin/orders` | Sales desk checkout with orders permission. |
+| POST `/api/v1/admin/orders/recover` | Read the original reviewed submission with current orders permission, matching seller ID digest, browser session, customer, total, review and bound files. Returns an `order` containing `id`, `number`, `total`, `existing` or null. Conflict requires reconciliation. No tracking code, new writes to the order, pricing, payments or uploads. |
 | POST `/api/v1/paymob` | Starts a single hosted checkout for an owned, unpaid Paymob order when enabled. |
 | POST `/api/v1/paymob/webhook` | Signed provider transaction callback. Only verified settlement changes payment status. |
 | POST `/api/v1/uploads` | Multipart `file`, `purpose=design\|receipt`; returns private upload UUID. |
-| POST `/api/v1/orders/preview` | Validates checkout input and owned unused uploads. `reviewBeforeTransfer` allows a total before attaching a receipt. Submission always requires the receipt for transfers. |
-| POST `/api/v1/orders` | Submit the reviewed input with `expectedTotal` and UUID `idempotencyKey`. The first confirmation includes a private code. An exact retry returns the saved order without the code. A changed submission with the same key returns 409. |
+| POST `/api/v1/orders/preview` | Validates the job and owned unused uploads. Returns priced lines, delivery, discount, total and `reviewId`. `reviewBeforeTransfer` allows review before attaching the receipt. |
+| POST `/api/v1/orders` | Submit the same reviewed input, including the UUID `idempotencyKey`, plus `expectedTotal` and `reviewId`. Transfers require a receipt. A changed review requires fresh pricing even if the total is unchanged. Exact saved retries return the original order without the one-time code. Changed submissions with the same key return 409. The same review contract applies to staff orders. |
+| PATCH `/api/v1/admin/home` | Settings permission. Send `action` of `draft` or `publish`, `value` and editor `version`. Publication preserves the previous home. Restore is reviewed in the form before another write. |
+| POST `/api/v1/admin/media?scope=catalog` or `scope=settings` | Matching permission required. Send one JPEG, PNG or WebP body up to 3 MiB. The store re-encodes it and returns a scoped ID. |
+| GET `/api/v1/media/[id]` | Public only for a visible homepage image or an available product reference. Unpublished media requires the corresponding staff permission. Customer artwork uses a separate private endpoint. |
+| PATCH `/api/v1/admin/jobs` | Orders permission. Send `kind=job` or `kind=draft`, `number`, and versioned `value`. Assignments and quotation drafts are private. A stale version conflicts. |
 | POST `/api/v1/orders/recover` | Send the same complete submission from the original browser. Returns `confirmation` containing the saved ID, number, total and `existing: true`, or `null` if no match has been saved yet. This lookup never creates an order or starts payment. |
 | POST `/api/v1/tracking` | `number`, optional `token`; token or original guest cookie required. No customer address returned. |
 | POST/DELETE `/api/v1/auth` | Staff login/logout; HttpOnly server cookies. |

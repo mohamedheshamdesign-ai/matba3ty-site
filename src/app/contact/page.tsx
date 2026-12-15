@@ -3,7 +3,8 @@ import { StoreFrame } from "@/components/store";
 import { publicCatalog } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "تواصل مع مطبعتي" };
+import {pageInfo} from '@/lib/discoverability';
+export const metadata = pageInfo('/contact','تواصل مع المطبعة','طرق التواصل المتاحة لمراجعة مواصفات الطباعة أو الاستفسار عن عرض سعر وطلب سابق.');
 export default async function Contact() {
   const catalog = publicCatalog((await readState()).config);
   const { whatsapp, email, address } = catalog.settings;
@@ -11,6 +12,8 @@ export default async function Contact() {
     <StoreFrame catalog={catalog}>
       <article className="reading stack">
         <h1 className="page-title">تواصل مع المطبعة</h1>
+        <p>لو بتسأل عن شغل جديد، ابعت نوع المطبوعات والكمية والمحافظة وأي موعد مهم. تقدر تطلب تسعير لأكتر من منتج حتى لو مش معاك التصميم.</p>
+        <Link className="button" href="/quote">اطلب عرض سعر</Link>
         {address && <p>{address}</p>}
         {whatsapp && (
           <a className="button" href={`https://wa.me/${whatsapp}`}>
@@ -23,6 +26,8 @@ export default async function Contact() {
           </a>
         )}
         {!email && !whatsapp && <p>التواصل المباشر غير متاح حاليًا.</p>}
+        <h2>عندك طلب أو عرض سعر؟</h2>
+        <p>استخدم الرقم ورمز التتبّع في صفحة المتابعة عشان تشوف آخر تحديث. خليك محتفظ بالرمز لنفسك، وما تبعتش بيانات الدفع أو ملفات خاصة في رسالة عامة.</p>
         <Link className="text-link" href="/track">
           تتبّع طلبك وراجع التصميم
         </Link>

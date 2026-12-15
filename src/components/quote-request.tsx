@@ -90,6 +90,8 @@ export function QuoteRequest({
     setBusy("جاري إرسال المواصفات…");
     key.current ||= crypto.randomUUID();
     try {
+      // Establish the guest cookie before a response can be lost after commit.
+      await api("quotations", { action: "prepare" });
       const response = await api<Quote & { token?: string }>("quotations", {
         key: key.current,
         ...contact,
@@ -117,8 +119,8 @@ export function QuoteRequest({
             <h1 className="page-title">استلمنا طلب التسعير</h1>
             <QuoteSummary quote={result} />
             <p>
-              هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار. احتفظ
-              بالرقم والرمز الخاص لفتح العرض من جهاز تاني.
+              هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
+              {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}
             </p>
             {result.token && (
               <code className="token" dir="ltr">

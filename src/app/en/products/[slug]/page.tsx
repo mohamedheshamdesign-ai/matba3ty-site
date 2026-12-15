@@ -1,0 +1,39 @@
+import {cache} from 'react';
+import Link from 'next/link';
+import {notFound} from 'next/navigation';
+import {readState} from '@/lib/storage';
+import {publicCatalog} from '@/lib/pricing';
+import {productData,productInfo,translated} from '@/lib/discoverability';
+import {Artwork,StoreFrame} from '@/components/store';
+
+export const dynamic='force-dynamic';
+type Props={params:Promise<{slug:string}>};
+const load=cache(async(slug:string)=>{
+  const catalog=publicCatalog((await readState()).config);
+  const direct = catalog.products.find(p=>p.slug===slug);
+  const product=direct || catalog.inquiries.find(p=>p.slug===slug);
+  if(!product || !translated(product))notFound();
+  return {catalog,product,direct:catalog.checkoutOpen && direct};
+});
+export async function generateMetadata({params}:Props){
+  const {product}=await load((await params).slug);
+  return productInfo(product,product.englishDescription!,true);
+}
+export default async function EnglishProduct({params}:Props){
+  const {catalog,product,direct}=await load((await params).slug);
+  const path=`/products/${product.slug}`;
+  return <StoreFrame catalog={catalog}>
+    <article lang="en" dir="ltr" className="reading stack english-product">
+      <script type="application/ld+json" dangerouslySetInnerHTML={productData(product,product.englishDescription!,true)}/>
+      <div className="breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</div>
+      <h1 className="page-title">{product.englishName}</h1>
+      {product.image && <Artwork eager image={product.image} alt={product.englishName}/>}
+      <p className="whitespace">{product.englishDescription}</p>
+      {direct && !direct.listed && <p>Available quantities in pieces: {direct.quantities.join(', ')}. Printed sides: {direct.sides.join(' or ')}.</p>}
+      <p>{direct?'Check the current price in Egyptian pounds for your selection. Review shipping before confirming.':'Tell us the quantity and intended use for a written quote. You can send the brief without artwork.'} The order and quote forms are in Arabic.</p>
+      <div className="row"><Link href={direct?path:`/quote?product=${product.id}`} className="button">{direct?'Choose options and check price':'Request a quote'}</Link>
+        <Link href={path} lang="ar" dir="rtl" className="text-link">المنتج بالعربي</Link></div>
+      <Link className="text-link" href="/en/guide">How to prepare the file</Link>
+    </article>
+  </StoreFrame>;
+}

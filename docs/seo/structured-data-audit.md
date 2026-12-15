@@ -1,0 +1,7 @@
+# Public structured data
+
+Checked on 15 December 2026 against [Google validation guidance](https://developers.google.com/search/docs/appearance/structured-data), [Organization](https://developers.google.com/search/docs/appearance/structured-data/organization), [merchant listings](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing), [breadcrumbs](https://developers.google.com/search/docs/appearance/structured-data/breadcrumb) and Schema.org [Product](https://schema.org/Product), [Organization](https://schema.org/Organization) and [BreadcrumbList](https://schema.org/BreadcrumbList).
+
+`src/app/page.tsx` emits the shop and site linked by stable IDs on the unfiltered page. `src/lib/discoverability.ts` serializes visible product names, descriptions, URL, available image and two breadcrumb positions. English and Arabic product records share availability. Demo catalog codes stay out of SKU fields. Text is escaped before embedding.
+
+No verified single offer applies across configurations. Keep both instant and request-only products free of guessed prices, stock, ratings and reviews. Merchant listing eligibility is unproven. No physical branch data, author identities, variant groups, FAQ eligibility or distinct service records justify additional markup. The guide contains visible answers. Local parsing checks the shape, escaping and agreement with product headings. Official hosted validation and URL inspection remain open. Never submit private pages, local data or test artwork to a validator.

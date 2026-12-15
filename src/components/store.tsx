@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
+import type { HomeContent } from "@/lib/home-content";
 import { firstLine, Options } from "./options";
 import { ArtworkCheck } from "./artwork-check";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   description,
-  matches,
+  type Listing,
+  catalogFilter, minimumQuantity,
   printIndex,
   purposes,
   uses,
@@ -18,7 +20,6 @@ import {
   X,
   Search,
   ChevronLeft,
-  ChevronRight,
   ClipboardList,
   Calculator,
   FileCheck,
@@ -57,16 +58,119 @@ export function saveCart(items: CartItem[]) {
   window.dispatchEvent(new Event("cart-change"));
 }
 
+type SearchItems = ReturnType<typeof printIndex>;
+
+function CatalogSearch({
+  catalog,
+  query,
+  items,
+}: {
+  catalog: PublicCatalog;
+  query: string;
+  items?: SearchItems;
+}) {
+  const [draft, setDraft] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const suggestions: SearchItems = [];
+  if (draft.trim().length >= 2) {
+    const include = catalogFilter(draft);
+    for (const item of items ?? printIndex(catalog)) {
+      if (include(item)) suggestions.push(item);
+      if (suggestions.length === 4) break;
+    }
+  }
+
+  return (
+    <form
+      role="search"
+      action="/#products"
+      className="catalog-search relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setDraft("");
+      }}
+      onKeyDown={(event) => {
+        if (!suggestions.length || event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          input.current?.focus();
+          setDraft("");
+          return;
+        }
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        const links = Array.from(event.currentTarget.querySelectorAll("a"));
+        const index = links.findIndex((link) => link === event.target);
+        if (index < 0 && event.target !== input.current) return;
+        event.preventDefault();
+        const next = event.key === "ArrowDown" ? index + 1 : index < 0 ? links.length - 1 : index - 1;
+        (links[next] ?? input.current)?.focus();
+      }}
+    >
+      <input
+        ref={input}
+        name="q"
+        type="search"
+        defaultValue={query}
+        aria-label="ابحث عن مطبوعات"
+        aria-controls={suggestions.length ? id : undefined}
+        aria-describedby={`${id}-hint`}
+        autoComplete="off"
+        placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…"
+        maxLength={80}
+        onFocus={(event) => setDraft(event.currentTarget.value)}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+      <button aria-label="بحث">
+        <Search size={21} />
+      </button>
+      <span id={`${id}-hint`} className="sr-only" aria-live="polite">
+        {suggestions.length > 0 &&
+          `اقتراحات البحث: ${suggestions.length}. استخدم السهم لأسفل للتنقل بينها.`}
+      </span>
+      {suggestions.length > 0 && (
+        <ul
+          id={id}
+          aria-label="اقتراحات البحث"
+          className="absolute inset-x-0 top-full z-10 mt-2 max-h-[45dvh] overflow-y-auto rounded-lg bg-[var(--ink)] p-2 text-white shadow-[var(--lift)]"
+        >
+          {suggestions.map((item) => (
+            <li key={item.id}>
+              <Link
+                href={`/products/${item.slug}`}
+                prefetch={false}
+                className="flex min-h-11 items-center justify-between gap-2 px-3 py-2 hover:bg-white/10 focus-visible:bg-white/10"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <bdi className="[overflow-wrap:anywhere]">{item.name}</bdi>
+                <small className="shrink-0">
+                  {item.instant ? "احسب السعر" : "اطلب عرض سعر"}
+                </small>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}
+
 export function Header({
   catalog,
   query = "",
+  searchItems,
 }: {
   catalog: PublicCatalog;
   query?: string;
+  searchItems?: SearchItems;
 }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const menu = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) navigation.current?.querySelector("a")?.focus();
+  }, [open]);
   useEffect(() => {
     const update = () => setCount(readCart().length);
     const timer = window.setTimeout(update, 0);
@@ -83,11 +187,15 @@ export function Header({
       <a className="skip" href="#main">
         انتقل للمحتوى
       </a>
+      {catalog.demo && (catalog.settings.home || !catalog.settings.banner) && <div className="announcement">نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.</div>}
       {catalog.settings.banner && (
-        <div className="announcement">{catalog.settings.banner}</div>
+        <div className="announcement">{catalog.settings.home?.announcementLink ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : catalog.settings.banner}</div>
       )}
       <header
         className="site-header"
+        onBlur={(event) => {
+          if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && open) {
             setOpen(false);
@@ -105,20 +213,9 @@ export function Header({
               priority
             />
           </Link>
-          <form role="search" action="/#products" className="catalog-search">
-            <input
-              name="q"
-              type="search"
-              defaultValue={query}
-              aria-label="ابحث عن مطبوعات"
-              placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…"
-              maxLength={80}
-            />
-            <button aria-label="بحث">
-              <Search size={21} />
-            </button>
-          </form>
+          <CatalogSearch catalog={catalog} query={query} items={searchItems} />
           <nav
+            ref={navigation}
             id="shop-menu"
             onClick={() => setOpen(false)}
             className={open ? "nav open" : "nav"}
@@ -132,6 +229,7 @@ export function Header({
             <Link href="/guide">دليل الطباعة</Link>
           </nav>
           <div className="row">
+            <Link className="mobile-track" href="/track">تتبّع طلبك</Link>
             <Link className="bag" href="/cart" aria-label="سلة المشتريات">
               <ShoppingBag size={21} />
               <span>السلة</span>
@@ -162,11 +260,8 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
           <Link href="/" className="wordmark">
             <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
           </Link>
-          <p>
-            أفكارك تستاهل تطلع للنور.
-            <br />
-            وإحنا نطبعها على ذوقك.
-          </p>
+          <p>{catalog.settings.home?.footer ?? "أفكارك تستاهل تطلع للنور. وإحنا نطبعها على ذوقك."}</p>
+          {catalog.settings.home?.social && <a href={catalog.settings.home.social}>تابعنا ↗</a>}
         </div>
         <div>
           <h3>خلّينا نساعدك</h3>
@@ -209,6 +304,7 @@ export function Artwork({
   image,
   color = "#eacbde",
   hero = false,
+  thumbnail = false,
   eager = false,
   alt = "",
 }: {
@@ -216,15 +312,11 @@ export function Artwork({
   image?: string;
   color?: string;
   hero?: boolean;
+  thumbnail?: boolean;
   eager?: boolean;
   alt?: string;
 }) {
-  const fallback: Record<string, string> = {
-    cards: "printing-business-cards",
-    flyers: "printing-flyers",
-    stationery: "printing-letterheads",
-    packaging: "custom-boxes-design",
-  };
+  if (!image) return <div className="artwork missing-photo">الصورة غير متاحة</div>;
   return (
     <div
       className={`artwork art-${kind} ${hero ? "hero-art" : ""}`}
@@ -233,11 +325,12 @@ export function Artwork({
     >
       <Image
         fill
-        src={`/shop/${image || fallback[kind]}.webp`}
+        src={image.startsWith("media-") ? `/api/v1/media/${image}` : `/shop/${image}.webp`}
+        unoptimized={image?.startsWith("media-")}
         alt={alt}
         fetchPriority={eager || hero ? "high" : "auto"}
         sizes={
-          hero
+          thumbnail ? "(max-width:700px) 46vw, (max-width:1000px) 22vw, 288px" : hero
             ? "(max-width:700px) 95vw, 560px"
             : "(max-width:700px) 70vw, 460px"
         }
@@ -254,19 +347,22 @@ export function Artwork({
     </div>
   );
 }
-function Samples({ catalog }: { catalog: PublicCatalog }) {
-  const [index, setIndex] = useState(0);
+function coverAlt(product: Listing) {
+  return "imageAlt" in product && typeof product.imageAlt === "string"
+    ? product.imageAlt.trim()
+    : "";
+}
+
+function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeContent }) {
   const items = printIndex(catalog);
-  const samples = [
-    "printing-presentation-folders",
-    "flyers",
-    "printing-flyers",
-    "business-cards",
-    "printing-business-cards",
-    "printing-stickers",
-  ].flatMap((id) => items.filter((p) => p.id === id));
-  const sample = samples[index];
-  if (!sample)
+  const samples = content ? content.featured.flatMap(id=>items.filter(p=>p.id===id)).slice(0,content.count) : [
+    ["business-cards", "printing-business-cards"],
+    ["flyers", "printing-flyers"],
+    ["printing-stickers"],
+    ["printing-presentation-folders"],
+  ].flatMap((ids) => ids.flatMap((id) => items.filter((p) => p.id === id)).slice(0, 1));
+  if (content && !samples.length) return null;
+  if (!samples.length)
     return (
       <Artwork
         hero
@@ -275,37 +371,48 @@ function Samples({ catalog }: { catalog: PublicCatalog }) {
       />
     );
   return (
-    <div className="samples">
-      <Link href={`/products/${sample.slug}`}>
-        <Artwork
-          hero
-          kind={sample.artwork}
-          image={sample.image}
-          alt={sample.name}
-        />
-      </Link>
-      <div className="sample-caption">
-        <button
-          aria-label="النموذج السابق"
-          onClick={() =>
-            setIndex((index + samples.length - 1) % samples.length)
-          }
-        >
-          <ChevronRight />
-        </button>
-        <Link aria-live="polite" href={`/products/${sample.slug}`}>
-          {sample.name} <ArrowUpLeft size={17} />
+    <nav className="sample-index" aria-label="اختار مطبوعاتك">
+      {samples.map((sample, index) => (
+        <Link key={sample.id} href={`/products/${sample.slug}`}>
+          <Artwork
+            thumbnail
+            eager={index === 0}
+            kind={sample.artwork}
+            image={sample.image}
+            alt={coverAlt(sample)}
+          />
+          <span>
+            <strong>{sample.name}</strong>
+            <small>{sample.instant ? "احسب السعر" : "اطلب عرض سعر"}<ArrowUpLeft size={16} aria-hidden="true" /></small>
+          </span>
         </Link>
-        <button
-          aria-label="النموذج التالي"
-          onClick={() => setIndex((index + 1) % samples.length)}
-        >
-          <ChevronLeft />
-        </button>
-      </div>
-    </div>
+      ))}
+    </nav>
   );
 }
+export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:HomeContent}) {
+  const items=printIndex(catalog);
+  const safe=(href:string)=>href.startsWith("/products/")&&!items.some(p=>href===`/products/${p.slug}`)?"/#products":href;
+  return <div className="home-content">{c.order.map(section=>{
+    if(c.hidden.includes(section))return null;
+    if(section==="hero")return <div className="sample-stage" key={section}><section className="container hero print-counter">
+      <div className="hero-copy"><h1>{c.headline}</h1><p>{c.description}</p>
+        <div className="row"><Link href={safe(c.link)} className="button">{c.button}<ChevronLeft size={21}/></Link>
+        {c.secondary&&<Link href={safe(c.secondaryLink)} className="button secondary"><ClipboardList size={20}/>{c.secondary}</Link>}</div>
+      </div>{c.heroImage && <Artwork eager image={c.heroImage} alt={c.headline}/>}
+    </section></div>;
+    if(section==="featured")return <div className="sample-stage" key={section}><section className="container print-featured">{c.featuredTitle&&<h2>{c.featuredTitle}</h2>}<Samples catalog={catalog} content={c}/></section></div>;
+    if(section==="categories")return <section key={section} className="container home-band"><h2>{c.categoryTitle}</h2><div className="row">{c.categories.map(id=>{
+      const category=catalog.categories.find(x=>x.id===id);
+      const product=items.find(p=>p.categoryId===id||p.otherCategories.includes(id));
+      return category&&product?<Link key={id} className="button secondary" href={`/?category=${id}#products`}>{category.name}</Link>:null;
+    })}</div></section>;
+    if(section==="promo")return <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
+    if(section==="steps")return <section key={section} className="container home-band"><h2>{c.stepsTitle}</h2><ol className="steps">{c.steps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><p>{step}</p></li>)}</ol></section>;
+    return <section key={section} className="container home-band"><h2>{c.faqTitle}</h2>{c.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
+  })}</div>;
+}
+
 function ProductGuide({ items }: { items: ReturnType<typeof printIndex> }) {
   const groups = purposes
     .map((p) => ({ ...p, options: items.filter((i) => p.ids.includes(i.id)) }))
@@ -356,38 +463,51 @@ export function Home({
   query: string;
 }) {
   const [mode, setMode] = useState("all");
-  const [sort, setSort] = useState(false);
+  const [sort, setSort] = useState("default");
   const all = printIndex(catalog);
   const categories = catalog.categories.filter((c) =>
     all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
   );
-  const products = all.filter(
+  const searchItems = all.filter(
     (item) =>
-      matches(item, query) &&
       (!category ||
         item.categoryId === category ||
         item.otherCategories.includes(category)) &&
       (mode === "all" || (mode === "instant") === item.instant),
   );
-  if (sort) products.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  if (sort === "name")
+    searchItems.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const minimums = new Map<string, number>();
+  if (sort === "minimum") {
+    for (const item of searchItems) {
+      const minimum = minimumQuantity(item);
+      if (minimum !== undefined) minimums.set(item.id, minimum);
+    }
+    searchItems.sort(
+      (a, b) =>
+        (minimums.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (minimums.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
+  const products = searchItems.filter(catalogFilter(query));
   const filtered = !!(category || query);
   return (
     <>
-      <Header catalog={catalog} query={query} />
+      <Header catalog={catalog} query={query} searchItems={searchItems} />
       <main id="main">
-        {!filtered && (
+        {!filtered && (catalog.settings.home ? <HomePreview catalog={catalog} content={catalog.settings.home}/> : (
           <div className="sample-stage">
-            <section className="container hero">
+            <section className="container hero print-counter">
               <div className="hero-copy">
-                <h1>{catalog.settings.headline}</h1>
+                <h1>{catalog.demo ? "عايز تطبع إيه؟" : catalog.settings.headline}</h1>
                 <p>
                   {catalog.demo
-                    ? "اختار المنتج وشوف سعره، أو ابعت لنا فكرتك لو محتاج مساعدة في المقاس والخامة."
+                    ? "اختار مطبوعاتك وحدّد الكمية عشان تحسب السعر بالجنيه. محتار في المقاس أو الخامة؟ ابعت لنا فكرتك للتسعير."
                     : catalog.settings.description}
                 </p>
                 <div className="row">
                   <Link href="#products" className="button">
-                    تصفّح المطبوعات <ChevronLeft size={21} />
+                    كل المطبوعات <ChevronLeft size={21} />
                   </Link>
                   <Link href="/quote" className="button secondary">
                     <ClipboardList size={20} /> اطلب عرض سعر
@@ -397,7 +517,7 @@ export function Home({
               <Samples catalog={catalog} />
             </section>
           </div>
-        )}
+        ))}
         <section className="section container" id="products">
           <div className="row between section-heading">
             <div>
@@ -413,7 +533,7 @@ export function Home({
                   )}
                 </h1>
               ) : (
-                <h2>إيه اللي محتاج تطبعه؟</h2>
+                catalog.settings.home?.hidden.includes("hero") ? <h1>دليل المطبوعات</h1> : <h2>دليل المطبوعات</h2>
               )}
               <p role="status">
                 {products.length} نتيجة · اختار منتج عشان تشوف التفاصيل
@@ -431,19 +551,19 @@ export function Home({
               </select>
               <select
                 aria-label="ترتيب المنتجات"
-                value={sort ? "name" : "default"}
-                onChange={(e) => setSort(e.target.value === "name")}
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
               >
                 <option value="default">ترتيب المطبعة</option>
                 <option value="name">حسب الاسم</option>
+                <option value="minimum">أقل كمية أولًا</option>
               </select>
             </div>
           </div>
-          <div
-            className="category-tabs"
-            role="group"
-            aria-label="تصنيف المطبوعات"
-          >
+          <div className="browse-tools">
+          <details className="category-menu">
+            <summary>{categories.find((item) => item.id === category)?.name || "كل التصنيفات"}</summary>
+            <nav className="category-tabs" aria-label="تصنيف المطبوعات">
             <Link
               href="/#products"
               aria-current={!filtered ? "page" : undefined}
@@ -459,8 +579,10 @@ export function Home({
                 {item.name}
               </Link>
             ))}
+            </nav>
+          </details>
+          <ProductGuide items={all} />
           </div>
-          {!filtered && <ProductGuide items={all} />}
           <div className="product-grid">
             {!products.length && (
               <div className="panel stack no-results">
@@ -491,10 +613,16 @@ export function Home({
                     kind={product.artwork}
                     color={product.color}
                     image={product.image}
+                    alt={coverAlt(product)}
                   />
                 </div>
                 <h3>{product.name}</h3>
-                <p>{description(product, catalog)}</p>
+                <p>
+                  {minimums.has(product.id) && (
+                    <>من <bdi>{minimums.get(product.id)}</bdi> قطعة · </>
+                  )}
+                  {product.shortDescription || description(product, catalog)}
+                </p>
                 <span
                   className={
                     product.instant ? "product-cta" : "product-cta manual"
@@ -514,7 +642,7 @@ export function Home({
             ))}
           </div>
         </section>
-        <section className="container why-section">
+        {(filtered || !catalog.settings.home) && <section className="container why-section">
           <div>
             <div className="eyebrow">بسيطة من أولها لآخرها</div>
             <h2>من الملف للمطبعة</h2>
@@ -545,7 +673,7 @@ export function Home({
               </div>
             </li>
           </ol>
-        </section>
+        </section>}
       </main>
       <Footer catalog={catalog} />
     </>
@@ -562,17 +690,22 @@ export function StoreFrame({
     <>
       <Header catalog={catalog} />
       <main id="main" className="container section">
-        {catalog.demo && !catalog.settings.banner && (
-          <p className="notice">
-            نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.
-          </p>
-        )}
         {children}
       </main>
       <Footer catalog={catalog} />
     </>
   );
 }
+export function ProductPhotos({product}:{product:Listing}) {
+  const [active,setActive]=useState(0);
+  const images=[product.image,...(product.gallery??[])].filter(Boolean);
+  const alt = active === 0 ? coverAlt(product) || product.name : product.name;
+  return <><Artwork eager alt={alt} kind={product.artwork} color={product.color} image={images[active]}/>
+    {images[active] && <a className="text-link inspect-sample" href={images[active].startsWith('media-') ? `/api/v1/media/${images[active]}` : `/shop/${images[active]}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↗</a>}
+    {images.length>1 && <div className="gallery">{images.map((image,index)=><button type="button" key={index} aria-pressed={index===active} aria-label={`صورة ${index+1}`} onClick={()=>setActive(index)}><Artwork thumbnail image={image} kind={product.artwork}/></button>)}</div>}
+  </>;
+}
+
 export function ProductBuilder({
   catalog,
   product,
@@ -665,35 +798,46 @@ export function ProductBuilder({
       <div className="breadcrumb">
         <Link href="/">الرئيسية</Link> /{" "}
         <Link href="/#products">المطبوعات</Link> / {product.name}
+        {product.englishName && product.englishDescription && <> · <Link lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link></>}
       </div>
-      <div className="grid two product-detail">
+      <div className="grid two product-detail print-config">
         <div className="product-sample">
-          <Artwork
-            eager
-            alt={product.name}
-            kind={product.artwork}
-            color={product.color}
-            image={product.image}
-          />
-          <div className="file-tips">
-            <FileCheck />
-            <p>
-              تصميمك في أمان. بنراجع الملف قبل الطباعة.
-              <br />
-              <Link href="/guide" className="text-link">
-                شوف إرشادات تجهيز الملف ↖
-              </Link>
-            </p>
-          </div>
+          <ProductPhotos product={product}/>
         </div>
-        <div className="stack">
-          <div>
+        <div className="stack config-fields">
+          <div className="config-heading">
             <div className="eyebrow">
               {product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
             </div>
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{description(product, catalog)}</p>
           </div>
+          <div className="quote-box job-price">
+            <div aria-live="polite" aria-atomic="true">
+              {quote ? (
+                <>
+                  <div className="price-row">
+                    <strong>{product.listed ? "إجمالي الباقة" : `إجمالي ${line.quantity} قطعة`}</strong>
+                    <bdi className="price">{egp(quote.price)}</bdi>
+                  </div>
+                  <p>{quote.options}</p>
+                  <p className="muted">
+                    {!product.listed && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
+                    الشحن بيتحسب عند الطلب
+                  </p>
+                </>
+              ) : (
+                <p>{priceError || "جاري حساب السعر…"}</p>
+              )}
+            </div>
+            {priceError && <button className="button secondary" onClick={calculate}>إعادة حساب السعر</button>}
+            <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>
+          </div>
+          <details>
+            <summary>الشحن حسب المحافظة</summary>
+            {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}</p>)}
+            <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p>
+          </details>
           <Options product={product} line={line} change={change} />
           {!product.listed && (
             <div className="grid two">
@@ -820,37 +964,10 @@ export function ProductBuilder({
                 </label>
               ))}
           </fieldset>
-          <div className="quote-box job-price">
-            <div aria-live="polite" aria-atomic="true">
-              {quote ? (
-                <>
-                  <div className="price-row">
-                    <strong>
-                      {product.listed
-                        ? "إجمالي الباقة"
-                        : `إجمالي ${line.quantity} قطعة`}
-                    </strong>
-                    <bdi className="price">{egp(quote.price)}</bdi>
-                  </div>
-                  <p>{quote.options}</p>
-                  <p className="muted">
-                    {!product.listed && (
-                      <>
-                        <bdi>{egp(quote.unitPrice)}</bdi> للقطعة ·{" "}
-                      </>
-                    )}
-                    الشحن بيتحسب عند الطلب
-                  </p>
-                </>
-              ) : (
-                <p>{priceError || "جاري حساب السعر…"}</p>
-              )}
+            <div className="config-total" aria-hidden="true">
+              <span>{product.listed ? "سعر الباقة" : `إجمالي ${line.quantity} قطعة`}</span>
+              <bdi>{quote ? egp(quote.price) : priceError ? "راجع الاختيارات" : "جاري الحساب…"}</bdi>
             </div>
-            {priceError && (
-              <button className="button secondary" onClick={calculate}>
-                إعادة حساب السعر
-              </button>
-            )}
             <div className="quote-help">
               <span>محتاج مقاس مختلف أو لسه معندكش تصميم؟</span>
               <Link
@@ -865,19 +982,7 @@ export function ProductBuilder({
                 <small>الملف وملاحظات التصميم مش هيتنقلوا لطلب التسعير.</small>
               )}
             </div>
-          </div>
-          <details>
-            <summary>الشحن حسب المحافظة</summary>
-            {catalog.shipping.map((s) => (
-              <p key={s.id}>
-                {s.name} · {egp(s.fee)}
-              </p>
-            ))}
-            <p>
-              موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض
-              سعر.
-            </p>
-          </details>
+          <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
           <label
             className="upload-box"
             onDragOver={(e) => e.preventDefault()}
@@ -1015,7 +1120,8 @@ export function ProductBuilder({
             onClick={() => {
               if (readCart().length >= 20)
                 return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
-              saveCart([
+              try {
+                saveCart([
                 ...readCart(),
                 {
                   ...line,
@@ -1027,7 +1133,12 @@ export function ProductBuilder({
                   options: quote!.options,
                   price: quote!.price,
                 },
-              ]);
+                ]);
+              } catch {
+                setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
+                return;
+              }
+              setError("");
               setAdded(true);
               setFile(undefined);
               setNote("");

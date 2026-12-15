@@ -1,0 +1,13 @@
+# Pricing and delivery in Egypt
+
+Comparison task on 14 December 2026 — 250 cards of one design, finished 90 × 50 mm, coated 350 gsm, two printed sides, supplied artwork, no optional finishing, standard proof and Cairo delivery. A comparable delivered amount needs the same trim, quantity, stock, sides, finish, proof, destination, tax treatment and date basis. **No verified offer matched every field.**
+
+| Public evidence | Amount or basis | Delivery and comparability |
+|---|---|---|
+| [Printmasters cards](https://printmastersonline.com/product/businesscards/) | 250 available, 350 gsm matte or gloss and two sides. Standard trim 90 × 55 mm. Price on request. [Payment terms](https://printmastersonline.com/payment-terms/) distinguish online prices and business quotes. | [Policy](https://printmastersonline.com/shipping-policy/) dated 24 November, rechecked 15 December. Cairo and Giza EGP 105, 1–2 working days **after production**. Free above EGP 1,500. B2B freight can be quoted separately within the offer. |
+| [Printly cards](https://printlyeg.com/products/business-cards-100) | EGP 290 per 100-card pack, matte 300 gsm, two sides, 95 × 55 mm print area. Finished size unverified. | [Policy](https://printlyeg.com/shipping-info) dated 20 September, rechecked 15 December. EGP 75 Cairo/Giza and EGP 150 elsewhere. Most orders take 4–7 working days **including production** after confirmation. Cash on delivery up to EGP 2,000. Free delivery from EGP 3,000 before discounts with bulky-item exclusions. Never extrapolate to 250. |
+| [Wise Printing](https://www.wiseprintingeg.com/) | Advertised from EGP 1.60. Tier and card specification unresolved. | [Policy](https://www.wiseprintingeg.com/policies/shipping-policy) describes 5–9 working days of preparation after payment and applicable design approval, then transit. Cairo charge unknown. |
+| [Copy Corner editor](https://copycorner.org/order) | Earlier sticker interaction moved an estimate from EGP 50 to EGP 120. | Different product. [Pickup and Cairo delivery](https://copycorner.org/) are advertised. Final amount unknown. |
+| [Digital Print Egypt](https://digitalprintegypt.com/en/services/paper-printing/) | Assisted pricing, runs from 50 to thousands. | Advertised readiness for most paper orders in 24–48 hours depends on quantity. Delivery time remains separate. |
+
+[PetaPen, Mtb3h, JaraPrint and Tb3nalk](egyptian-competitor-benchmark.md) yielded no comparable delivered card price. Unknown proof, tax or freight amounts cannot be treated as zero. Competitor retail amounts provide no evidence of the shop's press cost, markup, margin, VAT or delivery promise.

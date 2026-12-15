@@ -7,6 +7,7 @@ import { audit, isDemo, mutate, type Order, type State } from "./storage";
 import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
+import { isStaging } from "./staging";
 
 // Preview and creation require unused files. A saved checkout requires the
 // same private files, now attached to that specific order.
@@ -38,6 +39,7 @@ export function calculateOrder(
 ) {
   const input = checkoutSchema.parse(raw);
   const config = state.config;
+  if (isStaging() && input.payment !== "cod") throw new HttpError(400, "الدفع الحقيقي غير متاح في المعاينة.");
   if (input.payment === "paymob" && (!paymobEnabled() || input.receiptId))
     throw new HttpError(400, "الدفع الإلكتروني غير متاح.");
   if (input.payment === "cod" && input.receiptId)
@@ -233,7 +235,7 @@ export async function createOrder(
     const agent = employee && currentStaff(state.staff, employee, "orders");
     const existing = savedConfirmation(state, input, sessionHash, agent);
     if (existing) return existing;
-    if (!isDemo() && !state.config.settings.pricesVerified)
+    if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
     if (
@@ -274,6 +276,7 @@ export async function createOrder(
         file.orderId = order.id;
     });
     audit(state, agent?.name || "guest", "order.created", order.number);
+    if (isStaging()) audit(state, "staging", "notification.preview", "order.created");
     return {
       id: order.id,
       number: order.number,
@@ -329,6 +332,7 @@ export function publicOrder(order: Order) {
     discount: order.discount,
     total: order.total,
     payment: order.payment,
+    demoPayment: order.demoPayment,
     paymentVerified: order.paymentVerified,
     paymentStarted: order.paymentStarted,
     paymentReversed: order.paymentReversed,

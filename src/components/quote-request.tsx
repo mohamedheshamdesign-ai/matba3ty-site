@@ -1,4 +1,5 @@
 "use client";
+import { StagingMessage } from "./staging-message";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -130,6 +131,7 @@ export function QuoteRequest({
             <Link className="button" href="/track#quotes">
               متابعة عروض الأسعار
             </Link>
+            <StagingMessage channel="whatsapp" />
             {catalog.settings.whatsapp && (
               <a
                 className="text-link"

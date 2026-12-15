@@ -14,6 +14,7 @@ import { publicCatalog } from "./pricing";
 import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
+import { isStaging } from "./staging";
 
 export const sections = [
   "papers",
@@ -45,6 +46,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     subtotal: order.subtotal, discount: order.discount, shipping: order.shipping,
     shippingName: order.shippingName, total: order.total,
     payment: order.payment, paymentVerified: order.paymentVerified,
+    demoPayment: order.demoPayment,
     paymentReversed: order.paymentReversed,
     paymentStarted: order.paymentStarted,
     receiptId: finance ? order.receiptId : undefined,
@@ -205,6 +207,7 @@ export async function updateSection(
       throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (section === "settings") {
+      if (isStaging()) Object.assign(after.settings, { pricesVerified: false, transferEnabled: false, transferInstructions: "" });
       // Homepage publishing owns these fields once the first version is live.
       const saved = before.settings;
       after.settings.home = saved.home;

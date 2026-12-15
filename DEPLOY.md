@@ -1,5 +1,13 @@
 # Prepare a private test release
 
+## Private draft only, 15 December 2026
+
+Paused before any build or deployment. See the safe stop in `PROGRESS.md` before resuming. The empty Netlify project and dedicated Supabase organization already exist.
+
+Keep the existing Easy Orders domain untouched. No linked deployment project was found. [Vercel first deployment behavior](https://vercel.com/docs/deployments/environments#first-deployment) rules out starting with a new Vercel project for this preview. Use a separate [Netlify draft alias](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/) and a new Supabase test project under the owner's free entitlements. Do not publish a production deploy or attach a domain. The historical setup, payment and build instructions below are outside this staging scope.
+
+## Previous release notes
+
 The archive below predates the ordering and quotation changes in `docs/product/transformation-audit.md`. Use the current workspace source set when preparing a later approved release.
 
 The local source package `release/matba3ty-source-1bf125c.zip` includes the quotation flow, PDF preview, app resources, checkout recovery, upload recovery and offline backup checker. Extract it into an empty folder. For an approved release, serve the manifest, worker and offline document from the application origin over HTTPS. Confirm the manifest can load from a product deep link. Test installation, updates and offline recovery on the target devices. Production build verification is still pending.

@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 import redirects from "./redirects.json";
 
+const staging = process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
+if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD)) {
+  throw new Error("Staging credentials require a staging build");
+}
+
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
@@ -42,6 +47,7 @@ const config: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          ...(staging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }] : []),
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Frame-Options", value: "DENY" },
@@ -55,6 +61,7 @@ const config: NextConfig = {
           },
         ],
       },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },
 };

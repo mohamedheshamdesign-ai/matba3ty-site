@@ -6,6 +6,8 @@ import type { orderView } from "@/lib/admin";
 import type { LineInput } from "@/lib/schema";
 import { firstLine as initial, Options } from "./options";
 import { statusLabels } from "@/lib/schema";
+import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
+import { StagingPaymentSimulator } from "./staging-controls";
 
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
@@ -30,9 +32,9 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
           مطبعتي ·{" "}
           {job
             ? "أمر تشغيل"
-            : kind === "quote"
+          : kind === "quote"
               ? "عرض سعر"
-              : "فاتورة تجارية غير ضريبية"}
+              : `فاتورة تجارية غير ضريبية${isStaging() ? " — اختبار فقط" : ""}`}
         </h1>
         <p>
           {order.number} ·{" "}
@@ -80,13 +82,20 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
             <strong>الإجمالي {egp(order.total)}</strong>
             {kind === "invoice" && (
               <p>
-                {order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "cod"
+                {isStaging()
+                  ? order.payment === "cod" ? "الدفع عند الاستلام — اختبار فقط" : "وسيلة الدفع للاختبار فقط؛ لا تثبت تحصيل مبلغ حقيقي"
+                  : order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "cod"
                   ? "الدفع عند الاستلام"
                   : order.payment === "paymob"
                     ? order.paymentVerified ? "تم تأكيد الدفع الإلكتروني" : order.paymentStarted ? "الدفع الإلكتروني بانتظار التأكيد" : "لم يبدأ الدفع الإلكتروني"
                   : order.paymentVerified
                     ? "تم تأكيد التحويل"
                     : "قيد المراجعة"}
+              </p>
+            )}
+            {isStaging() && (order as typeof order & { demoPayment?: DemoOutcome }).demoPayment && (
+              <p>
+                نتيجة الدفع التجريبية: {outcomeLabels[(order as typeof order & { demoPayment: DemoOutcome }).demoPayment]}
               </p>
             )}
           </>
@@ -97,7 +106,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
 }
 
 type SaleLine = { line: LineInput; description: string; price: string; filename: string };
-type Ticket = { number: string; total: string; token?: string; existing: boolean };
+type Ticket = { number: string; total: string; token?: string; existing: boolean; demoPayment?: DemoOutcome };
 type Submission = {
   lines: LineInput[];
   customer: {name:string; phone:string; address:string; email:string};
@@ -206,6 +215,14 @@ export function QuickOrder({
         <code className="token" dir="ltr">
           {ticket.token}
         </code></> : <p>التصميم مرتبط بالطلب الأصلي. رمز التتبّع الخاص مش متاح هنا. راجع المسؤول لتنسيق اعتماد التصميم مع العميل.</p>}
+        {isStaging() && (
+          <StagingPaymentSimulator
+            number={ticket.number}
+            token={ticket.token}
+            demoPayment={ticket.demoPayment}
+            onOutcome={(demoPayment) => setTicket((current) => current && ({ ...current, demoPayment }))}
+          />
+        )}
         {error && <p role="status">{error}</p>}
         <button
           className="button"
@@ -427,7 +444,8 @@ export function QuickOrder({
         }}
       >
         <fieldset className="stack" disabled={busy} style={{margin:0,padding:0,border:0,minWidth:0}}>
-        <h2>الدفع عند الاستلام</h2>
+        <h2>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</h2>
+        {isStaging() && <p className="notice">طلب تجريبي فقط. مش هيتم دفع أو تحصيل مبلغ حقيقي.</p>}
         {!lines.length && <p>اختار المنتج وأضف التصميم.</p>}
         {lines.map((x, i) => (
           <div key={x.line.uploadId}>

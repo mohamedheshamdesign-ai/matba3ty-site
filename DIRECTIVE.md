@@ -1,3 +1,11 @@
+## Owner update, 15 December 2026 — staging paused
+
+Finish the current small step only, save a local checkpoint without secrets, record the exact next step and stop any servers started during this session. No push or deployment. Wait for the owner to resume.
+
+## Owner update, 15 December 2026 — private hosted staging
+
+The owner authorizes a separate, password-protected hosted preview, its staging build, dedicated persistent test database, fictional fixtures, private uploads, admin setup, hosted verification and reviewed local commits. Keep www.matba3ty.store, its root domain, DNS, live routing, production services and original catalog unchanged. No production build or deployment, GitHub push, spending, real payments, external customer contact, shipping, real data or production analytics. Use official sign-in flows and keep credentials private. Continue independent preparation while waiting for account access. A commercial launch needs separate approval.
+
 ## Owner update, 15 December 2026 — final comparison and cleanup
 
 Compare preserved and current shop and admin screenshots at all six widths with creative, design and QA review. Correct material visual defects only. Archive only proven temporary demo fixtures, preserve the original homepage, all 25 products and prices, owner files and real records, and verify the public shop again. Update the delivery documents and make reviewed local commits. No private environment access, production database changes, production build, spending, push or deployment.

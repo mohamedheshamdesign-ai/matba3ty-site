@@ -1,4 +1,6 @@
 "use client";
+import { StagingMessage } from "./staging-message";
+import { debugEvent } from "@/lib/staging";
 import Link from "next/link";
 import Image from "next/image";
 import type { HomeContent } from "@/lib/home-content";
@@ -271,6 +273,8 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
         </div>
         <div>
           <h3>على تواصل</h3>
+          <StagingMessage channel="whatsapp" />
+          <StagingMessage channel="email" />
           {catalog.settings.whatsapp && (
             <a href={`https://wa.me/${catalog.settings.whatsapp}`}>
               كلّمنا واتساب ↖
@@ -1140,6 +1144,7 @@ export function ProductBuilder({
               }
               setError("");
               setAdded(true);
+              debugEvent("add_to_cart");
               setFile(undefined);
               setNote("");
               setUploadId(undefined);

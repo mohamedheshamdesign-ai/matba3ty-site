@@ -12,6 +12,7 @@ import { audit, mutate } from "@/lib/storage";
 import { statuses } from "@/lib/schema";
 import { createOrder, transition } from "@/lib/orders";
 import { publishProof } from "@/lib/tracking";
+import { isStaging } from "@/lib/staging";
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -41,6 +42,7 @@ export async function PATCH(request: Request) {
       )
       .parse(await body(request));
     const person = await staff(input.verifyPayment ? "finance" : "orders");
+    if (input.verifyPayment && isStaging()) throw new HttpError(403, "المدفوعات متوقفة.");
     return json(
       await mutate((state) => {
         currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders");
@@ -54,6 +56,7 @@ export async function PATCH(request: Request) {
           order.paymentVerified = true;
         }
         if (input.status) transition(order, input.status);
+        if (isStaging()) audit(state, "staging", "notification.preview", `order.${order.status}`);
         audit(
           state,
           person.name,

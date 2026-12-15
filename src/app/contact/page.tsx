@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StagingMessage } from "@/components/staging-message";
 import { StoreFrame } from "@/components/store";
 import { publicCatalog } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
@@ -15,6 +16,8 @@ export default async function Contact() {
         <p>لو بتسأل عن شغل جديد، ابعت نوع المطبوعات والكمية والمحافظة وأي موعد مهم. تقدر تطلب تسعير لأكتر من منتج حتى لو مش معاك التصميم.</p>
         <Link className="button" href="/quote">اطلب عرض سعر</Link>
         {address && <p>{address}</p>}
+        <StagingMessage channel="whatsapp" />
+        <StagingMessage channel="email" />
         {whatsapp && (
           <a className="button" href={`https://wa.me/${whatsapp}`}>
             راسلنا على واتساب

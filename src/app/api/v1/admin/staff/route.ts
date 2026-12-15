@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { body, handle, json } from "@/lib/http";
 import { guardOrigin, HttpError, staff } from "@/lib/security";
 import { saveStaff } from "@/lib/admin";
+import { isStaging } from "@/lib/staging";
 import { audit, isDemo, mutate, supabase } from "@/lib/storage";
 export async function PATCH(request: Request) {
   return handle(async () => {
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
     const person = await staff("staff");
+    if (isStaging()) throw new HttpError(403, "إضافة الحسابات متوقفة في المعاينة.");
     const input = z
       .object({
         name: z.string().min(1).max(120),

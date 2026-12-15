@@ -1,5 +1,9 @@
 # Owner inputs for launch
 
+## Private preview access, 15 December 2026
+
+Staging is paused at the owner's request. Both provider logins succeeded. The new Supabase organization still needs a dedicated test project. The noninteractive creation attempt failed at password input. Keep credentials in the providers' private flows. No Paymob account, bank details, tax documents or domain change are needed for this preview.
+
 ## Optional OpenCode connections, 14 December 2026
 
 - Superdesign 0.14.0 completed sign-in and returned authenticated on 14 December. No paid generation. Figma and Context7 are connected. A specific design file is needed for Figma comparisons.
@@ -17,7 +21,7 @@
 
 ### Owner configuration and external services
 
-- [ ] Authorize a dedicated Supabase test project and configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL` and one-time `OWNER_SETUP_TOKEN` privately. Verify hosted migration, owner setup, staff roles, recovery email, database policies, private uploads and expiring links. Rehearse restoring Auth, shop records and private objects together on an approved empty target.
+- [ ] Verify the dedicated Supabase staging migration, owner setup, staff roles, database policies, private uploads and expiring links. Rehearse restoring Auth, shop records and private objects together on an approved empty target. Recovery email testing requires an isolated delivery sink.
 - [ ] Provide approved retention periods, storage limits and a file scanning policy. Configure and test expiration of abandoned parts and request limits. Verify backup schedules and recovery procedures. Measure hosted latency and concurrent writes before scaling.
 - [ ] Authorize a Paymob merchant sandbox and HTTPS callback origin. Configure `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_INTEGRATION_ID` and `PAYMOB_HMAC_SECRET` privately. Follow `DEPLOY.md` for sandbox gating, merchant order matching, returns, webhook delivery, cancellation, interruption, duplicate events and reversals. Keep live payments disabled.
 - [ ] Confirm the catalog, production costs, shipping, payment methods, legacy URL export, artwork guidance, brand, notifications and quote decisions below. Confirm which external messaging, courier, tax and rush options actually apply. Test only approved services with fictional data.
@@ -29,7 +33,7 @@
 
 ### Prohibited under current instructions
 
-- Production builds, including `npm.cmd run check`, GitHub pushes and deployment. Staging and external account operations need separate authorization. Keep `.env.local` closed. No real data, payments, spending, production changes or recording of unrelated deletions.
+- Production builds, GitHub pushes and production deployment. Keep `.env.local` closed. No real data, payments, spending, production changes or recording of unrelated deletions.
 
 ## Business decisions and existing inputs
 
@@ -42,6 +46,6 @@
 - Please confirm the current store logo and supply official brand colors if different. The reference folder contains calculator branding.
 - Please confirm the Pro 3.2 shared server calculator. The exact older Print-Calc.html file is absent and the reference notes mention a setup fee difference.
 - Supply the full legacy URL export, product production specifications and cost inputs, delivery rates, supported payments, transfer instructions, contact details and approved policies. Public retail listings alone cannot determine machine costs or margins.
-- Configure a separate Supabase test project and Paymob sandbox locally. Keep secrets out of chat and Git. External account tests and deployment require separate access.
+- A future Paymob sandbox requires separate authorization. Keep secrets out of chat and Git.
 - Confirm the EGP 1 sticker and educational note variants, the non-monotonic business card tiers and whether design services should accept artwork through this checkout. Review all imported bundles before activation. The public prescription listing repeated its four option groups, so imported labels use the four selected values.
 - The working folder already had 241 tracked deletions when audited. Please confirm before recording the older application's removal in Git. The release archive includes only the new app and its supporting files.

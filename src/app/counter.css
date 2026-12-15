@@ -1,3 +1,33 @@
+.stage-notice {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 5px 12px;
+  background: #fff1c7;
+  color: #172039;
+  line-height: 1.4;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.stage-notice [lang="en"] { font: 600 12px/1.4 system-ui, sans-serif; }
+html:has(.private-preview) { scroll-padding-top: calc(var(--notice-height, 80px) + 10px); }
+.private-preview .offline, .private-preview .install-prompt { top: var(--notice-height, 80px); }
+@media screen and (min-width: 1021px) {
+  .private-preview .admin-shell .admin-sidebar {
+    inset-block-start: var(--notice-height);
+    height: calc(100dvh - var(--notice-height));
+  }
+  .private-preview .pm-summary, .private-preview .product-sample, .private-preview .order-summary {
+    inset-block-start: calc(var(--notice-height) + 16px);
+  }
+}
+@media print { .stage-notice { position: static; } }
 :root {
   --space: 8px;
   --gutter: 32px;

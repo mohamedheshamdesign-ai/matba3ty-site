@@ -1,5 +1,11 @@
 # Matba3ty review and test report
 
+## Private staging scope, 15 December 2026
+
+Paused with an empty Netlify project and a new Supabase organization. The database creation attempt failed. The staging code is an untested local checkpoint. There is no deployed preview, hosted test result or administrator account yet.
+
+The starting source was Matba3ty 1.0.0 at `400df86`, with installed Next.js 16.5.1 and Node 24.21.0. A public homepage read returned HTTP 200 at www.matba3ty.store and identified Easy Orders. No production control panel or database was accessed. The earlier loopback results below do not establish hosted readiness.
+
 ## Verified fictional cleanup, 15 December 2026
 
 Only the isolated loopback demo under `.data/counter-qa/.data/` changed. Revision 1593 retains the original published homepage, its four featured products in order, all 25 original product records, paper and shipping prices, complete shop configuration and unchanged empty staff list. The complete catalog response matched the one before cleanup. There are four priced and 21 inquiry listings. The staff response and phone and desktop screenshots show empty order and quotation queues.

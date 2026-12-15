@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { createRequire } from "node:module";
 import { type LineInput, type ShopConfig, lineSchema } from "./schema";
 import { isDemo } from "./storage";
+import { isStaging } from "./staging";
 import { productImage } from "./product-image";
 
 const requireReference = createRequire(import.meta.url);
@@ -179,10 +180,12 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
 }
 export function publicCatalog(config: ShopConfig) {
   const home=publicHome(config);
-  const transferEnabled = config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
+  if (home && isStaging()) Object.assign(home, { whatsapp: "", email: "", social: "" });
+  const transferEnabled = !isStaging() && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
-    checkoutOpen: isDemo() || config.settings.pricesVerified,
+    staging: isStaging(),
+    checkoutOpen: isDemo() || isStaging() || config.settings.pricesVerified,
     inquiries: config.products.filter(p => !p.active && p.inquiries).map(
       ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
         ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
@@ -246,10 +249,10 @@ export function publicCatalog(config: ShopConfig) {
       policyNote:config.settings.policyNote,
       artworkNote:config.settings.artworkNote,
       banner:config.settings.banner,
-      email:config.settings.email,
+      email:isStaging() ? "" : config.settings.email,
       address:config.settings.address,
-      whatsapp:config.settings.whatsapp,
-      pricesVerified:config.settings.pricesVerified,
+      whatsapp:isStaging() ? "" : config.settings.whatsapp,
+      pricesVerified:!isStaging() && config.settings.pricesVerified,
       transferEnabled,
       minimumOrder:config.settings.minimumOrder,
       transferInstructions: transferEnabled

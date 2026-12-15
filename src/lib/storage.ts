@@ -5,6 +5,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { demoConfig } from "./seed";
+import { isStaging, type DemoOutcome } from "./staging";
+import { stagingConfig } from "./staging-server";
 import { importedConfig } from "./catalog-import";
 import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
@@ -13,6 +15,7 @@ import type { priceLine } from "./pricing";
 
 export type PricedLine = ReturnType<typeof priceLine>;
 export interface Order {
+  demoPayment?: DemoOutcome;
   job?: import("./job-management").Job;
   id: string;
   number: string;
@@ -67,6 +70,7 @@ export interface Audit {
   details: string;
 }
 export interface State {
+  stagingProject?: string;
   homeDraft?: import("./home-content").HomeContent;
   previousHome?: import("./home-content").HomeContent;
   media?: import("./store-media").StoreMedia[];
@@ -85,10 +89,11 @@ export interface State {
   }[];
 }
 export const isDemo = () =>
-  process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+  !isStaging() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
 export function supabase() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const preview = isStaging() ? stagingConfig() : undefined;
+  const url = preview?.url ?? (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const key = preview?.key ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("راجع البيانات وحاول تاني.");
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -150,6 +155,8 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
     .eq("id", 1)
     .single();
   if (error || !data) throw new Error("راجع البيانات وحاول تاني.");
+  if (data.value.stagingProject !== (isStaging() ? stagingConfig().project : undefined))
+    throw new Error("Shop environment mismatch");
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {

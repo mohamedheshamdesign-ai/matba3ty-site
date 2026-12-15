@@ -2,6 +2,7 @@ import { body, handle, json } from "@/lib/http";
 import { calculateOrder, reviewId } from "@/lib/orders";
 import { guardOrigin, HttpError, rateLimit, session } from "@/lib/security";
 import { isDemo, readState } from "@/lib/storage";
+import { isStaging } from "@/lib/staging";
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
     await rateLimit("preview", 60, 60, identity);
     const input = await body(request);
     const state = await readState();
-    if (!isDemo() && !state.config.settings.pricesVerified)
+    if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا. لا تحوّل أي مبلغ.");
     const priced = calculateOrder(
       state,

@@ -1,4 +1,6 @@
 "use client";
+import { isStaging } from "@/lib/staging";
+import { StagingMessage } from "./staging-message";
 import { useState } from "react";
 import type { staffView } from "@/lib/quotations";
 import { api, egp } from "@/lib/client";
@@ -250,9 +252,9 @@ export function QuoteDesk({
         <article key={q.number} className="panel stack brief">
           <div className="row between">
             <h2>{q.name}</h2>
-            <a dir="ltr" href={`tel:${q.phone}`}>
+            {isStaging() ? <StagingMessage channel="phone" /> : <a dir="ltr" href={`tel:${q.phone}`}>
               {q.phone}
-            </a>
+            </a>}
             <time>{new Date(q.createdAt).toLocaleDateString("ar-EG")}</time>
           </div>
           <QuoteSummary quote={q} />
@@ -327,14 +329,14 @@ export function QuoteDesk({
               الطباعة.
             </p>
           )}
-          <a
+          {isStaging() ? <StagingMessage channel="whatsapp" /> : <a
             className="text-link"
             href={quoteMessage(q, `2${q.phone}`)}
             target="_blank"
             rel="noreferrer"
           >
             متابعة مع العميل على واتساب
-          </a>
+          </a>}
         </article>
       ))}
     </section>

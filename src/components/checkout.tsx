@@ -6,6 +6,7 @@ import { Trash2, ArrowUpLeft, Check } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
+import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StoreFrame, readCart, saveCart, type CartItem } from "./store";
 import {
   api,
@@ -20,6 +21,8 @@ import {
   quoteLabels,
   type Quote,
 } from "./quote-summary";
+import { StagingPaymentSimulator } from "./staging-controls";
+import { StagingMessage } from "./staging-message";
 
 interface Totals {
   reviewId: string;
@@ -332,8 +335,14 @@ export function Checkout({
             </p>
           )}
           <p className="price">{egp(confirmation.total)}</p>
-          {payment === "paymob" && paymob && confirmation.token && (
+          {payment === "paymob" && paymob && !isStaging() && confirmation.token && (
             <PayButton {...confirmation} />
+          )}
+          {isStaging() && (
+            <StagingPaymentSimulator
+              number={confirmation.number}
+              token={confirmation.token}
+            />
           )}
           <p>
             {confirmation.token
@@ -381,6 +390,12 @@ export function Checkout({
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
+      {isStaging() && (
+        <p className="notice">
+          مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم، ومفيش
+          دفع أو تحصيل حقيقي في البيئة التجريبية.
+        </p>
+      )}
       {previousSubmission && <button type="button" className="text-link" disabled={busy} onClick={() => {
         invalidate();
         setPending(previousSubmission);
@@ -595,7 +610,7 @@ export function Checkout({
             </section>
             <section className="panel stack">
               <h2>طريقة الدفع</h2>
-              {paymob && (
+              {paymob && !isStaging() && (
                 <label>
                   <input
                     type="radio"
@@ -619,7 +634,7 @@ export function Checkout({
                     invalidate();
                   }}
                 />{" "}
-                الدفع عند الاستلام
+                  الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}
               </label>
               {catalog.settings.transferEnabled && (
                 <>
@@ -747,6 +762,7 @@ interface Tracked {
   paymentVerified: boolean;
   paymentStarted?: boolean;
   paymentReversed?: boolean;
+  demoPayment?: DemoOutcome;
   proof?: { id: string; feedback?: string; approvedAt?: string };
   number: string;
   status: OrderStatus;
@@ -1020,10 +1036,31 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             )}
             {order.payment !== "cod" && (
               <p>
-                {order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. تواصل مع المطبعة قبل أي دفع جديد." : order.paymentVerified ? "تم تأكيد الدفع" : "الدفع غير مؤكد"}
+                {isStaging()
+                  ? "وسيلة الدفع دي للاختبار فقط، ومش بتثبت تحصيل مبلغ حقيقي."
+                  : order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. تواصل مع المطبعة قبل أي دفع جديد." : order.paymentVerified ? "تم تأكيد الدفع" : "الدفع غير مؤكد"}
               </p>
             )}
+            {order.demoPayment && (
+              <p role="status">
+                نتيجة الدفع التجريبية: {outcomeLabels[order.demoPayment]}
+              </p>
+            )}
+            {isStaging() && (
+              <StagingPaymentSimulator
+                key={order.number}
+                number={order.number}
+                token={token}
+                demoPayment={order.demoPayment}
+                onOutcome={(demoPayment) =>
+                  setOrder((current) =>
+                    current ? { ...current, demoPayment } : current,
+                  )
+                }
+              />
+            )}
             {order.payment === "paymob" &&
+              !isStaging() &&
               !order.paymentVerified &&
               !order.paymentReversed &&
               !order.paymentStarted &&
@@ -1174,7 +1211,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               {quote.status === "accepted" && (
                 <p>وصلت موافقتك للفريق. التنفيذ والدفع في انتظار التأكيد.</p>
               )}
-              {catalog.settings.whatsapp && (
+              {isStaging() ? (
+                <StagingMessage channel="whatsapp" />
+              ) : catalog.settings.whatsapp ? (
                 <a
                   href={quoteMessage(quote, catalog.settings.whatsapp)}
                   className="text-link"
@@ -1183,7 +1222,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 >
                   متابعة العرض على واتساب
                 </a>
-              )}
+              ) : null}
             </article>
           )}
           <Link href="/quote" className="text-link">

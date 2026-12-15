@@ -1,3 +1,5 @@
+import { debugEvent } from "./staging";
+
 export function normalizePhone(value: string) {
   return value
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -40,6 +42,11 @@ export async function api<T>(
   if (response.status >= 500) throw new UnconfirmedResponse(result?.error);
   if (response.status === 409) throw new RequestConflict(result.error);
   if (!response.ok) throw new Error(result.error || "حصل خطأ. جرّب تاني.");
+  if (response.status === 201 && !result?.existing) {
+    if (url === "orders") debugEvent("demo_order_created");
+    if (url === "quotations") debugEvent("quotation_submitted");
+  }
+  if (url === "staging/payment") debugEvent(`demo_payment_${result.outcome}`);
   return result as T;
 }
 export const egp = (amount: string | number) =>

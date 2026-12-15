@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { isStaging } from './staging';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
 
 export const site = new URL(process.env.SITE_URL || 'http://127.0.0.1:3000');
-export const previewOnly = site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
+export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {

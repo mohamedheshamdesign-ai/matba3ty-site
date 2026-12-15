@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppStatus } from "@/components/app-status";
+import { StagingBanner } from "@/components/staging-banner";
+import { isStaging } from "@/lib/staging";
 import { previewOnly, site } from '@/lib/discoverability';
 import "./globals.css";
 import "./counter.css";
@@ -15,7 +17,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: site,
   robots:previewOnly ? {index:false} : undefined,
-  appleWebApp: { capable: true, title: "مطبعتي", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: isStaging() ? "مطبعتي تجريبي" : "مطبعتي", statusBarStyle: "default" },
   icons: { icon: "/shop/icon-192.png", apple: "/shop/icon-180.png" },
   title: { default: "مطبعتي | اطبع على ذوقك", template: "%s | مطبعتي" },
   description:
@@ -43,7 +45,8 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
       </head>
-      <body>
+      <body className={isStaging() ? "private-preview" : undefined}>
+        {isStaging() && <StagingBanner />}
         <AppStatus />
         {children}
       </body>

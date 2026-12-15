@@ -5,7 +5,9 @@
 Both provider logins succeeded and the separate staging project is healthy. Keep credentials in the providers' private flows. No Paymob account, bank details, tax documents or domain change are needed for this preview.
 
 - [x] Verified the hosted Next.js server, password gate, private admin login, test transactions and database readback through regional Netlify endpoints. See `REPORT.md`.
-- [ ] Confirm the provider-generated preview URL opens on an independent network with ordinary routing, including the owner's Android and iPhone. This PC's default Netlify route timed out. The optional button in `Preview-Access.cmd` reached both pages in Chrome using a different Netlify address. Physical installation and standalone session handling remain open.
+- [x] Confirmed the private password prompts from an independent network in Frankfurt using ordinary DNS. This PC's default Netlify route timed out. The optional button in `Preview-Access.cmd` reached both pages in Chrome using a different Netlify address.
+- [x] Chrome reported zero manifest or installability errors in a dedicated regular profile. The standalone interface responded to a simulated installed session.
+- [ ] Check the owner's Android and iPhone on Wi-Fi and mobile data, including physical installation and standalone session handling.
 
 ## Optional OpenCode connections, 14 December 2026
 

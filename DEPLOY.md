@@ -4,6 +4,8 @@
 
 Open [the private storefront](https://preview--matba3ty-demo-f1562b86.netlify.app/) or [the administration dashboard](https://preview--matba3ty-demo-f1562b86.netlify.app/admin). Use only fictional information and test files. A simulated payment changes only the test result on the order. Use the activity log to inspect test messages.
 
+The Frankfurt network reached both prompts using ordinary DNS. If this computer times out, the fallback below was checked with installed Chrome. A successful connection must display the private staging warning before entry.
+
 Double-click `Preview-Access.cmd` on the original Windows account. The first password opens the preview. The second signs `preview-owner` into the dashboard. Close the helper after use. The preview gate expires after 12 hours and the admin login can expire separately. If the normal link times out, use the bottom button in the helper. It opens both pages in a separate Chrome or Edge profile and selects a working Netlify address for this hostname only. HTTPS checks stay enabled. The address may change over time. Never continue past a certificate warning. Browser profiles retain sessions, so sign out and keep the computer private.
 
 After entering the preview password on Android, use Chrome's menu and choose Install app or Add to Home screen. On iPhone, use Safari's Share menu and choose Add to Home Screen, then Open as Web App if offered. Save private tracking codes before switching sessions. The offline screen does not submit orders or upload files. If the link times out on Wi-Fi, try mobile data. No DNS change is required.

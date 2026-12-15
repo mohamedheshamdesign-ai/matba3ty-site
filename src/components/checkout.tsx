@@ -30,6 +30,7 @@ interface Totals {
   subtotal: string;
   shipping: string;
   shippingName: string;
+  transferInstructions?: string;
   shippingId: string;
   discount: string;
   total: string;
@@ -655,7 +656,7 @@ export function Checkout({
                       <p className="notice whitespace">
                         <strong>{egp(totals.total)}</strong>
                         <br />
-                        {catalog.settings.transferInstructions}
+                        {totals.transferInstructions}
                       </p>
                       <label className="field">
                         إيصال التحويل
@@ -697,6 +698,7 @@ export function Checkout({
               <>
                 {totals.lines.map((line, index) => <small key={items[index].key} className="review-spec">
                   <bdi>{line.productName}</bdi> · {items[index].quantity} قطعة · {line.options}
+                  <br />التصميم: <bdi className="[overflow-wrap:anywhere]">{items[index].fileName}</bdi>
                 </small>)}
                 <div className="row between">
                   <span>المطبوعات</span>

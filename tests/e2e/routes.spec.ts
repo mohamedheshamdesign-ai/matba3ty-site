@@ -46,7 +46,7 @@ test('discovery suggests a supported quantity and restores focus',async({page},i
   await page.goto('/');
   const search=page.locator('input[type=search]');
   await search.fill('كروت شخصية ٢٥٠');
-  const card=page.locator('.catalog-search a[href="/products/business-cards"]');
+  const card=page.locator('.catalog-search a[href="/products/business-cards?qty=250"]');
   await expect(card).toBeVisible();
   await search.press('ArrowDown');
   await expect(card).toBeFocused();
@@ -56,8 +56,13 @@ test('discovery suggests a supported quantity and restores focus',async({page},i
   await expect(card).toHaveCount(0);
   await search.fill('business cards 250');
   await search.press('Enter');
-  await expect(page.locator('a.product-card[href="/products/business-cards"]')).toBeVisible();
+  const result=page.locator('a.product-card[href="/products/business-cards?qty=250"]');
+  await expect(result).toBeVisible();
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
+  await result.click();
+  await expect(page.locator('.product-detail select').nth(3)).toHaveValue('250');
+  await expect(page.locator('.price-row .price')).toBeVisible();
+  await expect(page.locator('.price-row')).toContainText('250');
 });
 
 test('guides link both languages and public product data avoids speculative offers',async({page,baseURL})=>{

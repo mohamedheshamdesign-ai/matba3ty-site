@@ -15,6 +15,7 @@ import type { priceLine } from "./pricing";
 
 export type PricedLine = ReturnType<typeof priceLine>;
 export interface Order {
+  sourceQuote?: { number: string; version: number };
   demoPayment?: DemoOutcome;
   job?: import("./job-management").Job;
   id: string;

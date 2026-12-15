@@ -78,7 +78,7 @@ function OfferForm({
           disabled={busy}
         />
       </label>
-      {quote.items.length > 1 && (
+      {quote.items.length > 0 && (
         <label className="row">
           <input
             type="checkbox"
@@ -190,6 +190,7 @@ function OfferForm({
 }
 
 export function QuoteDesk({
+  convert, viewOrder, canConvert,
   quotes,
   published,
   reconcile,
@@ -198,6 +199,9 @@ export function QuoteDesk({
   initialFilter,
   initialQuery,
 }: {
+  convert: (quote: ReturnType<typeof staffView>)=>void;
+  canConvert: (quote: ReturnType<typeof staffView>)=>boolean;
+  viewOrder: (number:string)=>void;
   quotes: ReturnType<typeof staffView>[];
   published: (saved: ReturnType<typeof staffView>) => Promise<void>;
   reconcile: () => Promise<ReturnType<typeof staffView>[] | undefined>;
@@ -323,12 +327,13 @@ export function QuoteDesk({
                 }}
               />
           </div>}
-          {q.status === "accepted" && (
-            <p className="notice">
-              اتصل بالعميل لتأكيد خطوات التنفيذ والدفع. قبول العرض لا يبدأ
-              الطباعة.
-            </p>
-          )}
+          {q.status === "accepted" && (q.orderNumber ?
+            <button className="text-link" onClick={()=>viewOrder(q.orderNumber!)}>عرض الطلب المرتبط <bdi>{q.orderNumber}</bdi></button> :
+            <div className="notice">
+              <p>اتصل بالعميل لتأكيد خطوات التنفيذ والدفع. قبول العرض لا يبدأ الطباعة.</p>
+              {canConvert(q) ? <button className="button" disabled={busy} onClick={()=>convert(q)}>راجع البنود وحوّل العرض لطلب</button> :
+              <p>التحويل المباشر محتاج عنوان تسليم كامل ورقم موبايل صحيح ومنتجات بكميات متاحة. راجع التفاصيل مع العميل.</p>}
+            </div>)}
           {isStaging() ? <StagingMessage channel="whatsapp" /> : <a
             className="text-link"
             href={quoteMessage(q, `2${q.phone}`)}

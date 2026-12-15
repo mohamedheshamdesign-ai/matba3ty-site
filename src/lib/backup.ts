@@ -32,6 +32,7 @@ const snapshot = z.object({
     z.object({
       id: z.uuid(),
       number: z.string().min(1),
+      sourceQuote:z.object({number:z.string(),version:z.int().positive()}).optional(),
       lines: z
         .array(z.object({ input: z.object({ uploadId: z.uuid() }) }))
         .min(1),
@@ -43,6 +44,9 @@ const snapshot = z.object({
     .array(
       z.object({
         number: z.string().min(1),
+        orderNumber:z.string().min(1).optional(),
+        version:z.number().optional(),
+        status:z.string().optional(),
         items: z.array(z.object({ files: z.array(z.uuid()) })).min(1),
       }),
     )
@@ -51,6 +55,7 @@ const snapshot = z.object({
     z.object({
       id: z.uuid(),
       path: z.string().min(1),
+      sessionHash:z.string().optional(),
       purpose: z.enum(["design", "receipt", "proof"]),
       orderId: z.uuid().optional(),
       quotationId: z.string().optional(),
@@ -94,6 +99,8 @@ export function checkBackup(raw: unknown) {
     throw new Error("Duplicate record identifier");
 
   const linked = new Set<string>();
+  const byQuote = new Map(quotations.map(q=>[q.number,q]));
+  const byOrder = new Map(orders.map(o=>[o.number,o]));
   function checkLink(
     id: string,
     purpose: State["uploads"][number]["purpose"],
@@ -112,12 +119,23 @@ export function checkBackup(raw: unknown) {
     linked.add(id);
   }
   for (const order of orders) {
-    for (const line of order.lines)
+    if (order.sourceQuote) {
+      const q=byQuote.get(order.sourceQuote.number);
+      if (q?.orderNumber!==order.number || q.version!==order.sourceQuote.version || q.status!=='accepted')
+        throw new Error('Unmatched quote conversion');
+    }
+    for (const line of order.lines) {
       checkLink(line.input.uploadId, "design", order.id);
+      const file=files.get(line.input.uploadId)!;
+      if(order.sourceQuote && (!file.sessionHash || file.path!==`${file.sessionHash}/${file.id}`))
+        throw new Error('Converted order artwork is missing its original upload');
+    }
     if (order.receiptId) checkLink(order.receiptId, "receipt", order.id);
     if (order.proof) checkLink(order.proof.id, "proof", order.id);
   }
   for (const quote of quotations) {
+    if (quote.orderNumber && byOrder.get(quote.orderNumber)?.sourceQuote?.number!==quote.number)
+      throw new Error('Unmatched order conversion');
     for (const item of quote.items) {
       for (const id of item.files)
         checkLink(id, "design", undefined, quote.number);

@@ -674,7 +674,7 @@ test("manual transfer requires a receipt and finance verification; Excel preview
         })
       ).status(),
     ).toBe(400);
-    const sendProof = async () => {
+    const sendProof = async (previousProofId?:string) => {
       const file = await request.post("/api/v1/uploads", {
         headers,
         multipart: {
@@ -688,11 +688,15 @@ test("manual transfer requires a receipt and finance verification; Excel preview
       });
       const { id } = await file.json();
       expect(id).toBeTruthy();
+      if(previousProofId){
+        for (const stale of [{previousProofId,reviewedFeedback:false},{previousProofId:randomUUID(),reviewedFeedback:true}])
+          expect((await request.patch('/api/v1/admin/orders',{headers,data:{id:order.id,proofId:id,...stale}})).status()).toBe(409);
+      }
       expect(
         (
           await request.patch("/api/v1/admin/orders", {
             headers,
-            data: { id: order.id, proofId: id },
+            data: { id: order.id, proofId: id, previousProofId, reviewedFeedback:!!previousProofId },
           })
         ).ok(),
       ).toBe(true);
@@ -710,7 +714,8 @@ test("manual transfer requires a receipt and finance verification; Excel preview
       });
     const firstProof = await sendProof();
     expect((await act("revise", firstProof)).ok()).toBe(true);
-    const finalProof = await sendProof();
+    const finalProof = await sendProof(firstProof);
+    expect((await request.patch('/api/v1/admin/orders',{headers,data:{id:order.id,proofId:firstProof,previousProofId:firstProof}})).status()).toBe(409);
     expect((await act("approve", firstProof)).status()).toBe(409);
     expect(
       (await (await act("download", finalProof)).body()).toString(),
@@ -732,7 +737,14 @@ test("manual transfer requires a receipt and finance verification; Excel preview
         })
       ).ok(),
     ).toBe(true);
-    for (const status of ["production", "ready", "shipped", "delivered"])
+    for (const status of ["production", "ready", "shipped", "delivered"]) {
+      if (status==='ready') {
+        expect((await request.patch('/api/v1/admin/orders',{headers,data:{id:order.id,status}})).status()).toBe(409);
+        const quality={kind:'job',number:order.number,value:{version:0,priority:'normal',assignee:'Fictional QC',notes:'Demo quantity checked',checked:true}};
+        expect((await request.patch('/api/v1/admin/jobs',{headers,data:quality})).status()).toBe(409);
+        quality.value.version=1;
+        expect((await request.patch('/api/v1/admin/jobs',{headers,data:quality})).ok()).toBe(true);
+      }
       expect(
         (
           await request.patch("/api/v1/admin/orders", {
@@ -741,6 +753,7 @@ test("manual transfer requires a receipt and finance verification; Excel preview
           })
         ).ok(),
       ).toBe(true);
+    }
     const repeat = await (await act("reorder", finalProof)).json();
     expect(repeat.items[0].uploadId).not.toBe(designId);
     expect(

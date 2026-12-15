@@ -176,7 +176,7 @@ export function stagingFixtures(owner: Staff): { state: State; objects: StagingO
     saveJob(state, {
       kind: "job", number,
       value: {
-        version: 0, assignee: "فريق الإنتاج التجريبي", due: "2026-12-16",
+        version: order.job!.version, assignee: "فريق الإنتاج التجريبي", due: "2026-12-16",
         priority: target === "production" ? "urgent" : "normal",
         checked: target !== "production", notes: "مراجعة تجريبية للكمية والألوان فقط.",
       },

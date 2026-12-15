@@ -51,6 +51,7 @@ type Tab =
   | Section
   | "overview"
   | "orders"
+  | "production"
   | "customers"
   | "reports"
   | "simulator"
@@ -81,6 +82,8 @@ export function Admin({ demo }: { demo: boolean }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [menu,setMenu] = useState(false);
   const [pendingSale,setPendingSale] = useState(false);
+  const [source,setSource] = useState<Data['quotations'][number]>();
+  const [queueReturn,setQueueReturn] = useState<{tab:'overview'|'production'; id:string; scroll:number}>();
   function leaveSale(){
     return !pendingSale || window.confirm('فيه طلب سريع لسه مفتوح. لو خرجت، ممكن تفقد نتيجة التسجيل أو رمز التتبّع. تخرج؟');
   }
@@ -101,6 +104,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const [target, setTarget] = useState<QueueTarget>();
   const [refreshWarning, setRefreshWarning] = useState("");
   const refreshVersion = useRef(0);
+  const permissionScope = useRef('');
   const editorGuard = useRef<EditorGuard>(null);
   const [editorReset, setEditorReset] = useState(0);
 
@@ -131,6 +135,9 @@ export function Admin({ demo }: { demo: boolean }) {
   const [uncertain, setUncertain] = useState<Record<string, { total: string; message: string }>>({});
   function open(section: Tab, selection?: QueueTarget) {
     if (section !== tab && !canLeaveEditor(editorGuard.current)) return;
+    if ((tab==='overview'||tab==='production') && selection?.id && section==='orders') {
+      setQueueReturn({tab,id:selection.id,scroll:window.scrollY});
+    } else setQueueReturn(undefined);
     setMenu(false);
     setTarget(selection);
     setTab(section);
@@ -154,6 +161,8 @@ export function Admin({ demo }: { demo: boolean }) {
       publishedQuotes.current.clear();
       setUncertain({});
       setPendingSale(false);
+      setSource(undefined);
+      setQueueReturn(undefined);
       setData(undefined);
       setTarget(undefined);
       setRefreshWarning("");
@@ -164,6 +173,12 @@ export function Admin({ demo }: { demo: boolean }) {
     const result = await response.json();
     if (requestVersion !== refreshVersion.current) return;
     if (!response.ok) throw new Error(result.error);
+    const scope=`${result.person.id}:${result.permissions.join()}`;
+    if (permissionScope.current && permissionScope.current!==scope) {
+      publishedQuotes.current.clear();setUncertain({});setPendingSale(false);setSource(undefined);
+      setTarget(undefined);setQueueReturn(undefined);setTab('overview');editorGuard.current=null;
+    }
+    permissionScope.current=scope;
     // A slow response must not discard work started after the confirmation.
     const editor = editorGuard.current;
     const version = editor?.section === "storefront" ? result.storefront?.version
@@ -317,7 +332,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const nav: [Tab, string][] = [["overview", "نظرة عامة"]];
   if (can("orders") || can("finance"))
     nav.push(["orders", "الطلبات"]);
-  if (can("orders")) nav.push(["customers", "العملاء"]);
+  if (can("orders")) nav.push(["quotations", "عروض الأسعار"], ["production", "الإنتاج"], ["customers", "العملاء"], ["pos", "طلب سريع"]);
   if (can("catalog"))
     nav.push(
       ...Object.entries(sectionNames)
@@ -326,7 +341,6 @@ export function Admin({ demo }: { demo: boolean }) {
       ["simulator", "محاكي الأسعار"],
       ["history", "سجل الأسعار"],
     );
-  if (can("orders")) nav.splice(1, 0, ["pos", "طلب سريع"], ["quotations", "عروض الأسعار"]);
   if (can("settings")) nav.push(["storefront", "واجهة المتجر"], ["settings", "إعدادات التشغيل"]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
@@ -346,7 +360,7 @@ export function Admin({ demo }: { demo: boolean }) {
           if (section) open(section as Tab);
         }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
           {([
-            ["شغل اليوم",["overview","pos","quotations","orders","customers"]],
+            ["شغل اليوم",["overview","pos","quotations","orders","production","customers"]],
             ["المتجر",["products","storefront","categories"]],
             ["الإنتاج والتسعير",["papers","sizes","machines","finishing","shipping","discounts","simulator","history"]],
             ["الإدارة",["reports","settings","staff","audit"]],
@@ -421,7 +435,15 @@ export function Admin({ demo }: { demo: boolean }) {
             <button className="button secondary" disabled={busy} onClick={refreshManually}>إعادة التحديث</button>
           </div>
         )}
-        {tab === "overview" && <WorkQueue data={data} open={open} />}
+        {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
+          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} /></div>)}
+        {tab==='orders' && queueReturn && <button className="text-link" onClick={()=>{
+          open(queueReturn.tab);
+          requestAnimationFrame(()=>{
+            const row=document.querySelector<HTMLButtonElement>(`[data-work-id="${CSS.escape(queueReturn.id)}"]`);
+            if(row){window.scrollTo({top:queueReturn.scroll,behavior:'instant'});row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
+          });
+        }}>رجوع لقائمة العمل</button>}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab !== "products" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
@@ -434,17 +456,20 @@ export function Admin({ demo }: { demo: boolean }) {
             action={action}
           />
         )}
-        {tab === "simulator" && config && <Simulator config={config} />}
+        {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
         {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} />}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={setUncertain} reconcile={refresh} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
+          canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
+          convert={q=>{if(pendingSale || source){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
+          viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}))} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
-        {(tab === "pos" || pendingSale) && data.salesCatalog && (
+        {(tab === "pos" || pendingSale || source) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
-            <QuickOrder key={data.person.id} onPending={setPendingSale} catalog={data.salesCatalog} refresh={requireRefresh} />
+            <QuickOrder key={`${data.person.id}:${source?.number ?? ''}`} source={source} clearSource={()=>setSource(undefined)} onPending={setPendingSale} catalog={data.salesCatalog} refresh={requireRefresh} />
           </div>
         )}
-        {tab === "customers" && <Customers orders={data.orders} openOrders={(phone) => open("orders", { search: phone })} />}
+        {tab === "customers" && can('orders') && <Customers orders={data.orders} quotes={data.quotations} open={open} />}
         {tab === "reports" && data.report && (
           <section className="panel stack">
             <p>
@@ -1111,6 +1136,7 @@ function Orders({
             <button className="text-link" onClick={() => {setSelected(undefined);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus());}}>إغلاق التفاصيل</button>
           </div>
           <div className="next-step">
+            {order.sourceQuote && <p>عرض السعر المقبول <bdi>{order.sourceQuote.number}</bdi></p>}
             {(!['cancelled','delivered'].includes(order.status) || order.paymentReversed || !order.customer) && <span>{statusLabels[order.status]}</span>}
             <h3>{nextStep(order, data.permissions)}</h3>
           </div>
@@ -1123,7 +1149,7 @@ function Orders({
           {order.lines.map((line, index) => (
             <div key={index} className="job-line">
               <strong>
-                {line.productName} · {line.quantity} قطعة · {egp(line.price)}
+                {line.productName} · {line.input?.packId ? 'باقة' : `${line.quantity} قطعة`} · {egp(line.price)}
               </strong>
               <p>{line.options}</p>
               {line.input?.artworkNote && <p className="notice">ملاحظة التصميم — {line.input.artworkNote}</p>}
@@ -1147,7 +1173,7 @@ function Orders({
           )}
           {data.permissions.includes("orders") && (
             <div className="job-actions" role="group" aria-label="الخطوة التالية في التنفيذ">
-              {flow[order.status].filter((status) => status !== "production" ||
+              {flow[order.status].filter(status=>status!=='ready' || order.job?.checked).filter(status => !order.paymentReversed || !['production','ready','shipped'].includes(status)).filter((status) => status !== "production" ||
                 (order.proof?.approvedAt && !order.paymentReversed && (order.payment === "cod" || order.paymentVerified))).map((status) => (
                 <button
                   className={status === "cancelled" ? "button secondary cancel-job" : "button"}
@@ -1159,7 +1185,7 @@ function Orders({
                   }}
                 >{statusLabels[status]}</button>
               ))}
-              {order.status === "design_review" && <ProofUpload key={order.id} id={order.id} action={action} busy={busy} />}
+              {order.status === "design_review" && <ProofUpload key={`${order.id}:${order.proof?.id}:${!!order.proof?.feedback}`} id={order.id} previousProofId={order.proof?.id} reviewedFeedback={!!order.proof?.feedback} action={action} busy={busy} />}
             </div>
           )}
           <p>
@@ -1202,7 +1228,8 @@ function Orders({
               )}
             </>
           )}
-          {data.permissions.includes("orders") && <JobEditor key={`${order.id}-${order.job?.version}`} number={order.number} initial={order.job} refresh={action}/>}
+          {data.permissions.includes("orders") && <JobEditor locked={!!order.paymentReversed || ['ready','shipped','delivered','cancelled'].includes(order.status)} key={`${order.id}-${order.job?.version}-${order.status}-${!!order.paymentReversed}`} number={order.number} initial={order.job} refresh={action}
+            printing={order.status==='production' && !order.paymentReversed} lines={order.lines.map(line=>`${line.productName} · ${line.options} × ${line.quantity}`)}/>}
           <PrintOrder order={order} />
           <ol className="timeline">
             {order.history.map((item, index) => (
@@ -1223,10 +1250,14 @@ function Orders({
 }
 function ProofUpload({
   id,
+  previousProofId,
+  reviewedFeedback,
   action,
   busy,
 }: {
   id: string;
+  previousProofId?: string;
+  reviewedFeedback: boolean;
   action: Action;
   busy: boolean;
 }) {
@@ -1242,7 +1273,7 @@ function ProofUpload({
           action(async () => {
             setProgress(0);
             const proof = await uploadFile(file, "proof", setProgress);
-            await api("admin/orders", { id, proofId: proof.id }, "PATCH");
+            await api("admin/orders", { id, proofId: proof.id,previousProofId,reviewedFeedback }, "PATCH");
             form.reset();
           }, "المعاينة متاحة للعميل من صفحة التتبّع.");
       }}
@@ -1258,26 +1289,26 @@ function ProofUpload({
     </form>
   );
 }
-function Customers({ orders, openOrders }: { orders: Data["orders"]; openOrders: (phone: string) => void }) {
+function Customers({ orders,quotes,open }: { orders: Data["orders"]; quotes: Data['quotations']; open:(section:Tab,selection:QueueTarget)=>void }) {
   const [query, setQuery] = useState("");
   const customers = new Map<
     string,
-    { name: string; phone: string; count: number }
+    { names: Set<string>; phone: string; orders: number; quotes: number }
   >();
-  orders.forEach((order) => {
-    if (!order.customer) return;
-    const previous = customers.get(order.customer.phone);
-    customers.set(order.customer.phone, {
-      name: order.customer.name,
-      phone: order.customer.phone,
-      count: (previous?.count || 0) + 1,
-    });
-  });
+  function add({name,phone}:{name:string;phone:string},kind:'orders'|'quotes') {
+    const group=customers.get(phone) ?? {names:new Set<string>(),phone,orders:0,quotes:0};
+    group.names.add(name);
+    group[kind]++;
+    customers.set(phone,group);
+  }
+  orders.forEach(order=>{if(order.customer)add(order.customer,'orders')});
+  quotes.forEach(quote=>add(quote,'quotes'));
   const visible = [...customers.values()].filter((customer) =>
-    `${customer.name} ${customer.phone}`.toLowerCase().includes(query.trim().toLowerCase()),
+    `${[...customer.names].join(' ')} ${customer.phone}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <section className="panel table-wrap" tabIndex={0} aria-label="العملاء">
+      <p>السجلات متجمّعة برقم الموبايل. اتأكد من اسم العميل لو الرقم مشترك.</p>
       <label className="field">بحث باسم العميل أو الموبايل<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       {!visible.length && <p role="status">مفيش عملاء مطابقين.</p>}
       <table>
@@ -1286,14 +1317,16 @@ function Customers({ orders, openOrders }: { orders: Data["orders"]; openOrders:
             <th>العميل</th>
             <th>الموبايل</th>
             <th>عدد الطلبات</th>
+            <th>عروض الأسعار</th>
           </tr>
         </thead>
         <tbody>
           {visible.map((customer) => (
             <tr key={customer.phone}>
-              <td>{customer.name}</td>
+              <td>{[...customer.names].map(name=><div key={name}><bdi>{name}</bdi></div>)}</td>
               <td dir="ltr">{customer.phone}</td>
-              <td><button className="text-link" onClick={() => openOrders(customer.phone)}>عرض الطلبات ({customer.count})</button></td>
+              <td>{customer.orders ? <button className="text-link" onClick={() => open('orders',{search:customer.phone})}>عرض الطلبات ({customer.orders})</button> : '—'}</td>
+              <td>{customer.quotes ? <button className="text-link" onClick={() => open('quotations',{search:customer.phone})}>عرض التسعير ({customer.quotes})</button> : '—'}</td>
             </tr>
           ))}
         </tbody>

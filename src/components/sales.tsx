@@ -8,6 +8,8 @@ import { firstLine as initial, Options } from "./options";
 import { statusLabels } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StagingPaymentSimulator } from "./staging-controls";
+import type { staffView } from "@/lib/quotations";
+import { QuoteSummary } from "./quote-summary";
 
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
@@ -44,8 +46,11 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
           <p>
             {statusLabels[order.status]} ·{" "}
             {order.proof?.approvedAt
-              ? `اعتماد النسخة ${order.proof.id}`
-              : "النسخة غير معتمدة"}
+              ? `المعاينة المعتمدة لكل البنود ${order.proof.id}`
+              : "المعاينة غير معتمدة — لا تبدأ الطباعة"}
+            <br />المسؤول: {order.job?.assignee || "لم يُحدد"} · موعد التجهيز: <bdi>{order.job?.due || "لم يُحدد"}</bdi>
+            <br />{order.job?.checked && ['production','ready','shipped','delivered'].includes(order.status) ? "تمت مراجعة الجودة والكمية" : "الجودة والكمية بحاجة للمراجعة"}
+            {order.paymentReversed && <strong> · توقف وراجع الحسابات</strong>}
           </p>
         ) : (
           <p>
@@ -59,7 +64,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
               <th>المنتج</th>
               <th>المواصفات</th>
               <th>الكمية</th>
-              <th>{job ? "ملف الطباعة" : "المبلغ"}</th>
+              <th>{job ? "مرجع التصميم الأصلي" : "المبلغ"}</th>
             </tr>
           </thead>
           <tbody>
@@ -117,16 +122,23 @@ type Submission = {
   reviewId:string;
 };
 export function QuickOrder({
+  source, clearSource,
   catalog,
   refresh,
   onPending,
 }: {
+  source?: ReturnType<typeof staffView>;
+  clearSource: ()=>void;
   catalog: PublicCatalog;
   refresh: () => Promise<void>;
   onPending: (pending:boolean) => void;
 }) {
   const [line, setLine] = useState<LineInput | undefined>(
-    () => catalog.products[0] && initial(catalog.products[0]),
+    () => {
+      const item = source?.items[0];
+      const first = item ? catalog.products.find(p=>p.id===item.product) : catalog.products[0];
+      return first && {...initial(first),...(item && {quantity:item.quantity})};
+    },
   );
   const product = catalog.products.find((item) => item.id === line?.productId);
   const [lines, setLines] = useState<SaleLine[]>([]);
@@ -230,6 +242,7 @@ export function QuickOrder({
           onClick={() => run(async () => {
             await refresh();
             setTicket(undefined);
+            clearSource();
             onPending(false);
             setKey(crypto.randomUUID());
             setLines([]);
@@ -271,6 +284,12 @@ export function QuickOrder({
   if (!product || !line || !catalog.shipping.length)
     return <><p>فعّل المنتجات ومناطق الشحن أولاً.</p>{previousChecks}{error && <p role="alert">{error}</p>}</>;
   return (
+    <>
+    {source && <section className="panel stack">
+      <h2>مراجعة طلب من عرض مقبول</h2><QuoteSummary quote={source}/>
+      <p>أضف البنود بنفس الترتيب. راجع المقاسات والخامات والتشطيب والعنوان مع العميل وارفع التصميم النهائي لكل بند. مرفقات العرض للمراجعة فقط.</p>
+      <button className="text-link" disabled={busy || !!earlier.length} onClick={()=>{if(!lines.length || window.confirm('تخرج من التحويل وتترك البنود الحالية؟'))clearSource()}}>إلغاء التحويل</button>
+    </section>}
     <div className="grid two">
       <form
         className="panel stack"
@@ -296,6 +315,9 @@ export function QuickOrder({
                 },
               ]);
               invalidateReview();
+              const next = source?.items[lines.length+1];
+              const nextProduct = next && catalog.products.find(p=>p.id===next.product);
+              if (nextProduct) setLine({...initial(nextProduct),quantity:next.quantity});
               form.reset();
             });
         }}
@@ -404,7 +426,7 @@ export function QuickOrder({
         {busy && <progress value={progress} max={100} />}
         <button
           className="button secondary"
-          disabled={busy || lines.length >= 20}
+          disabled={busy || lines.length >= (source?.items.length ?? 20)}
         >
           أضف للطلب
         </button>
@@ -416,6 +438,7 @@ export function QuickOrder({
           e.preventDefault();
           const values = new FormData(e.currentTarget);
           const input = {
+            ...(source && {sourceQuote:{number:source.number,version:source.version}}),
             lines: lines.map((x) => x.line),
             customer: {
               name: String(values.get("name") || ""),
@@ -438,7 +461,7 @@ export function QuickOrder({
                 delivery:{id:review.shippingId,fee:review.shipping,name:review.shippingName}});
             }
             else {
-              await submit({ ...input, expectedTotal: currentReview.total, reviewId: currentReview.reviewId });
+                await submit({ ...input, ...(source && {confirmedTerms:values.has('confirmedTerms')}), expectedTotal: currentReview.total, reviewId: currentReview.reviewId });
             }
           });
         }}
@@ -449,7 +472,7 @@ export function QuickOrder({
         {!lines.length && <p>اختار المنتج وأضف التصميم.</p>}
         {lines.map((x, i) => (
           <div key={x.line.uploadId}>
-            {x.description} · {egp(x.price)}{" "}
+            {x.description} · {egp(x.price)} · <bdi className="[overflow-wrap:anywhere]">{x.filename}</bdi>{" "}
             <button
               type="button"
               className="text-link"
@@ -464,11 +487,11 @@ export function QuickOrder({
         ))}
         <label>
           اسم العميل
-          <input name="name" defaultValue={restore?.customer.name} required />
+          <input name="name" defaultValue={restore?.customer.name ?? source?.name} readOnly={!!source} required />
         </label>
         <label>
           الموبايل
-          <input name="phone" defaultValue={restore?.customer.phone} required type="tel" />
+          <input name="phone" defaultValue={restore?.customer.phone ?? source?.phone} readOnly={!!source} required type="tel" />
         </label>
         <label>
           المحافظة
@@ -482,7 +505,7 @@ export function QuickOrder({
         </label>
         <label>
           العنوان
-          <input name="address" defaultValue={restore?.customer.address} minLength={10} required />
+          <input name="address" defaultValue={restore?.customer.address ?? source?.destination} minLength={10} required />
         </label>
         {previousChecks}
         {review && !currentReview && <p role="status">اتحدّثت البيانات. راجع الشحن والإجمالي من جديد.</p>}
@@ -491,11 +514,13 @@ export function QuickOrder({
             {error}
           </p>
         )}
-        <button className="button" disabled={busy || !lines.length}>
+        {source && currentReview && <label className="row"><input name="confirmedTerms" type="checkbox" required onChange={e=>e.stopPropagation()}/>راجعت كل المواصفات والملفات ومبالغ البنود والتسليم مع العميل وتأكدت من مطابقتها للعرض.</label>}
+        <button className="button" disabled={busy || !lines.length || (!!source && lines.length!==source.items.length)}>
           {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
         </fieldset>
       </form>
     </div>
+    </>
   );
 }

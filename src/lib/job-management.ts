@@ -13,6 +13,7 @@ const jobSchema = z.strictObject({
   priority: z.enum(["normal", "urgent"]),
   notes: z.string().max(1000),
   checked: z.boolean(),
+  items: z.array(z.enum(['waiting','printing','checking','finished'])).min(2).max(20).optional(),
   version,
 });
 const draftSchema = z.strictObject({
@@ -45,8 +46,18 @@ export function saveJob(state: State, raw: unknown, actor: string) {
   if (input.kind === "job") {
     const order = state.orders.find((item) => item.number === input.number);
     if (!order) throw new HttpError(404, "الطلب مش موجود.");
+    const stages = input.value.items;
+    if ((order.paymentReversed || ['ready','shipped','delivered','cancelled'].includes(order.status)) && input.value.checked!==!!order.job?.checked)
+      throw new HttpError(409,'مراجعة الجودة مغلقة بعد انتهاء الإنتاج.');
+    if (stages && (stages.length !== order.lines.length || order.status !== 'production' || order.paymentReversed))
+      throw new HttpError(409, 'راجع حالة الطباعة وعدد البنود.');
+    if (order.job?.items && order.status === 'production' && !stages)
+      throw new HttpError(409, 'حدّث الطلب وراجع تقدم البنود.');
+    if (order.lines.length>1 && input.value.checked && (stages ?? order.job?.items)?.filter(stage=>stage==='finished').length !== order.lines.length)
+      throw new HttpError(409, 'كمّل مراجعة كل البنود قبل تأكيد الجودة.');
     order.job = {
       ...input.value,
+      ...(order.job?.items && !stages && {items:order.job.items}),
       version: nextVersion(order.job, input.value.version),
     };
     audit(state, actor, "order.job.saved", order.number);

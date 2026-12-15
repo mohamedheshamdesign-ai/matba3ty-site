@@ -1,0 +1,54 @@
+import { expect, test } from './staff-fixture';
+import { randomUUID } from 'node:crypto';
+
+test('convert one accepted brief, keep the exact price, and return to the same queue', async ({employee,page,baseURL})=>{
+  const headers={Origin:new URL(baseURL!).origin};
+  const staff=await employee.newPage();
+  try {
+    const name=`Fictional conversion ${randomUUID().slice(0,8)}`;
+    const brief=await page.request.post('/api/v1/quotations',{headers,data:{key:randomUUID(),name,phone:'01000000000',destination:'Sample Cairo 123',items:[{product:'business-cards',quantity:100,width:90,height:50,files:[],notes:'One side'}]}});
+    expect(brief.status()).toBe(201);
+    const {number}=await brief.json();
+    const catalog=await (await page.request.get('/api/v1/catalog')).json();
+    const price=await (await page.request.post('/api/v1/quote',{headers,data:{productId:'business-cards',quantity:100,sizeId:'card',sides:1,paperId:'coated-350',finishingIds:[]}})).json();
+    const freight=catalog.shipping[0].fee;
+    const total=(Number(price.price)+Number(freight)).toFixed(2);
+    const published=await staff.request.patch('/api/v1/admin/quotations',{headers,data:{number,version:1,message:'Demo terms only',total,amounts:[price.price,freight]}});
+    expect(published.ok()).toBe(true);
+    const accept=await page.request.patch('/api/v1/quotations',{headers,data:{number,version:2,decision:'accepted'}});
+    expect(accept.ok()).toBe(true);
+    await staff.goto('/admin');
+    await staff.locator('.offer-sheet .text-link').click();
+    const quote=staff.locator('article.brief').filter({hasText:number});
+    await quote.getByRole('button',{name:/حوّل العرض/}).click();
+    await expect(staff.locator('input[name=name]')).toHaveValue(name);
+    await staff.locator('input[name=design]').setInputFiles({name:'final-sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 fictional artwork')});
+    await staff.getByRole('button',{name:'أضف للطلب'}).click();
+    await expect(staff.locator('main fieldset')).toContainText('final-sample.pdf');
+    await staff.getByRole('button',{name:'راجع الإجمالي'}).click();
+    await staff.locator('[name=confirmedTerms]').check();
+    const submission=staff.waitForRequest(r=>r.url().endsWith('/api/v1/admin/orders')&&r.method()==='POST');
+    await staff.getByRole('button',{name:/تأكيد الطلب/}).click();
+    const data=(await submission).postDataJSON();
+    await expect(staff.getByRole('heading',{name:/تم تسجيل الطلب/})).toBeVisible();
+    const order=await staff.locator('main h2 bdi').innerText();
+    const replay=await staff.request.post('/api/v1/admin/orders',{headers,data});
+    expect((await replay.json()).existing).toBe(true);
+    const guestAttempt=await page.request.post('/api/v1/orders',{headers,data});
+    expect(guestAttempt.status()).toBe(403);
+    await staff.reload();
+    await staff.locator('.work-filter select').selectOption('new');
+    await staff.locator('.queue-filters input').fill(order);
+    const row=staff.locator('[data-work-id]');
+    await expect(row).toHaveCount(1);
+    await row.press('Enter');
+    await expect(staff.locator('.invoice h2')).toBeFocused();
+    await expect(staff.locator('.invoice .next-step')).toContainText(number);
+    await staff.getByRole('button',{name:'رجوع لقائمة العمل'}).click();
+    await expect(row).toBeFocused();
+    await expect(staff.locator('.work-filter select')).toHaveValue('new');
+    await staff.locator('.offer-sheet .text-link').click();
+    await expect(quote).toContainText(order);
+    await expect(quote.getByRole('button',{name:/حوّل العرض/})).toHaveCount(0);
+  } finally {await staff.close()}
+});

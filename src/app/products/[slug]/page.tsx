@@ -6,7 +6,7 @@ import { ProductBuilder, ProductPhotos, StoreFrame, Artwork } from "@/components
 import Link from "next/link";
 import listings from "@/lib/listings.json";
 import { cache } from "react";
-import { description } from "@/lib/discovery";
+import { description, searchQuantity } from "@/lib/discovery";
 import {productData,productInfo,translated} from '@/lib/discoverability';
 const getCatalog = cache(async () => publicCatalog((await readState()).config));
 export const dynamic = "force-dynamic";
@@ -24,8 +24,10 @@ export async function generateMetadata({
 }
 export default async function ProductPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ qty?: string | string[] }>;
 }) {
   const { slug } = await params;
   const catalog = await getCatalog();
@@ -65,13 +67,16 @@ export default async function ProductPage({
       </StoreFrame>
     );
   }
+  const { qty } = await searchParams;
+  const quantity = typeof qty === 'string' && /^\d+$/.test(qty) ? searchQuantity(qty, product) : undefined;
   return (
     <>
+      {qty !== undefined && !quantity && <p className="notice" role="status">الكمية المطلوبة مش متاحة. راجع الكمية قبل رفع التصميم.</p>}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={productData(product,description(product,catalog))}
       />
-      <ProductBuilder key={product.id} catalog={catalog} product={product} />
+      <ProductBuilder key={`${product.id}:${quantity ?? ''}`} catalog={catalog} product={product} quantity={quantity} />
     </>
   );
 }

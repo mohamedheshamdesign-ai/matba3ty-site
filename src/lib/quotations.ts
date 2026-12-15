@@ -56,6 +56,9 @@ export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
   version: number;
   status: "pending" | "offered" | "accepted" | "declined";
   offer?: { total: string; message: string };
+  // Keep item amounts in brief order, then freight, outside the shared offer view.
+  offerAmounts?: string[];
+  orderNumber?: string;
 };
 
 export function customerView(q: Quotation) {
@@ -80,11 +83,13 @@ export function staffView(q: Quotation) {
   const summary = customerView(q);
   return {
     ...summary,
+    orderNumber: q.orderNumber,
     draft: q.draft,
     name: q.name,
     phone: q.phone,
     items: summary.items.map((item, n) => ({
       ...item,
+      product: q.items[n].product,
       files: q.items[n].files,
     })),
   };
@@ -171,7 +176,8 @@ export function offerQuote(state: State, raw: unknown, actor: string) {
     }).join("\n");
     if(terms.length>1000)throw new HttpError(400,"اختصر النص قبل النشر.");
   }
-  q.offer = { message:terms, total };
+  q.offer = { message: terms, total };
+  if (amounts) q.offerAmounts = amounts;
   delete q.draft;
   q.status = "offered";
   q.version++;

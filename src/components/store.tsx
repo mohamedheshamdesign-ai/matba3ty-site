@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   description,
   type Listing,
-  catalogFilter, minimumQuantity,
+  catalogFilter, minimumQuantity, searchQuantity,
   printIndex,
   purposes,
   uses,
@@ -61,6 +61,11 @@ export function saveCart(items: CartItem[]) {
 }
 
 type SearchItems = ReturnType<typeof printIndex>;
+
+function productPath(item: SearchItems[number], query: string) {
+  const quantity = item.instant && searchQuantity(query, item);
+  return `/products/${item.slug}${quantity ? `?qty=${quantity}` : ""}`;
+}
 
 function CatalogSearch({
   catalog,
@@ -139,7 +144,7 @@ function CatalogSearch({
           {suggestions.map((item) => (
             <li key={item.id}>
               <Link
-                href={`/products/${item.slug}`}
+                href={productPath(item, draft)}
                 prefetch={false}
                 className="flex min-h-11 items-center justify-between gap-2 px-3 py-2 hover:bg-white/10 focus-visible:bg-white/10"
                 onMouseDown={(event) => event.preventDefault()}
@@ -147,6 +152,7 @@ function CatalogSearch({
                 <bdi className="[overflow-wrap:anywhere]">{item.name}</bdi>
                 <small className="shrink-0">
                   {item.instant ? "احسب السعر" : "اطلب عرض سعر"}
+                  {item.instant && searchQuantity(draft,item) && <> · <bdi>{searchQuantity(draft,item)}</bdi> قطعة</>}
                 </small>
               </Link>
             </li>
@@ -482,11 +488,11 @@ export function Home({
   if (sort === "name")
     searchItems.sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const minimums = new Map<string, number>();
+  for (const item of searchItems) {
+    const minimum = minimumQuantity(item);
+    if (item.instant && minimum !== undefined) minimums.set(item.id, minimum);
+  }
   if (sort === "minimum") {
-    for (const item of searchItems) {
-      const minimum = minimumQuantity(item);
-      if (minimum !== undefined) minimums.set(item.id, minimum);
-    }
     searchItems.sort(
       (a, b) =>
         (minimums.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
@@ -608,7 +614,7 @@ export function Home({
             {products.map((product, index) => (
               <Link
                 className="product-card"
-                href={`/products/${product.slug}`}
+                href={productPath(product, query)}
                 key={product.id}
               >
                 <div className="product-picture">
@@ -635,6 +641,7 @@ export function Home({
                   {product.instant ? (
                     <>
                       <Calculator size={17} /> احسب السعر
+                      {searchQuantity(query,product) && <> لـ <bdi>{searchQuantity(query,product)}</bdi> قطعة</>}
                     </>
                   ) : (
                     <>
@@ -713,11 +720,16 @@ export function ProductPhotos({product}:{product:Listing}) {
 export function ProductBuilder({
   catalog,
   product,
+  quantity,
 }: {
   catalog: PublicCatalog;
   product: PublicCatalog["products"][number];
+  quantity?: number;
 }) {
-  const [line, setLine] = useState<LineInput>(() => firstLine(product));
+  const [line, setLine] = useState<LineInput>(() => {
+    const initial = firstLine(product);
+    return quantity ? { ...initial, quantity } : initial;
+  });
   const [quote, setQuote] = useState<{
     price: string;
     unitPrice: string;

@@ -154,3 +154,55 @@
   .admin-sidebar > .text-link {min-height:44px;display:flex;align-items:center;}
   .admin-sidebar .admin-tools[open] {width:100%;}
 }
+@media screen {
+  .queue-links {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); background:var(--ink); padding:6px; border-radius:10px; gap:2px;}
+  .job-plan summary bdi[dir=ltr] {white-space:nowrap;display:inline-block;}
+  .task-row > span:nth-child(3) bdi {font-weight:400;}
+  .queue-links button {display:flex; align-items:center; justify-content:center; padding:6px 8px; gap:9px; min-height:44px; border-radius:6px; font-size:14px; color:white; text-align:start;}
+  .queue-links button + button {border-inline-start:1px solid #46536d;}
+  .queue-links strong {color:var(--lime); font-size:20px;}
+  .queue-links button:hover,.queue-links [aria-pressed=true] {background:#34435f;}
+  .queue-links [aria-pressed=true] {box-shadow:inset 0 -3px var(--lime);}
+  .queue-links button:focus-visible {outline:3px solid white;outline-offset:-3px;}
+  .work-columns.daily-work {grid-template-columns:minmax(0,1fr);}
+  .queue-filters {display:flex; align-items:end; gap:12px; margin-block:8px;}
+  .queue-filters label {flex:1; font-size:14px; display:grid; gap:2px; margin:0; min-width:0;}
+  .queue-filters :is(input,select) {min-height:44px; padding:6px 10px; font-size:16px; width:100%; min-width:0;}
+  .work-sheet .task-row {grid-template-columns: 1fr 1.85fr 1.45fr 2fr auto; padding:12px 6px;gap:6px 16px; line-height:1.55;}
+  .work-sheet .task-row > * {grid-column:auto;grid-row:auto;min-width:0;}
+  .task-row bdi:last-child, .task-row strong small {display:block;}
+  .task-row strong small {color:var(--slate); font-size:14px;font-weight:400;}
+  .task-row .task-date[data-late=true], .task-row .task-date[data-late=true] bdi {color:#a32435;font-weight:bold;}
+  .task-row:focus-visible {outline:3px solid #00788d;outline-offset:-3px;}
+  .task-row strong {font-size:16px;}
+}
+@media screen and (max-width:1150px) {
+  .queue-links {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media screen and (max-width:720px) {
+  .work-sheet .task-row {grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); align-items:start; gap:5px 10px;}
+  .task-row > svg {display:none;}
+}
+@media screen and (max-width:600px) {
+  .queue-links {grid-template-columns:repeat(3,minmax(0,1fr)); padding:4px; gap:0;}
+  .queue-links button {padding:4px 2px; gap:3px; flex-direction:column; line-height:1.35; font-size:13px; text-align:center;}
+  .queue-links button:nth-child(4) {border:0;}
+  .queue-links strong {font-size:17px;}
+  .daily-work .work-sheet {padding:6px 10px;}
+  .admin-main:has(.queue-links) {padding-block:8px; gap:6px;}
+  .work-board:has(.queue-links) {gap:8px;}
+  .daily-work .queue-filters {margin-block:2px;}
+  .daily-work .work-filter {flex-wrap:nowrap;}
+  .daily-work .work-filter select {flex:1 1 auto;}
+  .queue-filters {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px;}
+  .queue-filters label:first-child {grid-column:1/-1;}
+  .queue-filters:has(label:nth-child(3)) label:nth-child(2) {grid-column:1/-1;}
+  .queue-filters label {display:flex;align-items:center;gap:8px;white-space:nowrap;}
+  .work-sheet .task-row {padding-inline:0;}
+  .task-row .task-date {grid-column:1/-1;}
+  .task-row .task-date bdi {display:inline;}
+  .work-sheet .task-row > strong {grid-column:1/-1;}
+  .job-plan summary bdi[dir=ltr] {display:block;}
+  .task-row > span:nth-child(3) {text-align:end;}
+  .work-sheet .task-row strong {font-size:15px;}
+}

@@ -136,7 +136,39 @@ export function reviewId(state: State, priced: ReturnType<typeof calculateOrder>
   });
   const { customer, shippingId, payment, discountCode, idempotencyKey } = priced.input;
   return digest(JSON.stringify([jobs, customer, shippingId, payment, discountCode, idempotencyKey,
-    priced.shippingName, priced.shipping, priced.discount, priced.total]));
+    priced.shippingName, priced.shipping, priced.discount, priced.total,
+    ...(payment==='transfer' ? [state.config.settings.transferInstructions] : []),
+    ...(priced.input.sourceQuote ? [priced.input.sourceQuote] : [])]));
+}
+
+// Run inside the same revision-checked mutation as order creation. A quote
+// never overrides a catalog price or supplies a checkout artwork reference.
+export function conversionSource(state: State, priced: ReturnType<typeof calculateOrder>) {
+  const {sourceQuote, customer, discountCode} = priced.input;
+  if (!sourceQuote) return;
+  const quote = state.quotations?.find(q => q.number === sourceQuote.number);
+  if (!quote?.offer || quote.status !== 'accepted' || quote.version !== sourceQuote.version ||
+      quote.orderNumber || state.orders.some(order => order.sourceQuote?.number === quote.number))
+    throw new HttpError(409, 'حدّث عروض الأسعار وراجع الطلب المرتبط قبل أي محاولة جديدة.');
+  const amounts = quote.offerAmounts;
+  const valid = priced.input.payment==='cod' && quote.phone === customer.phone && quote.name === customer.name && !discountCode &&
+    quote.destination.trim().length>=10 && deliveryAddress(customer.address)===deliveryAddress(quote.destination) &&
+    quote.items.length === priced.lines.length && new Decimal(quote.offer.total).eq(priced.total) &&
+    (!amounts || (amounts.length === priced.lines.length + 1 && new Decimal(amounts[priced.lines.length]).eq(priced.shipping))) &&
+    quote.items.every((item, index) => {
+      const line = priced.lines[index];
+      const file = state.uploads.find(f=>f.id===line.input.uploadId);
+      if (!file || file.path!==`${file.sessionHash}/${file.id}`) return false;
+      const size = state.config.sizes.find(s => s.id === line.input.sizeId);
+      return !line.input.packId && item.product === line.input.productId && item.title === line.productName &&
+        item.quantity === line.quantity && (!item.width || (item.width === size?.width && item.height === size.height)) &&
+        (!amounts || new Decimal(amounts[index]).eq(line.price));
+    });
+  if (!valid) throw new HttpError(409, 'بيانات العميل أو البنود أو التسليم مش مطابقة للعرض المقبول. راجع التفاصيل مع العميل قبل تسجيل الطلب.');
+  return quote;
+}
+function deliveryAddress(value:string) {
+  return value.trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
 }
 type CheckoutInput = ReturnType<typeof checkoutSchema.parse>;
 
@@ -167,6 +199,8 @@ function staffOrderMatches(
     !sameHash(order.salesAgentIdHash, digest(agent.id)) ||
     !order.sessionHash ||
     !sameHash(order.sessionHash, sessionHash) ||
+    !isDeepStrictEqual(order.sourceQuote,input.sourceQuote) ||
+    (input.sourceQuote && !state.quotations?.some(q=>q.number===input.sourceQuote?.number && q.version===input.sourceQuote.version && q.status==='accepted' && q.orderNumber===order.number)) ||
     !isDeepStrictEqual(order.customer, input.customer) ||
     !input.reviewId ||
     !input.expectedTotal ||
@@ -181,6 +215,7 @@ function staffOrderMatches(
     input.lines.every(
       ({ uploadId }, index) =>
         order.lines[index].input.uploadId === uploadId &&
+        (!order.sourceQuote || state.uploads.some(file=>file.id===uploadId && file.path===`${sessionHash}/${uploadId}`)) &&
         ownsUpload(state, uploadId, "design", sessionHash, order.id),
     ) &&
     (!input.receiptId ||
@@ -230,6 +265,10 @@ export async function createOrder(
   employee?: Staff,
 ) {
   const input = checkoutSchema.parse(raw);
+  if (employee && input.payment!=='cod') throw new HttpError(400,'الطلب السريع متاح للدفع عند الاستلام فقط.');
+  if (input.sourceQuote && !employee) throw new HttpError(403, 'تحويل العرض متاح لفريق الطلبات فقط.');
+  if (input.sourceQuote && (raw as {confirmedTerms?: boolean}).confirmedTerms !== true)
+    throw new HttpError(409,'أكّد مراجعة المواصفات والتسليم مع العميل.');
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
     const agent = employee && currentStaff(state.staff, employee, "orders");
@@ -238,6 +277,7 @@ export async function createOrder(
     if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
+    const source = conversionSource(state, priced);
     if (
       !input.expectedTotal ||
       !new Decimal(input.expectedTotal).eq(priced.total) ||
@@ -250,6 +290,7 @@ export async function createOrder(
     const now = new Date().toISOString();
     const order: Order = {
       ...priced,
+      ...(input.sourceQuote && {sourceQuote:input.sourceQuote}),
       salesAgent: agent?.name,
       salesAgentIdHash: agent && digest(agent.id),
       id: randomUUID(),
@@ -268,6 +309,10 @@ export async function createOrder(
     };
     delete (order as Partial<typeof priced>).input;
     state.orders.push(order);
+    if (source) {
+      source.orderNumber = order.number;
+      audit(state, agent!.name, 'quotation.converted', `${source.number} ${order.number}`);
+    }
     state.uploads.forEach((file) => {
       if (
         input.lines.some((line) => line.uploadId === file.id) ||
@@ -299,17 +344,24 @@ export function transition(order: Order, status: OrderStatus) {
   };
   if (!next[order.status].includes(status))
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if (status === 'ready' && (!order.job?.checked || (order.lines.length > 1 &&
+      (order.job.items?.length !== order.lines.length || order.job.items.some(stage => stage !== 'finished')))))
+    throw new HttpError(409, 'راجع كل بند وأكّد الجودة والكمية قبل التجهيز للشحن.');
   if (
     (status === "approved" || status === "production") &&
     !order.proof?.approvedAt
   )
     throw new HttpError(400, "لازم العميل يعتمد النسخة النهائية الأول.");
   if (
-    status === "production" &&
-    order.payment !== "cod" &&
-    (!order.paymentVerified || order.paymentReversed)
+    (order.paymentReversed &&
+      (status === "production" || status === "ready" || status === "shipped")) ||
+    (status === "production" && order.payment !== "cod" && !order.paymentVerified)
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if (status === 'production') {
+    const job = order.job ?? {version:0,priority:'normal',due:'',notes:'',assignee:''};
+    order.job = {...job, checked:false, version:job.version+1};
+  }
   order.status = status;
   order.history.push({ status, date: new Date().toISOString() });
 }

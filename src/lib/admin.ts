@@ -53,6 +53,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     customer: orders ? order.customer : undefined,
     proof: orders ? order.proof : undefined,
     job: orders ? order.job : undefined,
+    sourceQuote: orders ? order.sourceQuote : undefined,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
       input: orders ? input : undefined,

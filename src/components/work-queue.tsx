@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpLeft, ClipboardList, FileCheck, ShoppingBag } from "lucide-react";
 import type { adminState } from "@/lib/admin";
 import { egp } from "@/lib/client";
@@ -27,7 +27,7 @@ export function nextStep(order: Order, permissions: string[]) {
       if (!order.proof?.approvedAt) return "راجع اعتماد المعاينة قبل الطباعة";
       if (order.payment !== "cod" && !order.paymentVerified) return "انتظر تأكيد الدفع قبل الطباعة";
       return "راجع النسخة المعتمدة قبل بدء الطباعة";
-    case "production": return "اتأكد من الجودة والكمية قبل التجهيز للشحن";
+    case "production": return order.job?.checked ? 'جهّز الطلب للشحن' : "اتأكد من الجودة والكمية قبل التجهيز للشحن";
     case "ready": return "راجع بيانات التسليم قبل الشحن";
     case "shipped": return "اتأكد من وصول الطلب للعميل";
     case "delivered": return "اكتمل التسليم";
@@ -37,81 +37,120 @@ export function nextStep(order: Order, permissions: string[]) {
 
 const cairo = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
 
-export function WorkQueue({ data, open }: { data: Data; open: Open }) {
+const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
+export function WorkQueue({ data, open, production }: { data: Data; open: Open; production:boolean }) {
   const work = data.permissions.includes("orders");
   const finance = data.permissions.includes("finance");
-  const [today] = useState(() => cairo.format(new Date()));
-  const [day] = useState(() => new Intl.DateTimeFormat("sv-SE", {timeZone:"Africa/Cairo"}).format(new Date()));
+  const [day,setDay] = useState(()=>dayKey.format(new Date()));
+  useEffect(()=>{
+    const refresh=()=>setDay(dayKey.format(new Date()));
+    const timer=window.setInterval(refresh,60000);
+    window.addEventListener('focus',refresh);
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[]);
+  const [query,setQuery]=useState('');
+  const [assigned,setAssigned]=useState('');
+  const today=cairo.format(new Date(`${day}T12:00:00Z`));
   const [group, setGroup] = useState("all");
   const [limit, setLimit] = useState(6);
-  const orders = data.orders.filter((order) => {
-    if (["delivered", "cancelled"].includes(order.status)) return false;
-    return work || (finance && transferDue(order));
-  });
-  const incoming = data.orders.filter((o) => cairo.format(new Date(o.createdAt)) === today).length;
-  const tasks = orders.map((order) => {
+  const [lastOpened,setLastOpened]=useState('');
+  const orders = [...new Map(data.orders.map((order) => [order.id, order])).values()];
+  const tasks = orders.filter((order) => {
+    if (order.status==='cancelled' && !(finance && order.paymentReversed)) return false;
+    return work || (finance && (transferDue(order) || order.paymentReversed));
+  }).map((order) => {
     const status = order.status;
-    const lane = finance && transferDue(order) ? "transfer" : status === "design_review" && order.proof?.feedback ? "revision" : status;
+    const job = work ? order.job : undefined;
+    const preparing = !['ready','shipped','delivered','cancelled'].includes(status);
+    const overdue = !!job?.due && job.due < day && preparing;
+    const urgent = job?.priority === "urgent";
+    const tags = new Set<string>();
+    if ((status!=='delivered' && status!=='cancelled') || (!work && order.paymentReversed)) tags.add('all');
+    if (finance && order.paymentReversed) tags.add('hold');
+    if (work) {
+      tags.add(status);
+      if (status==='new' && dayKey.format(new Date(order.createdAt))===day) tags.add('incoming');
+      if (status==='design_review' && order.proof?.feedback) tags.add('revision');
+      if (status==='design_review' && order.proof && !order.proof.feedback) tags.add('waiting');
+      if (status==='new' || (status==='design_review' && (!order.proof || order.proof.feedback))) tags.add('artwork');
+      if (preparing && !job?.assignee) tags.add('unassigned');
+      if (preparing && job?.due===day) tags.add('due');
+      if (preparing && job?.due && job.due>day) tags.add('upcoming');
+      if (status==='production' && (!job?.checked || (order.lines.length>1 && job.items?.filter(item=>item==='finished').length!==order.lines.length))) tags.add('quality');
+      if (status==='approved' && order.proof?.approvedAt && !order.paymentReversed && (order.payment==='cod'||order.paymentVerified)) tags.add('eligible');
+      if (order.paymentReversed && status!=='delivered') tags.add('hold');
+    }
+    if (finance && transferDue(order)) tags.add("transfer");
+    if (overdue) tags.add("overdue");
+    if (urgent && status!=='delivered' && status!=='cancelled') tags.add("urgent");
+    const product=order.lines[0]?.productName;
+    const search=[order.number,order.customer?.name,order.customer?.phone,job?.assignee,...order.lines.map(l=>l.productName)].join(' ').toLowerCase();
     return {
-      lane, number: order.number, date: order.createdAt, name: order.customer?.name,
-      overdue: !!order.job?.due && order.job.due < day && !["ready", "shipped"].includes(status),
-      urgent: order.job?.priority === "urgent",
-      label: statusLabels[status], next: nextStep(order, data.permissions), job:order.job,
-      show: () => open("orders", { id: order.id }),
+      product, search, count:order.lines.length, qualityStage:['production','ready','shipped','delivered'].includes(status),
+      proof:order.proof?.approvedAt?'معاينة معتمدة':order.proof?.feedback?'مطلوب تعديل':order.proof?'بانتظار الاعتماد':'بدون معاينة',
+      id: order.id, number: order.number, date: order.createdAt, name: work ? order.customer?.name : undefined,
+      tags, overdue, urgent, job, label: statusLabels[status], next: nextStep(order, data.permissions),
+      show: () => {setLastOpened(order.id);open("orders", { id: order.id });},
     };
   });
   const options = [
     ["all", "كل الطلبات المفتوحة"], ["urgent", "عاجلة"], ["overdue", "تأخر تجهيزها"], ["revision", "تعديلات العميل"], ["transfer", "مراجعة التحويل"],
     ["new", "طلبات جديدة"], ["design_review", "معاينات"], ["approved", "معتمدة"],
     ["production", "في الطباعة"], ["ready", "جاهزة"], ["shipped", "اتشحنت"],
-  ];
-  const matches = (task: typeof tasks[number], key: string) => key === "all" || task.lane === key ||
-    (key === "urgent" && task.urgent) || (key === "overdue" && task.overdue);
-  const visible = tasks.filter((task) => matches(task, group)).sort((a,b) =>
-    Number(b.overdue) - Number(a.overdue) || Number(b.urgent) - Number(a.urgent) || a.date.localeCompare(b.date));
+    ['incoming','جديدة اليوم'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['artwork','مراجعة التصميم'],['waiting','بانتظار اعتماد العميل'],['eligible','جاهزة للطباعة'],['quality','مراجعة الجودة'],['hold','مراجعة الدفع'],['delivered','تم التسليم'],
+  ].filter(([key]) => finance || key !== "transfer");
+  const activeGroup = work && options.some(([key]) => key === group) ? group : "all";
+  const staff=[...new Set(tasks.map(t=>t.job?.assignee).filter(Boolean))];
+  const filtered=tasks.filter(t=>(!assigned || t.job?.assignee===assigned) && t.search.includes(query.trim().toLowerCase()));
+  const visible = filtered.filter((task) => task.tags.has(activeGroup)).sort((a,b) =>
+    Number(b.overdue)-Number(a.overdue) || Number(b.tags.has('due'))-Number(a.tags.has('due')) ||
+    Number(b.urgent)-Number(a.urgent) || (a.job?.due || '9999').localeCompare(b.job?.due || '9999') || a.date.localeCompare(b.date));
+  const shown=Math.max(limit,visible.findIndex(t=>t.id===lastOpened)+1);
+  function choose(key:string){setGroup(key);setQuery('');setAssigned('');setLimit(6);setLastOpened('');}
   const pending = data.quotations.filter((q) => q.status === "pending");
   const accepted = data.quotations.filter((q) => q.status === "accepted");
   return (
     <div className="work-board">
       {(work || finance) && <>
-        <div className="today-strip">
-          <span>النهارده · {today} بتوقيت القاهرة</span>
-          <strong>طلبات وصلت النهارده {incoming}</strong>
-        </div>
-        {work && <button className="mobile-quote-summary" onClick={() => open("quotations", { status: "pending" })}>
-          <ClipboardList aria-hidden="true" />
-          <span>طلبات التسعير بانتظار المراجعة</span>
-          <strong>{pending.length}</strong>
-        </button>}
-        <div className="work-columns">
+        {work && <div className="queue-links">
+          {(production ? [['overdue','متأخر'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['quality','مراجعة الجودة'],['eligible','جاهز للطباعة']] :
+            [['incoming','جديدة اليوم'],['artwork','مراجعة التصميم'],['production','في الطباعة'],['overdue','متأخر'],['due','تجهيز اليوم']]).map(([key,title])=>
+              <button key={key} data-queue={key} aria-pressed={group===key && !query && !assigned} onClick={()=>choose(key)}>{title} <strong>{tasks.filter(t=>t.tags.has(key)).length}</strong></button>)}
+          {!production && <button className="pending-quotes" onClick={() => open("quotations", { status: "pending" })}>بانتظار التسعير <strong>{pending.length}</strong></button>}
+        </div>}
+        <div className="work-columns daily-work">
           <section className="work-sheet">
             <div className="row between">
-              <h2><FileCheck aria-hidden="true" />{work ? "متابعة التنفيذ" : "إيصالات للمراجعة"}</h2>
+              <h2><FileCheck aria-hidden="true" />{work ? production ? 'مواعيد التجهيز' : "متابعة التنفيذ" : "مدفوعات للمراجعة"}</h2>
               <button className="text-link" onClick={() => open("orders")}>عرض كل الطلبات</button>
             </div>
-            {work && <label className="work-filter">قائمة العمل
-              <select value={group} onChange={(event) => { setGroup(event.target.value); setLimit(6); }}>
-                {options.filter(([key]) => finance || key !== "transfer").map(([key, name]) => (
-                  <option value={key} key={key}>{name} ({tasks.filter(t => matches(t,key)).length})</option>
+            {work && <div className="queue-filters">
+              <label>بحث<input type="search" placeholder="طلب، عميل، منتج أو مسؤول" value={query} onChange={event=>{setQuery(event.target.value);setLimit(6);}}/></label>
+              <label className="work-filter">قائمة العمل
+              <select value={activeGroup} onChange={(event) => { setGroup(event.target.value); setLimit(6); }}>
+                {options.map(([key, name]) => (
+                  <option value={key} key={key}>{name} ({filtered.filter((task) => task.tags.has(key)).length})</option>
                 ))}
               </select>
-            </label>}
-            <small className="muted">{work && "المتأخر ثم العاجل، وبعدها "}الأقدم أولًا حسب وقت استلام الطلب</small>
+              </label>
+              {production && <label>المسؤول<select value={assigned} onChange={event=>{setAssigned(event.target.value);setLimit(6);}}><option value="">الكل</option>{staff.map(name=><option key={name}>{name}</option>)}</select></label>}
+              <button className="text-link" onClick={()=>choose('all')}>عرض الكل</button>
+            </div>}
+            <small className="muted" role="status">{visible.length} نتيجة · {today} بتوقيت القاهرة</small>
             {!visible.length && <p role="status">مفيش طلبات في القائمة دي حاليًا.</p>}
-            {visible.slice(0, limit).map((task) => (
-              <button className="work-row" key={task.number} onClick={task.show}>
-                <span><bdi>{task.number}</bdi>{task.name && <> · <bdi>{task.name}</bdi></>}</span>
-                <strong>{task.next}</strong>
-                {task.job && <small>{task.overdue && "متأخر · "}{task.urgent && "عاجل · "}{task.job.assignee} <bdi>{task.job.due}</bdi></small>}
-                <small>{task.label} · <bdi>{cairo.format(new Date(task.date))}</bdi></small>
+            {visible.slice(0, shown).map((task) => (
+              <button className="work-row task-row" data-work-id={task.id} key={task.id} onClick={task.show}>
+                <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due || 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
+                <span><bdi>{task.number}</bdi> · {task.product}{task.count>1 && ` +${task.count-1}`}{task.name && <bdi>{task.name}</bdi>}</span>
+                <span>{task.label}{work && <bdi>{task.job?.assignee || 'بدون مسؤول'}</bdi>}</span>
+                <strong>{task.next}{work && (production || task.tags.has('revision')) && <small>{task.proof}{task.qualityStage && (task.job?.checked?' · تم فحص الجودة':' · الجودة لم تُراجع')}</small>}</strong>
                 <ArrowUpLeft aria-hidden="true" size={18} />
               </button>
             ))}
-            {visible.length > limit && <button className="text-link" onClick={() => setLimit(limit + 6)}>عرض طلبات أكتر</button>}
+            {visible.length > shown && <button className="text-link" onClick={() => setLimit(shown + 6)}>عرض طلبات أكتر</button>}
           </section>
-          {work && <section className="work-sheet offer-sheet">
+          {work && !production && <section className="work-sheet offer-sheet">
             <h2><ClipboardList aria-hidden="true" />متابعة التسعير</h2>
-            <button className="button secondary pending-quotes" onClick={() => open("quotations", { status: "pending" })}>طلبات بانتظار التسعير · {pending.length}</button>
             {pending.slice(-3).reverse().map((quote) => (
               <button className="work-row" key={quote.number} onClick={() => open("quotations", { search: quote.number })}>
                 <span><bdi>{quote.number}</bdi> · <bdi>{quote.name}</bdi></span>
@@ -125,10 +164,10 @@ export function WorkQueue({ data, open }: { data: Data; open: Open }) {
           </section>}
         </div>
       </>}
-      {data.report && <button className="report-link" onClick={() => open("reports")}>
+      {!production && data.report && <button className="report-link" onClick={() => open("reports")}>
         <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
       </button>}
-      {data.permissions.includes("catalog") && <button className="text-link" onClick={() => open("simulator")}>اختبر تكلفة الطباعة وسعر البيع في المحاكي</button>}
+      {!production && data.permissions.includes("catalog") && <button className="text-link" onClick={() => open("simulator")}>اختبر تكلفة الطباعة وسعر البيع في المحاكي</button>}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

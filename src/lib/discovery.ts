@@ -15,8 +15,17 @@ export function minimumQuantity(item:SearchProduct) {
   const quantities=pieceQuantities(item);
   return quantities.length ? Math.min(...quantities) : undefined;
 }
+function searchTerms(query:string) {
+  return query.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15)).trim().split(/\s+/);
+}
+export function searchQuantity(query: string, item: SearchProduct) {
+  const values = searchTerms(query).filter(term => /^\d+$/.test(term));
+  if (values.length !== 1) return;
+  const quantity = Number(values[0]);
+  if (pieceQuantities(item).includes(quantity)) return quantity;
+}
 export function catalogFilter(query:string) {
-  const terms=query.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15)).trim().split(/\s+/);
+  const terms=searchTerms(query);
   const quantities=terms.filter(t=>/^\d+$/.test(t)).map(Number);
   const words=terms.filter(t=>!/^\d+$/.test(t)).join(' ');
   return (item:SearchProduct)=>{

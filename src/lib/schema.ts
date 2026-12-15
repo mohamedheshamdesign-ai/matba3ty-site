@@ -243,6 +243,7 @@ export const lineSchema = z.object({
 });
 export type LineInput = z.infer<typeof lineSchema>;
 export const checkoutSchema = z.object({
+  sourceQuote: z.object({number:z.string().regex(/^Q-[A-F0-9]{12}$/), version:z.int().positive()}).optional(),
   lines: z.array(lineSchema).min(1).max(20),
   customer: z.object({
     name: title,

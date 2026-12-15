@@ -1,6 +1,6 @@
 import { body, handle, json } from "@/lib/http";
-import { calculateOrder, reviewId } from "@/lib/orders";
-import { guardOrigin, HttpError, rateLimit, session } from "@/lib/security";
+import { calculateOrder, conversionSource, reviewId } from "@/lib/orders";
+import { currentStaff, guardOrigin, HttpError, rateLimit, session, staff } from "@/lib/security";
 import { isDemo, readState } from "@/lib/storage";
 import { isStaging } from "@/lib/staging";
 
@@ -10,7 +10,9 @@ export async function POST(request: Request) {
     const identity = await session(true);
     await rateLimit("preview", 60, 60, identity);
     const input = await body(request);
+    const actor = input?.sourceQuote ? await staff('orders') : undefined;
     const state = await readState();
+    if (actor) currentStaff(state.staff, actor, 'orders');
     if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا. لا تحوّل أي مبلغ.");
     const priced = calculateOrder(
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
       identity,
       input?.reviewBeforeTransfer === true,
     );
+    if (actor) conversionSource(state, priced);
     return json({
       reviewId: reviewId(state, priced),
       lines: priced.lines.map(({ productName, options, price }) => ({ productName, options, price })),
@@ -26,6 +29,7 @@ export async function POST(request: Request) {
       shipping: priced.shipping,
       shippingName: priced.shippingName,
       shippingId: priced.shippingId,
+      transferInstructions: priced.input.payment==='transfer' ? state.config.settings.transferInstructions : undefined,
       discount: priced.discount,
       total: priced.total,
     });

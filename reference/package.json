@@ -1,0 +1,67 @@
+{
+  "name": "print-calc-pro",
+  "productName": "Print Calc Pro",
+  "version": "3.2.0",
+  "description": "Print shop pricing and job management — works offline.",
+  "main": "main.js",
+  "author": "Print Calc Pro",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.printcalcpro.app",
+    "productName": "Print Calc Pro",
+    "asar": false,
+    "compression": "normal",
+    "directories": {
+      "output": "dist-installer"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "Print-Calc-Pro.html",
+      "server/**/*",
+      "shared/**/*",
+      "branding/**/*",
+      "!server/**/*.md",
+      "!**/node_modules/.cache",
+      "!dist-installer"
+    ],
+    "extraMetadata": {
+      "main": "main.js"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "branding/PrintCalcPro.ico",
+      "artifactName": "PrintCalcPro-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Print Calc Pro",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "branding/PrintCalcPro.ico",
+      "uninstallerIcon": "branding/PrintCalcPro.ico",
+      "language": "1025",
+      "uninstallDisplayName": "Print Calc Pro"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Print Calc Pro — mark</title>
+  <desc>A sheet of paper with a folded corner. Its lower half is a calculator key grid in the four CMYK process colours: print + calculation in one mark.</desc>
+  <!-- paper sheet -->
+  <path d="M64 32 H176 L208 64 V208 Q208 224 192 224 H64 Q48 224 48 208 V48 Q48 32 64 32 Z" fill="#0B1F3A"/>
+  <!-- folded corner -->
+  <polygon points="176,32 208,64 176,64" fill="#2563EB"/>
+  <!-- print lines -->
+  <rect x="72" y="84" width="112" height="10" rx="5" fill="#FFFFFF"/>
+  <rect x="72" y="106" width="80" height="10" rx="5" fill="#FFFFFF" opacity="0.55"/>
+  <!-- calculator keys — CMYK process colours -->
+  <!-- row 1: Cyan, Magenta, Yellow -->
+  <rect x="80" y="140" width="24" height="24" rx="5" fill="#00AEEF"/>
+  <rect x="116" y="140" width="24" height="24" rx="5" fill="#EC008C"/>
+  <rect x="152" y="140" width="24" height="24" rx="5" fill="#FFF200"/>
+  <!-- row 2: Black (white ring so it reads on the navy sheet), white -->
+  <rect x="80" y="176" width="24" height="24" rx="5" fill="#111111" stroke="#FFFFFF" stroke-width="2.5"/>
+  <rect x="116" y="176" width="24" height="24" rx="5" fill="#FFFFFF"/>
+  <!-- equals key — kept royal blue: the accent, the answer -->
+  <rect x="152" y="176" width="24" height="24" rx="5" fill="#2563EB"/>
+</svg>

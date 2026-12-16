@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" width="860" height="256">
+  <title>Print Calc Pro — logo lockup</title>
+  <desc>Mark + wordmark. Calculator keys in the four CMYK process colours. Wordmark set in IBM Plex Sans SemiBold; falls back to system sans if Plex is not installed.</desc>
+  <!-- mark -->
+  <g>
+    <path d="M64 32 H176 L208 64 V208 Q208 224 192 224 H64 Q48 224 48 208 V48 Q48 32 64 32 Z" fill="#0B1F3A"/>
+    <polygon points="176,32 208,64 176,64" fill="#2563EB"/>
+    <rect x="72" y="84" width="112" height="10" rx="5" fill="#FFFFFF"/>
+    <rect x="72" y="106" width="80" height="10" rx="5" fill="#FFFFFF" opacity="0.55"/>
+    <!-- calculator keys — CMYK process colours -->
+    <rect x="80" y="140" width="24" height="24" rx="5" fill="#00AEEF"/>
+    <rect x="116" y="140" width="24" height="24" rx="5" fill="#EC008C"/>
+    <rect x="152" y="140" width="24" height="24" rx="5" fill="#FFF200"/>
+    <rect x="80" y="176" width="24" height="24" rx="5" fill="#111111" stroke="#FFFFFF" stroke-width="2.5"/>
+    <rect x="116" y="176" width="24" height="24" rx="5" fill="#FFFFFF"/>
+    <rect x="152" y="176" width="24" height="24" rx="5" fill="#2563EB"/>
+  </g>
+  <!-- wordmark -->
+  <text x="296" y="156" font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-size="84" font-weight="600" letter-spacing="0.5"><tspan fill="#0B1F3A">Print Calc</tspan><tspan fill="#2563EB"> Pro</tspan></text>
+</svg>

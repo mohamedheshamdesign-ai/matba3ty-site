@@ -1,3 +1,7 @@
+## Owner update, 16 December 2026 — resume local work only
+
+Read the current handoff, finish the last unfinished step and continue without repeating completed work. No push or deployment. Keep all communication and new project notes in English. Preserve the protected preview, existing demo, owner configuration and unrelated changes. Earlier publication and deployment authorization does not apply during this resumed local phase.
+
 ## Owner update, 16 December 2026 — safe stop
 
 Finish only the current small checkpoint, save the exact next step in PROGRESS.md, commit locally without secrets and stop any servers started during this session. Do not begin another task, push or deploy. Pause until the owner resumes. Keep communication in English. Preserve the existing demo and hosted preview.

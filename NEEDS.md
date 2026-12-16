@@ -1,12 +1,12 @@
 # Owner inputs for launch
 
-## Paused by owner, 16 December 2026
+## Local work resumed, 16 December 2026
 
-No further work, push or deployment until the owner resumes. Existing release authorization is paused by this latest instruction. `PROGRESS.md` records the exact package verification step and draft-manual gaps. No new account input is required to save this checkpoint.
+The owner resumed local work and expressly prohibited pushes and deployments. Finish package verification and other safe local work without repeating completed checks. `PROGRESS.md` records the current step and draft-manual gaps. No new account input is required for local artifact inspection.
 
 ## Current public pre-launch dependencies, 16 December 2026
 
-- The owner has authorized release, so do not request those permissions again. Complete source review, clean build/package and hosted checks first.
+- Earlier release authorization is superseded by the current no-push/no-deployment instruction. Continue source and artifact checks locally; leave hosted verification and publication pending.
 - Current DNS: `www.matba3ty.store` is a CNAME to Easy Orders; nameservers remain with the existing registrar. Netlify login works, but no current domain-management connection has been established. Keep DNS/email untouched until an authorized account flow is available and the replacement is verified.
 - Preserve the private preview and existing administrator. New managed identities require an atomic forced-change flag and credential generation; never publish the initial secret. Ambiguous password changes require exact-operation operator reconciliation, not automatic expiry or replay.
 - Physical Android/iPhone and assistive-technology checks remain owner/device dependent. Commercial cost, stock, shipping and policy inputs below do not authorize real activity during pre-launch.
@@ -38,6 +38,9 @@ Both provider logins succeeded and the separate staging project is healthy. Keep
 
 ### Local work without a production build
 
+- [ ] Correct the nine manual figures recorded in `docs/manuals/REVIEW.md` using fresh sanitized captures; retain the draft label. The final 57-page text/layout and all 36 contents links were inspected, but missing screenshot coverage and native DOCX rendering remain open. Current public-mode/password screens cannot be captured from the unchanged hosted preview.
+- [ ] For a later authorized release, package the current bounded preview-login input correction and verify generated dependencies and actual hosted denials. The previous local candidates predate that correction. No push or deployment is authorized in the current phase.
+
 - [x] Completed the [six-width comparison](docs/design/final-visual-comparison.md) and checked the previously flagged order, wizard and image states. Keep the local screenshots and fictional recovery archive out of release packages.
 - [x] Archived verified test fixtures and confirmed the original home, 25 products and original configuration at demo revision 1593. The [cleanup record](REPORT.md) separates active demo counts from earlier test runs. No owner data decision is needed for this completed local archive.
 - [x] Rehearsed a fictional dashboard export in empty local PostgreSQL. Checked saved orders, quotes, upload links and audit records. Hosted restore remains separate.
@@ -57,9 +60,9 @@ Both provider logins succeeded and the separate staging project is healthy. Keep
 
 - [ ] On Android Chrome and iPhone Safari, install from the approved HTTPS origin. Open from the home screen, follow a deep link, select a file, interrupt and resume an upload, check offline recovery, reconnect, track a fictional order and reopen after an update. Check the keyboard, screen reader, safe areas and session continuity on each device.
 
-### Current release authorization, 16 December 2026
+### Earlier release authorization, superseded for this local phase
 
-- The owner now authorizes reviewed GitHub publication, necessary production-mode builds and deployment through the existing hosting account to the existing domain. This is public pre-launch with noindex, owner-confirmed requests only and the separate persistent database. Verification and safe rollback are required. Keep `.env.local` closed. No real payments, dispatch, automatic customer messages, spending, destructive data changes or unrelated deletion commits.
+- The earlier 16 December authorization covered reviewed publication, necessary builds and deployment to the existing domain. The current owner request resumes local work only and prohibits pushes and deployments. Preserve the pre-launch noindex, owner-confirmed request boundary and separate persistent database. Keep `.env.local` closed. No real payments, dispatch, automatic customer messages, spending, destructive data changes or unrelated deletion commits.
 
 ## Business decisions and existing inputs
 

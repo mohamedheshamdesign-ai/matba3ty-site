@@ -1,5 +1,11 @@
 # Prepare a private test release
 
+## Resumed local verification, 16 December 2026
+
+The current owner instruction prohibits pushes and deployments. The existing protected draft and Easy Orders routing remain unchanged. Local package inspection resolved the previously reported empty-manifest blocker: `.netlify/edge-functions/manifest.json` lists framework middleware, and `.netlify/edge-functions-dist/manifest.json` registers the custom `preview` gate. The latter routes `/*` without exclusions and references an ESZIP identical to the previously working gate. The installed CLI consumes this manifest and does not require a TAR companion. Do not hand-edit the generated framework manifest.
+
+The recorded read-only checks cover all 160 source inputs, the explained generated type-file difference, 108 static files, 2,890 server archive entries and limited privacy patterns. See `REPORT.md` for exact limits. Hosted denial and persistence checks, complete generated dependency reconciliation and any later source corrections remain separate. Preserve the current packages as historical evidence; a new login-input correction will require a fresh authorized package before any future release.
+
 ## Safe stop, 16 December 2026
 
 The owner paused work; no push or deployment is permitted until resumption. Local source checkpoint `05ecc24` is not hosted. The existing private draft and Easy Orders domain routing remain unchanged. `release/prelaunch-20261216-b/` completed a production-context Netlify package; `release/preview-20261216-c/` still needs its empty edge manifest reconciled before any use. Preserve all previous bundles for rollback. No new administrator was provisioned. Follow the exact next step in `PROGRESS.md`; do not infer completion from a successful build command.

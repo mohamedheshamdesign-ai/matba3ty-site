@@ -1,5 +1,23 @@
 # Matba3ty review and test report
 
+## Resumed local verification, 16 December 2026
+
+The owner resumed work with no push or deployment. The interrupted `functions: []` diagnostic is resolved: that file lists Next.js middleware, while the separate custom gate is registered in `.netlify/edge-functions-dist/manifest.json`. Installed CLI code consumes that dist manifest and permits ESZIP without a TAR companion. Independent QA reviewed those sources and the local verifier. Security could not directly read the ignored verification files and gave only a conditional evidence-based assessment.
+
+Before the subsequent login-input correction, the protected candidate `release/preview-20261216-c/` matched all 160 workspace inputs, with 159 exact package copies and one explained generated `next-env.d.ts` import-path difference. Its 17,840-byte gate ESZIP matches the previously working package byte for byte and routes `preview` over `/*` without exclusions. The local read-only verifier checked 108 static files and 2,890 server ZIP entries, archive CRC, path/link exclusions and limited credential-shaped patterns with no findings. A further comparison matched all 76 compiled static files to the publish tree and all 2,886 internal server files to ZIP contents. This verifies the documented source-copy, gate-bundle and archive checks; it does not establish exhaustive generated dependency completeness, compiled server freshness or hosted behavior. No generated manifest edit or rebuild was necessary. The build log completed after a remote type-import timeout; a new process exit status was not captured in this resumed phase.
+
+The corrected 57-page manual was inspected page by page: design covered 1–30, independent QA covered 31–57 and the primary opened all 15 contact sheets. All 36 contents links match the printed chapter starts. Nine figures still need crop/control/annotation corrections, recorded in `docs/manuals/REVIEW.md`; final manual acceptance remains open. The existing Arabic source and PDF/DOCX are unchanged. No hosted record, existing demo data, credential or deployed code changed.
+
+Local commit `1a3b091` makes preview login read at most 512 actual form bytes, reject invalid or mismatched declared lengths, cancel rejected streams without waiting and deny read failures. Fresh security review found an early header-rejection cancellation gap; the primary corrected it, added regressions and received security acceptance on re-review. Both relevant test files passed 30/30 after that correction, and TypeScript/lint passed. The saved release candidates predate this source change and must not be represented as current release packages. The earlier broad application/browser suite was not repeated on this isolated input-boundary change.
+
+| Perspective | Current evidence and limits |
+|---|---|
+| Business value | A bounded preview-password read reduces avoidable resource use at the private access boundary. No sales or conversion effect is measured. |
+| Customer experience | Correct normal and exact-limit logins retain their redirect, cookie and ticket. Interrupted input denies access without issuing a ticket. |
+| Visual design | No product UI changed. Revised manual text/layout was inspected, with nine figure defects retained as explicit draft gates. |
+| Engineering quality | 30 relevant tests, TypeScript and lint passed; source-copy, static-output and archive comparisons are recorded locally. No build rerun. |
+| Reliability/security | Actual byte counting covers absent or misleading length headers; cancellation, read errors, locked/consumed bodies, concurrent requests and ticket binding are tested. Hosted behavior, read deadlines, provider connection limits and complete Auth/object recovery remain separate. |
+
 ## Paused checkpoint, 16 December 2026
 
 The owner requested a safe stop. No push, deployment, DNS change or administrator provisioning occurred. Reviewed source is saved as `05ecc24`, following environment checkpoint `912028b`. TypeScript/lint, 92 unit tests, 86 full browser cases and ten affected auth cases passed. Independent QA/security source reviews cleared their corrected slices; hosted verification is still open. Final read-only staging verification matched revision 80, 25 products, ten orders, six quotations, six jobs, 23 private objects and zero verified payments.

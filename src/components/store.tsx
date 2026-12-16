@@ -1,4 +1,5 @@
 "use client";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { StagingMessage } from "./staging-message";
 import { debugEvent } from "@/lib/staging";
 import Link from "next/link";
@@ -834,7 +835,7 @@ export function ProductBuilder({
         <div className="stack config-fields">
           <div className="config-heading">
             <div className="eyebrow">
-              {product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
+              {isPrelaunch() ? "تقدير فوري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
             </div>
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{description(product, catalog)}</p>
@@ -844,13 +845,14 @@ export function ProductBuilder({
               {quote ? (
                 <>
                   <div className="price-row">
-                    <strong>{product.listed ? "إجمالي الباقة" : `إجمالي ${line.quantity} قطعة`}</strong>
+                    <strong>{isPrelaunch() ? `التقدير · ${line.quantity} قطعة` : product.listed ? "إجمالي الباقة" : `إجمالي ${line.quantity} قطعة`}</strong>
                     <bdi className="price">{egp(quote.price)}</bdi>
                   </div>
+                  {isPrelaunch() && <p className="muted">سعر تقديري حسب الاختيارات — يحتاج تأكيد صاحب المطبعة.</p>}
                   <p>{quote.options}</p>
                   <p className="muted">
                     {!product.listed && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
-                    الشحن بيتحسب عند الطلب
+                    {isPrelaunch() ? "تقدير التوصيل يحتاج تأكيد صاحب المطبعة" : "الشحن بيتحسب عند الطلب"}
                   </p>
                 </>
               ) : (
@@ -861,7 +863,7 @@ export function ProductBuilder({
             <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>
           </div>
           <details>
-            <summary>الشحن حسب المحافظة</summary>
+            <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>
             {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}</p>)}
             <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p>
           </details>

@@ -1,4 +1,5 @@
 "use client";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { StagingMessage } from "./staging-message";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -118,6 +119,7 @@ export function QuoteRequest({
         {result ? (
           <section className="panel stack" role="status">
             <h1 className="page-title">استلمنا طلب التسعير</h1>
+            {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. إرسال الطلب أو تسجيل الموافقة المبدئية لا يبدأ الطباعة أو الدفع أو الشحن.</p>}
             <QuoteSummary quote={result} />
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}

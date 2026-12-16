@@ -21,7 +21,7 @@ export function POST(request: Request) {
     const identity = await session();
     const input = submission.parse(await body(request));
     const state = await readState();
-    const agent = currentStaff(state.staff, actor, "orders");
+    const agent = currentStaff(state.staff, actor, "orders", state.authChanges);
     return json({ order: savedConfirmation(state, input, identity, agent) });
   });
 }

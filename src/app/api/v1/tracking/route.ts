@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const identity = await session(true);
     await rateLimit("tracking", 15, 900, identity);
     const input = trackingInput.parse(await body(request));
-    const order = trackedOrder(await readState(), input, identity);
+    const order = trackedOrder(await readState(), input, identity, true);
     return json(publicOrder(order));
   });
 }
@@ -33,7 +33,7 @@ export async function PATCH(request: Request) {
         await mutate((state) => customerAction(state, input, identity)),
       );
     const state = await readState();
-    const order = trackedOrder(state, input, identity);
+    const order = trackedOrder(state, input, identity, true);
     const file = state.uploads.find(
       (f) =>
         f.orderId === order.id &&

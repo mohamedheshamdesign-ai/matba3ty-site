@@ -3,6 +3,7 @@ import { calculateOrder, conversionSource, reviewId } from "@/lib/orders";
 import { currentStaff, guardOrigin, HttpError, rateLimit, session, staff } from "@/lib/security";
 import { isDemo, readState } from "@/lib/storage";
 import { isStaging } from "@/lib/staging";
+import { isPrelaunch } from "@/lib/prelaunch";
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -12,8 +13,8 @@ export async function POST(request: Request) {
     const input = await body(request);
     const actor = input?.sourceQuote ? await staff('orders') : undefined;
     const state = await readState();
-    if (actor) currentStaff(state.staff, actor, 'orders');
-    if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
+    if (actor) currentStaff(state.staff, actor, 'orders', state.authChanges);
+    if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا. لا تحوّل أي مبلغ.");
     const priced = calculateOrder(
       state,

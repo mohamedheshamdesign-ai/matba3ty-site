@@ -38,7 +38,7 @@ export function homeEditor(state: State) {
 
 const change = z.object({action:z.enum(["publish","draft"]),value:homeSchema,version:z.string().length(64)});
 export function saveHome(state:State, raw:unknown, person:Staff) {
-  const editor=currentStaff(state.staff,person,"settings");
+  const editor=currentStaff(state.staff,person,"settings",state.authChanges);
   const {action,value,version}=change.parse(raw);
   if (version!==homeVersion(state)) throw new HttpError(409,"الصفحة اتغيّرت. حدّث البيانات وراجع النسخة المحفوظة.");
   checkImages(state,[value.heroImage,value.promoImage].filter(Boolean),"settings");

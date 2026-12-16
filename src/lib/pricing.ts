@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { type LineInput, type ShopConfig, lineSchema } from "./schema";
 import { isDemo } from "./storage";
 import { isStaging } from "./staging";
+import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
 
 const requireReference = createRequire(import.meta.url);
@@ -149,7 +150,7 @@ export function publicQuote(config: ShopConfig, line: LineInput) {
     config,
     line,
   );
-  return { productName, options, quantity, price, unitPrice, currency: "EGP" };
+  return { productName, options, quantity, price, unitPrice, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
 }
 function publicHome({settings:{home},products,categories}:ShopConfig) {
   if(!home)return;
@@ -180,12 +181,14 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
 }
 export function publicCatalog(config: ShopConfig) {
   const home=publicHome(config);
-  if (home && isStaging()) Object.assign(home, { whatsapp: "", email: "", social: "" });
-  const transferEnabled = !isStaging() && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
+  const restricted = isStaging() || isPrelaunch();
+  if (home && restricted) Object.assign(home, { whatsapp: "", email: "", social: "" });
+  const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
     staging: isStaging(),
-    checkoutOpen: isDemo() || isStaging() || config.settings.pricesVerified,
+    prelaunch: isPrelaunch(),
+    checkoutOpen: isDemo() || restricted || config.settings.pricesVerified,
     inquiries: config.products.filter(p => !p.active && p.inquiries).map(
       ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
         ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
@@ -249,10 +252,10 @@ export function publicCatalog(config: ShopConfig) {
       policyNote:config.settings.policyNote,
       artworkNote:config.settings.artworkNote,
       banner:config.settings.banner,
-      email:isStaging() ? "" : config.settings.email,
+       email:restricted ? "" : config.settings.email,
       address:config.settings.address,
-      whatsapp:isStaging() ? "" : config.settings.whatsapp,
-      pricesVerified:!isStaging() && config.settings.pricesVerified,
+       whatsapp:restricted ? "" : config.settings.whatsapp,
+       pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
       minimumOrder:config.settings.minimumOrder,
       transferInstructions: transferEnabled

@@ -1,4 +1,5 @@
 "use client";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -426,7 +427,7 @@ export function Checkout({
             <Check />
           </span>
           <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>طلبك وصلنا!</h1>
-          <p>هنراجع التصميم والمواصفات قبل الطباعة.</p>
+          <p>{isPrelaunch() ? "تم حفظ طلبك للمراجعة. الطلب بانتظار تأكيد صاحب المطبعة، ولم يبدأ التنفيذ أو الدفع أو الشحن." : "هنراجع التصميم والمواصفات قبل الطباعة."}</p>
           <strong dir="ltr">{confirmation.number}</strong>
           {storageWarning && <p className="notice" role="status">{storageWarning}</p>}
           {changedDuringConfirmation && (
@@ -435,8 +436,8 @@ export function Checkout({
               الطلب قبل ما تطلب تاني.
             </p>
           )}
-          <p className="price">{egp(confirmation.total)}</p>
-          {payment === "paymob" && paymob && !isStaging() && confirmation.token && (
+          <p className="price">{isPrelaunch() && <small>الإجمالي التقديري </small>}{egp(confirmation.total)}</p>
+          {payment === "paymob" && paymob && !isStaging() && !isPrelaunch() && confirmation.token && (
             <PayButton {...confirmation} />
           )}
           {isStaging() && (
@@ -491,6 +492,7 @@ export function Checkout({
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
+      {isPrelaunch() && <p className="notice">راجع المواصفات والتقدير قبل إرسال الطلب للمراجعة. السعر والخامات وإمكانية التوصيل وتكلفته تحتاج تأكيد صاحب المطبعة. لا يُطلب منك دفع الآن.</p>}
       {isStaging() && (
         <p className="notice">
           مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم، ومفيش
@@ -734,9 +736,9 @@ export function Checkout({
               </label>
             </section>
             <section className="panel stack">
-              <h2>طريقة الدفع</h2>
+              <h2>{isPrelaunch() ? "طلب للمراجعة بدون دفع" : "طريقة الدفع"}</h2>
               {receiptUploaded && <p className="notice" role="status">احتفظنا بإيصال التحويل. لو غيّرت بيانات الطلب أو المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.</p>}
-              {paymob && !isStaging() && (
+              {paymob && !isStaging() && !isPrelaunch() && (
                 <label>
                   <input
                     type="radio"
@@ -760,7 +762,7 @@ export function Checkout({
                     invalidate();
                   }}
                 />{" "}
-                  الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}
+                  {isPrelaunch() ? "لا يوجد دفع الآن — بانتظار تأكيد صاحب المطبعة" : <>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</>}
               </label>
               {catalog.settings.transferEnabled && (
                 <>
@@ -832,7 +834,7 @@ export function Checkout({
                   <b>{egp(totals.subtotal)}</b>
                 </div>
                 <div className="row between">
-                  <span>الشحن · {totals.shippingName}</span>
+                  <span>{isPrelaunch() ? "تقدير التوصيل" : "الشحن"} · {totals.shippingName}</span>
                   <b>{egp(totals.shipping)}</b>
                 </div>
                 <div className="row between">
@@ -840,7 +842,7 @@ export function Checkout({
                   <b>{egp(totals.discount)}</b>
                 </div>
                 <div className="row between total">
-                  <span>الإجمالي</span>
+                  <span>{isPrelaunch() ? "الإجمالي التقديري" : "الإجمالي"}</span>
                   <strong>{egp(totals.total)}</strong>
                 </div>
               </>
@@ -872,15 +874,15 @@ export function Checkout({
               {busy
                 ? "لحظة…"
                 : totals
-                    ? "تأكيد الطلب"
+                    ? isPrelaunch() ? "أرسل الطلب للمراجعة" : "تأكيد الطلب"
                     : "راجع الإجمالي"}
             </button>
             <small>
-              بتأكيدك، بتوافق على{" "}
+              {isPrelaunch() ? "بإرسال طلبك، بتوافق على" : "بتأكيدك، بتوافق على"}{" "}
               <Link className="text-link" href="/policies">
                 سياسة الطلبات
               </Link>
-              . مش بنبدأ الطباعة غير بعد مراجعة الملف.
+              {isPrelaunch() ? ". الطلب يحتاج تأكيد صاحب المطبعة. التنفيذ والدفع والشحن متوقفون خلال الإطلاق الأولي." : ". مش بنبدأ الطباعة غير بعد مراجعة الملف."}
             </small>
           </aside>
         </form>
@@ -912,6 +914,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [number, setNumber] = useState("");
   const [token, setToken] = useState("");
   const [order, setOrder] = useState<Tracked>();
+  const [quoteAccess, setQuoteAccess] = useState<{ orderNumber: string; sourceQuote: { number: string; token: string } }>();
   const [latestStatuses, setLatestStatuses] = useState<
     Record<string, OrderStatus>
   >({});
@@ -931,6 +934,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [quote, setQuote] = useState<Quote>();
   const [qNumber, setQNumber] = useState("");
   const [qToken, setQToken] = useState("");
+  const [authorizedQuote, setAuthorizedQuote] = useState<{ number: string; token: string }>();
   const [qError, setQError] = useState("");
   async function reviewQuote(
     decision?: "accepted" | "declined",
@@ -939,7 +943,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   ) {
     setBusy(true);
     setQError("");
-    if (!decision) setQuote(undefined);
+    if (!decision) { setQuote(undefined); setAuthorizedQuote(undefined); }
     try {
       const result = await api<Quote>(
         "quotations",
@@ -953,6 +957,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         decision ? "PATCH" : "POST",
       );
       setQuote(result);
+      setAuthorizedQuote({ number: result.number, token: code });
       setHistory(
         (prev) =>
           prev && {
@@ -965,6 +970,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     } catch (err) {
       setQError((err as Error).message);
       setQuote(undefined);
+      setAuthorizedQuote(undefined);
     } finally {
       setBusy(false);
     }
@@ -976,6 +982,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     const data = {
       number: order.number,
       token,
+      ...(quoteAccess?.orderNumber === order.number && { sourceQuote: quoteAccess.sourceQuote }),
       action,
       proofId: order.proof?.id,
       feedback,
@@ -1072,7 +1079,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   setError("");
                   setNumber(o.number);
                   setToken("");
-                  setOrder(undefined);
+                   setOrder(undefined);
+                   setQuoteAccess(undefined);
                   setFeedback("");
                   setReviewed("");
                 }}
@@ -1090,6 +1098,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             setBusy(true);
             setError("");
             setOrder(undefined);
+            setQuoteAccess(undefined);
             try {
               showOrder(await api<Tracked>("tracking", { number, token }));
             } catch (error) {
@@ -1161,8 +1170,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 {egp(line.price)}
               </p>
             ))}
-            <strong>إجمالي الطلب: {egp(order.total)}</strong>
-            <p className="muted">{nextStep[order.status]}</p>
+            <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: {egp(order.total)}</strong>
+            <p className="muted">{isPrelaunch() ? "طلب محفوظ للمراجعة. التنفيذ والدفع والشحن متوقفون خلال الإطلاق الأولي." : nextStep[order.status]}</p>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.
@@ -1195,6 +1204,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             )}
             {order.payment === "paymob" &&
               !isStaging() &&
+              !isPrelaunch() &&
               !order.paymentVerified &&
               !order.paymentReversed &&
               !order.paymentStarted &&
@@ -1218,13 +1228,14 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   {order.lines.length > 1 && (
                     <p className="notice">الموافقة بتشمل كل بنود الطلب ({order.lines.length}). راجع كل التصميمات في الملف، ولو فيه تصميم ناقص أو محتاج تعديل، اطلب تعديل قبل الموافقة.</p>
                   )}
-                  <button
+                  {!isPrelaunch() && <button
                     disabled={busy || reviewed !== order.proof.id}
                     className="button"
                     onClick={() => respond("approve")}
                   >
                     {order.lines.length > 1 ? "راجعت كل البنود وأوافق على طباعتها" : "راجعت النسخة وأوافق على طباعتها"}
-                  </button>
+                  </button>}
+                  {isPrelaunch() && <p className="notice">اعتماد الطباعة متوقف خلال الإطلاق الأولي؛ يمكنك مراجعة الملف وطلب تعديل.</p>}
                   <label className="field">
                     ملاحظات للمطبعة
                     <textarea
@@ -1247,7 +1258,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               className="button secondary"
               onClick={() => respond("reorder")}
             >
-              أعد الطلب بنفس الملفات بالسعر الحالي
+              {isPrelaunch() ? "أضف نفس الملفات للسلة لمراجعة تقدير جديد" : "أعد الطلب بنفس الملفات بالسعر الحالي"}
             </button>
           </section>
         )}
@@ -1333,7 +1344,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                       disabled={busy}
                       onClick={() => reviewQuote("accepted")}
                     >
-                      أوافق على العرض
+                      {isPrelaunch() ? "أسجّل موافقتي المبدئية" : "أوافق على العرض"}
                     </button>
                     <button
                       className="button secondary"
@@ -1348,6 +1359,17 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               {quote.status === "accepted" && (
                 <p>وصلت موافقتك للفريق. التنفيذ والدفع في انتظار التأكيد.</p>
               )}
+              {quote.status === "accepted" && quote.orderNumber && authorizedQuote?.number === quote.number && <button className="button secondary" disabled={busy} onClick={async () => {
+                // Bind the capability to this authorized result, never to later form edits.
+                const access = { orderNumber: quote.orderNumber!, sourceQuote: { ...authorizedQuote } };
+                setBusy(true); setError(""); setOrder(undefined); setQuoteAccess(undefined);
+                try {
+                  const result = await api<Tracked>("tracking", { number: access.orderNumber, token: "", sourceQuote: access.sourceQuote });
+                  setNumber(result.number); setToken(""); setReviewed(""); setFeedback("");
+                  setQuoteAccess(access); showOrder(result);
+                } catch (error) { setError((error as Error).message); }
+                finally { setBusy(false); }
+              }}>متابعة الطلب المرتبط <bdi>{quote.orderNumber}</bdi></button>}
               {isStaging() ? (
                 <StagingMessage channel="whatsapp" />
               ) : catalog.settings.whatsapp ? (

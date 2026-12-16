@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AppStatus } from "@/components/app-status";
 import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
+import { isPrelaunch, prelaunchNotice, prelaunchNoticeEn } from "@/lib/prelaunch";
 import { previewOnly, site } from '@/lib/discoverability';
 import "./globals.css";
 import "./counter.css";
@@ -47,6 +48,7 @@ export default function RootLayout({
       </head>
       <body className={isStaging() ? "private-preview" : undefined}>
         {isStaging() && <StagingBanner />}
+        {isPrelaunch() && <aside className="prelaunch-notice" aria-label="مرحلة الإطلاق الأولي"><div className="container"><p><strong>إطلاق أولي · </strong>{prelaunchNotice}</p><p lang="en" dir="ltr">{prelaunchNoticeEn}</p></div></aside>}
         <AppStatus />
         {children}
       </body>

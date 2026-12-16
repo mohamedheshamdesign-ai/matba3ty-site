@@ -7,6 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { demoConfig } from "./seed";
 import { isStaging, type DemoOutcome } from "./staging";
 import { hasPreviewAccess, stagingConfig } from "./staging-server";
+import { isPrelaunch } from "./prelaunch";
+import { prelaunchConfig } from "./prelaunch-server";
 import { importedConfig } from "./catalog-import";
 import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
@@ -15,6 +17,7 @@ import type { priceLine } from "./pricing";
 
 export type PricedLine = ReturnType<typeof priceLine>;
 export interface Order {
+  prelaunch?: true;
   sourceQuote?: { number: string; version: number };
   demoPayment?: DemoOutcome;
   job?: import("./job-management").Job;
@@ -71,6 +74,7 @@ export interface Audit {
   details: string;
 }
 export interface State {
+  authChanges?: import("./auth-policy").AuthChange[];
   stagingProject?: string;
   homeDraft?: import("./home-content").HomeContent;
   previousHome?: import("./home-content").HomeContent;
@@ -90,9 +94,9 @@ export interface State {
   }[];
 }
 export const isDemo = () =>
-  !isStaging() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+  !isStaging() && !isPrelaunch() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
 export function supabase() {
-  const preview = isStaging() ? stagingConfig() : undefined;
+  const preview = isStaging() ? stagingConfig() : isPrelaunch() ? prelaunchConfig() : undefined;
   const url = preview?.url ?? (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = preview?.key ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("راجع البيانات وحاول تاني.");
@@ -157,7 +161,7 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
     .eq("id", 1)
     .single();
   if (error || !data) throw new Error("راجع البيانات وحاول تاني.");
-  if (data.value.stagingProject !== (isStaging() ? stagingConfig().project : undefined))
+  if (data.value.stagingProject !== (isStaging() ? stagingConfig().project : isPrelaunch() ? prelaunchConfig().project : undefined))
     throw new Error("Shop environment mismatch");
   return { value: data.value as State, revision: data.revision as number };
 }

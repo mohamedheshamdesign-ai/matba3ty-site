@@ -13,6 +13,7 @@ import { statuses } from "@/lib/schema";
 import { createOrder, transition } from "@/lib/orders";
 import { publishProof } from "@/lib/tracking";
 import { isStaging } from "@/lib/staging";
+import { isPrelaunch } from "@/lib/prelaunch";
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -44,10 +45,10 @@ export async function PATCH(request: Request) {
       )
       .parse(await body(request));
     const person = await staff(input.verifyPayment ? "finance" : "orders");
-    if (input.verifyPayment && isStaging()) throw new HttpError(403, "المدفوعات متوقفة.");
+    if (input.verifyPayment && (isStaging() || isPrelaunch())) throw new HttpError(403, "المدفوعات متوقفة.");
     return json(
       await mutate((state) => {
-        currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders");
+        currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders", state.authChanges);
         if (input.proofId) {
           const current = state.orders.find(order=>order.id===input.id)?.proof;
           if (current?.id!==input.previousProofId || !!current?.feedback!==input.reviewedFeedback) throw new HttpError(409,'المعاينة أو ملاحظات العميل اتغيّرت. حدّث الطلب وراجع آخر نسخة.');
@@ -55,6 +56,7 @@ export async function PATCH(request: Request) {
         }
         const order = state.orders.find((item) => item.id === input.id);
         if (!order) throw new HttpError(404, "الطلب مش موجود.");
+        if (input.verifyPayment && order.prelaunch) throw new HttpError(403, "هذا طلب مراجعة بدون تحصيل مدفوعات.");
         if (input.verifyPayment) {
           if (order.payment !== "transfer" || !order.receiptId)
             throw new HttpError(400, "الطلب مفيهوش إيصال تحويل.");

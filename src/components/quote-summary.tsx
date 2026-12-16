@@ -1,7 +1,8 @@
 import type { customerView } from "@/lib/quotations";
 import { egp } from "@/lib/client";
+import { isPrelaunch } from "@/lib/prelaunch";
 
-export type Quote = ReturnType<typeof customerView>;
+export type Quote = ReturnType<typeof customerView> & { orderNumber?: string };
 export const quoteLabels = {
   pending: "بانتظار التسعير",
   offered: "عرض جاهز للمراجعة",
@@ -38,7 +39,7 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
       {quote.destination && <p>التسليم المطلوب — {quote.destination}</p>}
       {quote.offer && (
         <div className="offer">
-          <strong>الإجمالي شامل التسليم {egp(quote.offer.total)}</strong>
+          <strong>{isPrelaunch() || quote.prelaunch ? "الإجمالي التقديري شامل تقدير التسليم" : "الإجمالي شامل التسليم"} {egp(quote.offer.total)}</strong>
           <p className="whitespace">{quote.offer.message}</p>
         </div>
       )}

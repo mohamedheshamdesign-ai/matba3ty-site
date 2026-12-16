@@ -8,6 +8,6 @@ export function PATCH(request: Request) {
     await guardOrigin(request);
     const actor = await staff("orders");
     const input = await body(request);
-    return json(await mutate((state) => offerQuote(state, input, currentStaff(state.staff,actor,"orders").name)));
+    return json(await mutate((state) => offerQuote(state, input, currentStaff(state.staff,actor,"orders",state.authChanges).name)));
   });
 }

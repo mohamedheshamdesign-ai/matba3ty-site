@@ -5,6 +5,7 @@ import Decimal from "decimal.js";
 import { egp } from "./client";
 import { audit, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
+import { isPrelaunch } from "./prelaunch";
 
 const length = z.number().positive().max(100000).optional();
 const requestSchema = z.object({
@@ -47,6 +48,7 @@ const responseSchema = z.object({
     .refine((v) => /[1-9]/.test(v)),
 });
 export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
+  prelaunch?: true;
   draft?: import("./job-management").OfferDraft;
   items: (z.infer<typeof requestSchema>["items"][number] & { title: string })[];
   number: string;
@@ -63,6 +65,7 @@ export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
 
 export function customerView(q: Quotation) {
   return {
+    prelaunch: q.prelaunch,
     number: q.number,
     status: q.status,
     version: q.version,
@@ -133,6 +136,7 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
     );
   const token = randomBytes(32).toString("hex");
   const quote: Quotation = {
+    ...(isPrelaunch() && {prelaunch: true as const}),
     ...input,
     items,
     number: `Q-${randomBytes(6).toString("hex").toUpperCase()}`,
@@ -154,6 +158,7 @@ export function findQuote(state: State, raw: unknown, identity: string) {
   const q = state.quotations?.find(
     (q) =>
       q.number === number &&
+      (!isPrelaunch() || q.prelaunch === true) &&
       (sameHash(q.sessionHash, identity) ||
         sameHash(q.tokenHash, digest(token))),
   );

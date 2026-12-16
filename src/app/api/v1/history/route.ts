@@ -7,6 +7,7 @@ import {
   session,
 } from "@/lib/security";
 import { readState } from "@/lib/storage";
+import { isPrelaunch } from "@/lib/prelaunch";
 
 export function POST(request: Request) {
   return handle(async () => {
@@ -19,10 +20,10 @@ export function POST(request: Request) {
     if (!identity) return json({ orders: [], quotes: [] });
     const state = await readState();
     const orders = state.orders.filter(
-      (o) => !o.salesAgent && sameHash(o.sessionHash, identity),
+      (o) => (!isPrelaunch() || o.prelaunch === true) && !o.salesAgent && sameHash(o.sessionHash, identity),
     );
     const quotes = (state.quotations ?? []).filter((q) =>
-      sameHash(q.sessionHash, identity),
+      (!isPrelaunch() || q.prelaunch === true) && sameHash(q.sessionHash, identity),
     );
     return json({
       orders: orders

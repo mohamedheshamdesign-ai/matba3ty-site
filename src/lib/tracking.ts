@@ -5,10 +5,13 @@ import { audit, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 import { publicOrder, transition } from "./orders";
 import { publicQuote } from "./pricing";
+import { isPrelaunch } from "./prelaunch";
+import { findQuote } from "./quotations";
 
 export const trackingInput = z.object({
   number: z.string().max(40),
   token: z.string().max(64).default(""),
+  sourceQuote: z.object({ number: z.string().max(32), token: z.string().max(64).default("") }).optional(),
 });
 export const decisionInput = trackingInput.extend({
   action: z.enum(["download", "approve", "revise", "reorder"]),
@@ -21,14 +24,31 @@ export function trackedOrder(
   state: State,
   input: z.infer<typeof trackingInput>,
   identity: string,
+  allowQuotation = false,
 ) {
-  const order = state.orders.find(
+  const matches = state.orders.filter(
     (item) =>
       item.number === input.number &&
-      (sameHash(item.tokenHash, digest(input.token)) ||
-        (!item.salesAgent && sameHash(item.sessionHash, identity))),
+      (!isPrelaunch() || item.prelaunch === true),
   );
-  if (!order) throw new HttpError(404, "راجع رقم الطلب ورمز التتبّع.");
+  const [order] = matches;
+  if (matches.length !== 1) throw new HttpError(404, "راجع رقم الطلب ورمز التتبّع.");
+  let authorized = sameHash(order.tokenHash, digest(input.token)) ||
+    (!order.salesAgent && sameHash(order.sessionHash, identity));
+  if (!authorized && allowQuotation && input.sourceQuote) {
+    const references = state.quotations?.filter(quote => quote.number === input.sourceQuote!.number) ?? [];
+    if (references.length === 1) {
+      try {
+        const quote = findQuote(state, input.sourceQuote, identity);
+        authorized = quote.status === "accepted" && quote.orderNumber === order.number &&
+          order.sourceQuote?.number === quote.number && order.sourceQuote.version === quote.version &&
+          state.orders.filter(item => item.sourceQuote?.number === quote.number).length === 1 &&
+          (state.quotations?.filter(item => item.orderNumber === order.number).length ?? 0) === 1 &&
+          !!quote.prelaunch === !!order.prelaunch;
+      } catch { authorized = false; }
+    }
+  }
+  if (!authorized) throw new HttpError(404, "راجع رقم الطلب ورمز التتبّع.");
   return order;
 }
 
@@ -60,7 +80,9 @@ export function customerAction(
   input: Decision,
   identity: string,
 ) {
-  const order = trackedOrder(state, input, identity);
+  const order = trackedOrder(state, input, identity, true);
+  if (input.action === "approve" && (isPrelaunch() || order.prelaunch))
+    throw new HttpError(403, "اعتماد التنفيذ متوقف خلال الإطلاق الأولي. الطلب محفوظ للمراجعة.");
   if (input.action === "reorder") {
     const items = order.lines.map(({ input: line }) => {
       const file = state.uploads.find(

@@ -8,7 +8,7 @@ export async function GET() {
   return handle(async () => {
     const actor = await staff("catalog");
     const state = await readState();
-    const person = currentStaff(state.staff,actor,'catalog');
+    const person = currentStaff(state.staff,actor,'catalog',state.authChanges);
     const bytes = await exportWorkbook(state.config, allowed(person,'settings'));
     return new Response(new Uint8Array(bytes), {
       headers: {

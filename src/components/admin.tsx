@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
 import { QuickOrder, PrintOrder } from "./sales";
@@ -22,8 +22,22 @@ import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
+import { PasswordChange, requestStaffSignOut } from "./password-change";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
+type AuthGate = "checking" | "login" | "password" | "ready" | "unavailable" | "recovery";
+const changedSessionNotice = "الحساب أو صلاحيات الجلسة اتغيّرت. سجّل الدخول تاني عشان نفتح بيانات الحساب الحالي.";
+async function staffDataScope(person: Staff): Promise<string> {
+  if (!person || typeof person.id !== "string" ||
+      !["owner", "sales", "accountant"].includes(person.role) || person.active !== true ||
+      !Array.isArray(person.permissions) || !person.permissions.every((value) => typeof value === "string"))
+    throw new Error("Unknown staff data scope");
+  const bytes = new TextEncoder().encode(JSON.stringify([
+    person.id, person.role, person.permissions, person.active,
+  ]));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, "0")).join("");
+}
 export type EditorGuard = {
   section: "products" | "storefront";
   version: string;
@@ -78,7 +92,23 @@ const flow: Record<OrderStatus, OrderStatus[]> = {
 };
 export function Admin({ demo }: { demo: boolean }) {
   const [data, setData] = useState<Data>();
-  const [login, setLogin] = useState(false);
+  const [gate, setGate] = useState<AuthGate>("checking");
+  const gateState = useRef<AuthGate>("checking");
+  const [authError, setAuthError] = useState("");
+  const authVersion = useRef(0);
+  const lifecycle = useRef<AbortController | null>(null);
+  const accessVersion = useRef(0);
+  const [accessEpoch, setAccessEpoch] = useState(0);
+  const authController = useRef<AbortController | null>(null);
+  const refreshController = useRef<AbortController | null>(null);
+  const hasData = useRef(false);
+  const authorizedScope = useRef("");
+  const loadedScope = useRef("");
+  const passwordPending = useRef(false);
+  const logoutPending = useRef(false);
+  const setPasswordPending = useCallback((pending: boolean) => { passwordPending.current = pending; }, []);
+  const gateHeading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [menu,setMenu] = useState(false);
   const [pendingSale,setPendingSale] = useState(false);
@@ -153,26 +183,154 @@ export function Admin({ demo }: { demo: boolean }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  async function refresh(discard?: EditorGuard) {
+  const setAccess = useCallback((next: AuthGate) => {
+    gateState.current = next;
+    setGate(next);
+  }, []);
+  const clearAccess = useCallback((next: AuthGate) => {
+    ++authVersion.current;
+    ++refreshVersion.current;
+    ++accessVersion.current;
+    setAccessEpoch(accessVersion.current);
+    authController.current?.abort();
+    refreshController.current?.abort();
+    publishedQuotes.current.clear();
+    permissionScope.current = "";
+    editorGuard.current = null;
+    hasData.current = false;
+    authorizedScope.current = "";
+    loadedScope.current = "";
+    restoreFocus.current = null;
+    setUncertain({});
+    setPendingSale(false);
+    setSource(undefined);
+    setQueueReturn(undefined);
+    setData(undefined);
+    setTarget(undefined);
+    setRefreshWarning("");
+    setTab("overview");
+    setMenu(false);
+    setError("");
+    setAuthError("");
+    setNotice("");
+    setBusy(false);
+    setAccess(next);
+  }, [setAccess]);
+
+  const checkAuth = useCallback(async () => {
+    const lifetime = lifecycle.current;
+    if (!lifetime || lifetime.signal.aborted) return false;
+    const version = ++authVersion.current;
+    authorizedScope.current = "";
+    authController.current?.abort();
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    lifetime.signal.addEventListener("abort", cancel, { once: true });
+    authController.current = controller;
+    if (document.activeElement instanceof HTMLElement &&
+        document.activeElement.closest(".admin-shell"))
+      restoreFocus.current = document.activeElement;
+    setAuthError("");
+    if (gateState.current !== "password") setAccess("checking");
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch("/api/v1/auth", {
+        credentials: "same-origin", cache: "no-store", signal: controller.signal,
+      });
+      if (lifetime.signal.aborted || version !== authVersion.current) return false;
+      if (response.status === 401 || response.status === 403) {
+        clearAccess("login");
+        return false;
+      }
+      if (response.status === 428) {
+        clearAccess("password");
+        return false;
+      }
+      if (!response.ok) throw new Error("Authentication status unavailable");
+      const result: unknown = await response.json();
+      if (lifetime.signal.aborted || version !== authVersion.current) return false;
+      if (!result || typeof result !== "object" ||
+          !("passwordChangeRequired" in result) || typeof result.passwordChangeRequired !== "boolean" ||
+          ("accountRecoveryRequired" in result && typeof result.accountRecoveryRequired !== "boolean"))
+        throw new Error("Unknown authentication status");
+      if ("accountRecoveryRequired" in result && result.accountRecoveryRequired === true) {
+        clearAccess("recovery");
+        return false;
+      }
+      if (result.passwordChangeRequired) {
+        clearAccess("password");
+        return false;
+      }
+      if (!("scope" in result) || typeof result.scope !== "string" || !/^[a-f0-9]{64}$/.test(result.scope))
+        throw new Error("Unknown authentication scope");
+      if (hasData.current && loadedScope.current !== result.scope) {
+        clearAccess("login");
+        setNotice(changedSessionNotice);
+        return false;
+      }
+      authorizedScope.current = result.scope;
+      // Initial data remains hidden until its staff fields match this status.
+      if (hasData.current && document.visibilityState === "visible") setAccess("ready");
+      return result.scope;
+    } catch {
+      if (lifetime.signal.aborted || version !== authVersion.current) return false;
+      setAuthError("تعذّر التأكد من حالة الدخول. الإدارة مقفولة لحد ما نقدر نتأكد. حاول التحقق تاني.");
+      setAccess("unavailable");
+      return false;
+    } finally {
+      window.clearTimeout(timeout);
+      lifetime.signal.removeEventListener("abort", cancel);
+      if (authController.current === controller) authController.current = null;
+    }
+  }, [clearAccess, setAccess]);
+
+  const refresh = useCallback(async (discard?: EditorGuard) => {
+    const lifetime = lifecycle.current;
+    if (!lifetime || lifetime.signal.aborted) return;
     const requestVersion = ++refreshVersion.current;
-    const response = await fetch("/api/v1/admin");
-    if (requestVersion !== refreshVersion.current) return;
+    // Each caller must await its own response. Cancelling an older refresh can
+    // settle an unrelated order action before the newer request has completed.
+    // A ready dashboard already has a verified scope; bind the next response to
+    // it below without an extra auth round trip that reorders concurrent reads.
+    const currentScope = authorizedScope.current;
+    const statusScope = gateState.current === "ready" && hasData.current &&
+      loadedScope.current === currentScope && /^[a-f0-9]{64}$/.test(currentScope)
+      ? currentScope : await checkAuth();
+    if (!statusScope || lifetime.signal.aborted || requestVersion !== refreshVersion.current) return;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    lifetime.signal.addEventListener("abort", cancel, { once: true });
+    refreshController.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    try {
+    const response = await fetch("/api/v1/admin", {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    });
+    if (lifetime.signal.aborted) return;
+    if (response.status === 428) {
+      if (gateState.current !== "password") clearAccess("password");
+      return;
+    }
+    if (lifetime.signal.aborted || requestVersion !== refreshVersion.current) return;
     if (response.status === 401 || response.status === 403) {
-      publishedQuotes.current.clear();
-      setUncertain({});
-      setPendingSale(false);
-      setSource(undefined);
-      setQueueReturn(undefined);
-      setData(undefined);
-      setTarget(undefined);
-      setRefreshWarning("");
-      setTab("overview");
-      setLogin(true);
+      clearAccess("login");
       return;
     }
     const result = await response.json();
-    if (requestVersion !== refreshVersion.current) return;
+    if (lifetime.signal.aborted || requestVersion !== refreshVersion.current) return;
     if (!response.ok) throw new Error(result.error);
+    if (typeof result.authScope !== "string" || !/^[a-f0-9]{64}$/.test(result.authScope))
+      throw new Error("Unknown admin authentication scope");
+    const resultScope = await staffDataScope(result.person);
+    if (lifetime.signal.aborted || requestVersion !== refreshVersion.current) return;
+    if (result.authScope !== statusScope || resultScope !== result.authScope ||
+        (hasData.current && loadedScope.current !== resultScope) ||
+        (authorizedScope.current && authorizedScope.current !== result.authScope)) {
+      clearAccess("login");
+      setNotice(changedSessionNotice);
+      return;
+    }
+    if (authorizedScope.current !== statusScope) return;
     const scope=`${result.person.id}:${result.permissions.join()}`;
     if (permissionScope.current && permissionScope.current!==scope) {
       publishedQuotes.current.clear();setUncertain({});setPendingSale(false);setSource(undefined);
@@ -195,15 +353,27 @@ export function Admin({ demo }: { demo: boolean }) {
       return published;
     });
     if (editor && editor === discard) setEditorReset((current) => current + 1);
+    hasData.current = true;
+    loadedScope.current = resultScope;
     setData({ ...result, quotations });
     setRefreshWarning("");
-    setLogin(false);
+    setAccess(document.visibilityState === "visible" ? "ready" : "checking");
     return quotations as Data["quotations"];
-  }
+    } catch (error) {
+      if (lifetime.signal.aborted || requestVersion !== refreshVersion.current) return;
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+      lifetime.signal.removeEventListener("abort", cancel);
+      if (refreshController.current === controller) refreshController.current = null;
+    }
+  }, [checkAuth, clearAccess, setAccess]);
   async function requireRefresh() {
+    if (accessEpoch !== accessVersion.current) throw new Error("حالة الدخول اتغيّرت. راجع تسجيل الدخول الأول.");
     if (await refresh() === undefined) throw new Error('تحديث البيانات لسه ما اكتملش. جرّب تاني.');
   }
   async function published(saved: Data["quotations"][number]) {
+    if (accessEpoch !== accessVersion.current || gateState.current !== "ready") return;
     publishedQuotes.current.set(saved.number, saved);
     setData((current) => current && ({
       ...current,
@@ -211,40 +381,124 @@ export function Admin({ demo }: { demo: boolean }) {
         quote.number === saved.number && quote.version < saved.version ? saved : quote,
       ),
     }));
+    const version = accessVersion.current;
     try {
       await refresh();
     } catch {
+      if (version !== accessVersion.current) return;
       setRefreshWarning("العرض اتنشر. تعذّر تحديث باقي القائمة. حدّث البيانات من غير ما تنشر تاني.");
     }
   }
+
+  const observeAdminResponse = useEffectEvent(() => clearAccess("password"));
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      refresh().catch((error) => setError(error.message));
-    }, 0);
-    return () => window.clearTimeout(timer);
+    const original = window.fetch;
+    let subscribed = true;
+    // Existing editors share api(), which discards HTTP status. Observe only admin
+    // responses while this screen is mounted, before that helper reads the body.
+    const guarded: typeof window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      const admin = url.origin === window.location.origin &&
+        (url.pathname === "/api/v1/admin" || url.pathname.startsWith("/api/v1/admin/"));
+      if (admin && !authorizedScope.current) {
+        return new Response(JSON.stringify({ error: "لازم تتأكد من حالة الدخول الأول." }), {
+          status: gateState.current === "password" ? 428 : 503,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const response = await original.call(window, input, init);
+      if (subscribed && admin && response.status === 428) observeAdminResponse();
+      return response;
+    };
+    window.fetch = guarded;
+    return () => {
+      subscribed = false;
+      if (window.fetch === guarded) window.fetch = original;
+    };
   }, []);
+
+  useEffect(() => {
+    const lifetime = new AbortController();
+    lifecycle.current = lifetime;
+    const timer = window.setTimeout(() => {
+      refresh().catch((error) => { if (!lifetime.signal.aborted) setError(error.message); });
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      lifetime.abort();
+    };
+  }, [refresh]);
+
+  const recheckAccess = useEffectEvent(async () => {
+    if (document.visibilityState !== "visible" || authController.current ||
+        passwordPending.current || logoutPending.current ||
+        gateState.current === "login" || gateState.current === "recovery") return;
+    if (hasData.current) await checkAuth();
+    else await refresh().catch(() => setError("تعذّر فتح لوحة الإدارة. حاول التحقق تاني."));
+  });
+  const hideBackgroundAccess = useEffectEvent(() => {
+    if (!hasData.current) return;
+    // A status reply captured before backgrounding cannot authorize the next
+    // foreground session, whose cookies may belong to another account.
+    ++authVersion.current;
+    authController.current?.abort();
+    authController.current = null;
+    if (document.activeElement instanceof HTMLElement &&
+        document.activeElement.closest(".admin-shell")) restoreFocus.current = document.activeElement;
+    authorizedScope.current = "";
+    setAccess("checking");
+  });
+  useEffect(() => {
+    const focus = () => { void recheckAccess(); };
+    const visibility = () => {
+      if (document.visibilityState === "visible") void recheckAccess();
+      else hideBackgroundAccess();
+    };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) void recheckAccess(); };
+    window.addEventListener("focus", focus);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (gate === "ready") {
+      if (restoreFocus.current?.isConnected) restoreFocus.current.focus({ preventScroll: true });
+      restoreFocus.current = null;
+    } else if (gate !== "checking" && gate !== "password") gateHeading.current?.focus();
+  }, [gate]);
+
   async function action(
     operation: () => Promise<unknown>,
     message = "اتحفظت التغييرات.",
     discard?: EditorGuard | null,
   ) {
+    if (accessEpoch !== accessVersion.current) return;
+    const version = accessVersion.current;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       await operation();
+      if (version !== accessVersion.current) return;
       try {
         if (await refresh(discard ?? undefined) === undefined) return;
       } catch (error) {
+        if (version !== accessVersion.current) return;
         if (discard !== undefined) throw error;
         setRefreshWarning(`${message} تعذّر تحديث البيانات. أعد التحديث من غير تكرار العملية.`);
         return;
       }
       setNotice(message);
     } catch (error) {
+      if (version !== accessVersion.current) return;
       setError((error as Error).message);
     } finally {
-      setBusy(false);
+      if (version === accessVersion.current) setBusy(false);
     }
   }
   function refreshManually() {
@@ -252,16 +506,49 @@ export function Admin({ demo }: { demo: boolean }) {
     if (!canLeaveEditor(editor)) return;
     void action(async () => undefined, "اتحدّثت البيانات.", editor?.changed() ? editor : null);
   }
-  if (login)
+  function signedOut(message = "تم تسجيل الخروج.") {
+    clearAccess("login");
+    setNotice(message);
+  }
+  async function signOutBlocked() {
+    if (busy || logoutPending.current) return;
+    const lifetime = lifecycle.current;
+    if (!lifetime || lifetime.signal.aborted) return;
+    logoutPending.current = true;
+    clearAccess("checking");
+    setBusy(true);
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    lifetime.signal.addEventListener("abort", cancel, { once: true });
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      const message = await requestStaffSignOut(controller.signal);
+      if (!lifetime.signal.aborted) signedOut(message);
+    } catch {
+      if (lifetime.signal.aborted) return;
+      setAuthError("تعذّر تأكيد تسجيل الخروج. حاول تاني.");
+      setAccess("unavailable");
+    } finally {
+      window.clearTimeout(timeout);
+      lifetime.signal.removeEventListener("abort", cancel);
+      logoutPending.current = false;
+      if (!lifetime.signal.aborted) setBusy(false);
+    }
+  }
+  if (gate === "password")
+    return <PasswordChange onPendingChange={setPasswordPending} onSignedOut={signedOut} onChanged={() => signedOut("اتغيّرت كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.")} />;
+  if (gate === "login")
     return (
       <main className="login panel stack">
-        <Link className="wordmark" href="/">
+        <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
           <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
         </Link>
-        <h1>أهلًا بيك في الإدارة</h1>
+        <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>أهلًا بيك في الإدارة</h1>
         <p className="muted">ادخل بحساب الموظف المسجّل للمطبعة.</p>
+        {notice && <p className="notice" role="status">{notice}</p>}
         <form
           className="stack"
+          aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -283,6 +570,7 @@ export function Admin({ demo }: { demo: boolean }) {
               required
               dir="ltr"
               autoComplete="username"
+              disabled={busy}
             />
           </label>
           <label className="field">
@@ -293,10 +581,11 @@ export function Admin({ demo }: { demo: boolean }) {
               required
               dir="ltr"
               autoComplete="current-password"
+              disabled={busy}
             />
           </label>
           <button className="button" disabled={busy}>
-            دخول
+            {busy ? "جاري الدخول…" : "دخول"}
           </button>
           {demo && (
             <p className="notice">
@@ -310,23 +599,38 @@ export function Admin({ demo }: { demo: boolean }) {
             {error}
           </p>
         )}
+        <Link className="text-link" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>ارجع للمتجر</Link>
       </main>
     );
-  if (!data)
-    return (
-      <main className="login panel stack" aria-busy={!error}>
+  const blockedPanel = (
+      <main className="login panel stack" aria-busy={gate === "checking" || (gate === "ready" && !error)}>
         <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
-        <p role="status">{error || "بنفتح لوحة الإدارة…"}</p>
-        {error && (
+        <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>{gate === "recovery" ? "الحساب محتاج استعادة الدخول" : "بنتأكد من حالة الدخول"}</h1>
+        <p role={authError || error ? "alert" : "status"}>
+          {authError || (gate === "recovery"
+            ? "تعذّر تأكيد أمان الحساب. الإدارة مقفولة. ارجع لمسؤول الحساب لاستعادة الدخول قبل أي محاولة جديدة."
+            : error || (gate === "checking" ? "بنتحقق من حساب الموظف قبل فتح الإدارة…" : "بنفتح لوحة الإدارة…"))}
+        </p>
+        {gate !== "recovery" && (authError || error) && (
           <button
             className="button"
-            onClick={() => refresh().catch((error) => setError(error.message))}
+            disabled={busy || gate === "checking"}
+            onClick={() => {
+              setError("");
+              void (hasData.current ? checkAuth() : refresh())
+                .catch(() => setError("تعذّر فتح لوحة الإدارة. حاول تاني."));
+            }}
           >
-            حاول تاني
+            إعادة التحقق من الدخول
           </button>
         )}
+        {gate !== "checking" && <button className="button secondary" disabled={busy} onClick={signOutBlocked}>
+          {busy ? "جاري تسجيل الخروج…" : "تسجيل الخروج"}
+        </button>}
+        <Link className="text-link" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>ارجع للمتجر</Link>
       </main>
     );
+  if (!data) return blockedPanel;
   const can = (permission: string) => data.permissions.includes(permission);
   const config = data.config as ShopConfig | undefined;
   const nav: [Tab, string][] = [["overview", "نظرة عامة"]];
@@ -346,6 +650,9 @@ export function Admin({ demo }: { demo: boolean }) {
   if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   return (
+    <>
+    {gate !== "ready" && blockedPanel}
+    <div hidden={gate !== "ready"} inert={gate !== "ready"} style={gate === "ready" ? undefined : { display: "none" }}>
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" className="wordmark" onNavigate={(event) => {
@@ -391,8 +698,9 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         <button
           className="button secondary"
+          disabled={busy}
           onClick={() => {
-            if (canLeaveEditor(editorGuard.current) && leaveSale()) void action(() => api("auth", undefined, "DELETE"), "تم الخروج.");
+            if (canLeaveEditor(editorGuard.current) && leaveSale()) void signOutBlocked();
           }}
         >
           تسجيل الخروج
@@ -458,15 +766,15 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
         {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} />}
-        {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={setUncertain} reconcile={refresh} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
+        {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
           convert={q=>{if(pendingSale || source){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
-          savedDraft={(number,draft)=>setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}))} />}
+          savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
         {(tab === "pos" || pendingSale || source) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
-            <QuickOrder key={`${data.person.id}:${source?.number ?? ''}`} source={source} clearSource={()=>setSource(undefined)} onPending={setPendingSale} catalog={data.salesCatalog} refresh={requireRefresh} />
+            <QuickOrder key={`${data.person.id}:${source?.number ?? ''}`} source={source} clearSource={()=>{if(accessEpoch===accessVersion.current)setSource(undefined);}} onPending={next=>{if(accessEpoch===accessVersion.current)setPendingSale(next);}} catalog={data.salesCatalog} refresh={requireRefresh} />
           </div>
         )}
         {tab === "customers" && can('orders') && <Customers orders={data.orders} quotes={data.quotations} open={open} />}
@@ -565,6 +873,8 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
       </main>
     </div>
+    </div>
+    </>
   );
 }
 type Action = (

@@ -4,7 +4,9 @@
 
 `src/lib/admin.ts` calculates all-time metrics with Decimal arithmetic. Counts exclude cancellations from open and delivered work. Booked value includes freight and excludes reversed payments. Delivered merchandise excludes reversed jobs and freight, with discounts already applied. The average uses retained delivered orders. The contribution proxy deducts production costs of all delivered jobs, including reversals. It does not establish net income or cash collected. Reversal exposure sums order face values, including freight. Product values precede order discounts and count a product once per job. Quantities use order units, including bundles. Repeated phone groups are a rough signal of repeat demand. Shared numbers and multiple phones distort the measure.
 
-Quote acceptance equals accepted divided by accepted plus declined. Show no rate when there are no decisions. Keep pending and awaiting-reply counts separate. An order conversion measure needs a persisted quote link. Never count acceptance as sales.
+Quote acceptance equals accepted divided by accepted plus declined. Show no rate when there are no decisions. Keep pending and awaiting-reply counts separate. Conversion now persists reciprocal quotation/order links; distinguish accepted/unconverted offers from linked orders. Acceptance alone is not a sale.
+
+Public pre-launch orders are marked and excluded from financial order totals. The public host also excludes preserved private-preview fixtures from its queues. Use operating lists for incoming request workload; zero financial totals do not mean no requests were received. Saved order value includes delivery, delivered merchandise excludes delivery, and neither proves collection. Collected cash, customer balances and net income are not available from these reports. A simulated result and an order face-value reversal are not real payment/refund evidence.
 
 ## Instrumentation requiring consent and account configuration
 

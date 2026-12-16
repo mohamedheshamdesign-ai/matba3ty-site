@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { configSchema, staffSchema } from "./schema";
 import { homeSchema } from "./home-content";
+import { authChangeSchema } from "./auth-policy";
 import type { State } from "./storage";
 
 const format = "matba3ty-backup-v1";
@@ -21,6 +22,7 @@ export function shopBackup(state: State) {
 
 // Parse only fields needed to check links. Preserve the full original JSON for restore.
 const snapshot = z.object({
+  authChanges: z.array(authChangeSchema).refine(changes => new Set(changes.map(change => change.userId)).size === changes.length).optional(),
   homeDraft: homeSchema.optional(),
   previousHome: homeSchema.optional(),
   media: z.array(z.object({id:z.string().regex(/^media-[a-f0-9]{64}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1).max(273068)})).default([]),

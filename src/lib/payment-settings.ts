@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { isDemo } from "./storage";
 import { isStaging } from "./staging";
+import { isPrelaunch } from "./prelaunch";
 import { HttpError } from "./security";
 
 const settings = z.object({
@@ -13,7 +14,7 @@ const settings = z.object({
   PAYMOB_VERIFIED: z.literal("true"),
 });
 export function paymobEnabled() {
-  return !isStaging() && !isDemo() && settings.safeParse(process.env).success;
+  return !isStaging() && !isPrelaunch() && !isDemo() && settings.safeParse(process.env).success;
 }
 export function credentials() {
   if (!paymobEnabled()) throw new HttpError(404, "الدفع الإلكتروني غير متاح.");

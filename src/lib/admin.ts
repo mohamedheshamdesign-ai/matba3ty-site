@@ -15,6 +15,7 @@ import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
+import { isPrelaunch } from "./prelaunch";
 
 export const sections = [
   "papers",
@@ -42,6 +43,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
   if (!orders && !finance) throw new HttpError(403, "غير مسموح.");
   return {
     id: order.id, number: order.number, status: order.status,
+    prelaunch: order.prelaunch,
     createdAt: order.createdAt, history: order.history,
     subtotal: order.subtotal, discount: order.discount, shipping: order.shipping,
     shippingName: order.shippingName, total: order.total,
@@ -120,7 +122,13 @@ export function report(state: {orders: Order[]; quotations?: {status: import('./
 }
 export async function adminState(actor: Staff) {
   const state = await readState();
-  const person = currentStaff(state.staff,actor);
+  // Preserve the private preview's fictional history in storage while showing
+  // only identified public requests in the public host's operating queues.
+  if (isPrelaunch()) {
+    state.orders = state.orders.filter(order => order.prelaunch === true);
+    state.quotations = state.quotations?.filter(quote => quote.prelaunch === true);
+  }
+  const person = currentStaff(state.staff,actor,undefined,state.authChanges);
   const catalog = allowed(person, "catalog");
   const settings = allowed(person, "settings");
   const finance = allowed(person, "finance");
@@ -130,6 +138,7 @@ export async function adminState(actor: Staff) {
       ? publicCatalog(state.config)
       : undefined,
     person,
+    authScope: digest(JSON.stringify([person.id, person.role, person.permissions, person.active])),
     storefront: settings ? homeEditor(state) : undefined,
     featured: catalog ? publicCatalog(state.config).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
@@ -155,7 +164,7 @@ export async function adminState(actor: Staff) {
         ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
-    report: finance ? report(state) : undefined,
+    report: finance ? report(isPrelaunch() ? {orders: [], quotations: state.quotations} : {...state, orders: state.orders.filter(order => !order.prelaunch)}) : undefined,
     audit: person.role === "owner" ? state.audit.slice(-300).reverse() : [],
     priceHistory: catalog
       ? state.priceHistory
@@ -188,7 +197,7 @@ export async function updateSection(
 ) {
   authorize(person, section === "settings" ? "settings" : "catalog");
   return mutate((state) => {
-    currentStaff(state.staff, person, section === "settings" ? "settings" : "catalog");
+    currentStaff(state.staff, person, section === "settings" ? "settings" : "catalog", state.authChanges);
     if (configVersion(state.config) !== version)
       throw new HttpError(
         409,
@@ -208,7 +217,7 @@ export async function updateSection(
       throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (section === "settings") {
-      if (isStaging()) Object.assign(after.settings, { pricesVerified: false, transferEnabled: false, transferInstructions: "" });
+      if (isStaging() || isPrelaunch()) Object.assign(after.settings, { pricesVerified: false, transferEnabled: false, transferInstructions: "" });
       // Homepage publishing owns these fields once the first version is live.
       const saved = before.settings;
       after.settings.home = saved.home;
@@ -250,7 +259,7 @@ export async function saveStaff(person: Staff, raw: unknown) {
   if (record.id === person.id && (!record.active || record.role !== "owner"))
     throw new HttpError(400, "مينفعش توقف صلاحيات حسابك الحالي.");
   return mutate((state) => {
-    const editor = currentStaff(state.staff, person, "staff");
+    const editor = currentStaff(state.staff, person, "staff", state.authChanges);
     if (editor.role !== person.role) throw new HttpError(403, "راجع صلاحيات الحساب.");
     const previous = state.staff.find((item) => item.id === record.id);
     if (

@@ -2,13 +2,17 @@ import type { NextConfig } from "next";
 import redirects from "./redirects.json";
 
 const staging = process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
+const prelaunch = process.env.NEXT_PUBLIC_MATBA3TY_PRELAUNCH === "true";
+if (prelaunch && staging) throw new Error("Private preview and public pre-launch builds are separate");
+if (!prelaunch && (process.env.PRELAUNCH_PROJECT_REF || process.env.PRELAUNCH_SERVICE_ROLE_KEY))
+  throw new Error("Pre-launch credentials require a pre-launch build");
 if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD)) {
   throw new Error("Staging credentials require a staging build");
 }
 
 const config: NextConfig = {
   // The private draft serves its own compressed photography behind the access gate.
-  ...(staging ? { images: { unoptimized: true } } : {}),
+  ...(staging || prelaunch ? { images: { unoptimized: true } } : {}),
   poweredByHeader: false,
   devIndicators: false,
   // Keep the canonical and share tags in the initial head. A fast navigation
@@ -19,7 +23,7 @@ const config: NextConfig = {
   serverExternalPackages: ["exceljs"],
   outputFileTracingIncludes: {
     "/*": ["./src/lib/vendor/*.js", "./src/lib/vendor/package.json",
-      ...(staging ? ["./node_modules/@img/sharp-linux-x64/**/*", "./node_modules/@img/sharp-libvips-linux-x64/**/*"] : []),
+      ...(staging || prelaunch ? ["./node_modules/@img/sharp-linux-x64/**/*", "./node_modules/@img/sharp-libvips-linux-x64/**/*"] : []),
     ],
   },
   async redirects() {
@@ -51,7 +55,7 @@ const config: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          ...(staging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }] : []),
+          ...(staging || prelaunch ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }] : []),
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Frame-Options", value: "DENY" },

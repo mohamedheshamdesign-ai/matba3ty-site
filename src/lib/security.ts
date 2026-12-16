@@ -1,8 +1,14 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { User } from "@supabase/supabase-js";
+import { credentialVersion, hasAuthChange, parseVerifiedStaffClaims, passwordChangeRequired, verifiedStaffTokenMatches } from "./auth-policy";
 import { isDemo, readState, supabase } from "./storage";
 import type { Permission, Staff } from "./schema";
+import { isStaging } from "./staging";
+import { stagingConfig } from "./staging-server";
+import { isPrelaunch } from "./prelaunch";
+import { prelaunchConfig } from "./prelaunch-server";
 
 export class HttpError extends Error {
   constructor(
@@ -18,6 +24,37 @@ export function sameHash(left: string, right: string) {
   const first = Buffer.from(left);
   const second = Buffer.from(right);
   return first.length === second.length && timingSafeEqual(first, second);
+}
+export const staffLoginCookie = "mt_login_proof";
+export function staffLoginProof(
+  token: string,
+  user: Pick<User, "id" | "app_metadata">,
+): string {
+  const claims = parseVerifiedStaffClaims(token);
+  if (!claims || claims.exp <= Math.floor(Date.now() / 1000) || !verifiedStaffTokenMatches(token, user))
+    throw new HttpError(401, "راجع البيانات وحاول تاني.");
+  const preview = isStaging() ? stagingConfig() : isPrelaunch() ? prelaunchConfig() : undefined;
+  const serviceKey = preview?.key ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) throw new HttpError(503, "راجع البيانات وحاول تاني.");
+  const origin = preview?.origin ?? process.env.SITE_URL;
+  if (!origin) throw new HttpError(503, "راجع البيانات وحاول تاني.");
+  const key = createHmac("sha256", serviceKey)
+    .update("matba3ty.staff.password-login.key.v1").digest();
+  const payload = JSON.stringify([
+    "matba3ty.staff.password-login.v1",
+    isStaging() ? "staging" : isPrelaunch() ? "prelaunch" : "shop",
+    new URL(origin).origin, user.id,
+    credentialVersion(user.app_metadata), digest(token), claims.exp,
+  ]);
+  return createHmac("sha256", key).update(payload).digest("hex");
+}
+export function verifiedStaffLoginProof(
+  proof: string | undefined,
+  token: string,
+  user: Pick<User, "id" | "app_metadata">,
+): boolean {
+  return !!proof && /^[a-f0-9]{64}$/.test(proof) &&
+    sameHash(proof, staffLoginProof(token, user));
 }
 export async function session(create = false) {
   const jar = await cookies();
@@ -36,25 +73,52 @@ export async function session(create = false) {
   if (!value) throw new HttpError(401, "راجع البيانات وحاول تاني.");
   return digest(value);
 }
-export async function staff(permission?: Permission): Promise<Staff> {
+export type StaffIdentity =
+  | { demo: true; person: Staff; user: null; token: null; accountRecoveryRequired: false }
+  | { demo: false; person: Staff; user: User; token: string; accountRecoveryRequired: boolean };
+
+// Only auth status and password change may opt out of the password-change gate.
+export async function authenticatedStaff(
+  options: { allowPasswordChange?: true } = {},
+): Promise<StaffIdentity> {
   const jar = await cookies();
   if (isDemo() && jar.get("mt_demo")?.value === "owner")
     return {
-      id: "00000000-0000-4000-8000-000000000001",
-      name: "مالك تجريبي",
-      role: "owner",
-      permissions: [],
-      active: true,
+      demo: true,
+      person: {
+        id: "00000000-0000-4000-8000-000000000001",
+        name: "مالك تجريبي",
+        role: "owner",
+        permissions: [],
+        active: true,
+      },
+      user: null,
+      token: null,
+      accountRecoveryRequired: false,
     };
   const token = jar.get("mt_access")?.value;
   if (!token) throw new HttpError(401, "راجع البيانات وحاول تاني.");
   const { data, error } = await supabase().auth.getUser(token);
-  if (error || !data.user)
+  const user = data.user;
+  if (error || !user || !verifiedStaffTokenMatches(token, user))
     throw new HttpError(401, "راجع البيانات وحاول تاني.");
-  const person = (await readState()).staff.find(
-    (item) => item.id === data.user.id && item.active,
+  const proof = verifiedStaffLoginProof(jar.get(staffLoginCookie)?.value, token, user);
+  if (!proof) throw new HttpError(401, "راجع البيانات وحاول تاني.");
+  // Deny restricted identities before loading any privileged shop data.
+  if (passwordChangeRequired(user.app_metadata) && !options.allowPasswordChange)
+    throw new HttpError(428, "غيّر كلمة المرور قبل المتابعة.");
+  const state = await readState();
+  const person = state.staff.find(
+    (item) => item.id === user.id && item.active,
   );
   if (!person) throw new HttpError(403, "راجع البيانات وحاول تاني.");
+  const accountRecoveryRequired = hasAuthChange(state.authChanges, user.id);
+  if (accountRecoveryRequired && !options.allowPasswordChange)
+    throw new HttpError(428, "يلزم استعادة الحساب قبل المتابعة.");
+  return { demo: false, person, user, token, accountRecoveryRequired };
+}
+export async function staff(permission?: Permission): Promise<Staff> {
+  const { person } = await authenticatedStaff();
   authorize(person, permission);
   return person;
 }
@@ -75,9 +139,12 @@ export function authorize(person: Staff, permission?: Permission) {
     throw new HttpError(403, "راجع البيانات وحاول تاني.");
   return true;
 }
-export function currentStaff(records:Staff[], actor:Staff, permission?:Permission) {
+// Business mutation callers must pass state.authChanges to recheck the lock.
+export function currentStaff(records:Staff[], actor:Staff, permission?:Permission, authChanges?:unknown) {
   const current=isDemo()?actor:records.find(item=>item.id===actor.id);
   if(!current)throw new HttpError(403,"غير مسموح.");
+  if(!isDemo() && hasAuthChange(authChanges, actor.id))
+    throw new HttpError(428,"يلزم استعادة الحساب قبل المتابعة.");
   authorize(current,permission);
   return current;
 }
@@ -85,6 +152,10 @@ export async function guardOrigin(request: Request) {
   const origin = request.headers.get("origin");
   const expected =
     process.env.SITE_URL || (isDemo() ? new URL(request.url).origin : "");
+  if (isPrelaunch()) {
+    const review = prelaunchConfig().reviewOrigin;
+    if (review && origin === review && new URL(request.url).origin === review) return;
+  }
   if (!origin || !expected || origin !== new URL(expected).origin)
     throw new HttpError(403, "راجع البيانات وحاول تاني.");
 }

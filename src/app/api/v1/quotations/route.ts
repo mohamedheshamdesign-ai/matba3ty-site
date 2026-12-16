@@ -19,8 +19,10 @@ export function POST(request: Request) {
     }
     await rateLimit("quotation", 30, 900);
     const identity = await session(true);
-    if (input?.action === "lookup")
-      return json(customerView(findQuote(await readState(), input, identity)));
+    if (input?.action === "lookup") {
+      const quote = findQuote(await readState(), input, identity);
+      return json({ ...customerView(quote), orderNumber: quote.orderNumber });
+    }
     await rateLimit("quotation-create", 10, 900, identity);
     return json(
       await mutate((state) => requestQuote(state, input, identity)),

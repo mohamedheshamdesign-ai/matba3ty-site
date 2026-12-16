@@ -4,6 +4,7 @@ import { assemble, chunkSize, savePart, storeUpload } from "@/lib/uploads";
 import { digest, staff } from "@/lib/security";
 import { z } from "zod";
 import { isStaging } from "@/lib/staging";
+import { isPrelaunch } from "@/lib/prelaunch";
 
 export async function PUT(request: Request) {
   return handle(async () => {
@@ -26,7 +27,7 @@ export async function PUT(request: Request) {
         purpose: z.enum(["design", "receipt", "proof"]),
       })
       .parse(Object.fromEntries(form));
-    if (isStaging() && purpose === "receipt") throw new HttpError(403, "رفع الإيصالات متوقف.");
+    if ((isStaging() || isPrelaunch()) && purpose === "receipt") throw new HttpError(403, "رفع الإيصالات متوقف.");
     const identity =
       purpose === "proof"
         ? digest((await staff("orders")).id)
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get("file");
     const purpose = form.get("purpose");
-    if (isStaging() && purpose === "receipt") throw new HttpError(403, "رفع الإيصالات متوقف.");
+    if ((isStaging() || isPrelaunch()) && purpose === "receipt") throw new HttpError(403, "رفع الإيصالات متوقف.");
     if (
       !(file instanceof File) ||
       !["design", "receipt", "proof"].includes(String(purpose))

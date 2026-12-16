@@ -1,4 +1,5 @@
 "use client";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { useState } from "react";
 import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -14,6 +15,7 @@ import { QuoteSummary } from "./quote-summary";
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
   const job = kind === "job";
+  const requestOnly = isPrelaunch() || order.prelaunch;
   if (!order.customer) return null;
   return (
     <div className="row">
@@ -22,8 +24,8 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
         value={kind}
         onChange={(e) => setKind(e.target.value)}
       >
-        <option value="invoice">فاتورة تجارية</option>
-        <option value="job">أمر تشغيل</option>
+        <option value="invoice">{requestOnly ? "ملخص طلب للمراجعة" : "فاتورة تجارية"}</option>
+        {!requestOnly && <option value="job">أمر تشغيل</option>}
         <option value="quote">عرض سعر</option>
       </select>
       <button className="button secondary" onClick={() => window.print()}>
@@ -32,7 +34,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
       <article className="print-sheet" dir="rtl">
         <h1>
           مطبعتي ·{" "}
-          {job
+          {requestOnly ? "ملخص طلب للمراجعة — ليس فاتورة أو إذن تشغيل" : job
             ? "أمر تشغيل"
           : kind === "quote"
               ? "عرض سعر"
@@ -84,10 +86,10 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
               الطباعة {egp(order.subtotal)} · الخصم {egp(order.discount)} ·
               الشحن {egp(order.shipping)}
             </p>
-            <strong>الإجمالي {egp(order.total)}</strong>
+            <strong>{requestOnly ? "الإجمالي التقديري" : "الإجمالي"} {egp(order.total)}</strong>
             {kind === "invoice" && (
               <p>
-                {isStaging()
+                {requestOnly ? "لا دفع أو تحصيل خلال الإطلاق الأولي" : isStaging()
                   ? order.payment === "cod" ? "الدفع عند الاستلام — اختبار فقط" : "وسيلة الدفع للاختبار فقط؛ لا تثبت تحصيل مبلغ حقيقي"
                   : order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "cod"
                   ? "الدفع عند الاستلام"
@@ -222,8 +224,9 @@ export function QuickOrder({
     return (
       <section className="panel stack">
         <h2 tabIndex={-1} ref={el=>{el?.focus()}}>{ticket.existing ? 'الطلب مسجّل بالفعل' : 'تم تسجيل الطلب'} <bdi>{ticket.number}</bdi></h2>
-        <strong>الإجمالي <bdi>{egp(ticket.total)}</bdi></strong>
-        {ticket.token ? <><p>سلّم العميل رمز التتبّع الخاص لاعتماد التصميم</p>
+        <strong>{isPrelaunch() ? "الإجمالي التقديري" : "الإجمالي"} <bdi>{egp(ticket.total)}</bdi></strong>
+        {isPrelaunch() && <p className="notice">طلب للمراجعة فقط. لا يبدأ التنفيذ أو الدفع أو الشحن.</p>}
+        {ticket.token ? <><p>{isPrelaunch() ? "سلّم العميل رمز التتبّع الخاص لمتابعة الطلب ومراجعة الملف فقط" : "سلّم العميل رمز التتبّع الخاص لاعتماد التصميم"}</p>
         <code className="token" dir="ltr">
           {ticket.token}
         </code></> : <p>التصميم مرتبط بالطلب الأصلي. رمز التتبّع الخاص مش متاح هنا. راجع المسؤول لتنسيق اعتماد التصميم مع العميل.</p>}
@@ -237,7 +240,7 @@ export function QuickOrder({
         )}
         {error && <p role="status">{error}</p>}
         <button
-          className="button"
+          className="button secondary"
           disabled={busy}
           onClick={() => run(async () => {
             await refresh();
@@ -467,7 +470,7 @@ export function QuickOrder({
         }}
       >
         <fieldset className="stack" disabled={busy} style={{margin:0,padding:0,border:0,minWidth:0}}>
-        <h2>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</h2>
+        <h2>{isPrelaunch() ? "طلب مراجعة بدون دفع" : <>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</>}</h2>
         {isStaging() && <p className="notice">طلب تجريبي فقط. مش هيتم دفع أو تحصيل مبلغ حقيقي.</p>}
         {!lines.length && <p>اختار المنتج وأضف التصميم.</p>}
         {lines.map((x, i) => (
@@ -516,7 +519,7 @@ export function QuickOrder({
         )}
         {source && currentReview && <label className="row"><input name="confirmedTerms" type="checkbox" required onChange={e=>e.stopPropagation()}/>راجعت كل المواصفات والملفات ومبالغ البنود والتسليم مع العميل وتأكدت من مطابقتها للعرض.</label>}
         <button className="button" disabled={busy || !lines.length || (!!source && lines.length!==source.items.length)}>
-          {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
+          {currentReview ? `${isPrelaunch() ? "حفظ طلب للمراجعة" : "تأكيد الطلب"} ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
         </fieldset>
       </form>

@@ -995,3 +995,8 @@ details p {
 .cart-replace > * {min-width:0;max-width:100%;}
 .cart-replace button {min-height:44px;white-space:normal;}
 .cart-item .cart-replace p {font-size:15px;}
+/* Public request mode uses the existing warning palette and natural flow. */
+.prelaunch-notice { padding-block: .5rem; background: #fff1c7; color: #172039; border-bottom: 1px solid #e9d785; }
+.prelaunch-notice .container { margin-inline: auto; padding-inline: var(--gutter); }
+.prelaunch-notice p { margin: .25rem 0; font-size: .875rem; line-height: 1.7; }
+.prelaunch-notice [lang="en"] { font-size: .75rem; }

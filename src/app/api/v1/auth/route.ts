@@ -1,8 +1,21 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
+import type { User } from "@supabase/supabase-js";
 import { body, handle, json } from "@/lib/http";
-import { guardOrigin, HttpError, rateLimit } from "@/lib/security";
+import { hasAuthChange, passwordChangeRequired, sameCredentialVersion, verifiedStaffTokenMatches } from "@/lib/auth-policy";
+import { authenticatedStaff, digest, guardOrigin, HttpError, rateLimit, staffLoginCookie, staffLoginProof } from "@/lib/security";
 import { isDemo, readState, supabase } from "@/lib/storage";
+
+export async function GET() {
+  return handle(async () => {
+    const identity = await authenticatedStaff({ allowPasswordChange: true });
+    return json({
+      passwordChangeRequired: !identity.demo && passwordChangeRequired(identity.user.app_metadata),
+      accountRecoveryRequired: identity.accountRecoveryRequired,
+      scope: digest(JSON.stringify([identity.person.id, identity.person.role, identity.person.permissions, identity.person.active])),
+    });
+  });
+}
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -24,30 +37,61 @@ export async function POST(request: Request) {
       return json({ ok: true });
     }
     const client = supabase();
-    if (!input.email.includes("@")) {
-      const owner = (await readState()).staff.find(
-        (s) => s.active && s.username === input.email.trim().toLowerCase(),
-      );
-      const email =
-        owner &&
-        (await client.auth.admin.getUserById(owner.id)).data.user?.email;
-      if (!email) throw new HttpError(401, "راجع بيانات الدخول.");
-      input.email = email;
+    const before = await readState();
+    const identifier = input.email.trim().toLowerCase();
+    const byEmail = identifier.includes("@");
+    let beforeUser: User | undefined;
+    // Email is not stored in the staff registry. Resolve only registered active
+    // Auth identities, never a client-supplied ID, before verifying a password.
+    for (const person of before.staff.filter((item) => item.active &&
+      (byEmail || item.username === identifier))) {
+      const account = await client.auth.admin.getUserById(person.id);
+      const candidate = account.data.user;
+      if (!account.error && candidate?.email &&
+          (!byEmail || candidate.email.toLowerCase() === identifier)) {
+        beforeUser = candidate;
+        break;
+      }
     }
+    if (!beforeUser?.email) throw new HttpError(401, "راجع البيانات وحاول تاني.");
+    const wasLocked = hasAuthChange(before.authChanges, beforeUser.id);
+    input.email = beforeUser.email;
     const { data, error } = await client.auth.signInWithPassword(input);
-    if (
-      error ||
-      !data.session ||
-      !(await readState()).staff.some(
-        (person) => person.id === data.user.id && person.active,
-      )
-    )
+    if (error || !data.session || !data.user)
       throw new HttpError(401, "راجع البيانات وحاول تاني.");
-    jar.set("mt_access", data.session.access_token, {
-      ...options,
-      maxAge: data.session.expires_in,
-    });
-    return json({ ok: true });
+    let granted = false;
+    try {
+      const verified = await supabase().auth.getUser(data.session.access_token);
+      const user = verified.data.user;
+      if (
+        verified.error || !user || user.id !== beforeUser.id || user.id !== data.user.id ||
+        !sameCredentialVersion(beforeUser.app_metadata, data.user.app_metadata) ||
+        !sameCredentialVersion(beforeUser.app_metadata, user.app_metadata) ||
+        !verifiedStaffTokenMatches(data.session.access_token, user)
+      )
+        throw new HttpError(401, "راجع البيانات وحاول تاني.");
+      const state = await readState();
+      if (!state.staff.some((person) => person.id === user.id && person.active))
+        throw new HttpError(401, "راجع البيانات وحاول تاني.");
+      if (wasLocked || hasAuthChange(state.authChanges, user.id))
+        return json({ error: "يلزم استعادة الحساب قبل المتابعة.", accountRecoveryRequired: true }, 409);
+      const proof = staffLoginProof(data.session.access_token, user);
+      const sessionOptions = {
+        ...options,
+        maxAge: data.session.expires_in,
+      };
+      jar.set("mt_access", data.session.access_token, sessionOptions);
+      jar.set(staffLoginCookie, proof, sessionOptions);
+      granted = true;
+      return json({
+        ok: true,
+        passwordChangeRequired: passwordChangeRequired(user.app_metadata),
+        accountRecoveryRequired: false,
+      });
+    } finally {
+      if (!granted)
+        await supabase().auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
+    }
   });
 }
 export async function DELETE(request: Request) {
@@ -55,12 +99,18 @@ export async function DELETE(request: Request) {
     await guardOrigin(request);
     const jar = await cookies();
     const token = jar.get("mt_access")?.value;
-    if (token && !isDemo()) {
-      const client = supabase();
-      await client.auth.admin.signOut(token);
+    try {
+      if (token && !isDemo()) {
+        const client = supabase();
+        const revoked = await client.auth.admin.signOut(token, "global");
+        if (revoked.error) return json({ ok: false, localSignedOut: true, globalRevocationUnconfirmed: true,
+          error: "تم الخروج من هذا المتصفح. تعذّر تأكيد إنهاء الجلسات الأخرى؛ راجع مسؤول الحساب." }, 503);
+      }
+    } finally {
+      jar.delete("mt_access");
+      jar.delete(staffLoginCookie);
+      jar.delete("mt_demo");
     }
-    jar.delete("mt_access");
-    jar.delete("mt_demo");
     return json({ ok: true });
   });
 }

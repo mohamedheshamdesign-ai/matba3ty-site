@@ -8,6 +8,7 @@ import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
 import { isStaging } from "./staging";
+import { isPrelaunch } from "./prelaunch";
 
 // Preview and creation require unused files. A saved checkout requires the
 // same private files, now attached to that specific order.
@@ -39,7 +40,7 @@ export function calculateOrder(
 ) {
   const input = checkoutSchema.parse(raw);
   const config = state.config;
-  if (isStaging() && input.payment !== "cod") throw new HttpError(400, "الدفع الحقيقي غير متاح في المعاينة.");
+  if ((isStaging() || isPrelaunch()) && input.payment !== "cod") throw new HttpError(400, "الدفع الحقيقي غير متاح حاليًا.");
   if (input.payment === "paymob" && (!paymobEnabled() || input.receiptId))
     throw new HttpError(400, "الدفع الإلكتروني غير متاح.");
   if (input.payment === "cod" && input.receiptId)
@@ -271,10 +272,10 @@ export async function createOrder(
     throw new HttpError(409,'أكّد مراجعة المواصفات والتسليم مع العميل.');
   const token = randomBytes(32).toString("hex");
   return mutate((state) => {
-    const agent = employee && currentStaff(state.staff, employee, "orders");
+    const agent = employee && currentStaff(state.staff, employee, "orders", state.authChanges);
     const existing = savedConfirmation(state, input, sessionHash, agent);
     if (existing) return existing;
-    if (!isDemo() && !isStaging() && !state.config.settings.pricesVerified)
+    if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);
     const source = conversionSource(state, priced);
@@ -289,6 +290,7 @@ export async function createOrder(
       );
     const now = new Date().toISOString();
     const order: Order = {
+      ...(isPrelaunch() && {prelaunch: true as const}),
       ...priced,
       ...(input.sourceQuote && {sourceQuote:input.sourceQuote}),
       salesAgent: agent?.name,
@@ -332,6 +334,8 @@ export async function createOrder(
   });
 }
 export function transition(order: Order, status: OrderStatus) {
+  if ((isPrelaunch() || order.prelaunch) && !["design_review", "cancelled"].includes(status))
+    throw new HttpError(403, "الطلب للمراجعة فقط. التنفيذ والشحن متوقفان خلال الإطلاق الأولي.");
   const next: Record<OrderStatus, OrderStatus[]> = {
     new: ["design_review", "cancelled"],
     design_review: ["approved", "cancelled"],
@@ -367,6 +371,7 @@ export function transition(order: Order, status: OrderStatus) {
 }
 export function publicOrder(order: Order) {
   return {
+    prelaunch: order.prelaunch,
     id: order.id,
     number: order.number,
     status: order.status,

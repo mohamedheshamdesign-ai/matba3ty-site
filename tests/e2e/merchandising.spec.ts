@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type { Page } from "@playwright/test";
 import type { ShopConfig } from "../../src/lib/schema";
@@ -17,10 +17,13 @@ test('product edits stay locked if a recovery refresh is superseded and its repl
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   const snapshot = {
-    person: {name: 'Fictional catalog editor', role: 'sales'},
+    person: {id: randomUUID(), name: 'Fictional catalog editor', role: 'sales', permissions: ['catalog'], active: true},
+    authScope: '',
     permissions: ['catalog'], demo: true, version: 'fixture', config: demoConfig,
     orders: [], quotations: [], featured: [],
   };
+  snapshot.authScope = createHash('sha256').update(JSON.stringify([snapshot.person.id, snapshot.person.role, snapshot.person.permissions, snapshot.person.active])).digest('hex');
+  await page.route('**/api/v1/auth', route => route.fulfill({ json: {passwordChangeRequired:false, accountRecoveryRequired:false, scope:snapshot.authScope} }));
   let reads = 0;
   await page.route('**/api/v1/admin', async route => {
     if (route.request().method() === 'PATCH') {

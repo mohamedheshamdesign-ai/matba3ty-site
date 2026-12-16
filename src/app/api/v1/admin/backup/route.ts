@@ -6,7 +6,7 @@ export async function GET() {
   return handle(async () => {
     const person = await staff("backup");
     const snapshot = await mutate((state) => {
-      currentStaff(state.staff, person, "backup");
+      currentStaff(state.staff, person, "backup", state.authChanges);
       audit(state, person.name, "backup.exported", "Full private shop backup");
       return structuredClone(state);
     });

@@ -49,13 +49,13 @@ export async function PATCH(request: Request) {
     return json(
       await mutate((state) => {
         currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders", state.authChanges);
+        const order = state.orders.find((item) => item.id === input.id && (!isPrelaunch() || item.prelaunch === true));
+        if (!order) throw new HttpError(404, "الطلب مش موجود.");
         if (input.proofId) {
-          const current = state.orders.find(order=>order.id===input.id)?.proof;
+          const current = order.proof;
           if (current?.id!==input.previousProofId || !!current?.feedback!==input.reviewedFeedback) throw new HttpError(409,'المعاينة أو ملاحظات العميل اتغيّرت. حدّث الطلب وراجع آخر نسخة.');
           return publishProof(state, input.id, input.proofId, person);
         }
-        const order = state.orders.find((item) => item.id === input.id);
-        if (!order) throw new HttpError(404, "الطلب مش موجود.");
         if (input.verifyPayment && order.prelaunch) throw new HttpError(403, "هذا طلب مراجعة بدون تحصيل مدفوعات.");
         if (input.verifyPayment) {
           if (order.payment !== "transfer" || !order.receiptId)

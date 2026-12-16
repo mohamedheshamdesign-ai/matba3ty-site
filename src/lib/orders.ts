@@ -149,6 +149,7 @@ export function conversionSource(state: State, priced: ReturnType<typeof calcula
   if (!sourceQuote) return;
   const quote = state.quotations?.find(q => q.number === sourceQuote.number);
   if (!quote?.offer || quote.status !== 'accepted' || quote.version !== sourceQuote.version ||
+      (isPrelaunch() && !quote.prelaunch) ||
       quote.orderNumber || state.orders.some(order => order.sourceQuote?.number === quote.number))
     throw new HttpError(409, 'حدّث عروض الأسعار وراجع الطلب المرتبط قبل أي محاولة جديدة.');
   const amounts = quote.offerAmounts;
@@ -241,6 +242,7 @@ export function savedConfirmation(
   if (!order) return null;
   if (
     matches.length !== 1 ||
+    (isPrelaunch() && !order.prelaunch) ||
     order.checkoutHash !== checkoutHash(input) ||
     (agent
       ? !staffOrderMatches(state, order, input, sessionHash, agent)
@@ -290,7 +292,7 @@ export async function createOrder(
       );
     const now = new Date().toISOString();
     const order: Order = {
-      ...(isPrelaunch() && {prelaunch: true as const}),
+      ...((isPrelaunch() || source?.prelaunch) && {prelaunch: true as const}),
       ...priced,
       ...(input.sourceQuote && {sourceQuote:input.sourceQuote}),
       salesAgent: agent?.name,

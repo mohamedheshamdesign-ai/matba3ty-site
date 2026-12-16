@@ -45,7 +45,7 @@ function nextVersion(current: Job | OfferDraft | undefined, expected: number) {
 export function saveJob(state: State, raw: unknown, actor: string) {
   const input = updateSchema.parse(raw);
   if (input.kind === "job") {
-    const order = state.orders.find((item) => item.number === input.number);
+    const order = state.orders.find((item) => item.number === input.number && (!isPrelaunch() || item.prelaunch === true));
     if (!order) throw new HttpError(404, "الطلب مش موجود.");
     if ((isPrelaunch() || order.prelaunch) && (input.value.checked || input.value.items?.some(stage => stage !== "waiting")))
       throw new HttpError(403, "تسجيل الإنتاج والجودة متوقف خلال الإطلاق الأولي.");
@@ -67,7 +67,7 @@ export function saveJob(state: State, raw: unknown, actor: string) {
     return order.job;
   }
 
-  const quote = state.quotations?.find((item) => item.number === input.number);
+  const quote = state.quotations?.find((item) => item.number === input.number && (!isPrelaunch() || item.prelaunch === true));
   if (!quote) throw new HttpError(404, "عرض السعر مش موجود.");
   if (quote.status !== "pending")
     throw new HttpError(409, "حدّث عروض الأسعار وراجع الحالة.");

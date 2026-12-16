@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:47:40.216Z",
+  "generatedAt": "2026-12-16T19:56:25.396Z",
   "chapters": 36,
   "expectedPdfPages": 57,
   "sourceScreenshotOrigin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
@@ -9,12 +9,12 @@
       "sha256": "a2300fe8c5ce980a09cc33b6a10616bbaaabf534930886c4031979e328493c85"
     },
     "pdf": {
-      "bytes": 1128084,
-      "sha256": "8585c6ea5f28dbc212d4df6bbcde738667e6424e14840b7eb2b6bfb8acfc19cd"
+      "bytes": 1001507,
+      "sha256": "175c0f70aba8bd1454025754cc00f009295e5f9ea41fca29ba6865e4168ba9c3"
     },
     "docx": {
-      "bytes": 874915,
-      "sha256": "eee72f1ed1926131d28d14ae32104de06b3429d55fa9b3b7d6effc5da5442e3a"
+      "bytes": 741923,
+      "sha256": "4b74eefc440b0104b791aad9fbc0eb7a631b06aca1f5ab57dbea4b74289bf5e7"
     }
   }
 }

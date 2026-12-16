@@ -102,7 +102,7 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
   const queue = (state.quotations ??= []);
   const existing = queue.find((q) => q.key === input.key);
   if (existing) {
-    if (!sameHash(existing.sessionHash, identity))
+    if ((isPrelaunch() && !existing.prelaunch) || !sameHash(existing.sessionHash, identity))
       throw new HttpError(409, "تعذّر تأكيد الطلب. راجع طلبات التسعير من المتصفح الأصلي قبل إرسال طلب جديد.");
     const original = requestSchema.parse(existing);
     if (JSON.stringify(original) !== JSON.stringify(input))
@@ -167,7 +167,7 @@ export function findQuote(state: State, raw: unknown, identity: string) {
 }
 export function offerQuote(state: State, raw: unknown, actor: string) {
   const { number, version, message, total, draftVersion, amounts } = responseSchema.parse(raw);
-  const q = state.quotations?.find((q) => q.number === number);
+  const q = state.quotations?.find((q) => q.number === number && (!isPrelaunch() || q.prelaunch === true));
   if (!q || q.version !== version || q.status !== "pending" || (q.draft?.version ?? 0) !== draftVersion)
     throw new HttpError(409, "حدّث عروض الأسعار وراجع الحالة.");
   let terms=message;

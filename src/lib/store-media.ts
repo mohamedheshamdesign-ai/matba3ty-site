@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "./schema";
-import { authorize, digest, HttpError } from "./security";
-import { audit, isDemo, mutate, type State } from "./storage";
+import { currentStaff, digest, HttpError } from "./security";
+import { audit, mutate, type State } from "./storage";
 
 export type StoreMedia = {
   id: string;
@@ -117,11 +117,7 @@ export async function saveStoreMedia(
   const id = mediaId(scope, data);
   return mutate((state) => {
     // Permissions and remaining space can change during encoding or a revision retry.
-    const current = isDemo()
-      ? actor
-      : state.staff.find((s) => s.id === actor.id);
-    if (!current?.active) throw new HttpError(403, "غير مسموح.");
-    authorize(current, scope);
+    const current = currentStaff(state.staff, actor, scope, state.authChanges);
 
     const registry = state.media ?? [];
     const existing = registry.find((item) => item.id === id);

@@ -58,7 +58,7 @@ export function publishProof(
   fileId: string,
   actor: { id: string; name: string },
 ) {
-  const order = state.orders.find((item) => item.id === orderId);
+  const order = state.orders.find((item) => item.id === orderId && (!isPrelaunch() || item.prelaunch === true));
   const file = state.uploads.find(
     (item) =>
       item.id === fileId &&

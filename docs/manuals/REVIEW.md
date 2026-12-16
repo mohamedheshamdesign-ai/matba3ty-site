@@ -1,5 +1,11 @@
 # Manual draft checkpoint
 
+## Final figure correction, 16 December 2026
+
+Corrected all nine figures on PDF pages 11, 13, 17, 24, 30, 32, 39, 51 and 54 from actual sanitized captures of the preserved hosted preview. Added a safe crop at the complete overview filter/count boundary on page 20 after fresh review. Original image/PDF/DOCX evidence remains locally ignored under `.data/manual-original-57/`; completed chapter text and Markdown were preserved.
+
+Regeneration retained 57 PDF pages and 36 chapters, embedded Arabic fonts, all page numbers and PDF outline. Design opened all pages 1–30 individually and rechecked corrected pages; independent QA opened all pages 31–57 individually and all nine requested figures. No blocking visual defect remains. Minor existing annotation refinement on page 36 is nonblocking. Screenshots are explicitly labeled as protected-preview training records; they do not claim current public-host screenshots. Native Word successfully opened and rendered the editable DOCX (59 pages), resolving the earlier unavailable-renderer gap. Contents validation and native visual results are recorded separately when complete. Hosted-public supplementary coverage remains a distinct scope limit.
+
 ## Resumed inspection, 16 December 2026
 
 The corrected 57-page edition has now been inspected locally. Design opened pages 1–30 individually, independent QA opened pages 31–57 individually, and the primary inspected all 15 contact sheets. Arabic shaping, RTL flow, page numbering and text margins passed this raster sample. All 36 contents links resolve to the printed chapter-start page numbers. The PDF hash remains `8585c6ea5f28dbc212d4df6bbcde738667e6424e14840b7eb2b6bfb8acfc19cd`; no manual content or generated document changed in this resumed phase.

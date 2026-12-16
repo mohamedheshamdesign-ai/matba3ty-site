@@ -3,6 +3,7 @@ import { allowed } from "@/lib/admin";
 import { currentStaff, HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
 import { download } from "@/lib/uploads";
+import { isPrelaunch } from "@/lib/prelaunch";
 export async function GET(
   _: Request,
   context: { params: Promise<{ id: string }> },
@@ -12,7 +13,10 @@ export async function GET(
     const { id } = await context.params;
     const state = await readState();
     const file = state.uploads.find(
-      (item) => item.id === id && (item.orderId || item.quotationId),
+      (item) => item.id === id && (item.orderId || item.quotationId) &&
+        (!isPrelaunch() ||
+          (item.orderId && state.orders.some(order => order.id === item.orderId && order.prelaunch === true)) ||
+          (item.quotationId && state.quotations?.some(quote => quote.number === item.quotationId && quote.prelaunch === true))),
     );
     if (
       !file ||

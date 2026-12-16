@@ -1,5 +1,13 @@
 # Prepare a private test release
 
+## Authorized final pre-launch release, 16 December 2026
+
+The owner now authorizes push, production builds and existing-domain deployment. Historical no-push/private-only restrictions below are superseded. Existing repository: `https://github.com/matba3tystore/matba3ty`. Existing Netlify site: `d06f35ca-fbd6-483e-adbf-0ab8d107fe96` (`matba3ty-demo-f1562b86`). Preserve its protected `preview` alias and deployment `6b227ee47a7d9c61d669665b` as the previous private-code rollback. The old public release remains Easy Orders; preserve its `www` CNAME `cname.easy-orders.net` as the domain rollback. Registrar nameservers, apex/email records and SSL remain untouched so far.
+
+Public mode uses the existing separate persistent Supabase project `hqaifsdftuchvtqsjyzf`. Do not migrate/reset/reseed. Public operations must select marked pre-launch records; protected administrators may manage shared requests, with persistent production/payment/dispatch holds. Update every shared-backend writer before accepting public requests. Initial administrator provisioning completed at revision 81 with forced first change and previous access preserved. Credentials are only in the local owner-private encrypted flow.
+
+Final public/private packages are under `release/{prelaunch,preview}-final-20261216/`. Production build status, exact deployment identifiers, release commit and hosted checks must be recorded after completion. Domain routing needs an authenticated registrar flow; there is currently no DNS-management connection. No live-domain success is claimed yet. Never substitute a provider review URL for the requested domain.
+
 ## Resumed local verification, 16 December 2026
 
 The current owner instruction prohibits pushes and deployments. The existing protected draft and Easy Orders routing remain unchanged. Local package inspection resolved the previously reported empty-manifest blocker: `.netlify/edge-functions/manifest.json` lists framework middleware, and `.netlify/edge-functions-dist/manifest.json` registers the custom `preview` gate. The latter routes `/*` without exclusions and references an ESZIP identical to the previously working gate. The installed CLI consumes this manifest and does not require a TAR companion. Do not hand-edit the generated framework manifest.

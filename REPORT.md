@@ -1,5 +1,13 @@
 # Matba3ty review and test report
 
+## Final release verification in progress, 16 December 2026
+
+Current source passed TypeScript, lint and 125 tests across 26 files. Fresh security review accepted persistent quotation holds, public recovery/direct-record/file isolation, public staff-creation denial and transaction-time media authentication holds. Targeted success/denial controls use fictional records and preserve state on rejection. The synchronized browser suite passed 88/88 before the final isolation slice; that slice is under final browser verification. Public and protected packages are being rebuilt from the final source.
+
+Read-only hosted backend checks at revision 80 confirmed the pinned Supabase environment, 25 products (four direct/21 inquiry), ten protected orders, six quotations, 23 readable private objects and zero verified payments. Anonymous shop/request-limit reads and state mutation returned 401; public artwork access returned 400. Public Auth signup is enabled at provider level, but registration does not grant staff membership and there is no public administrator registration endpoint. No customer table contents were printed. The requested administrator was added at revision 81 using secure Auth and forced first change; every prior state field and staff entry compared unchanged. The checkpoint includes shop/object bytes and identity metadata, not a full Auth-password restore.
+
+All nine manual figure defects were corrected; reinspection also corrected the overview crop. The Arabic PDF remains 57 pages/36 chapters, with full individual-page design/QA review. Native Word successfully rendered the editable DOCX to 59 pages; final native visual and contents checks are being recorded. Completed Arabic chapters and Markdown remain intact. The old Easy Orders website still serves the public domain while hosted replacement verification is pending.
+
 ## Resumed local verification, 16 December 2026
 
 The owner resumed work with no push or deployment. The interrupted `functions: []` diagnostic is resolved: that file lists Next.js middleware, while the separate custom gate is registered in `.netlify/edge-functions-dist/manifest.json`. Installed CLI code consumes that dist manifest and permits ESZIP without a TAR companion. Independent QA reviewed those sources and the local verifier. Security could not directly read the ignored verification files and gave only a conditional evidence-based assessment.

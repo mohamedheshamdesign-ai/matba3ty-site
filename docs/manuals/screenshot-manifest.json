@@ -49,47 +49,50 @@
     {
       "name": "configuration",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:43:28.028Z",
+      "width": 354,
+      "height": 442,
+      "capturedAt": "2026-12-16T19:35:22.422Z",
       "sanitized": true,
       "anchor": {
-        "x": 18,
-        "y": 336.609375,
+        "x": 0,
+        "y": 391.65625,
         "width": 354,
         "height": 50
       },
-      "label": "ابدأ بالمقاس، ثم راجع الورق والأوجه والكمية."
+      "label": "راجع المقاس ونوع الورق والطباعة، ثم اختر الكمية من قائمتها.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "guide",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:43:30.162Z",
+      "width": 354,
+      "height": 169,
+      "capturedAt": "2026-12-16T19:35:24.466Z",
       "sanitized": true,
       "anchor": {
-        "x": 18,
-        "y": 503.375,
+        "x": 0,
+        "y": 20,
         "width": 354,
-        "height": 51.390625
+        "height": 36
       },
-      "label": "اقرأ الإرشاد المناسب لاختيار الورق وتجهيز الملف."
+      "label": "اقرأ السؤال والإجابة كاملة، وراجع عينة الخامة قبل اعتمادها.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "quotation-request",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:43:31.814Z",
+      "width": 354,
+      "height": 713,
+      "capturedAt": "2026-12-16T19:35:26.855Z",
       "sanitized": true,
       "anchor": {
-        "x": 18,
-        "y": 72.671875,
-        "width": 354,
-        "height": 1341.53125
+        "x": 17,
+        "y": 99.390625,
+        "width": 320,
+        "height": 50
       },
-      "label": "أدخل مواصفات البنود في نموذج طلب التسعير."
+      "label": "ابدأ بنوع المنتج، ثم أكمل الكمية والمواصفات وارفع الملف عند الحاجة.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "tracking",
@@ -109,23 +112,24 @@
     {
       "name": "installation",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:43:35.080Z",
+      "width": 354,
+      "height": 709,
+      "capturedAt": "2026-12-16T19:35:28.490Z",
       "sanitized": true,
       "anchor": {
-        "x": 39,
-        "y": 518.96875,
+        "x": 21,
+        "y": 280.390625,
         "width": 312,
         "height": 33.59375
       },
-      "label": "اتبع تعليمات نظام جهازك؛ التثبيت لا يرسل طلبات دون اتصال."
+      "label": "اتبع التعليمات الخاصة بنظام جهازك، واحتفظ برقم الطلب ورمزه الخاص.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "admin-overview",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
       "width": 390,
-      "height": 650,
+      "height": 575,
       "capturedAt": "2026-12-16T15:43:44.945Z",
       "sanitized": true,
       "anchor": {
@@ -199,47 +203,50 @@
     {
       "name": "admin-products",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:44:08.579Z",
+      "width": 356,
+      "height": 184,
+      "capturedAt": "2026-12-16T19:35:57.999Z",
       "sanitized": true,
       "anchor": {
-        "x": 286.625,
-        "y": 199.375,
-        "width": 87.375,
-        "height": 30
+        "x": 234.671875,
+        "y": 128.359375,
+        "width": 109.328125,
+        "height": 44
       },
-      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+      "label": "اختر تعديل لفتح المنتج؛ النسخ ينشئ مسودة مستقلة، والأرشفة تخفي المنتج.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "admin-product-create",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:44:08.694Z",
+      "width": 332,
+      "height": 174,
+      "capturedAt": "2026-12-16T19:45:34.228Z",
       "sanitized": true,
       "anchor": {
-        "x": 29,
-        "y": 570.15625,
+        "x": 0,
+        "y": 32.796875,
         "width": 332,
         "height": 48
       },
-      "label": "اكتب اسم المنتج بالعربي، ثم أكمل بيانات الهوية."
+      "label": "اكتب الاسم بالعربي، وأضف الاسم بالإنجليزية إذا احتجت إليه.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "admin-home",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:44:13.577Z",
+      "width": 332,
+      "height": 86,
+      "capturedAt": "2026-12-16T19:45:43.124Z",
       "sanitized": true,
       "anchor": {
-        "x": 29,
-        "y": 565.140625,
+        "x": 0,
+        "y": 32.796875,
         "width": 332,
         "height": 52.796875
       },
-      "label": "عدّل عنوان الرئيسية هنا؛ المعاينة لا تنشر التعديل."
+      "label": "عدّل عنوان الرئيسية هنا؛ المعاينة لا تنشر التعديل.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "admin-reports",
@@ -259,32 +266,34 @@
     {
       "name": "admin-staff",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:44:21.062Z",
+      "width": 328,
+      "height": 182,
+      "capturedAt": "2026-12-16T19:45:48.051Z",
       "sanitized": true,
       "anchor": {
-        "x": 31,
-        "y": 339.34375,
-        "width": 328,
-        "height": 44
+        "x": 308,
+        "y": 157.984375,
+        "width": 20,
+        "height": 20
       },
-      "label": "راجع الصلاحيات والحساب قبل تنفيذ الإجراء المسموح في هذه البيئة."
+      "label": "راجع الدور وحالة الحساب قبل تعديل صلاحيات الموظف.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     },
     {
       "name": "admin-order-detail",
       "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
-      "width": 390,
-      "height": 650,
-      "capturedAt": "2026-12-16T15:44:25.060Z",
+      "width": 328,
+      "height": 261,
+      "capturedAt": "2026-12-16T19:45:53.893Z",
       "sanitized": true,
       "anchor": {
-        "x": 219.578125,
-        "y": 346.359375,
+        "x": 188.578125,
+        "y": 6.796875,
         "width": 139.421875,
         "height": 30.390625
       },
-      "label": "راجع رقم الطلب والحالة قبل التعامل مع ملفاته."
+      "label": "راجع رقم الطلب والحالة قبل التعامل مع ملفاته.",
+      "correction": "Focused actual element capture for the reviewed 57-page figure"
     }
   ]
 }

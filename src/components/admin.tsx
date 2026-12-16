@@ -20,6 +20,7 @@ import {
 } from "@/lib/schema";
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
@@ -1655,6 +1656,11 @@ function StaffEditor({
 }) {
   return (
     <div className="stack">
+      {isPrelaunch() ? (
+        <p className="notice">
+          خلال الإطلاق الأولي، صاحب المطبعة بيجهّز الحسابات الجديدة من خلال الإعداد الآمن.
+        </p>
+      ) : (
       <form
         className="panel stack"
         onSubmit={(event) => {
@@ -1699,6 +1705,7 @@ function StaffEditor({
         </button>
         <small>سلّم بيانات الدخول للموظف بنفسك. النظام مش بيبعت رسائل.</small>
       </form>
+      )}
       {data.staff.map((person) => (
         <Person
           key={`${person.id}-${JSON.stringify(person)}`}

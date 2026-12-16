@@ -1,5 +1,11 @@
 # Owner inputs for launch
 
+## Final publication in progress, 16 December 2026
+
+The current owner explicitly reauthorized GitHub publication, production builds and deployment to the existing domain. Earlier local-only statements below are historical. Existing GitHub and Netlify account access works. DNS still points `www` to `cname.easy-orders.net`; registrar nameservers identify the existing registrar service. No authenticated registrar/domain-management connection is available in the current tooling. A verified replacement and precise reversible CNAME change must precede cutover; preserve all other records. No new purchase or domain is needed.
+
+The nine manual figures have been corrected from actual sanitized hosted captures, with an additional overview crop corrected during reinspection. PDF remains 57 pages, with all pages inspected independently across design and QA. Native Word rendering is now available and produced 59 pages; editable source is preserved. Final contents/native visual evidence is being recorded. The requested administrator was provisioned at revision 81 with atomic forced-change metadata; old access and all catalog/operating records were preserved. Initial credentials remain owner-private, outside Git and documents.
+
 ## Local work resumed, 16 December 2026
 
 The owner resumed local work and expressly prohibited pushes and deployments. Finish package verification and other safe local work without repeating completed checks. `PROGRESS.md` records the current step and draft-manual gaps. No new account input is required for local artifact inspection.

@@ -18,6 +18,41 @@ export const headers = {
   "Cache-Control": "private, no-store",
 };
 
+const maxPasswordFormBytes = 512;
+async function readPasswordForm(request: Request): Promise<string | undefined> {
+  const length = request.headers.get("content-length");
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxPasswordFormBytes)) {
+    void request.body?.cancel().catch(() => undefined);
+    return;
+  }
+  if (request.bodyUsed) return;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    reader = request.body?.getReader();
+    if (!reader) return length === null || Number(length) === 0 ? "" : undefined;
+    const bytes = new Uint8Array(maxPasswordFormBytes);
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > maxPasswordFormBytes - size) {
+        // Cancellation must not delay denial if the source fails or never settles.
+        void reader.cancel().catch(() => undefined);
+        return;
+      }
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    if (length !== null && Number(length) !== size) return;
+    return new TextDecoder().decode(bytes.subarray(0, size));
+  } catch {
+    if (reader) void reader.cancel().catch(() => undefined);
+    return;
+  } finally {
+    reader?.releaseLock();
+  }
+}
+
 function promptForPassword(failed: boolean) {
   return new Response(`<!doctype html><html lang="ar" dir="rtl"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,10 +91,11 @@ export async function gate(request: Request, config: Access) {
     return Response.json({ error: "افتح الموقع من جديد لتسجيل دخول المعاينة." }, { status: 401, headers });
   if (read) return promptForPassword(false);
   if (request.method !== "POST" || request.headers.get("origin") !== origin ||
-      request.headers.get("content-type") !== "application/x-www-form-urlencoded" ||
-      Number(request.headers.get("content-length")) > 512)
+      request.headers.get("content-type") !== "application/x-www-form-urlencoded")
     return new Response(null, { status: 403, headers });
-  const value = new URLSearchParams(await request.text()).get("password") ?? "";
+  const body = await readPasswordForm(request);
+  if (body === undefined) return new Response(null, { status: 403, headers });
+  const value = new URLSearchParams(body).get("password") ?? "";
   if (!await crypto.subtle.verify("HMAC", await key(password), await sign(config,`check:${value}`), encoder.encode(`${origin}:${project}:check:${password}`))) return promptForPassword(true);
   const expires = now + lifetime;
   const signature = hex(await sign(config, `access:${expires}`));

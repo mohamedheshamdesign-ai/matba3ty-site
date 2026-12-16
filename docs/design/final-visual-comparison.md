@@ -6,6 +6,10 @@ The latest queue evidence is `.data/operations-resumed-verified/`: overview, ove
 
 The checkout corrections add a persistent failed-upload choice and continuing transfer reconciliation guidance. The primary opened both widths of `cart-retry-other-line.png` in `.data/cart-retry-after/` and `cart-receipt-retained.png` in `.data/cart-receipt-after/`. Design passed both retry images; fresh QA inspected the retry and receipt images and passed visibility and clipping. The browser cases also checked page overflow and the sampled automated accessibility rules. Actual device and assistive technology testing remain separate. See `REPORT.md` for exact test outcomes.
 
+The updated hosted draft has actual captures under `.data/staging-tools/evidence/resumed-preview-*-settled.png`. The primary opened the 360px and 1440px work lists, mobile retry, shared proof and address guidance. All six hosted widths passed the first-action position check; a fresh browser repeated the 390px and 1440px checks. These captures include the real staging warning banner. The upload failure is deliberately simulated in the browser and creates no hosted record.
+
+The additional hosted design reviewer was unavailable due to an unsupported model configuration. The hosted result has primary visual inspection and browser evidence; independent design and QA verdicts apply to the local captures described above.
+
 ## Preserved comparison, 15 December 2026
 
 15 December 2026 · Local Chromium 160.0.8195.19 · Application checkpoint `a924565`

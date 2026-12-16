@@ -1,6 +1,6 @@
 # Owner inputs for launch
 
-The 16 December checkout corrections passed local checks and independent QA. They need no additional owner input. The existing private preview update is being verified separately. Physical phone testing, shop policy and hosted recovery inputs below remain open.
+The 16 December checkout corrections passed local checks and independent QA and are verified on the existing private preview. They need no additional owner input. Physical phone testing, shop policy and hosted recovery inputs below remain open.
 
 ## Operations inputs, 16 December 2026
 

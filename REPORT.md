@@ -2,7 +2,7 @@
 
 ## Checkout and queue corrections, 16 December 2026
 
-The current source corrects artwork replacement, cart coordination and the phone work list. The protected host still uses its earlier draft until the isolated package is verified and uploaded. All test orders and files are fictional.
+Source commit `09b6eac` corrects artwork replacement, cart coordination and the phone work list. It is now on the existing protected alias as draft `6b227ee47a7d9c61d669665b`. All test orders and files are fictional.
 
 - Business value. A reproduced second order after an uncertain confirmation is rejected when surviving cart items retain the original checkout identity. Staff do not need to reconcile the duplicate created by that tested path. No measured revenue or conversion improvement is claimed.
 - Customer experience. A failed artwork upload keeps its retry and original-file choices when another tab edits an unrelated item. Editing the target cancels the selection. Successful replacement requires another total review. Delivery edits retain an uploaded receipt and the instruction to reconcile before transferring again. Artwork notes cannot change during a pending cart save.
@@ -11,6 +11,12 @@ The current source corrects artwork replacement, cart coordination and the phone
 - Reliability and privacy. The local checkout marker contains only its key and submitted line IDs, is written under the shared browser cart lock, and preserves the original key for surviving lines. Malformed metadata blocks checkout. Unsupported browsers are told to use one editing tab. Server ownership, pricing and idempotency remain authoritative. An operator-only readback matched staging revision 80: 25 products, ten orders, six quotations, six jobs, 26 upload references and zero verified payments. The original loopback dataset is byte-identical to revision 1593. No schema change or reseed is needed. The separate security re-review could not run because its configured model was unavailable; fresh QA reviewed the resulting corrections and tests.
 
 Physical phones, additional hosted staff identities, timed links and a full Auth/object restore remain the dependencies in `NEEDS.md`.
+
+The isolated package matched all 152 source inputs. Its two gate formats match the previous verified binaries. The 107 public artifact paths contain no test-data or repository directories. The extra generated-asset scan could not run under the tool permissions, so no additional secret-value scan is claimed. Packaging completed in the preview context despite plugin lookup and edge type-import connection warnings.
+
+Both `resumed-preview` and fresh-session `resumed-reopen` hosted checks passed. The first covered 360, 390, 768, 1024, 1280 and 1440px, selecting queue counts, opening a job, restoring focus and filters, the saved two-line proof, address guidance, quantity search and the English guide. Browser-only fictional upload responses exercised the new failure, retry and reload controls without adding objects or orders. Each run logged one console diagnostic during its deliberately aborted upload; neither reported a page error or external request. The final checksum remained matched at revision 80 with 26 upload references to 23 objects. The two identified operations orders and their linked quotation, delivery and QC are preserved along with the original eight orders, five quotations and 18 objects. Provider metadata reports a ready preview, one server function, one edge function, no custom domain and no published main site. A separate public fetch returned the original shop; the Windows HEAD check timed out. No production, DNS or GitHub change was made.
+
+The primary opened the final hosted work list, retry, shared-proof and address PNGs. The additional hosted design recheck was unavailable because its configured model was unsupported. Independent local design and checkout QA passed; a further hosted specialist sign-off is not claimed.
 
 ## Printing operations, 16 December 2026
 

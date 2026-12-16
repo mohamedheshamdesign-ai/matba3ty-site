@@ -2,6 +2,8 @@
 
 ## Existing preview updates, 16 December 2026
 
+The current private draft is `6b227ee47a7d9c61d669665b` from source commit `09b6eac`. It passed the protected browser check at six widths and a fresh-session recheck. The administrator and linked fictional operations records remain intact at revision 80. The existing alias and access helper below are unchanged. Only the separate staging package was built and uploaded. Physical phone and normal owner-network checks remain open.
+
 Use only the current preview alias and the existing private shop. Preserve `release/staging-edge-photos` for rollback. `release/staging-edge-operations` is a local packaging folder. Verify the reviewed source, deploy-preview context, disallow-all, edge route on every path, runtime and image dependencies before a draft update. Confirm the original host challenges an anonymous browser before entering protected credentials. Check the administrator, catalog, jobs and checksum again after restart. Roll back code only if any protection fails. Never initialize or reset the occupied staging project. A checksum review alone cannot establish recoverable Auth and private object backups. No schema changes were required.
 
 ## Private draft only, 15 December 2026

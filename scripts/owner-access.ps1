@@ -10,7 +10,7 @@ $window.ClientSize = New-Object Drawing.Size(470,230)
 $window.StartPosition = 'CenterScreen'
 $note = New-Object Windows.Forms.Label
 $note.SetBounds(16,16,438,60)
-$note.Text = 'Username: admin. The initial password below is protected for this Windows account. Change it on first login. Close this window when finished. The public domain must be verified before use.'
+$note.Text = 'Username: admin. Change the initial password on first login. This opens the verified hosted review administration while the public-domain switch is pending. Keep this Windows account private and close this window when finished.'
 $box = New-Object Windows.Forms.TextBox
 $box.SetBounds(16,90,345,27)
 $box.ReadOnly = $true
@@ -23,8 +23,8 @@ $toggle.Add_CheckedChanged({ $box.UseSystemPasswordChar = !$toggle.Checked })
 $window.Add_Deactivate({ $toggle.Checked = $false })
 $open = New-Object Windows.Forms.Button
 $open.SetBounds(16,145,438,42)
-$open.Text = 'Open administration'
-$open.Add_Click({ Start-Process -FilePath 'https://www.matba3ty.store/admin' })
+$open.Text = 'Open verified administration'
+$open.Add_Click({ Start-Process -FilePath 'https://prelaunch-review--matba3ty-demo-f1562b86.netlify.app/admin' })
 $window.Controls.AddRange(@($note,$box,$toggle,$open))
 if ($CheckOnly) {
   if (!$box.UseSystemPasswordChar -or $box.Text.Length -lt 8) { throw 'Private handoff unavailable' }

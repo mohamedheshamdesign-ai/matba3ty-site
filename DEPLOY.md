@@ -1,4 +1,34 @@
-# Prepare a private test release
+# Matba3ty release operations
+
+## Current production launch handoff, 17 December 2026
+
+Use `https://github.com/mohamedheshamdesign-ai/matba3ty-site`, branch `main`, and only existing Netlify site `d06f35ca-fbd6-483e-adbf-0ab8d107fe96` (`matba3ty-demo-f1562b86`). GitHub write/admin permission is verified. The current root tree already selects `src/app`; the older `release/public-source` checkout is historical and must not be published for this launch. Preserve generated `next-env.d.ts` changes outside reviewed commits.
+
+Current local application build/check evidence is in `PROGRESS.md`. The clean package is `release/prelaunch-launch-20261217/`; it excludes environment files and private data, includes the site-wide edge wrapper and hashes all 161 inputs. This folder is an unhosted candidate. No new hosted deployment or DNS change is claimed. The old production ID `6b22f73de7ab2203e2a6c19e` is historical evidence only, pending a current provider read.
+
+The read-only Netlify API query was rejected by tool permissions. Resolve that access gate before requesting current logs/settings or releasing. Independent public DNS and fetch still identify Easy Orders at www; apex had no A answer. Preserve the old www CNAME `cname.easy-orders.net` for rollback, both registrar nameservers and the five existing forwarding MX records. Do not infer Netlify's current certificate, apex target or repository synchronization from old records.
+
+### Deployment configuration contract
+
+| Context | Build and Functions values | Server secrets and identity |
+|---|---|---|
+| Production | `NEXT_PUBLIC_MATBA3TY_PRELAUNCH=true`, `NEXT_PUBLIC_MATBA3TY_STAGING=false`, `MATBA3TY_STAGING_GATE=false`, canonical `SITE_URL=https://www.matba3ty.store` | Production-only verified backend credentials. Existing code pins the old shared project; true isolation requires reviewed provider preparation before acceptance. |
+| Deploy preview / branch deploy | `NEXT_PUBLIC_MATBA3TY_PRELAUNCH=false`, `NEXT_PUBLIC_MATBA3TY_STAGING=true`, `MATBA3TY_STAGING_GATE=true`, exact approved preview `SITE_URL` | Existing protected preview's `STAGING_PROJECT_REF`, `STAGING_SERVICE_ROLE_KEY`, `STAGING_PASSWORD`; preserve all values privately. |
+
+`netlify.toml` supplies build settings; its environment section does not configure runtime Functions scope. Verify the matching runtime settings in the provider, including deployment-context signals. The edge wrapper trusts `context.deploy.context`, rejects contradictory/missing settings and preserves the HMAC ticket. Public bypass is allowed only in the explicit production/pre-launch combination. Ordinary production without a selected mode is denied by the application too. Real Paymob remains off in every accepted hosted mode. Keep the adapter's server output; never use static export.
+
+### Remaining release sequence
+
+1. Inspect the latest actual Netlify deploy/build/error and sanitized scoped environment inventory. Confirm existing site and GitHub main linkage. Keep protected preview rollback intact.
+2. Resolve true production/preview data isolation, with coordinated verified Auth/shop/object recovery on an approved empty target. Never reset the occupied project or treat the document checksum as full recovery.
+3. Package reviewed source with the installed runtime, inspect static/server/edge outputs, publish a protected preview in the correct context and verify permissions, uploads and persistence with isolated fictional data.
+4. Release production only after the isolation, runtime and preview gates pass. Record the pushed SHA, provider deploy ID and exact artifact mapping.
+5. Read the current site's exact apex/www DNS requirements. With authenticated registrar access, attach both hosts and change only the necessary routing records. Keep www canonical, preserve paths/queries in apex redirects and retain noindex. Preserve unrelated/email records and nameservers.
+6. Verify both actual HTTPS hosts, secure administration, private files, durable records across invocations/redeploy and payment denials. Do not create fictional customer activity in the real production database. Reuse approved provider-isolated fixtures for destructive/write tests.
+
+For code rollback retain newer records and use a reviewed compatible deployment. Never restore the database as a code rollback. For domain rollback restore the preserved Easy Orders www CNAME; record and restore the exact apex pre-change state. Public access is not authorization to enable search indexing, real payment, dispatch or automatic messages.
+
+All entries below describe historical releases and must not override this current handoff.
 
 ## Final release handoff, 16 December 2026
 

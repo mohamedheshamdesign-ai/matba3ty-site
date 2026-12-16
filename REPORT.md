@@ -1,5 +1,38 @@
 # Matba3ty review and test report
 
+## Production launch status, 17 December 2026
+
+The launch is not complete. Current source fixes are locally verified; the new source has not been released to Netlify or switched onto the domains in this phase. The actual www domain still serves Easy Orders and apex has no A answer. A sanitized read-only Netlify account query was rejected by tool permissions, so the latest hosted error, effective runtime contexts, certificate and synchronization remain unverified. GitHub permission now works for the requested repository; the old GitHub blocker below is historical.
+
+| Release field | Current evidence |
+|---|---|
+| Existing project/repository | Preserved in place; `mohamedheshamdesign-ai/matba3ty-site`, main. Starting SHA `b2ffc5a257a832a4910189d20ffe53ea79338f62`. Final local checkpoint is recorded in `PROGRESS.md`. |
+| GitHub/Netlify synchronization | GitHub write/admin access verified; no launch push until provider auto-deploy/runtime safety is checked. No new deployment ID in this phase. |
+| Intended public URLs | `https://www.matba3ty.store` canonical; `https://matba3ty.store` secondary. Neither is accepted for the new release. |
+| Netlify tooling | Installed CLI 27.29.0, Next runtime 5.16.10. The reported static-publishing error is raised by its directory-swap operation; the current underlying OS error cannot be inferred without latest logs. |
+| Persistence | Hosted Supabase Postgres singleton document with revision-checked writes; private object storage for artwork, document-embedded catalog media. Current hosted operations/redeploy persistence are unverified. |
+| Backup/recovery | Existing fictional document restore tests pass. This is not a coordinated Auth/object restore. No hosted migration or recovery claim. |
+| DNS/SSL | www CNAME remains Easy Orders; no apex A answer; registrar nameservers and five forwarding MX records preserved. Old www HTTPS was reachable; new custom-domain certificate unverified. |
+| Owner operation | Continue using existing access through `Preview-Access.cmd` / `Admin-Access.cmd` only after the expected protected host verifies. Credentials stay encrypted locally. Do not treat the old public shop as the new admin or enable live payments. |
+
+Fixes preserve the existing application: trusted-context edge protection, server mode validation before backend/payment access, context-specific repository build configuration, public-admin backup/audit isolation, server-marked proof provenance, complete release inventories and destination-drift rejection. The 55,470,800-byte `cloudflared.exe` is removed from Git tracking and ignored while the owner's local executable remains intact. No new runtime dependency, administrator password change, data migration, provider mutation or DNS write was made.
+
+Changed code/configuration: `netlify.toml`, `netlify/edge-functions/preview.js`, `next.config.ts`, `src/lib/{deployment-policy,storage,staging-server,payment-settings,admin,uploads,tracking}.ts`, `src/app/api/v1/admin/backup/route.ts`, `scripts/{prepare-release,sync-release}.cjs`, `scripts/staging-netlify.toml`, `.gitignore`, four new regression files and `tests/prelaunch-isolation.test.ts`. Handoff changes are in `AGENTS.md`, `DIRECTIVE.md`, `PROGRESS.md`, `NEEDS.md`, `DEPLOY.md` and this report. Generated `next-env.d.ts` remains outside the checkpoint. Old binary history is preserved without force-push or rewriting.
+
+Latest completed local checks: lint, TypeScript and 159 unit tests across 30 files passed; isolated production-mode build passed without environment files/provider credentials. Five package-integrity scenarios passed, including rejection of altered/missing/extra files and incomplete inventory. Browser and offline provider-package results are recorded in the current `PROGRESS.md` entry when complete. The original edge code failed direct synthetic context tests before correction; no live exposure is inferred from that reproduction.
+
+Hosted state uses Supabase Postgres and private object storage, not a durable SQLite file. Current public pre-launch and protected preview share the shop document, Auth and bucket; application filtering does not satisfy the newly requested database isolation. Full coordinated Auth/shop/object recovery and live provider persistence checks remain launch gates. No occupied backend was reset or seeded, and no fake activity was created in actual production during this phase.
+
+| Perspective | Evidence and limitation |
+|---|---|
+| Business value | Prevents accidental preview bypass/payment activation and unintended private export; real commercial execution remains held. No sales improvement measured. |
+| Customer experience | Existing ordering, recovery and protected administration preserved; actual-domain acceptance is pending. |
+| Visual design | Product layout unchanged; current six-width local browser evidence is being collected. Hosted/physical-device acceptance remains separate. |
+| Engineering quality | 159 unit tests, lint/typecheck, isolated build and release-drift checks passed; fresh independent QA/security reviewed the corrections. |
+| Reliability/security | Mode denials make zero backend calls in synthetic tests; public exports and proof rebinding denied. Shared data, full recovery and effective hosted configuration remain explicit gates. |
+
+All following entries are historical evidence, not confirmation of the current launch.
+
 ## Final publication outcome, 16 December 2026
 
 The reviewed application was published to production on the existing Netlify project as `6b22f73de7ab2203e2a6c19e` (`ready`, `production`). The custom domain is attached at the provider, but DNS still points `www` to Easy Orders. A fresh ordinary external browser returned HTTP200 with valid HTTPS and confirmed the old application. New custom-domain TLS and final public-domain acceptance remain blocked by registrar access. GitHub rejected the authorized push with HTTP403; its API confirms the signed-in account has read access and no push permission. No source publication is claimed.

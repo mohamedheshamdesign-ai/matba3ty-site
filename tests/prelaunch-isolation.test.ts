@@ -65,7 +65,21 @@ test("otherwise valid offers, drafts and proof updates cannot reach hidden previ
   pending.prelaunch = true; order.prelaunch = true;
   expect(saveJob(fixture.state, draft, fixture.actor.name).version).toBe(1);
   expect(offerQuote(fixture.state, { ...offer, draftVersion: 1 }, fixture.actor.name).status).toBe("offered");
+  const beforeProof = JSON.stringify(fixture.state);
+  expect(() => publishProof(fixture.state, order.id, file.id, fixture.actor)).toThrow(expect.objectContaining({ status: 409 }));
+  expect(JSON.stringify(fixture.state)).toBe(beforeProof);
+  file.prelaunch = true;
   expect(publishProof(fixture.state, order.id, file.id, fixture.actor)).toEqual({ ok: true });
+});
+test("protected administration can deliberately publish its proof to a public order", () => {
+  const order = fixture.state.orders.find(item => item.status === "design_review")!;
+  order.prelaunch = true;
+  const file = fixture.state.uploads.find(item => item.purpose === "proof")!;
+  file.orderId = undefined; file.sessionHash = digest(fixture.actor.id);
+  expect(publishProof(fixture.state, order.id, file.id, fixture.actor)).toEqual({ ok: true });
+  const after = JSON.stringify(fixture.state);
+  expect(() => publishProof(fixture.state, order.id, file.id, fixture.actor)).toThrow(expect.objectContaining({ status: 409 }));
+  expect(JSON.stringify(fixture.state)).toBe(after);
 });
 test("direct admin mutation and private file requests enforce the public-record boundary", async () => {
   const order = fixture.state.orders[0]; order.status = "new";

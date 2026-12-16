@@ -1,9 +1,12 @@
 import { handle } from "@/lib/http";
 import { shopBackup } from "@/lib/backup";
-import { currentStaff, staff } from "@/lib/security";
+import { currentStaff, HttpError, staff } from "@/lib/security";
 import { audit, mutate } from "@/lib/storage";
+import { isPrelaunch } from "@/lib/prelaunch";
 export async function GET() {
   return handle(async () => {
+    if (isPrelaunch())
+      throw new HttpError(403, "تنزيل النسخة الاحتياطية الكاملة غير متاح من الإدارة العامة. استخدم الإدارة المحمية.");
     const person = await staff("backup");
     const snapshot = await mutate((state) => {
       currentStaff(state.staff, person, "backup", state.authChanges);

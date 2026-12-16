@@ -1,6 +1,17 @@
 # Owner inputs for launch
 
-## Only account access blocks final publication/cutover
+## Current launch gates, 17 December 2026
+
+GitHub access is working for `mohamedheshamdesign-ai/matba3ty-site`; main was verified at `b2ffc5a257a832a4910189d20ffe53ea79338f62`. The older repository-write blocker below is historical.
+
+- Enable the existing Netlify account operations in the tool permissions. A sanitized read-only site API query was rejected by the tool permission layer. Current hosted deployment logs, runtime environment scopes, repository linkage, certificate/domain settings and provider releases cannot be verified or changed until this restriction is resolved. Do not send credentials in chat.
+- Connect the existing Namecheap DNS-management session through an authorized account flow. Current www still targets `cname.easy-orders.net`; apex has no A answer. Nameservers and all five forwarding MX records remain unchanged. Verify the exact site-specific apex and www targets at Netlify after production acceptance before any DNS write.
+- Production and preview currently share the existing Supabase shop document, Auth and private bucket. Public filtering is not database isolation. The requested isolated production backend and coordinated Auth/shop/object restore must be prepared and verified through the existing provider account before production acceptance. No migration/reset/backfill or hosted fixture write was performed in this launch phase.
+- Verify Functions-scoped mode flags and secrets independently from TOML build settings. Keep production pre-launch/public/noindex, preview protected/noindex and Paymob disabled. Missing/conflicting hosted modes now fail locally before provider access.
+
+The owner has already authorized the necessary checks, reviewed push, existing-site deployment and reversible domain cutover. Additional release permission is not needed. The immediate owner action is to enable the existing Netlify and Namecheap account tools; keep secrets in their official private flows. Physical-device checks, full recovery and commercial inputs remain explicit gates. See the current top entries in `REPORT.md`, `DEPLOY.md` and `PROGRESS.md`; all older entries below are historical.
+
+## Historical publication/cutover inputs, 16 December 2026
 
 - GitHub: grant `mohamedheshamdesign-ai` write access to `matba3tystore/matba3ty`, or sign into an existing account that has it. The approved push was attempted and rejected403. Do not share tokens in chat.
 - Registrar: sign into the existing domain's DNS-management account. The prepared change is only `www` CNAME → `matba3ty-demo-f1562b86.netlify.app`; original value `cname.easy-orders.net` is retained for rollback. Nameservers/apex/email stay unchanged. The current browser still sees Easy Orders; Netlify production is ready but not serving this domain yet.

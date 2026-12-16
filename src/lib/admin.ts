@@ -165,7 +165,8 @@ export async function adminState(actor: Staff) {
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
     report: finance ? report(isPrelaunch() ? {orders: [], quotations: state.quotations} : {...state, orders: state.orders.filter(order => !order.prelaunch)}) : undefined,
-    audit: person.role === "owner" ? state.audit.slice(-300).reverse() : [],
+    // Audit details are free text and cannot reliably establish public-record scope.
+    audit: person.role === "owner" && !isPrelaunch() ? state.audit.slice(-300).reverse() : [],
     priceHistory: catalog
       ? state.priceHistory
           .slice(-50)

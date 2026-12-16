@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 import redirects from "./redirects.json";
+import { validHostedMode } from "./src/lib/deployment-policy";
 
 const staging = process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
 const prelaunch = process.env.NEXT_PUBLIC_MATBA3TY_PRELAUNCH === "true";
+if (!validHostedMode(staging, prelaunch)) throw new Error("Invalid hosted deployment mode");
 if (prelaunch && staging) throw new Error("Private preview and public pre-launch builds are separate");
 if (!prelaunch && (process.env.PRELAUNCH_PROJECT_REF || process.env.PRELAUNCH_SERVICE_ROLE_KEY))
   throw new Error("Pre-launch credentials require a pre-launch build");

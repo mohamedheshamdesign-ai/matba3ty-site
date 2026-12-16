@@ -64,6 +64,7 @@ export function publishProof(
       item.id === fileId &&
       !item.orderId &&
       item.purpose === "proof" &&
+      (!isPrelaunch() || item.prelaunch === true) &&
       item.sessionHash === digest(actor.id),
   );
   if (!order || order.status !== "design_review" || !file)

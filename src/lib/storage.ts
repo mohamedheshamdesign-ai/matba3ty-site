@@ -9,6 +9,7 @@ import { isStaging, type DemoOutcome } from "./staging";
 import { hasPreviewAccess, stagingConfig } from "./staging-server";
 import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
+import { validHostedMode } from "./deployment-policy";
 import { importedConfig } from "./catalog-import";
 import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
@@ -55,6 +56,7 @@ export interface Order {
   history: { status: OrderStatus; date: string }[];
 }
 export interface Upload {
+  prelaunch?: true;
   id: string;
   sessionHash: string;
   name: string;
@@ -96,6 +98,7 @@ export interface State {
 export const isDemo = () =>
   !isStaging() && !isPrelaunch() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
 export function supabase() {
+  if (!validHostedMode(isStaging(), isPrelaunch())) throw new Error("Invalid hosted deployment mode");
   const preview = isStaging() ? stagingConfig() : isPrelaunch() ? prelaunchConfig() : undefined;
   const url = preview?.url ?? (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = preview?.key ?? process.env.SUPABASE_SERVICE_ROLE_KEY;

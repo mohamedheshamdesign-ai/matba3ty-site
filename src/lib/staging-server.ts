@@ -2,8 +2,11 @@ import "server-only";
 import { isStaging } from "./staging";
 import { cookie, validTicket } from "./staging-access";
 import { cookies } from "next/headers";
+import { isPrelaunch } from "./prelaunch";
+import { validHostedMode } from "./deployment-policy";
 
 export async function hasPreviewAccess() {
+  if (!validHostedMode(isStaging(), isPrelaunch())) return false;
   return !isStaging() || validTicket(stagingConfig(), (await cookies()).get(cookie)?.value);
 }
 

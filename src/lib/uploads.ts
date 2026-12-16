@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { audit, isDemo, mutate, supabase, type Upload } from "./storage";
 import { HttpError } from "./security";
+import { isPrelaunch } from "./prelaunch";
 
 export function validateFile(
   name: string,
@@ -73,6 +74,7 @@ export async function storeUpload(
     if (error) throw new HttpError(503, "راجع البيانات وحاول تاني.");
   }
   const record: Upload = {
+    ...(isPrelaunch() && { prelaunch: true as const }),
     id,
     sessionHash,
     name: file.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 120),

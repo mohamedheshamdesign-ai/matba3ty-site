@@ -28,13 +28,14 @@ for (const file of ['package.json', 'package-lock.json', 'next.config.ts', 'next
   fs.writeFileSync(path.join(target, file), data);
   inputs.push({ path: file, sha256: crypto.createHash('sha256').update(data).digest('hex') });
 }
-if (name.startsWith('preview-')) {
-  fs.mkdirSync(path.join(target, 'netlify/edge-functions'), { recursive: true });
-  for (const [file, destination] of [['scripts/staging-netlify.toml', 'netlify.toml'], ['netlify/edge-functions/preview.js', 'netlify/edge-functions/preview.js']]) {
+fs.mkdirSync(path.join(target, 'netlify/edge-functions'), { recursive: true });
+for (const [file, destination] of [
+  [name.startsWith('preview-') ? 'scripts/staging-netlify.toml' : 'netlify.toml', 'netlify.toml'],
+  ['netlify/edge-functions/preview.js', 'netlify/edge-functions/preview.js'],
+]) {
     const data = fs.readFileSync(path.join(root, file));
     fs.writeFileSync(path.join(target, destination), data);
     inputs.push({ path: file, sha256: crypto.createHash('sha256').update(data).digest('hex') });
-  }
-} else fs.writeFileSync(path.join(target, 'netlify.toml'), '[build]\n  command = "npm run build"\n  publish = ".next"\n\n[[headers]]\n  for = "/*"\n  [headers.values]\n    X-Robots-Tag = "noindex, nofollow, noarchive, nosnippet"\n');
+}
 fs.writeFileSync(path.join(target, 'source-manifest.json'), JSON.stringify({ preparedAt: new Date().toISOString(), inputs }, null, 2));
 console.log(JSON.stringify({ directory: target, inputs: inputs.length, environmentFiles: 0, dataDirectories: 0 }));

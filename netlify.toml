@@ -1,0 +1,28 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+# These settings select the build. Repeat them in the provider's Functions
+# scope for each context: TOML environment settings do not configure runtime.
+[context.production.environment]
+  NEXT_PUBLIC_MATBA3TY_PRELAUNCH = "true"
+  NEXT_PUBLIC_MATBA3TY_STAGING = "false"
+  MATBA3TY_STAGING_GATE = "false"
+  SITE_URL = "https://www.matba3ty.store"
+
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_MATBA3TY_PRELAUNCH = "false"
+  NEXT_PUBLIC_MATBA3TY_STAGING = "true"
+  MATBA3TY_STAGING_GATE = "true"
+  SITE_URL = "https://preview--matba3ty-demo-f1562b86.netlify.app"
+
+[context.branch-deploy.environment]
+  NEXT_PUBLIC_MATBA3TY_PRELAUNCH = "false"
+  NEXT_PUBLIC_MATBA3TY_STAGING = "true"
+  MATBA3TY_STAGING_GATE = "true"
+  SITE_URL = "https://preview--matba3ty-demo-f1562b86.netlify.app"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive, nosnippet"

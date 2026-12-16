@@ -13,3 +13,4 @@ _.git/
 test-results/
 playwright-report/
 *.tsbuildinfo
+reference/server/runtime/cloudflared.exe

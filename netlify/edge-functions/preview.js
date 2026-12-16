@@ -1,22 +1,21 @@
-
 import { gate, headers } from "../../src/lib/staging-access.ts";
 
 export default async function preview(request, context) {
   const read = (name) => Netlify.env.get(name) || "";
 
-  // Production must remain publicly accessible.
   const gateMode = read("MATBA3TY_STAGING_GATE");
+  const staging = read("NEXT_PUBLIC_MATBA3TY_STAGING");
+  const prelaunch = read("NEXT_PUBLIC_MATBA3TY_PRELAUNCH");
+  const deployContext = context.deploy?.context;
 
-  if (gateMode === "false") {
+  // A production setting copied to a preview must never open that preview.
+  if (deployContext === "production" && gateMode === "false" &&
+      staging === "false" && prelaunch === "true") {
     return context.next();
   }
 
-  // Fail closed if preview protection is not explicitly configured.
-  if (gateMode !== "true") {
-    return new Response(null, { status: 503, headers });
-  }
-
-  if (read("NEXT_PUBLIC_MATBA3TY_STAGING") !== "true") {
+  if (!["deploy-preview", "branch-deploy"].includes(deployContext) ||
+      gateMode !== "true" || staging !== "true" || prelaunch === "true") {
     return new Response(null, { status: 503, headers });
   }
 

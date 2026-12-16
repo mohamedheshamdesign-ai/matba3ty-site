@@ -6,6 +6,8 @@ The current owner explicitly reauthorized GitHub publication, production builds 
 
 The nine manual figures have been corrected from actual sanitized hosted captures, with an additional overview crop corrected during reinspection. PDF remains 57 pages, with all pages inspected independently across design and QA. Native Word rendering is now available and produced 59 pages; editable source is preserved. Final contents/native visual evidence is being recorded. The requested administrator was provisioned at revision 81 with atomic forced-change metadata; old access and all catalog/operating records were preserved. Initial credentials remain owner-private, outside Git and documents.
 
+The source push was attempted to the existing remote and rejected with HTTP 403. GitHub reports the signed-in account `mohamedheshamdesign-ai` has `pull:true`, `push:false`, `admin:false` for `matba3tystore/matba3ty`. An account with write access (or an access grant to the current account) is required; do not create a substitute repository or force-push. The local reviewed release branch is `release/prelaunch-20261216`.
+
 ## Local work resumed, 16 December 2026
 
 The owner resumed local work and expressly prohibited pushes and deployments. Finish package verification and other safe local work without repeating completed checks. `PROGRESS.md` records the current step and draft-manual gaps. No new account input is required for local artifact inspection.

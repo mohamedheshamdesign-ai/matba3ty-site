@@ -2,13 +2,15 @@
 
 ## Current production launch handoff, 17 December 2026
 
-Update: provider reads now work through the narrower built-in CLI path. The intended site remains on old ready production `6b22f73de7ab2203e2a6c19e`, with no linked Git repository and no site-level environment variables. The latest three failed deploy records say `Deploy canceled` and have no hosted build IDs. Per-deploy settings, true data isolation, recovery and domain acceptance remain gates. A successful local package initially bundled the gate without routes; root TOML now explicitly registers `preview` on `/*`, and the final regenerated manifest must verify that route before upload.
+Application source is published to GitHub main at `3f23aa119bf948e43f0f17322b21e887dc549f53`; later commits contain handover notes only. Netlify account reads work; the intended site remains on old ready production `6b22f73de7ab2203e2a6c19e`, without a verified link to the requested GitHub repository or site-level environment variables. Three earlier failed deploy records say `Deploy canceled` and have no hosted build IDs. Root TOML explicitly registers `preview` on `/*`; both final artifacts passed route/config/static/server/Linux-library checks. Production isolation, full recovery and domain acceptance remain gates.
+
+The protected alias is now verified at deployment `6b231a8876eb643e3fd761fd` (ready/deploy-preview). Its explicit Functions settings preserve password protection, noindex and the existing backend. Hosted admin/catalog/private fictional download checks pass through regional TLS-preserving routing; no customer data writes. Read-only preservation remains revision91 with all27objects matched. Production ID remains unchanged. Latest provider metadata now shows an internal hosting repository URL; no automatic linkage to the intended GitHub repository is established. Keep `6b22f2280bc138a9c775f6c0` as previous protected-code rollback, preserving persistent holds and all data.
 
 Use `https://github.com/mohamedheshamdesign-ai/matba3ty-site`, branch `main`, and only existing Netlify site `d06f35ca-fbd6-483e-adbf-0ab8d107fe96` (`matba3ty-demo-f1562b86`). GitHub write/admin permission is verified. The current root tree already selects `src/app`; the older `release/public-source` checkout is historical and must not be published for this launch. Preserve generated `next-env.d.ts` changes outside reviewed commits.
 
-Current local application build/check evidence is in `PROGRESS.md`. The clean package is `release/prelaunch-launch-20261217/`; it excludes environment files and private data, includes the site-wide edge wrapper and hashes all 161 inputs. This folder is an unhosted candidate. No new hosted deployment or DNS change is claimed. The old production ID `6b22f73de7ab2203e2a6c19e` is historical evidence only, pending a current provider read.
+Current local application build/check evidence is in `PROGRESS.md`. Clean packages are `release/{prelaunch,preview}-launch-20261217/`; each excludes environment/private data and hashes all161inputs. Public candidate remains unhosted. The reviewed protected publisher can update only the existing preview alias using immutable verified artifacts. New preview status/ID and hosted acceptance belong in the newest progress entry. Production ID above has been freshly read and remains unchanged; no DNS change is claimed.
 
-The read-only Netlify API query was rejected by tool permissions. Resolve that access gate before requesting current logs/settings or releasing. Independent public DNS and fetch still identify Easy Orders at www; apex had no A answer. Preserve the old www CNAME `cname.easy-orders.net` for rollback, both registrar nameservers and the five existing forwarding MX records. Do not infer Netlify's current certificate, apex target or repository synchronization from old records.
+An initial combined inline query was rejected, but narrower CLI reads recovered provider access. Independent public DNS/fetch still identify Easy Orders at www; apex had no A answer. Preserve old www CNAME `cname.easy-orders.net`, both registrar nameservers and all five forwarding MX records. Do not infer the new custom-domain certificate or apex target without provider/domain acceptance. GitHub is updated; the Netlify repository link remains absent.
 
 ### Deployment configuration contract
 
@@ -29,6 +31,17 @@ The read-only Netlify API query was rejected by tool permissions. Resolve that a
 6. Verify both actual HTTPS hosts, secure administration, private files, durable records across invocations/redeploy and payment denials. Do not create fictional customer activity in the real production database. Reuse approved provider-isolated fixtures for destructive/write tests.
 
 For code rollback retain newer records and use a reviewed compatible deployment. Never restore the database as a code rollback. For domain rollback restore the preserved Easy Orders www CNAME; record and restore the exact apex pre-change state. Public access is not authorization to enable search indexing, real payment, dispatch or automatic messages.
+
+### Prepared external DNS change, not executed
+
+Provider DNS metadata for this exact site identifies both `www.matba3ty.store` and `matba3ty.store` against `matba3ty-demo-f1562b86.netlify.app`. Namecheap nameservers remain in place. After production acceptance and authenticated registrar access, verify the site's Pending DNS Verification details and use:
+
+| Namecheap host | Type | Prepared value | Existing routing / rollback |
+|---|---|---|---|
+| `www` | CNAME | `matba3ty-demo-f1562b86.netlify.app` | Replace only `cname.easy-orders.net`; restore it for rollback. |
+| `@` | ALIAS | `apex-loadbalancer.netlify.com` | Current public query returns no A. Inspect/export the complete registrar state first; restore that exact state if needed. |
+
+The apex value follows current [Netlify external DNS documentation](https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/); recheck site-specific details before saving because special edge plans can differ. [Namecheap's ALIAS guide](https://www.namecheap.com/support/knowledgebase/article.aspx/10128/2237/how-to-create-an-alias-record/) confirms support on BasicDNS/FreeDNS/PremiumDNS and coexistence with other record types. Keep all five forwarding MX records, SPF/DKIM/DMARC/TXT and unrelated records. Never add an apex CNAME or change nameservers. Confirm only conflicting web-routing entries before replacement; do not remove email records. Keep www primary, verify apex redirect path/query retention, certificate issuance and both HTTPS origins. These are prepared instructions, not a DNS change or TLS acceptance.
 
 All entries below describe historical releases and must not override this current handoff.
 

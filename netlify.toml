@@ -2,6 +2,12 @@
   command = "npm run build"
   publish = ".next"
 
+# Register the security route explicitly so a failed remote type lookup cannot
+# leave a bundled function without a request route.
+[[edge_functions]]
+  function = "preview"
+  path = "/*"
+
 # These settings select the build. Repeat them in the provider's Functions
 # scope for each context: TOML environment settings do not configure runtime.
 [context.production.environment]

@@ -2,6 +2,8 @@
 
 ## Current launch gates, 17 December 2026
 
+Update: narrower built-in CLI reads recovered Netlify access. The rejected inline query does not mean the account is inaccessible. Latest provider inventory confirms the intended site, old production ready, no linked repository and no site-level environment variables; per-deploy runtime settings still need verification. The old blanket Netlify-access requirement below is superseded. No additional free Supabase project capacity has been verified; do not pause another project, create a billable project or spend money to isolate production.
+
 GitHub access is working for `mohamedheshamdesign-ai/matba3ty-site`; main was verified at `b2ffc5a257a832a4910189d20ffe53ea79338f62`. The older repository-write blocker below is historical.
 
 - Enable the existing Netlify account operations in the tool permissions. A sanitized read-only site API query was rejected by the tool permission layer. Current hosted deployment logs, runtime environment scopes, repository linkage, certificate/domain settings and provider releases cannot be verified or changed until this restriction is resolved. Do not send credentials in chat.

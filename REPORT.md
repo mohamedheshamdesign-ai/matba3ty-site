@@ -2,6 +2,10 @@
 
 ## Production launch status, 17 December 2026
 
+Update: Netlify account reads recovered using narrower built-in CLI commands. The earlier inline-query rejection was command-specific. Current provider inventory confirms the intended site and old production ready, no linked repository and no site-level environment variables. Three later attempts are canceled without hosted build IDs. A local artifact check caught a bundled-but-unregistered edge function; root configuration now explicitly declares `/*`, pending final regenerated-artifact acceptance. No provider release, domain change or database mutation has occurred in this phase.
+
+Final local public/protected artifact acceptance now passed: each has161 source inputs,76 compiled static outputs, one explicitly routed21842-byte edge bundle, a CRC-verified2890-entry server archive and11 exact Linux image package files. No private-path or tested credential-pattern matches. Read-only hosted backend read verified revision91,25products,11orders,7quotations,2staff,30uploadreferences,27readableprivateobjects and zeroverifiedpayments. A local coordinated document/object/identity-metadata checkpoint was re-read; password-hash/Auth restoration remains unverified. The protected publisher's local dry-run passed with zero provider calls; no successful new hosted release is claimed yet.
+
 The launch is not complete. Current source fixes are locally verified; the new source has not been released to Netlify or switched onto the domains in this phase. The actual www domain still serves Easy Orders and apex has no A answer. A sanitized read-only Netlify account query was rejected by tool permissions, so the latest hosted error, effective runtime contexts, certificate and synchronization remain unverified. GitHub permission now works for the requested repository; the old GitHub blocker below is historical.
 
 | Release field | Current evidence |
@@ -19,7 +23,7 @@ Fixes preserve the existing application: trusted-context edge protection, server
 
 Changed code/configuration: `netlify.toml`, `netlify/edge-functions/preview.js`, `next.config.ts`, `src/lib/{deployment-policy,storage,staging-server,payment-settings,admin,uploads,tracking}.ts`, `src/app/api/v1/admin/backup/route.ts`, `scripts/{prepare-release,sync-release}.cjs`, `scripts/staging-netlify.toml`, `.gitignore`, four new regression files and `tests/prelaunch-isolation.test.ts`. Handoff changes are in `AGENTS.md`, `DIRECTIVE.md`, `PROGRESS.md`, `NEEDS.md`, `DEPLOY.md` and this report. Generated `next-env.d.ts` remains outside the checkpoint. Old binary history is preserved without force-push or rewriting.
 
-Latest completed local checks: lint, TypeScript and 159 unit tests across 30 files passed; isolated production-mode build passed without environment files/provider credentials. Five package-integrity scenarios passed, including rejection of altered/missing/extra files and incomplete inventory. Browser and offline provider-package results are recorded in the current `PROGRESS.md` entry when complete. The original edge code failed direct synthetic context tests before correction; no live exposure is inferred from that reproduction.
+Latest completed local checks: lint, TypeScript and 159 unit tests across 30 files passed; isolated production-mode build passed without environment files/provider credentials. All88 desktop/mobile browser cases passed in5.0minutes. Five package-integrity scenarios passed, including rejection of altered/missing/extra files and incomplete inventory. Offline Netlify packaging completed successfully with its edge bundle and static-publishing step; a remote edge type-import timeout logged before successful fallback. Linux image dependencies were absent in the Windows install and are now restored from matching locked preserved packages for a final package rerun. The original edge code failed direct synthetic context tests before correction; no live exposure is inferred from that reproduction.
 
 Hosted state uses Supabase Postgres and private object storage, not a durable SQLite file. Current public pre-launch and protected preview share the shop document, Auth and bucket; application filtering does not satisfy the newly requested database isolation. Full coordinated Auth/shop/object recovery and live provider persistence checks remain launch gates. No occupied backend was reset or seeded, and no fake activity was created in actual production during this phase.
 
@@ -27,7 +31,7 @@ Hosted state uses Supabase Postgres and private object storage, not a durable SQ
 |---|---|
 | Business value | Prevents accidental preview bypass/payment activation and unintended private export; real commercial execution remains held. No sales improvement measured. |
 | Customer experience | Existing ordering, recovery and protected administration preserved; actual-domain acceptance is pending. |
-| Visual design | Product layout unchanged; current six-width local browser evidence is being collected. Hosted/physical-device acceptance remains separate. |
+| Visual design | Product layout unchanged; six-width settled captures and English desktop have zero page/overflow diagnostics. Primary and independent QA inspected the supplied phone/desktop images; hosted/physical-device acceptance remains separate. |
 | Engineering quality | 159 unit tests, lint/typecheck, isolated build and release-drift checks passed; fresh independent QA/security reviewed the corrections. |
 | Reliability/security | Mode denials make zero backend calls in synthetic tests; public exports and proof rebinding denied. Shared data, full recovery and effective hosted configuration remain explicit gates. |
 

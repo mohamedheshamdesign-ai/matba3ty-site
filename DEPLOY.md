@@ -2,6 +2,8 @@
 
 ## Current production launch handoff, 17 December 2026
 
+Update: provider reads now work through the narrower built-in CLI path. The intended site remains on old ready production `6b22f73de7ab2203e2a6c19e`, with no linked Git repository and no site-level environment variables. The latest three failed deploy records say `Deploy canceled` and have no hosted build IDs. Per-deploy settings, true data isolation, recovery and domain acceptance remain gates. A successful local package initially bundled the gate without routes; root TOML now explicitly registers `preview` on `/*`, and the final regenerated manifest must verify that route before upload.
+
 Use `https://github.com/mohamedheshamdesign-ai/matba3ty-site`, branch `main`, and only existing Netlify site `d06f35ca-fbd6-483e-adbf-0ab8d107fe96` (`matba3ty-demo-f1562b86`). GitHub write/admin permission is verified. The current root tree already selects `src/app`; the older `release/public-source` checkout is historical and must not be published for this launch. Preserve generated `next-env.d.ts` changes outside reviewed commits.
 
 Current local application build/check evidence is in `PROGRESS.md`. The clean package is `release/prelaunch-launch-20261217/`; it excludes environment files and private data, includes the site-wide edge wrapper and hashes all 161 inputs. This folder is an unhosted candidate. No new hosted deployment or DNS change is claimed. The old production ID `6b22f73de7ab2203e2a6c19e` is historical evidence only, pending a current provider read.

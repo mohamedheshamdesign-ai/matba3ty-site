@@ -6,7 +6,7 @@ Visit `/admin`. On first setup, enter the private setup code from your installer
 
 On a phone, open the dark administration menu. Daily tasks and the shop are first. Expand the production and management groups for less frequent tasks. Save before switching. If someone else changed the record, refresh and check their changes before saving again.
 
-The overview lists overdue work first, followed by urgent jobs. Filter by priority or status, open the order number and check the next action. Expand production follow-up to set the operator, internal due date, priority, private notes and quality check. Save and reopen the record. A replacement proof clears the check and needs a fresh customer decision. Use the order list expansion control or search to reach older jobs.
+The overview shows overdue work first, then work due today and urgent jobs. Select a number to open its records. An order may need both artwork and receipt review. Open Production to search by order, product, customer or operator. Choose a stage or an assignee. Open the row, expand production follow-up, assign the operator and set a preparation date. Keep team notes private. Save, then use Return to work list to restore your filters. The preparation date is an internal deadline.
 
 ## Publish the homepage
 
@@ -43,16 +43,22 @@ Open the quotation queue from the overview. Search by reference, customer or pho
 
 An accepted offer is a request to follow up. Confirm payment and execution with the buyer separately. Only a saved order belongs in sales and production. A rejected or superseded proposal needs a new request. Keep the original for reference.
 
+To convert an eligible offer, open the accepted quote and choose the review action. Match the buyer's address, select the agreed delivery zone and review each product in the original order. Check dimensions, paper, sides, finishing, amounts and customer notes. Upload the final design for each item. Quote attachments are references. Review the server total and confirm the terms with the buyer. Hand over the private tracking code once. If the response is interrupted, verify the saved record before any retry. Look for the linked order in the original quotation. For custom items, packs, incomplete addresses or changed terms, arrange a fresh review with the customer.
+
 ### Fulfil an order
+
+Before ordering, buyers can replace one design in the cart. They choose a file, inspect it and select whether to use it or keep the original. A failed upload leaves the saved design in place. A successful change requires another total review. If the buyer already made a transfer, reconcile the existing payment before asking for changes. A cart edit cannot change a saved order. For an order with several items, collect one proof covering every item and ask the buyer to request a revision if any item is missing.
 
 Filtering an order out of the results closes its invoice and actions. Select the intended reference again before printing or changing status. If the buyer edited quantities in another tab during confirmation, compare the saved order to their request. A flagged cart line has an unsent edit. Reconcile the order before removing the flagged line or starting another run.
 
 If a buyer loses the connection while confirming, ask them to check receipt of the order on the same checkout screen. That button looks up the saved order. If they closed the page, have them check recent orders in `/track` from the original browser. Check the order and payment records before asking them to submit or pay again. A recovered confirmation shows the order number and keeps the private code hidden.
 
+Removing the first cart item or replacing the artwork on a surviving item does not create a fresh checkout identity. A conflict requires checking the original order. If the buyer edits delivery after uploading a transfer receipt, the current page retains that receipt and warns them to reconcile the transfer before sending more money. An unsent page reload still needs the file to be selected again.
+
 1. Open Orders, search by name, phone or order number and select the number. Download the artwork. Move the order to design review.
 2. Upload one PDF, PNG or JPG proof covering every line. Tell the customer to open `/track` with their order number and private tracking code. Sending a proof makes it available there. It does not send a message.
 3. The customer downloads the proof and approves it or requests changes. If they ask for changes, read the message and publish a new proof. Only the latest version can be approved.
-4. After approval and any required payment verification, move through production, ready, shipped and delivered. Cancellation is available before production. Select job ticket, quotation or commercial invoice before printing. Tax e-invoicing needs a separate integration.
+4. Start production after approval and any required payment verification. Starting production clears the earlier specification check. For a multi-item job, record the current stage of each item and mark each finished when complete. Verify quality and quantity, save and mark ready. Record shipping and delivery separately. Cancellation is available before production. Select job ticket, quotation or commercial invoice before printing. Tax e-invoicing needs a separate integration.
 5. Customers can repeat an order from tracking. This adds the same files and current prices to their cart. They confirm delivery and payment again.
 
 For a counter sale, open Quick Order, add each design and its options, enter delivery details, review the total and confirm. Give the buyer the private tracking code shown once. Counter sales use cash on delivery. To resume a stopped upload, choose the same file in the same browser. The limit is 20 MiB per file.

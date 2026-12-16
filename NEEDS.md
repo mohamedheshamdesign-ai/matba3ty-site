@@ -1,5 +1,14 @@
 # Owner inputs for launch
 
+The 16 December checkout corrections passed local checks and independent QA. They need no additional owner input. The existing private preview update is being verified separately. Physical phone testing, shop policy and hosted recovery inputs below remain open.
+
+## Operations inputs, 16 December 2026
+
+- Confirm whether accepted quotations should lock specific stock, sides, finishing and delivery zones as separate fields. Staff currently verify these against the written terms with the buyer. Older briefs do not have reliable structured values for those choices.
+- Confirm which custom quotations can proceed without a supported catalog match, offer validity, treatment of changed delivery terms and the verification process for a lost private tracking code. Current conversion covers accepted matching catalog lines with a complete destination, fresh files and cash on delivery.
+- Confirm any separate production-only role, responsibility for each machine and subcontractor, item-specific proofs, QC exceptions, equipment capabilities and production cutoffs before expanding job controls.
+- Supply actual supplier relationships, material units, counted stock, opening balances, expense categories, approval limits, receipt allocations and reversal policy before enabling inventory, customer balances or treasury. No live financial service or notification is needed for this preview.
+
 ## Private preview access, 15 December 2026
 
 Both provider logins succeeded and the separate staging project is healthy. Keep credentials in the providers' private flows. No Paymob account, bank details, tax documents or domain change are needed for this preview.

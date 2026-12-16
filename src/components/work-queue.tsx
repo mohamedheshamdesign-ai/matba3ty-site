@@ -141,10 +141,10 @@ export function WorkQueue({ data, open, production }: { data: Data; open: Open; 
             {visible.slice(0, shown).map((task) => (
               <button className="work-row task-row" data-work-id={task.id} key={task.id} onClick={task.show}>
                 <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due || 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
-                <span><bdi>{task.number}</bdi> · {task.product}{task.count>1 && ` +${task.count-1}`}{task.name && <bdi>{task.name}</bdi>}</span>
-                <span>{task.label}{work && <bdi>{task.job?.assignee || 'بدون مسؤول'}</bdi>}</span>
-                <strong>{task.next}{work && (production || task.tags.has('revision')) && <small>{task.proof}{task.qualityStage && (task.job?.checked?' · تم فحص الجودة':' · الجودة لم تُراجع')}</small>}</strong>
-                <ArrowUpLeft aria-hidden="true" size={18} />
+                <span className="task-summary"><bdi className="task-number">{task.number}</bdi> · <span className="task-product">{task.product}</span>{task.count>1 && <bdi className="task-count"> +{task.count-1}</bdi>}{task.name && <bdi className="task-customer">{task.name}</bdi>}</span>
+                <strong className="task-next">{task.next}{work && (production || task.tags.has('revision')) && <small>{task.proof}{task.qualityStage && (task.job?.checked?' · تم فحص الجودة':' · الجودة لم تُراجع')}</small>}</strong>
+                <span className="task-status">{task.label}{work && <bdi>{task.job?.assignee || 'بدون مسؤول'}</bdi>}</span>
+                <ArrowUpLeft className="task-arrow" aria-hidden="true" size={18} />
               </button>
             ))}
             {visible.length > shown && <button className="text-link" onClick={() => setLimit(shown + 6)}>عرض طلبات أكتر</button>}

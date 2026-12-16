@@ -125,6 +125,7 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
     page.getByRole("heading", { name: "طلبك وصلنا!" }),
   ).toBeVisible();
   const last = await (await confirmed).json();
+  await expect(page.locator('.confirmation [role=alert]')).toContainText('التعديل مش ضمن الطلب المؤكد');
   await expect(secondTab.locator(".cart-item")).toHaveCount(2);
   await expect(secondTab.locator('.cart-item [role=alert]')).toContainText(last.number);
   await expect(secondTab.locator('.order-summary button[type=submit]')).toBeDisabled();
@@ -132,9 +133,12 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
   await secondTab.locator('.cart-item button').first().click();
   await expect(secondTab.locator(".cart-item")).toContainText("Fake second job");
   await secondTab.locator(".cart-item button").click();
+  await expect(secondTab.locator('.cart-item')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('mt_cart'))).toBe('[]');
   await secondTab.close();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("mt_last_order")!))).toEqual({number:last.number});
   await page.goto("/track");
+  await expect(page.locator('.tracking-wrap > form input').first()).toHaveValue(last.number);
   await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
   await expect(page.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(last.number);
   const seller=await employee.newPage();
@@ -467,6 +471,74 @@ test("lost confirmation survives a second tab editing the cart and a failed look
   await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
   await expect(page.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(number);
   expect({ creates, checks, payments }).toEqual({ creates: 1, checks: 2, payments: 0 });
+});
+
+test("removing the first line cannot bypass an uncertain checkout in another tab", async ({ page }) => {
+  const items = [];
+  for (const name of ['first', 'second']) {
+    const response = await page.request.post('/api/v1/uploads', {
+      headers, multipart: { purpose: 'design', file: {
+        name: `${name}.pdf`, mimeType: 'application/pdf',
+        buffer: Buffer.from(`%PDF-1.7 fictional ${name} checkout protection`),
+      } },
+    });
+    expect(response.status()).toBe(201);
+    items.push({ ...line, key: randomUUID(), uploadId: (await response.json()).id,
+      name, fileName: `${name}.pdf`, options: 'Test', price: '0' });
+  }
+  await page.goto('/cart');
+  await page.evaluate(cart => localStorage.setItem('mt_cart', JSON.stringify(cart)), items);
+  await page.reload();
+  const fill = async (tab: Page) => {
+    await tab.locator('[name=name]').fill('Fictional uncertain checkout');
+    await tab.locator('[name=phone]').fill('01000000000');
+    await tab.locator('[name=address]').fill('Fictional delivery street 123');
+  };
+  await fill(page);
+  const submit = page.locator('.order-summary button[type=submit]');
+  await submit.click();
+  const other = await page.context().newPage();
+  await other.goto('/cart');
+  let originalBody: Record<string, unknown> = {};
+  let number = '';
+  await page.route('**/api/v1/orders', async route => {
+    originalBody = route.request().postDataJSON();
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    number = (await response.json()).number;
+    await route.abort('connectionreset');
+  });
+  await submit.click();
+  await expect(page.locator('.recovery')).toBeVisible();
+  await other.locator('.cart-item .icon-button').first().click();
+  await expect(other.locator('.cart-item')).toHaveCount(1);
+  await other.locator('.cart-file-change input').setInputFiles({
+    name: 'new-second.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7 fictional replacement for second line'),
+  });
+  await other.locator('.cart-replace button.button').click();
+  await expect(other.locator('.cart-replace')).toHaveCount(0);
+  await other.reload();
+  await fill(other);
+  const otherSubmit = other.locator('.order-summary button[type=submit]');
+  await otherSubmit.click();
+  await expect(other.locator('.order-summary .total')).toBeVisible();
+  const response = other.waitForResponse(r => r.url().endsWith('/api/v1/orders'));
+  await otherSubmit.click();
+  const rejected = await response;
+  expect(rejected.status()).toBe(409);
+  expect(rejected.request().postDataJSON().idempotencyKey).toBe(originalBody.idempotencyKey);
+  await expect(other.locator('.order-summary [role=alert]')).toBeVisible();
+  await expect(other.locator('.confirmation')).toHaveCount(0);
+  await submit.click();
+  await expect(page.locator('.confirmation strong')).toHaveText(number);
+  await expect(other.locator('.cart-item [role=alert]')).toContainText(number);
+  await page.close();
+  const replay = await other.request.post('/api/v1/orders', { headers, data: originalBody });
+  expect(await replay.json()).toMatchObject({ number, existing: true });
+  const history = await other.request.post('/api/v1/history', { headers });
+  expect((await history.json()).orders).toMatchObject([{ number }]);
+  await other.close();
 });
 
 test("checking a lost confirmation keeps an unsent cart and finds a saved order once", async ({

@@ -1,3 +1,11 @@
+## Owner update, 16 December 2026 — continue from the unfinished step
+
+Continue the current work. Use a specialist only when it clearly helps and run one specialist at a time. Keep communication in English. Preserve the existing private preview scope and production protections.
+
+## Owner update, 15 December 2026 — printing operations and commerce
+
+Study the public PrintFlow demonstration through its visible interface. Compare it with the existing protected preview, improve daily work and the customer journey, and verify the results with fictional data. Keep Arabic RTL primary and English LTR secondary. Preserve the current staging alias, administrator, database, objects, catalog and demo history. Use only reversible identified fixtures. Verify a recoverable staging backup before any migration. A staging-only update is authorized through the existing free workflow without a push. No production build, production change, DNS change, GitHub push, paid service, real transaction, customer contact or private environment access. Local commits approved.
+
 ## Owner update, 15 December 2026 — resume private staging
 
 Continue the separate private preview from the safe stop. The staging-only authorization and all production protections remain in force.

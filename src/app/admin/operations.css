@@ -157,8 +157,7 @@
 @media screen {
   .queue-links {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); background:var(--ink); padding:6px; border-radius:10px; gap:2px;}
   .job-plan summary bdi[dir=ltr] {white-space:nowrap;display:inline-block;}
-  .task-row > span:nth-child(3) bdi {font-weight:400;}
-  .queue-links button {display:flex; align-items:center; justify-content:center; padding:6px 8px; gap:9px; min-height:44px; border-radius:6px; font-size:14px; color:white; text-align:start;}
+   .queue-links button {display:flex; align-items:center; justify-content:center; padding:6px 8px; gap:9px; min-height:44px; border-radius:6px; font-size:14px; color:white; text-align:start;}
   .queue-links button + button {border-inline-start:1px solid #46536d;}
   .queue-links strong {color:var(--lime); font-size:20px;}
   .queue-links button:hover,.queue-links [aria-pressed=true] {background:#34435f;}
@@ -168,20 +167,27 @@
   .queue-filters {display:flex; align-items:end; gap:12px; margin-block:8px;}
   .queue-filters label {flex:1; font-size:14px; display:grid; gap:2px; margin:0; min-width:0;}
   .queue-filters :is(input,select) {min-height:44px; padding:6px 10px; font-size:16px; width:100%; min-width:0;}
-  .work-sheet .task-row {grid-template-columns: 1fr 1.85fr 1.45fr 2fr auto; padding:12px 6px;gap:6px 16px; line-height:1.55;}
-  .work-sheet .task-row > * {grid-column:auto;grid-row:auto;min-width:0;}
-  .task-row bdi:last-child, .task-row strong small {display:block;}
-  .task-row strong small {color:var(--slate); font-size:14px;font-weight:400;}
-  .task-row .task-date[data-late=true], .task-row .task-date[data-late=true] bdi {color:#a32435;font-weight:bold;}
-  .task-row:focus-visible {outline:3px solid #00788d;outline-offset:-3px;}
-  .task-row strong {font-size:16px;}
+   .work-sheet .task-row {grid-template-columns:minmax(5.5rem,1fr) minmax(0,1.85fr) minmax(9rem,2fr) minmax(7.5rem,1.45fr) 24px;grid-template-areas:"date summary next status arrow";padding:12px 6px;gap:6px 16px;line-height:1.55;}
+   .work-sheet .task-row > * {grid-column:auto;grid-row:auto;min-width:0;}
+   .task-row .task-date {grid-area:date;}
+   .task-row .task-summary {grid-area:summary;}
+   .task-row .task-status {grid-area:status;}
+   .task-row .task-next {grid-area:next;overflow-wrap:anywhere;}
+   .task-row .task-arrow {grid-area:arrow;}
+   .task-row .task-number {font-weight:bold;color:var(--ink);}
+   .task-row .task-customer, .task-row .task-status > bdi {display:block;}
+   .task-row .task-status > bdi {font-weight:400;}
+   .task-row .task-next small {display:block;color:var(--slate);font-size:14px;font-weight:400;}
+   .task-row .task-date[data-late=true], .task-row .task-date[data-late=true] bdi {color:#a32435;font-weight:bold;}
+   .task-row:focus-visible {outline:3px solid #00788d;outline-offset:-3px;}
+   .task-row .task-next {font-size:16px;}
 }
 @media screen and (max-width:1150px) {
   .queue-links {grid-template-columns:repeat(3,minmax(0,1fr));}
 }
 @media screen and (max-width:720px) {
-  .work-sheet .task-row {grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); align-items:start; gap:5px 10px;}
-  .task-row > svg {display:none;}
+  .work-sheet .task-row {grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"date summary" "next status";align-items:start;gap:5px 10px;}
+  .task-row .task-arrow {display:none;}
 }
 @media screen and (max-width:600px) {
   .queue-links {grid-template-columns:repeat(3,minmax(0,1fr)); padding:4px; gap:0;}
@@ -198,11 +204,13 @@
   .queue-filters label:first-child {grid-column:1/-1;}
   .queue-filters:has(label:nth-child(3)) label:nth-child(2) {grid-column:1/-1;}
   .queue-filters label {display:flex;align-items:center;gap:8px;white-space:nowrap;}
-  .work-sheet .task-row {padding-inline:0;}
-  .task-row .task-date {grid-column:1/-1;}
+  .work-sheet .task-row {grid-template-columns:minmax(0,1fr);grid-template-areas:"date" "summary" "next" "status";padding-inline:0;}
   .task-row .task-date bdi {display:inline;}
-  .work-sheet .task-row > strong {grid-column:1/-1;}
+  .task-row .task-customer {text-align:right;}
+  .task-row .task-status {text-align:start;}
+  .task-row .task-status > bdi {display:inline;margin-inline-start:8px;}
+  .admin-shell .admin-sidebar > small {font-size:12px;min-width:0;overflow-wrap:anywhere;padding-inline:0;}
+  .daily-work .work-filter select {font-size:14px;}
   .job-plan summary bdi[dir=ltr] {display:block;}
-  .task-row > span:nth-child(3) {text-align:end;}
-  .work-sheet .task-row strong {font-size:15px;}
+   .task-row .task-next {font-size:15px;}
 }

@@ -27,7 +27,7 @@ import {
   FileCheck,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
-import type { LineInput } from "@/lib/schema";
+import { lineSchema, type LineInput } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 
@@ -39,25 +39,36 @@ export type CartItem = LineInput & {
   confirmedIn?: string;
   price: string;
 };
-export function readCart(): CartItem[] {
+export function cartSnapshot(): CartItem[] | null {
   try {
-    const items = JSON.parse(localStorage.getItem("mt_cart") || "[]");
-    return Array.isArray(items)
-      ? items.filter(
-          (i) =>
-            i &&
-            typeof i.key === "string" &&
-            typeof i.productId === "string" &&
-            Array.isArray(i.finishingIds),
-        )
-      : [];
+    const items = JSON.parse(localStorage.getItem("mt_cart") ?? "[]");
+    if (!Array.isArray(items) || items.length > 20 || !items.every(i =>
+      lineSchema.safeParse(i).success && typeof i.key === "string" && i.key &&
+      typeof i.name === "string" && typeof i.options === "string" &&
+      typeof i.fileName === "string" && typeof i.price === "string" &&
+      (i.confirmedIn === undefined || typeof i.confirmedIn === "string")
+    ) || new Set(items.map(i => i.key)).size !== items.length) return null;
+    return items;
   } catch {
-    return [];
+    return null;
   }
 }
-export function saveCart(items: CartItem[]) {
-  localStorage.setItem("mt_cart", JSON.stringify(items));
-  window.dispatchEvent(new Event("cart-change"));
+export const readCart = () => cartSnapshot() ?? [];
+export const supportsCartLock = () => typeof navigator !== "undefined" && typeof navigator.locks?.request === "function";
+
+// Keep the critical section synchronous. Never wait for a network request under the lock.
+export async function updateCart(change: (current: CartItem[]) => CartItem[]) {
+  const commit = () => {
+    const current = cartSnapshot();
+    if (!current) throw new Error("تعذّر قراءة السلة المحفوظة. راجع السلة الأول.");
+    const next = change(current);
+    if (new Set(next.map(item => item.key)).size !== next.length) throw new Error("راجع البنود المكررة في السلة.");
+    localStorage.setItem("mt_cart", JSON.stringify(next));
+    window.dispatchEvent(new Event("cart-change"));
+    return next;
+  };
+  // Older browsers retain single-tab editing, with a warning at checkout.
+  return supportsCartLock() ? navigator.locks.request("mt_cart", commit) : commit();
 }
 
 type SearchItems = ReturnType<typeof printIndex>;
@@ -1113,6 +1124,7 @@ export function ProductBuilder({
             <textarea
               maxLength={500}
               rows={2}
+              disabled={busy}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -1133,26 +1145,22 @@ export function ProductBuilder({
               !uploadId ||
               !catalog.shipping.length
             }
-            onClick={() => {
-              if (readCart().length >= 20)
-                return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
+            onClick={async () => {
+              setBusy(true);
               try {
-                saveCart([
-                ...readCart(),
-                {
-                  ...line,
-                  uploadId,
-                  artworkNote: note,
-                  key: crypto.randomUUID(),
-                  name: product.name,
-                  fileName,
-                  options: quote!.options,
-                  price: quote!.price,
-                },
-                ]);
-              } catch {
+                await updateCart(current => {
+                  if (current.length >= 20) throw new RangeError();
+                  return [...current, {
+                    ...line, uploadId, artworkNote: note, key: crypto.randomUUID(),
+                    name: product.name, fileName, options: quote!.options, price: quote!.price,
+                  }];
+                });
+              } catch (error) {
+                if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
                 setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
                 return;
+              } finally {
+                setBusy(false);
               }
               setError("");
               setAdded(true);

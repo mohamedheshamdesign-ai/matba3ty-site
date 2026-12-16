@@ -1216,7 +1216,7 @@ function Orders({
                     className="text-link"
                     href={`/api/v1/admin/files/${order.proof.id}`}
                   >
-                    تحميل آخر نسخة للمراجعة
+                    تحميل آخر نسخة للمراجعة {order.lines.length>1 && `لكل بنود الطلب (${order.lines.length})`}
                   </a>
                   <p className="notice">
                     {order.proof.feedback ||

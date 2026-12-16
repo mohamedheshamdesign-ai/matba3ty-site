@@ -1,5 +1,13 @@
 # Final storefront and administration comparison
 
+## Operations corrections, 16 December 2026
+
+The latest queue evidence is `.data/operations-resumed-verified/`: overview, overdue, production, job, search and English guidance at 360, 390, 768, 1024, 1280 and 1440px, with additional full pages at the narrowest and widest views. The primary opened the phone and desktop queue, overview and job images. Independent design and QA passed the customer separation and first-action hierarchy. No CSS change followed these captures.
+
+The checkout corrections add a persistent failed-upload choice and continuing transfer reconciliation guidance. The primary opened both widths of `cart-retry-other-line.png` in `.data/cart-retry-after/` and `cart-receipt-retained.png` in `.data/cart-receipt-after/`. Design passed both retry images; fresh QA inspected the retry and receipt images and passed visibility and clipping. The browser cases also checked page overflow and the sampled automated accessibility rules. Actual device and assistive technology testing remain separate. See `REPORT.md` for exact test outcomes.
+
+## Preserved comparison, 15 December 2026
+
 15 December 2026 · Local Chromium 160.0.8195.19 · Application checkpoint `a924565`
 
 **Visual result — pass for the reviewed local screens.** The Creative Director, UI/UX Designer and QA Engineer opened the PNGs independently. Follow-up captures resolved the concerns about catalog images, wizard controls and invoice overlap. No application or design change was needed during this review.

@@ -1,5 +1,12 @@
 # Implementation and release order
 
+## Operations, 16 December 2026
+
+1. [Reference and workflow evidence](../research/printflow-complete-screen-inventory.md) and [preview comparison](../research/printflow-feature-comparison.md) are recorded. See the [capability map](../research/matba3ty-business-capability-map.md) and [priorities](../research/admin-prioritized-improvements.md).
+2. Implemented a production list, linked daily counts, per-item progress, mandatory QC, supervised quote conversion, grouped contact history, quantity handoff and artwork review labels. Use [REPORT.md](../../REPORT.md) for test and hosted status.
+3. Next verify an interrupted conversion with a safe customer handoff, physical devices and separate staff identities. Complete English ordering controls and improve recovery for an unsupported reorder. Preserve existing publication and checkout safeguards.
+4. Resolve [shop inputs](../../NEEDS.md) before introducing supplier balances, stock movements, multiple production methods or accounting. A production release requires separate authorization.
+
 ## Local handoff on 15 December 2026
 
 The requested local comparison, test cleanup and storefront verification are complete. The [visual report](../design/final-visual-comparison.md) covers 301 states at six widths. Independent reviews cleared the editor controls, order focus and catalog image concerns. The unchanged application passed TypeScript, lint and 58 browser cases. The previous unchanged unit run passed 64 cases.

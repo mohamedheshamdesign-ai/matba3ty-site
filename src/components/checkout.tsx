@@ -7,7 +7,7 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
-import { StoreFrame, readCart, saveCart, type CartItem } from "./store";
+import { StoreFrame, cartSnapshot, readCart, supportsCartLock, updateCart, type CartItem } from "./store";
 import {
   api,
   egp,
@@ -23,6 +23,7 @@ import {
 } from "./quote-summary";
 import { StagingPaymentSimulator } from "./staging-controls";
 import { StagingMessage } from "./staging-message";
+import { ArtworkCheck } from "./artwork-check";
 
 interface Totals {
   reviewId: string;
@@ -39,6 +40,18 @@ interface Confirmation {
   number: string;
   total: string;
   token?: string;
+}
+function checkoutIdentity(items: CartItem[]) {
+  const raw = localStorage.getItem("mt_checkout");
+  const fallback = items[0]?.key || crypto.randomUUID();
+  if (!raw) return fallback;
+  const saved = JSON.parse(raw);
+  if (!saved || typeof saved.key !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved.key) ||
+      !Array.isArray(saved.lines) || saved.lines.length < 1 || saved.lines.length > 20 ||
+      !saved.lines.every((key: unknown) => typeof key === "string" && key.length > 0))
+    throw new Error("راجع آخر طلباتك قبل تأكيد طلب جديد.");
+  return items.some(item => saved.lines.includes(item.key)) ? saved.key : fallback;
 }
 // One client-side navigation only. Never put the private tracking code in a URL.
 let trackingHandoff = "";
@@ -78,6 +91,7 @@ export function Checkout({
   paymob: boolean;
 }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [cartWarning, setCartWarning] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [customer, setCustomer] = useState({
     name: "",
@@ -88,6 +102,7 @@ export function Checkout({
   const [shippingId, setShipping] = useState(catalog.shipping[0]?.id || "");
   const [payment, setPayment] = useState("cod");
   const [receiptId, setReceipt] = useState<string>();
+  const [receiptUploaded, setReceiptUploaded] = useState(false);
   const reviewVersion = useRef(0);
   const [progress, setProgress] = useState(0);
   const [discountCode, setDiscount] = useState("");
@@ -104,6 +119,26 @@ export function Checkout({
   }>();
   const [notFound, setNotFound] = useState(false);
   const [previousSubmission, setPreviousSubmission] = useState<typeof pending>();
+  const [replacement, setReplacement] = useState<{
+    target: CartItem;
+    file: File;
+    error?: string;
+  }>();
+  const [designProgress, setDesignProgress] = useState(0);
+  const replacementPanel = useRef<HTMLDivElement>(null);
+  const pickerToFocus = useRef<string | null>(null);
+  const transitionHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (busy) return;
+    if (replacement) replacementPanel.current?.focus();
+    else if (pickerToFocus.current) {
+      document.querySelector<HTMLInputElement>(`[data-cart-picker="${CSS.escape(pickerToFocus.current)}"]`)?.focus();
+      pickerToFocus.current = null;
+    }
+  }, [replacement, busy]);
+  useEffect(() => {
+    if (confirmation || pending) transitionHeading.current?.focus();
+  }, [confirmation, pending]);
   const [lookupError, setLookupError] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
   const [repricing, setRepricing] = useState("");
@@ -114,35 +149,94 @@ export function Checkout({
   const [idempotencyKey, setIdempotency] = useState("");
   useEffect(() => {
     const load = () => {
-      const cart = readCart();
-      setItems(cart);
+      const cart = cartSnapshot();
+      setItems(cart ?? []);
+      try {
+        if (!cart) throw new Error("Unreadable cart");
+        setIdempotency(checkoutIdentity(cart));
+        setCartWarning("");
+      } catch {
+        setCartWarning("تعذّر مراجعة السلة المحفوظة. احتفظنا بالبيانات. راجع آخر طلباتك وتواصل مع المطبعة قبل طلب جديد.");
+      }
       setLoaded(true);
-      setIdempotency(cart[0]?.key || crypto.randomUUID());
+      return cart;
     };
     const timer = window.setTimeout(load, 0);
     function changed(event: StorageEvent) {
-      if (event.key !== "mt_cart" && event.key !== null) return;
-      load();
+      if (event.key !== "mt_cart" && event.key !== "mt_checkout" && event.key !== null) return;
+      const cart = load();
+      setReplacement(draft => {
+        if (!draft || !cart || cart.some(line => line.confirmedIn)) return undefined;
+        const target = cart.find(line => line.key === draft.target.key);
+        return JSON.stringify(target) === JSON.stringify(draft.target) ? draft : undefined;
+      });
       setTotals(undefined);
       reviewVersion.current++;
-      setReceipt(undefined);
       setError("السلة اتغيّرت في صفحة تانية. راجع البنود والإجمالي من جديد.");
     }
+    function changedInThisPage() {
+      load();
+      setReplacement(undefined);
+      invalidate();
+    }
     window.addEventListener("storage", changed);
+    window.addEventListener("cart-change", changedInThisPage);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("storage", changed);
+      window.removeEventListener("cart-change", changedInThisPage);
     };
   }, []);
   function invalidate() {
     reviewVersion.current++;
     setTotals(undefined);
-    setReceipt(undefined);
     setError("");
+  }
+  async function editCart(change: (current: CartItem[]) => CartItem[], version: number) {
+    let stale = false;
+    try {
+      await updateCart(current => {
+        if (version !== reviewVersion.current || JSON.stringify(current) !== JSON.stringify(items)) {
+          stale = true;
+          throw new Error("Cart changed");
+        }
+        return change(current);
+      });
+    } catch (error) {
+      if (!stale) throw error;
+      setReplacement(undefined);
+      invalidate();
+      setError("السلة اتغيّرت. حدّث الصفحة وراجع البنود قبل التأكيد.");
+    }
+  }
+  async function replaceArtwork(item: CartItem) {
+    if (!replacement || replacement.target.key !== item.key || busy || pending || previousSubmission || hasConflicts) return;
+    const version = reviewVersion.current;
+    const { file } = replacement;
+    setDesignProgress(0);
+    setBusy(true);
+    try {
+      const upload = await uploadFile(file, "design", setDesignProgress, true);
+      if (!upload.id || !upload.name) throw new Error("الرفع ما اكتملش. جرّب تاني.");
+      try {
+        await editCart(current => current.map(line => line.key === item.key
+          ? { ...line, uploadId: upload.id, fileName: upload.name } : line), version);
+      } catch {
+        throw new Error("تعذّر حفظ التصميم في السلة. راجع مساحة التخزين.");
+      }
+    } catch (error) {
+      if (reviewVersion.current === version) setReplacement({
+        ...replacement,
+        error: error instanceof UnconfirmedResponse ? "تعذّر تأكيد رفع الملف. جرّب إعادة محاولة الرفع." : (error as Error).message,
+      });
+    } finally {
+      setBusy(false);
+    }
   }
   async function changeQuantity(item: CartItem, quantity: number) {
     if (busy || pending || item.packId || quantity === item.quantity) return;
     invalidate();
+    const version = reviewVersion.current;
     setBusy(true);
     setRepricing(item.key);
     setQuantityError(undefined);
@@ -160,13 +254,8 @@ export function Checkout({
           quantity,
         },
       );
-      if (JSON.stringify(items) !== JSON.stringify(readCart()))
-        throw new Error("السلة اتغيّرت. راجع البنود الأول.");
-      const next = items.map((line) =>
-        line === item ? { ...line, quantity, price, options } : line,
-      );
-      saveCart(next);
-      setItems(next);
+      await editCart(current => current.map(line => line.key === item.key
+        ? { ...line, quantity, price, options } : line), version);
     } catch {
       setQuantityError({
         key: item.key,
@@ -220,34 +309,37 @@ export function Checkout({
     setBusy(true);
     try {
       setError("");
-      setReceipt(undefined);
       setProgress(0);
       const result = await uploadFile(file, "receipt", setProgress);
-      if (reviewVersion.current === version) setReceipt(result.id);
+      if (reviewVersion.current === version) {
+        setReceipt(result.id);
+        setReceiptUploaded(true);
+      }
     } catch (error) {
       setError((error as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  function confirmed(result: Confirmation, originalItems: CartItem[]) {
-    setConfirmation(result);
-    setPending(undefined);
+  async function confirmed(result: Confirmation, originalItems: CartItem[]) {
     const submitted = new Map(originalItems.map((item) => [item.key, item]));
-    const remaining = readCart().flatMap((item) => {
-      const original = submitted.get(item.key);
-      if (!original) return [item];
-      if (JSON.stringify(original) === JSON.stringify(item)) return [];
-      return [{ ...item, confirmedIn: result.number }];
-    });
-    setChangedDuringConfirmation(
-      remaining.some((item) => item.confirmedIn === result.number),
-    );
+    let changedFromReview = false;
     try {
-      saveCart(remaining);
+      await updateCart(current => {
+        changedFromReview = JSON.stringify(current) !== JSON.stringify(originalItems);
+        return current.flatMap((item) => {
+          const original = submitted.get(item.key);
+          if (!original) return [item];
+          if (JSON.stringify(original) === JSON.stringify(item)) return [];
+          return [{ ...item, confirmedIn: result.number }];
+        });
+      });
+      setChangedDuringConfirmation(changedFromReview);
     } catch {
       setStorageWarning("الطلب اتأكد لكن تعذّر تحديث السلة. راجع التتبّع قبل أي طلب جديد.");
     }
+    setConfirmation(result);
+    setPending(undefined);
     try {
       localStorage.setItem("mt_last_order", JSON.stringify({ number: result.number }));
     } catch {
@@ -271,7 +363,7 @@ export function Checkout({
       const saved = response?.confirmation;
       if (!saved?.number || saved.total !== pending.submission.expectedTotal)
         throw new UnconfirmedResponse();
-      confirmed(saved, pending.items);
+      await confirmed(saved, pending.items);
       setPayment(pending.submission.payment);
     } catch (error) {
       setLookupError((error as Error).message);
@@ -281,7 +373,7 @@ export function Checkout({
   }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || hasConflicts || pending) return;
+    if (busy || hasConflicts || pending || replacement) return;
     setBusy(true);
     setError("");
     try {
@@ -297,10 +389,19 @@ export function Checkout({
       } else {
         const submission = { ...payload(), expectedTotal: totals.total, reviewId: totals.reviewId };
         try {
+          await updateCart(current => {
+            if (JSON.stringify(current) !== JSON.stringify(items) || checkoutIdentity(current) !== submission.idempotencyKey)
+              throw new Error("السلة اتغيّرت. راجع البنود والإجمالي من جديد.");
+            localStorage.setItem("mt_checkout", JSON.stringify({
+              key: submission.idempotencyKey,
+              lines: items.map(item => item.key),
+            }));
+            return current;
+          });
           const result = await api<Confirmation>("orders", submission);
           if (!result?.number || result.total !== submission.expectedTotal)
             throw new UnconfirmedResponse();
-          confirmed(result, items);
+          await confirmed(result, items);
         } catch (error) {
           if (error instanceof UnconfirmedResponse) {
             setPending({ submission, items });
@@ -312,7 +413,6 @@ export function Checkout({
       }
     } catch (error) {
       setError(receiptId ? `${(error as Error).message} لو حوّلت المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.` : (error as Error).message);
-      setReceipt(undefined);
       setTotals(undefined);
     } finally {
       setBusy(false);
@@ -325,7 +425,7 @@ export function Checkout({
           <span className="confirmation-icon">
             <Check />
           </span>
-          <h1 className="page-title">طلبك وصلنا!</h1>
+          <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>طلبك وصلنا!</h1>
           <p>هنراجع التصميم والمواصفات قبل الطباعة.</p>
           <strong dir="ltr">{confirmation.number}</strong>
           {storageWarning && <p className="notice" role="status">{storageWarning}</p>}
@@ -365,7 +465,7 @@ export function Checkout({
     return (
       <StoreFrame catalog={catalog}>
         <form className="panel stack order-summary recovery" onSubmit={recover}>
-          <h1 className="page-title">التأكيد لسه ما وصلش</h1>
+          <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>التأكيد لسه ما وصلش</h1>
           <p role="alert">{notFound ? "لسه مفيش تأكيد مسجّل. تحقّق تاني أو راجع التتبّع قبل إعادة الإرسال أو الدفع." : lookupError || "بنتحقّق من الطلب الأصلي…"}</p>
           {JSON.stringify(items) !== JSON.stringify(pending.items) && (
             <p className="notice">السلة اتغيّرت في صفحة تانية. هنراجع الطلب الأصلي بس، من غير التعديلات الجديدة.</p>
@@ -405,6 +505,12 @@ export function Checkout({
       }}>راجع تأكيد الطلب الأصلي</button>}
       {!loaded ? (
         <p>بنجهّز السلة…</p>
+      ) : cartWarning ? (
+        <div className="panel stack">
+          <p className="notice" role="alert">{cartWarning}</p>
+          <Link className="text-link" href="/track">راجع آخر طلباتك</Link>
+          <Link className="text-link" href="/contact">تواصل مع المطبعة</Link>
+        </div>
       ) : !items.length ? (
         <div className="panel stack">
           <p>لسه مفيش مطبوعات في السلة.</p>
@@ -425,6 +531,7 @@ export function Checkout({
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">
           <fieldset className="stack" disabled={busy}>
+            {!supportsCartLock() && <p className="notice" role="status">عدّل السلة في صفحة واحدة بس. اقفل أي صفحة تانية للسلة وراجع البنود والإجمالي قبل التأكيد.</p>}
             <section className="panel stack">
               <div className="row between"><h2>مطبوعاتك</h2>
                 <a className="text-link" href={totals ? '#review-total' : '#delivery'}>{totals ? 'عرض الإجمالي' : 'كمّل بيانات التوصيل'}</a>
@@ -457,7 +564,7 @@ export function Checkout({
                           <select
                             aria-label={`كمية ${item.name}، البند ${index + 1}`}
                             disabled={
-                              payment === "transfer" && !!totals
+                              !!replacement || (payment === "transfer" && !!totals)
                             }
                             value={item.quantity}
                             onChange={(event) =>
@@ -483,10 +590,28 @@ export function Checkout({
                       <small className="muted">
                         <bdi>{item.fileName}</bdi>
                       </small>
+                      {!hasConflicts && !previousSubmission && !(payment==='transfer' && totals) && (
+                        replacement?.target.key===item.key ? <div className="cart-replace" role="group" ref={replacementPanel} tabIndex={-1} aria-label={`تغيير التصميم للبند ${index+1}`}>
+                          <p>التصميم الجديد للبند {index+1} · <bdi>{replacement.file.name}</bdi></p>
+                          <small>ارفع تصميم البند ده بس. راجع المقاس{item.sides===2?' واجمع الوش والضهر في ملف واحد':''}. الكمية والمواصفات هتفضل زي ما هي.</small>
+                          {replacement.file.size<=20*1024*1024 && /\.pdf$/i.test(replacement.file.name) && <ArtworkCheck file={replacement.file} size={catalog.sizes.find(size=>size.id===item.sizeId)} sides={item.sides}/>}
+                          {busy && <progress aria-label="رفع التصميم" max={100} value={designProgress}/>}
+                          {replacement.error && <p role="alert" className="error">{replacement.error} لسه التصميم الأصلي في السلة.</p>}
+                          <div className="row"><button className="button secondary" type="button" onClick={()=>replaceArtwork(item)}>
+                            {replacement.error ? "إعادة محاولة الرفع" : "استخدم التصميم الجديد"}
+                          </button>
+                          <button type="button" className="text-link" onClick={()=>setReplacement(undefined)}>احتفظ بالأصلي</button></div>
+                        </div> : !replacement && <label className="cart-file-change text-link">تغيير التصميم
+                          <input type="file" data-cart-picker={item.key} aria-label={`تغيير تصميم البند ${index+1}`} accept=".pdf,.ai,.psd,.png,.jpg,.jpeg" onChange={event=>{
+                            const file=event.target.files?.[0];event.target.value='';
+                            if(file){invalidate();pickerToFocus.current=item.key;setReplacement({target:item,file});}
+                          }}/>
+                        </label>
+                      )}
                       {item.artworkNote && <p>{item.artworkNote}</p>}
                       {item.confirmedIn && (
                         <p role="alert" className="notice">
-                          الكمية دي اتغيّرت أثناء تأكيد طلب{" "}
+                          التصميم أو الكمية اتغيّروا أثناء تأكيد طلب{" "}
                           <bdi>{item.confirmedIn}</bdi>. التعديل مش ضمن الطلب.{" "}
                           <Link className="text-link" href="/track">
                             راجع الطلب
@@ -502,18 +627,17 @@ export function Checkout({
                       <button
                         type="button"
                         className="icon-button"
+                        disabled={!!replacement}
                         aria-label={`إزالة ${item.name}`}
-                        onClick={() => {
-                          const next = items.filter(
-                            (value) => value.key !== item.key,
-                          );
-                          try { saveCart(next); } catch {
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await editCart(current => current.filter(value => value.key !== item.key), reviewVersion.current);
+                          } catch {
                             setError("تعذّر تحديث السلة. راجع مساحة التخزين وحاول تاني.");
-                            return;
+                          } finally {
+                            setBusy(false);
                           }
-                          setItems(next);
-                          invalidate();
-                          setIdempotency(next[0]?.key || crypto.randomUUID());
                         }}
                       >
                         <Trash2 size={18} />
@@ -611,6 +735,7 @@ export function Checkout({
             </section>
             <section className="panel stack">
               <h2>طريقة الدفع</h2>
+              {receiptUploaded && <p className="notice" role="status">احتفظنا بإيصال التحويل. لو غيّرت بيانات الطلب أو المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.</p>}
               {paymob && !isStaging() && (
                 <label>
                   <input
@@ -658,6 +783,8 @@ export function Checkout({
                         <br />
                         {totals.transferInstructions}
                       </p>
+                      <small>لو حوّلت المبلغ ومحتاج تغيّر التصميم، تواصل مع المطبعة قبل أي تعديل أو تحويل جديد.</small>
+                      {!receiptId && <button type="button" className="text-link" onClick={invalidate}>لسه ما حوّلتش، ارجع لتعديل البنود</button>}
                       <label className="field">
                         إيصال التحويل
                         <input
@@ -697,7 +824,7 @@ export function Checkout({
             {totals ? (
               <>
                 {totals.lines.map((line, index) => <small key={items[index].key} className="review-spec">
-                  <bdi>{line.productName}</bdi> · {items[index].quantity} قطعة · {line.options}
+                  <bdi>{line.productName}</bdi> · {items[index].packId?'باقة واحدة':`${items[index].quantity} قطعة`} · {line.options}
                   <br />التصميم: <bdi className="[overflow-wrap:anywhere]">{items[index].fileName}</bdi>
                 </small>)}
                 <div className="row between">
@@ -731,9 +858,11 @@ export function Checkout({
             {totals && payment === "transfer" && !receiptId && (
               <p role="status">ارفع إيصال التحويل بعد مراجعة المبلغ.</p>
             )}
+            {replacement && <p role="status">أكّد تغيير التصميم أو اختار الاحتفاظ بالأصلي قبل مراجعة الإجمالي.</p>}
             <button
               disabled={
                 hasConflicts ||
+                !!replacement ||
                 busy ||
                 Boolean(totals && payment === "transfer" && !receiptId)
               }
@@ -855,17 +984,20 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     setError("");
     try {
       if (action === "reorder") {
-        if (readCart().length + order.lines.length > 20)
+        const cart = cartSnapshot();
+        if (!cart) throw new Error("تعذّر قراءة السلة المحفوظة. راجع السلة الأول.");
+        if (cart.length + order.lines.length > 20)
           throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
         const { items } = await api<{ items: CartItem[] }>(
           "tracking",
           data,
           "PATCH",
         );
-        const all = [...readCart(), ...items];
-        if (all.length > 20)
-          throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
-        saveCart(all);
+        await updateCart(current => {
+          if (current.length + items.length > 20)
+            throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+          return [...current, ...items];
+        });
         router.push("/cart");
       } else if (action === "download") {
         const response = await fetch("/api/v1/tracking", {
@@ -1083,12 +1215,15 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   >
                     تحميل نسخة المراجعة
                   </button>
+                  {order.lines.length > 1 && (
+                    <p className="notice">الموافقة بتشمل كل بنود الطلب ({order.lines.length}). راجع كل التصميمات في الملف، ولو فيه تصميم ناقص أو محتاج تعديل، اطلب تعديل قبل الموافقة.</p>
+                  )}
                   <button
                     disabled={busy || reviewed !== order.proof.id}
                     className="button"
                     onClick={() => respond("approve")}
                   >
-                    راجعت النسخة وأوافق على طباعتها
+                    {order.lines.length > 1 ? "راجعت كل البنود وأوافق على طباعتها" : "راجعت النسخة وأوافق على طباعتها"}
                   </button>
                   <label className="field">
                     ملاحظات للمطبعة

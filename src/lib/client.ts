@@ -63,6 +63,7 @@ export async function uploadFile(
   file: File,
   purpose: "design" | "receipt" | "proof",
   progress: (percent: number) => void,
+  retainForRetry = false,
 ) {
   if (file.size < 8 || file.size > 20 * 1024 * 1024)
     throw new Error("اختار ملف غير فارغ بحجم لحد ٢٠ ميجا.");
@@ -117,7 +118,9 @@ export async function uploadFile(
       try {
         await api("uploads", form, "PUT");
       } catch {
-        throw new Error("الرفع توقف. اختار نفس الملف لاستكمال الرفع.");
+        throw new Error(retainForRetry
+          ? "الرفع توقف. اضغط على إعادة محاولة الرفع عشان تكمّل بنفس الملف."
+          : "الرفع توقف. اختار نفس الملف لاستكمال الرفع.");
       }
       remember(index + 1);
       progress(Math.floor((95 * (index + 1)) / count));

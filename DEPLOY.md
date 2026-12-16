@@ -1,5 +1,9 @@
 # Prepare a private test release
 
+## Existing preview updates, 16 December 2026
+
+Use only the current preview alias and the existing private shop. Preserve `release/staging-edge-photos` for rollback. `release/staging-edge-operations` is a local packaging folder. Verify the reviewed source, deploy-preview context, disallow-all, edge route on every path, runtime and image dependencies before a draft update. Confirm the original host challenges an anonymous browser before entering protected credentials. Check the administrator, catalog, jobs and checksum again after restart. Roll back code only if any protection fails. Never initialize or reset the occupied staging project. A checksum review alone cannot establish recoverable Auth and private object backups. No schema changes were required.
+
 ## Private draft only, 15 December 2026
 
 Open [the private storefront](https://preview--matba3ty-demo-f1562b86.netlify.app/) or [the administration dashboard](https://preview--matba3ty-demo-f1562b86.netlify.app/admin). Use only fictional information and test files. A simulated payment changes only the test result on the order. Use the activity log to inspect test messages.

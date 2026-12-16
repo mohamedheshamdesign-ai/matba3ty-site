@@ -1,5 +1,23 @@
 # Matba3ty review and test report
 
+## Paused checkpoint, 16 December 2026
+
+The owner requested a safe stop. No push, deployment, DNS change or administrator provisioning occurred. Reviewed source is saved as `05ecc24`, following environment checkpoint `912028b`. TypeScript/lint, 92 unit tests, 86 full browser cases and ten affected auth cases passed. Independent QA/security source reviews cleared their corrected slices; hosted verification is still open. Final read-only staging verification matched revision 80, 25 products, ten orders, six quotations, six jobs, 23 private objects and zero verified payments.
+
+The Arabic manual is a **draft**, currently 36 chapters/57 PDF pages with PDF, editable DOCX and Markdown. PDF rendering/fonts/outline and DOCX structure passed; final revised-page visual approval and native Office rendering did not. Its actual screenshots come from the preserved protected preview. The private release's edge manifest remains incomplete despite build packaging output; do not deploy it. See the exact next step at the top of `PROGRESS.md`.
+
+## Public pre-launch work in progress, 16 December 2026
+
+The latest owner request authorizes a reviewed build, GitHub publication and existing-domain deployment. None has happened in this phase yet. New public mode uses the dedicated persistent backend, leaves private preview access separate, keeps noindex, marks new requests and blocks real payment/receipt, production and dispatch actions. Original fixture records remain in storage and are excluded from public-host tracking/history and operating queues. These changes are under final review.
+
+- Business value: customers can submit an owner-reviewed request without a false production/payment commitment. No sales or conversion uplift is measured; requests and estimates are excluded from financial totals.
+- Customer experience: first-login password change has Arabic validation, exact character preservation and explicit recovery after uncertain results. The original accepted quotation can grant access to its uniquely linked order without revealing a lost order code; ordinary staff recovery grants no buyer capability.
+- Visual design: primary opened actual 390/1440 password-error screenshots; six-width captures and uncertainty screens were supplied for independent review. Password fields are masked. Public-prelaunch layout and final hosted screens are not yet visually accepted.
+- Engineering: latest TypeScript, lint and 92 tests in 23 files passed. Ten targeted desktop/phone browser cases passed before the final authorized-quote-view and auth cleanup adjustments; affected browser rerun remains due. Supabase identity, race and failure tests are fictional mocks, not provider certification.
+- Reliability/security: independent review drove exact-operation idempotent lock cleanup, stale credential rejection, signed password-login proofs and explicit incomplete logout feedback. Ambiguous password updates fail closed with an operator recovery hold. Hosted recovery, real-role checks and current release verification remain open.
+
+The skills audit found 268 registered definitions after six native project additions; 33 relevant skills activated for the Orchestrator, QA and frontend in isolated sessions without inference. Existing requested Vercel skills were preserved; mismatched upstream bodies and missing license declarations are explicit in `docs/development/opencode-skills-inventory.md`. Team permissions passed the local verifier. Qwen remains offline. Figma and Superdesign account checks succeeded. Arabic PDF/DOCX generation dependencies are prepared; the requested manual has not yet been generated or inspected.
+
 ## Checkout and queue corrections, 16 December 2026
 
 Source commit `09b6eac` corrects artwork replacement, cart coordination and the phone work list. It is now on the existing protected alias as draft `6b227ee47a7d9c61d669665b`. All test orders and files are fictional.

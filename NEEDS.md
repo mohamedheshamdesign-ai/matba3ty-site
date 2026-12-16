@@ -1,5 +1,16 @@
 # Owner inputs for launch
 
+## Paused by owner, 16 December 2026
+
+No further work, push or deployment until the owner resumes. Existing release authorization is paused by this latest instruction. `PROGRESS.md` records the exact package verification step and draft-manual gaps. No new account input is required to save this checkpoint.
+
+## Current public pre-launch dependencies, 16 December 2026
+
+- The owner has authorized release, so do not request those permissions again. Complete source review, clean build/package and hosted checks first.
+- Current DNS: `www.matba3ty.store` is a CNAME to Easy Orders; nameservers remain with the existing registrar. Netlify login works, but no current domain-management connection has been established. Keep DNS/email untouched until an authorized account flow is available and the replacement is verified.
+- Preserve the private preview and existing administrator. New managed identities require an atomic forced-change flag and credential generation; never publish the initial secret. Ambiguous password changes require exact-operation operator reconciliation, not automatic expiry or replay.
+- Physical Android/iPhone and assistive-technology checks remain owner/device dependent. Commercial cost, stock, shipping and policy inputs below do not authorize real activity during pre-launch.
+
 The 16 December checkout corrections passed local checks and independent QA and are verified on the existing private preview. They need no additional owner input. Physical phone testing, shop policy and hosted recovery inputs below remain open.
 
 ## Operations inputs, 16 December 2026
@@ -46,9 +57,9 @@ Both provider logins succeeded and the separate staging project is healthy. Keep
 
 - [ ] On Android Chrome and iPhone Safari, install from the approved HTTPS origin. Open from the home screen, follow a deep link, select a file, interrupt and resume an upload, check offline recovery, reconnect, track a fictional order and reopen after an update. Check the keyboard, screen reader, safe areas and session continuity on each device.
 
-### Prohibited under current instructions
+### Current release authorization, 16 December 2026
 
-- Production builds, GitHub pushes and production deployment. Keep `.env.local` closed. No real data, payments, spending, production changes or recording of unrelated deletions.
+- The owner now authorizes reviewed GitHub publication, necessary production-mode builds and deployment through the existing hosting account to the existing domain. This is public pre-launch with noindex, owner-confirmed requests only and the separate persistent database. Verification and safe rollback are required. Keep `.env.local` closed. No real payments, dispatch, automatic customer messages, spending, destructive data changes or unrelated deletion commits.
 
 ## Business decisions and existing inputs
 

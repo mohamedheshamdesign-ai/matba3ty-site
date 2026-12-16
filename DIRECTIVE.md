@@ -1,3 +1,7 @@
+## Owner update, 16 December 2026 — safe stop
+
+Finish only the current small checkpoint, save the exact next step in PROGRESS.md, commit locally without secrets and stop any servers started during this session. Do not begin another task, push or deploy. Pause until the owner resumes. Keep communication in English. Preserve the existing demo and hosted preview.
+
 ## Owner update, 16 December 2026 — complete transformation and public pre-launch release
 
 The current owner request supersedes earlier local-only, sequential-specialist and private-preview-only release limits. Complete the existing application rather than rewrite it. Audit and verify installed OpenCode capabilities, add only reviewed missing project skills, strengthen the specialist team, finish actual customer and staff journeys, and produce a visually inspected Arabic PDF, editable DOCX and Markdown operating manual from real application screens. Use relevant specialists and independent review; independent questions may run in parallel.

@@ -1,0 +1,290 @@
+{
+  "source": "Existing deployed private preview; prelaunch-specific screens require subsequent release captures",
+  "records": [
+    {
+      "name": "home",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:22.698Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 62,
+        "y": 160.578125,
+        "width": 310,
+        "height": 40
+      },
+      "label": "ابحث باسم المنتج هنا، ثم افتح النتيجة المناسبة."
+    },
+    {
+      "name": "catalog",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:22.811Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 202,
+        "y": 356.4375,
+        "width": 170,
+        "height": 293.0625
+      },
+      "label": "افتح بطاقة المنتج بعد مراجعة اسمه ومسار السعر."
+    },
+    {
+      "name": "product",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:27.967Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 152.359375,
+        "y": 313.421875,
+        "width": 219.640625,
+        "height": 37.796875
+      },
+      "label": "اقرأ اسم المنتج ووصفه وملخص التقدير قبل اختيار المواصفات."
+    },
+    {
+      "name": "configuration",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:28.028Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 18,
+        "y": 336.609375,
+        "width": 354,
+        "height": 50
+      },
+      "label": "ابدأ بالمقاس، ثم راجع الورق والأوجه والكمية."
+    },
+    {
+      "name": "guide",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:30.162Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 18,
+        "y": 503.375,
+        "width": 354,
+        "height": 51.390625
+      },
+      "label": "اقرأ الإرشاد المناسب لاختيار الورق وتجهيز الملف."
+    },
+    {
+      "name": "quotation-request",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:31.814Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 18,
+        "y": 72.671875,
+        "width": 354,
+        "height": 1341.53125
+      },
+      "label": "أدخل مواصفات البنود في نموذج طلب التسعير."
+    },
+    {
+      "name": "tracking",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:33.546Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 18,
+        "y": 315.0625,
+        "width": 354,
+        "height": 334.453125
+      },
+      "label": "استخدم رقم الطلب والرمز الخاص في نموذج التتبّع."
+    },
+    {
+      "name": "installation",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:35.080Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 39,
+        "y": 518.96875,
+        "width": 312,
+        "height": 33.59375
+      },
+      "label": "اتبع تعليمات نظام جهازك؛ التثبيت لا يرسل طلبات دون اتصال."
+    },
+    {
+      "name": "admin-overview",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:44.945Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 98.03125,
+        "y": 504.140625,
+        "width": 195.265625,
+        "height": 44
+      },
+      "label": "اختر قائمة العمل المطلوبة، ثم افتح السجل المناسب."
+    },
+    {
+      "name": "admin-orders",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:49.194Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 299.8125,
+        "y": 199.375,
+        "width": 74.1875,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-quotations",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:54.111Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 239.6875,
+        "y": 199.375,
+        "width": 134.3125,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-production",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:43:57.900Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 318.59375,
+        "y": 191.375,
+        "width": 55.40625,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-customers",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:01.879Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 308.1875,
+        "y": 199.375,
+        "width": 65.8125,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-products",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:08.579Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 286.625,
+        "y": 199.375,
+        "width": 87.375,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-product-create",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:08.694Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 29,
+        "y": 570.15625,
+        "width": 332,
+        "height": 48
+      },
+      "label": "اكتب اسم المنتج بالعربي، ثم أكمل بيانات الهوية."
+    },
+    {
+      "name": "admin-home",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:13.577Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 29,
+        "y": 565.140625,
+        "width": 332,
+        "height": 52.796875
+      },
+      "label": "عدّل عنوان الرئيسية هنا؛ المعاينة لا تنشر التعديل."
+    },
+    {
+      "name": "admin-reports",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:17.146Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 217.703125,
+        "y": 199.375,
+        "width": 156.296875,
+        "height": 30
+      },
+      "label": "تحقق من اسم القسم، ثم اقرأ السجلات والإجراء التالي."
+    },
+    {
+      "name": "admin-staff",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:21.062Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 31,
+        "y": 339.34375,
+        "width": 328,
+        "height": 44
+      },
+      "label": "راجع الصلاحيات والحساب قبل تنفيذ الإجراء المسموح في هذه البيئة."
+    },
+    {
+      "name": "admin-order-detail",
+      "origin": "https://preview--matba3ty-demo-f1562b86.netlify.app",
+      "width": 390,
+      "height": 650,
+      "capturedAt": "2026-12-16T15:44:25.060Z",
+      "sanitized": true,
+      "anchor": {
+        "x": 219.578125,
+        "y": 346.359375,
+        "width": 139.421875,
+        "height": 30.390625
+      },
+      "label": "راجع رقم الطلب والحالة قبل التعامل مع ملفاته."
+    }
+  ]
+}

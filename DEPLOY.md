@@ -1,5 +1,9 @@
 # Prepare a private test release
 
+## Safe stop, 16 December 2026
+
+The owner paused work; no push or deployment is permitted until resumption. Local source checkpoint `05ecc24` is not hosted. The existing private draft and Easy Orders domain routing remain unchanged. `release/prelaunch-20261216-b/` completed a production-context Netlify package; `release/preview-20261216-c/` still needs its empty edge manifest reconciled before any use. Preserve all previous bundles for rollback. No new administrator was provisioned. Follow the exact next step in `PROGRESS.md`; do not infer completion from a successful build command.
+
 ## Existing preview updates, 16 December 2026
 
 The current private draft is `6b227ee47a7d9c61d669665b` from source commit `09b6eac`. It passed the protected browser check at six widths and a fresh-session recheck. The administrator and linked fictional operations records remain intact at revision 80. The existing alias and access helper below are unchanged. Only the separate staging package was built and uploaded. Physical phone and normal owner-network checks remain open.

@@ -10,3 +10,5 @@ Trace the requested lifecycle through docs/API.md, src/app/api/v1, src/lib and t
 4. For recovery distinguish shop state, authentication records and private object bytes. Use the existing fictional local backup test. Check counts, associations and checksums. Follow DEPLOY.md for hosted authorization. A local export check alone cannot establish hosted recovery.
 
 Return control, source, observed evidence, remaining gap and proposed correction. Do not open environment files or make live service changes.
+
+Use `supabase/migrations/202612140001_shop.sql` and the affected `tests/{backup-restore,orders,payments}.test.ts` and `tests/e2e/operations.spec.ts` for concrete invariants. Activate for permission, persistence, payment, upload and recovery changes. A passing state checksum does not verify Auth or object recovery. Require independent review and actual permission-denial evidence before completion.

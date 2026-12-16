@@ -246,24 +246,12 @@ Cache-Control: private, max-age=0, must-revalidate
 ```
 
 ### Service worker caching
-```javascript
-// Cache-first for static assets
-self.addEventListener('fetch', (event) => {
-  if (event.request.destination === 'image' ||
-      event.request.destination === 'style' ||
-      event.request.destination === 'script') {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        return cached || fetch(event.request).then((response) => {
-          const clone = response.clone();
-          caches.open('static-v1').then((cache) => cache.put(event.request, clone));
-          return response;
-        });
-      })
-    );
-  }
-});
-```
+Matba3ty keeps an explicit same-origin public asset allowlist in `public/sw.js`:
+the offline document, two icons and two fonts. Preserve it. Never select cacheable
+responses merely by image, style or script destination: private artwork and
+authenticated media can use those destinations too. Keep APIs, mutations,
+tracking, staff data and ordinary page responses outside Cache Storage. Use
+`mb-pwa` for lifecycle checks before changing the worker.
 
 ## Runtime performance
 

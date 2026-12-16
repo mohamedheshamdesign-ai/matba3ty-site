@@ -182,16 +182,12 @@ When adding or reviewing production collection, read [the first-party RUM refere
 ## Framework quick fixes
 
 ### Next.js
-```jsx
-// LCP: Use next/image with priority
-import Image from 'next/image';
-<Image src="/hero.jpg" priority fill alt="Hero" />
-
-// INP: Use dynamic imports
-const HeavyComponent = dynamic(() => import('./Heavy'), { ssr: false });
-
-// CLS: Image component handles dimensions automatically
-```
+Read the installed `node_modules/next/dist/docs/app` image and lazy-loading
+guides before choosing loading options. Match the measured LCP image, reserve
+its layout space and verify the rendered candidate at phone and desktop widths.
+Do not copy an older `priority`/`fill` snippet without checking the installed
+version, parent dimensions and responsive sizing. Keep client-only loading at
+the correct server/client boundary; a loading strategy is not evidence of INP.
 
 ### React
 ```jsx

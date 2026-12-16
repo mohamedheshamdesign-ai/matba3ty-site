@@ -1,0 +1,1370 @@
+{
+  "format": "matba3ty-skill-inventory-v1",
+  "checkedAt": "2026-12-16T15:15:37.359Z",
+  "skills": [
+    {
+      "id": "opencode",
+      "sha256": "0a35dfcad6d83f3b6b8cb5e70de2b187917da374894fd45f334ea45840d883af",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "report",
+      "sha256": "cd524f4e801c965311635df0beeee7a9885f0de2dfb2d754992f1529cd922f7f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "browser",
+      "sha256": "56775f20e94c7214afd378ca716e34a63cdb71ae2bc37b7ba8f90689d9ea35b5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "academy-guide",
+      "sha256": "c9599cc30a49d25f6d578e4d0f4d7a8b6f0acd1298b72e79800cdf4ea2ef5e0c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "accessibility-review",
+      "sha256": "d21f98a5215ffe69ed3386be92b575ac78ac1ec153e23a1a4b09ce8aaefa73e1",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "account-context",
+      "sha256": "9b4d1f01a86f6e7a0ff0749fa3ab319781da07a8fa92c26e61b28582a8ec2921",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "account-plan",
+      "sha256": "5959fd90dcdb3054fd241f8bbf72dbd1d874cd98e64dec7e36c13c0764293276",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "account-research",
+      "sha256": "a7fef20dd8d182ba270ed2f3bac888d757da9609a8e9bacb09c12d63cf845592",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "account-tiering",
+      "sha256": "6cb79d49ad1bb9675d60274e88cf33939536165dee3e4c3d97a351a88a1b2a9d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "ad-manager",
+      "sha256": "3b9e8566ead66d98231ac2d6b7b9f37e57e4bafa438cc0b87fbbdaabd757389a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "algorithmic-art",
+      "sha256": "306f35928b12178588d882e46ca975de05097eb7bacfdb0f4d521fda36b2a62c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "analyze",
+      "sha256": "c9438fc2240c6f8b3b580ef58c672468530167ed384ca88ace89183303b34f73",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "ap-processor",
+      "sha256": "e6fe985b233f87a14a31c19fc9d4adc8ee93a8c5052d1952f0d7485c421cafc5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "architecture",
+      "sha256": "29bf77fbceaaa8f952572ef3ec003fca44b2d40fefa7b3663ddd043faadb0c50",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "audit-support",
+      "sha256": "5f9b28db8a33dfbf811ad416b5c1778d7c6230c688da025c59baaa5502b5bcba",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "brand-guidelines",
+      "sha256": "fc6c74c101f9e243c596c9a8483bfe6a019288fffabf09cd48614d9390691883",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "brand-review",
+      "sha256": "a6ddeb938eca92286f33194d0fd038d2f9937984fb0a054f9c3a01b0f5ef9b17",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "brand-style",
+      "sha256": "1425fe28aa2315127a20c6438e37d9703fa79fc311ae368198e82196a212ed4a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "brand-voice-enforcement",
+      "sha256": "d3cf739e5263148a1d514ef4a956ec45b169aab266b07c9c09475965f3e8dce0",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "brief",
+      "sha256": "38b8859cbb3786f450feca9a01d1f06e512b7aba5f032f2621779692e91438cd",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-agent",
+      "sha256": "b9dc3f3f10586c0cc2636d648cf07c45d27b99030e097f14670f876c4a38ad4a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-connector",
+      "sha256": "254ac90f6026b28a96cade75cb897463a16e4623c72733cb1f663e36299cfaeb",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-dashboard",
+      "sha256": "5fe27d62b05f14f3dce6bc1718fafc09269d0be31d997d044b9d590bf02a5bf5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-bot",
+      "sha256": "fcac5accb8150d34d7fe793adde4256c93173a3d3cad674a0568c2ea5148e800",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-contact-center-app",
+      "sha256": "f19cf495df22bc8a64b1bea5ac4fff084ea6070a5d0783a2edd898a803183fff",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-meeting-app",
+      "sha256": "a1d0619a83b2537b02a9f5385fc6087853a974cbbb91efb89b391aebe5adca8f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-meeting-sdk-app",
+      "sha256": "abfa2911e80fea636d0b723194a4014abae42da0d968164499db143e5448469e",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-phone-integration",
+      "sha256": "2e99a986c67858e0175c57ab235dbb1c33cfa53cd4f8f4581d741cc59e5ede93",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-rest-api-app",
+      "sha256": "e8b7598a366408ed0e4fbf0dabe623cde9bc0555e0517c6f86dfd83b6e3170ca",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-team-chat-app",
+      "sha256": "fe7deb57dd3941e9b66629ff627077f8281c3e34f18b1b790b75946a9b898825",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-video-sdk-app",
+      "sha256": "a85118e2b4f3449edb2db215631adac0e69159f3c5ae9a76f0a5a616d345b16b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "build-zoom-virtual-agent",
+      "sha256": "607a9acd17b01a53a95b00ae2c454c4f75825b6dbb06234283621625dcd0c132",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "business-pulse",
+      "sha256": "ceb99689351b7311cd11f20f2e77871f86d94713040286d79858ae889d547e61",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "call-list",
+      "sha256": "a589d1320b903fb446157e3c688c65e4d126e2d302a2b24bba213e17319e0b88",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "call-prep",
+      "sha256": "fc7434ce551a46c8bd59d50e74945165ce3489f57fc3b1679ebe682837e97edf",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "call-summary",
+      "sha256": "5bf980f1317e350e7abe934de1d6f3a9e13e89769bd31475e17b0a699070c215",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "campaign-plan",
+      "sha256": "8452c85376281d24b2084b5d42c97f489fc33a3ca40288e55425e1e5d0d7e86b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "canva-creator",
+      "sha256": "82a5ee303895c61b2912112f441128c8a33557f9a7bf53ced68cd0f7307516d7",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "canvas-design",
+      "sha256": "313331d67989ad660cc73d25d39705dd7b689b53291f02db349e5e69598b6df6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "capacity-plan",
+      "sha256": "83730ac571cc21b4e89d5b97a30bdae6b851efa75db9010d600ae42bb9cbb322",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "cash-flow-snapshot",
+      "sha256": "dc18660b0bfee47e8a3714b6409008641007606ef3418297c8ad8486ad3c0d7f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "change-request",
+      "sha256": "c6bf46a15c68f681b0f2f19e2188795b4d2888f55e8c8bf5ae685e026951a3d7",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "choose-zoom-approach",
+      "sha256": "9e6f95ddbff179803715f610ef087c1d55eb809b95492f2194ad698d1d2c30ba",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "claude-api",
+      "sha256": "5285ec5fcee3b59f51b4abf4302ef6d4572bea5b11fbfa84db2db96c4351cd6f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "close-management",
+      "sha256": "9e6d3ef7811e994cadab8f2843c54b0aeecdaf76104ad27d8a834bae4eb83353",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "close-month",
+      "sha256": "8c9ab413770a9b6c41f0f9250b2277bedb479f1fcb5c2aab7f859da79fa19999",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "close-plan",
+      "sha256": "bbaea8870578da9b4eec8861fc359b00e809aff03572b776aa86556765cd3bd6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "code-review",
+      "sha256": "fb7e3b744d55f828a7507e123d97268fbc00b04df9a0e0921d24ae1c6caf5b4e",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "comp-analysis",
+      "sha256": "4974a044e64b2063eb85d4d3ef78536834005d4afb9a9f40fe254774e285785b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "competitive-brief",
+      "sha256": "2bc079f95f7f21c073ee1e012dc306e65d698ce9adbe8e3db3577befb7710006",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "competitive-intelligence",
+      "sha256": "8615aa621e80a6681cc63a9c6c2ff10ff0415441c5fa681d27f486ba7dc061b8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "compliance-check",
+      "sha256": "de7438445d7142f5d837bfdd04c42084561e91cf5ca9f6e30366c3495f7256f3",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "compliance-tracking",
+      "sha256": "ff445083a8a9bf8845bf1334c9af92867d8245c7dbd96ed89b1d0739bae7369b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "compose-outreach",
+      "sha256": "2b162dd932ad8b54ae601d0476f243671e41288e90319c1c2d309fefb82c5216",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "contact-research",
+      "sha256": "02aa083a409f29e995c6092c49915f60413043b14552163bfa4f04594bb99864",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "content-creation",
+      "sha256": "8f8c65890e1eca932bd904edc97f2e4d18e6eb42a6670c60860544c09620ea9a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "content-strategy",
+      "sha256": "2e5de459d074a329b24689fe571d5bb4493e07da5e01b3faa31859446757ca72",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "contract-review",
+      "sha256": "052acfb4a340e23a762eec559dd58973b5ec865cb67bcfff8100fcb54125a8fb",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "convert-documents-to-markdown",
+      "sha256": "5ddb93ed865634fbbf4dc115b9b55fbe2c0803d69b4b3579d72c376d2421ac86",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "cowork-plugin-customizer",
+      "sha256": "de41ac4142a88e2276813eac33c4ab5838206141312fe3b3ed692d1270664b7a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "create-an-asset",
+      "sha256": "686ae237e8d3a837c7b27c0c197ff0e9411cfb7b4ca6ddf9886448a36ff956af",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "create-cowork-plugin",
+      "sha256": "97adaa0272ac4cd9875d584eb70396aec07055b5f9048882c764e83cb51b6f12",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "create-viz",
+      "sha256": "bb0e5ccb48050481f75ba5ea4748a4f6157653dacf01549c85d56ccd318fac25",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "crm-autopilot",
+      "sha256": "eb90683e4c5e5ff1885db1d81000aa7e031185c1af9b14acb7954c9ad3455ac2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "crm-hygiene-check",
+      "sha256": "294cbaab5e358f7cc2626e079af68724a4e3c7c2891ed8bd6358e06a68a45982",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "customer-escalation",
+      "sha256": "ea7bcf045e8ce155ff44e6eb5802c3330e46a5e219fa0c76367d82005926eaa9",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "customer-health",
+      "sha256": "871c71377f3fd3202387320e0312d1fe7b21a92080994450e667add40a78484e",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "customer-research",
+      "sha256": "b5ab787f9aa7b15962decabc301da683a4ed401e41c9340b1d33f003764951be",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "customer-voice",
+      "sha256": "501cebde3b2ecdfaecd8258a815ccfc294df8990ffa8c418f68ed98ef32e4719",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "daily-briefing",
+      "sha256": "e3946bf1d5ebc95da27a0eea69446f090de70874d6a75773407b3be75f0007cc",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "data-context-extractor",
+      "sha256": "8bf37c2b29ab68404a13e0fe90afeb81f7847ce5222e73ef02f2f28a1655f6f8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "data-visualization",
+      "sha256": "e1b6c35b40d7be5a3246366713829a629cd5f9c07e3c5159269970d77a8fbc31",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deal-advance-gap",
+      "sha256": "9e70e35fa14113acbeb49c6dba861a5d7e3c5af22b1282c5ea2a4de43a9fe8f2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deal-review",
+      "sha256": "a2526ce7b9590afaa63d9d84ad1e972dd092a0e6cc1be5a1095c3ece8f43e706",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deal-signals",
+      "sha256": "1848c9bb39010ce586109e3910eb52e71240a4490aec9640fd1659d6840203de",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deal-slip-scenario",
+      "sha256": "bb185447afba6a999394e44c28ddfad8162f6db25ba3dbc566128b1737cfdb09",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "debug-zoom-integration",
+      "sha256": "536d90497d2faef4d27b9e1967882d92fda8e810a383e70f0234e8752abf7df8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "debug-zoom",
+      "sha256": "dff2aecb9b8764b94e69eb9d24ea926e23ed0fbe2cdf5adfa10cb0e846fbc573",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "debug",
+      "sha256": "5bdafba166d1c1e8d60d0c95fa5c6e42f0990720a3095ef51636fd7bfff0163c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deploy-checklist",
+      "sha256": "72eb20a2214e31b1204838f6c520f241d4aff75ec2bf3219e43dd05e3ad56194",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "deploy-to-vercel",
+      "sha256": "ea133766c9c220a97ea6e4c85dadeea72f516c1798093f41abcc470a8089ec50",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "design-critique",
+      "sha256": "73dfb9625c5f5ec75cabe7e4565ac74b208eed21a134a4469acd1292a56e8e4d",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "design-handoff",
+      "sha256": "8cc022ae148de18b2d9a85715d243b50f89f93ce377bb93d515ece4a467072b1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "design-mcp-workflow",
+      "sha256": "a29b18007bccfc836abdda7fcd59fec8178e68b52dd5a042dae3ef46185905f2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "design-system",
+      "sha256": "ff98426e51892015be26ed2e9e2444d9cdabe028efc435d907cce19dd4c4f842",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "digest",
+      "sha256": "cd3b8d73c5ccf44e19dd9109cdddd96f256ebf35e9a660d948ea6c3ea6ef0825",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "discernment-nudge",
+      "sha256": "0bf215d875f16a1f28b356c95243ca49f4e56bcd55a52ef9ebdad49f0e4a4fa3",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "discover-brand",
+      "sha256": "d68f75cb0299fe558a8021220dd08b29b4cb4933e193b88757db86b3a0c3eba1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "doc-coauthoring",
+      "sha256": "326a5f6c208124fa65e7245e7c948be72ca88cf66a5e36d5c3a29f71c1c38641",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "documentation",
+      "sha256": "ead4e8b917c65ae50babc377a530ffc7c5768feb04628353d9303d2b18fb9dad",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "docx",
+      "sha256": "b676db8e5ee2b86197a0054ace6823e8611f2db7d156a10dc3ee752793848945",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "draft-content",
+      "sha256": "8b59688def17b84b45a62bb323eaf32acd1e4ccbf52e5a0b73fede4d1b0bb246",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "draft-offer",
+      "sha256": "b1bef456295beee7380c47f203d8fbb72b646f92e1e95a74ccbef17cb6038fab",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "draft-outreach",
+      "sha256": "ab4494ab1a01750841f3de5b92f574ab0617bd3602ea5736757e4b51c57641d8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "draft-response",
+      "sha256": "2f8ea196b1c3aadf64843413f0405579a9dbe409f24dd1ce89a3ae2e2283b4af",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "email-sequence",
+      "sha256": "e3ae4b3aeb1c1052fed2a6844959dade855f74ae8ccb990df7ff9ebeb24a5492",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "end-of-day",
+      "sha256": "6e37d0c8d13275f136a084e0172f4dfdfcc35023384fd56aedc906974cee1fd5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "enrich-lead",
+      "sha256": "200387a64db578df71ff019d08cb3664511270683dcaf53b4f9c498e148e71cc",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "expansion-whitespace",
+      "sha256": "ce32884a937165c721e41c6494e3d498e75ec0d11f197a70f1cb466108e7d3da",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "explore-data",
+      "sha256": "cc87440ce277c5b4196911b45e68a43de80716e36e521eb191ac07466b40e6db",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "financial-statements",
+      "sha256": "b8c03f1dd10ac1d10198e6bf7d83797038b23c4bd29982f0ace873c79d70b5cd",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "find-skills",
+      "sha256": "257aaafaef739fe2e4e4073227736b1196f798af57a1bdf4fad0c1790c94ec81",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "forecast",
+      "sha256": "1fcbc4ab81e23b6ddf2787b67187287af8614440ed763cb8dbc7d216cdb303fe",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "frontend-design",
+      "sha256": "97bf20b9c3afd46416c785be96104c72f6e0e4757fe5563575b46a637b603d64",
+      "repository": "vercel-labs/open-agents",
+      "upstreamCommit": "71cac9f3874b3fcd0082a3f3db7ce63db87feafd",
+      "license": "MIT (repository LICENSE.md)",
+      "sourceMatch": false,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "grant-rfp-writer",
+      "sha256": "217615b764c8edd2abacf0acca6535d30e5d30411001aab941076b09544e5f29",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "grow-pipeline",
+      "sha256": "3a6e4e9305ae34d3a2b102dfbeb6f2f4d226ff359af0a386dc719c23a530c0ce",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "growth-pulse",
+      "sha256": "e872590c44907f0e0864b08c17ca6efdd53a56831cb0f41286bc2578312a3565",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "guideline-generation",
+      "sha256": "a8a753bcd2823f4627792ba7ee622d542fa0bdbf441e4b51cb9c6c44463afd68",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "handle-objection",
+      "sha256": "059f6dfc813d96a6e85a28481676bc51d10e79fe58e2ea0704898be26539d0c0",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "hiring-screener",
+      "sha256": "ee5d206a48ecd32d64952df59f9a4c7692cda9b6b41b8317d1a2e49cd0af8b25",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "inbox-manager",
+      "sha256": "adcd233959e2f6236894c96dd67fa949b94bfe83e0ef0405298be3c6de85ebf1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "inbox-sweep",
+      "sha256": "9acda61bbf775dd2111a3f21dff2f33dfe0b5d77fc86d86caf177090549b03de",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "incident-response",
+      "sha256": "ecde02000497c305e962599d49fe933dfbaf2b3d58bfdb804c5654c2143b8598",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "instrument-data-to-allotrope",
+      "sha256": "3b17c6353886a8bdbce9df66491cd889557c4426f3c24b75000d9aba877a8aa1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "internal-comms",
+      "sha256": "6ebd8b30a1f8053d15ed0d52edb705cd5fb6204e3f7f493cfa6a9fc285cd1a68",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "interview-prep",
+      "sha256": "375cc5dd5da41e5ae21f526d900593fc1c29c8ddf73c6827d84b5e064465daaf",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "inventory-planner",
+      "sha256": "e36ec155be1fa7661a99ab0b654c0f57c600458c7627d851fdd03245edd1e3a2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "invoice-chase",
+      "sha256": "c5a7cdf65d0ee30697ed1fa20f2aaba979502b945cbdb2a70d6e2452514dc90c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "job-post-builder",
+      "sha256": "c02e6f5079626dfd891619814947cd2f0f667f2238d55372ebe3f100a5ba8897",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "journal-entry-prep",
+      "sha256": "1ba28a5867238b4d2f0458cb95b079728079ad56ed0bffaa7844590b6c88eccb",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "journal-entry",
+      "sha256": "cf565e3e7fc8354748fc2f78a984ddcf414954fdb65ce5de26ba0b43539284f0",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "kb-article",
+      "sha256": "0c9821ed3f6c55570346ec3f97cbfa6beda6f5ad465decd0686d2fb5c4cc337b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "knowledge-synthesis",
+      "sha256": "a92bc58be2e2d72186642f8ad8f267d6532063fe657747c87c7040455d1f0fc3",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "lead-finder",
+      "sha256": "17df000ed7ce1a7214637ea5c65a646a6da43e5597b1f7ea41f61b1bdd772357",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "lead-triage",
+      "sha256": "026ffe17dc740fb7b7050e5bec680231e18f37d6ec6a07dce2d715cb34eb2214",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "legal-response",
+      "sha256": "9fdf01f30631e10ed54fb566a38c80c7f1f8702542feed1e3deac68a81de6af4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "legal-risk-assessment",
+      "sha256": "9e083a46edb558db66262909fe98b00c6ea0961056e39ec3774b79ad72df0e9d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "log-activity",
+      "sha256": "16a9d7998cf8de99b3f3c282ec667534e11837490dafdda2d644677c8ad27674",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "marketing-monday",
+      "sha256": "99d2c148dd8543d5d3dbd42456ab106ebcbb54089efe52db695898f6664fb8a4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "mcp-builder",
+      "sha256": "45891c4c43ee47f1667fa73179153bdbeb5d3f276eb1638fbcb9fe450f393e00",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "meeting-briefing",
+      "sha256": "19680987b8495df9df41c72bb60f5acdfb2bcd61c51534febb362509a1c6dc0a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "memory-management",
+      "sha256": "9e56cba73bda531f3ec316be09e8d839484ad0b03e829620e87eb201d97c964b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "metrics-review",
+      "sha256": "77a363e38a804f9d16003523b5af6e03b73bac848f564f0554c7d386b07989a2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "monday-brief",
+      "sha256": "133c4209909f2b54091562d933486d7f2729c16233d6f54dd817c0bae90ff0da",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "month-end-prep",
+      "sha256": "08fdbd4d338ac558d0ff19667535aa62bba4e5ed572ba6e60e285350336c76c6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "nextflow-development",
+      "sha256": "fa5abc5dfd3c002bc85464e73e40b4fc31432e8ee17fd39f500343e2e8ecaf17",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "onboarding",
+      "sha256": "f2dca6c470ed2e7f59eb17a7d6db9beab2eaaabb4cccf6ff47637f940d6b48b2",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "org-planning",
+      "sha256": "bbacf0578affc73ab5d5fd2cf05a9ef0a65cc028448acbf28e3b7d9ace3feea1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "outreach-composer",
+      "sha256": "886503f547bf644d3d21e25f96ab548883fe2fcc26b26916e06012760e8d6b00",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "pay-the-bills",
+      "sha256": "a50d408d6c48656baa055bb7564daf4af4506d8188b408ef269d3d0b25add38d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "payroll-prep",
+      "sha256": "19b31a483ed40ad0dfdad15aaeea58f6f05f8f61ef2a83b743253d9eafc906b6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "pdf",
+      "sha256": "f0cce3e9e34e3ad46f18b84a679bdc3d5f0743d83cb6e548d4f72f517aff4f94",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "people-report",
+      "sha256": "e37003980eb096c8c9dfa4dbcb521a9d4cb26cbd9c88b6adfcf415fed45d16e3",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "performance-report",
+      "sha256": "697295262e32d0db8f65ab8b05cd24a7d06a418c344b3df5e14f53b57c0e89ee",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "performance-review",
+      "sha256": "96f5c6727a3ee056c88f30520f772151fa1317900e2428b1c41179274ee4df02",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "pipeline-review",
+      "sha256": "76c57ddc9bd42bd3dffc53179cc73877926f9cfb392fa3fb128d66d350f9c59d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "plan-payroll",
+      "sha256": "ee749719a4559cd425439f8b6aaab952ac081f16896d32660609f041a3e7761c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "plan-zoom-integration",
+      "sha256": "d8044ea15c9e400fd84fc058efdf5a0ae50c94e9f089a934c591931a02b06b90",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "plan-zoom-product",
+      "sha256": "4ff3f16a50ebc8bf6418b395f5d0f1a30101f8b6d83d943a7f8ecf1fe00d9a3b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "policy-lookup",
+      "sha256": "f0744924c49611bf7f45d5885de02da0f127576455eb92e6602eea29a688bd37",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "pptx",
+      "sha256": "2d9429bfcb520d4b7147160252cf57e68d3a3a6eae853ee2795848ba507cfecf",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "probe-sdk",
+      "sha256": "29877c07c8c7df59b1e3a903b25b55bd7b2a91065751df15b10e4968f58b3ff5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "process-doc",
+      "sha256": "05a335b9c0514097cce0b58d022ec7f0bb5649bc59c4c261d5a264ca94a443ff",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "process-optimization",
+      "sha256": "064be41fb38246dd648dbcd2bb31248d2d144a2c7368681ab06737699ebcf596",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "product-brainstorming",
+      "sha256": "e6d86408fc9a50b82163dc54891be743bbb51c898474ebed2de1e66a62fd117f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "proposal-builder",
+      "sha256": "15fc37cf07c68a3bb6b5a08b79e12313036b66b8fff22185c3c683ce85d13553",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "prospect",
+      "sha256": "f0c84699c5a6e36826303d8413fce7809cac9214fd372e3237bce4cf63fbb304",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "reactivate",
+      "sha256": "12dd3f26353a36f4ba7719874b3f3c2ad1afab7ef49f2bbda372edc7cb210c38",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "reconciliation",
+      "sha256": "e7155a97e6023cd1b282ad6e0b82ec3b7f01eb6c5df19a2cc33f6bbbc9f1eab5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "recruiting-pipeline",
+      "sha256": "e14e1e57461d95804df1ceabdc46a34bdec86b255603743603b83b62da49a0fd",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "renewal-radar",
+      "sha256": "16a39f6b9c998ce521cfdfac0dab4ec72c3962aef170030203b16c161df8a337",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "rep-context",
+      "sha256": "a59a616776c6fc5eff91ab7c740bbbdbafa2cca3d660b4392af4d1577d778486",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "report-builder",
+      "sha256": "af7cdd5ba828ed782ee505d046baf34b405fb2334eccff9c3d113778ea638435",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "report-pack",
+      "sha256": "22695b27fd234f662697c19f75efdc133e7baeda53906fcaf136d0600252e161",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "research-synthesis",
+      "sha256": "acf4674358aac4e769fa5ee775725718931ca9232cce9315f22746da5f0f18fe",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "restock",
+      "sha256": "2f320a91480737d3a3d36c62ed958e4e68c8170542b64aa10f8dd5f5ad83d10b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "review-contract",
+      "sha256": "a84e77be57486e788753adb31cd3bde535c8369dcc7c612409718ed6353ef9fa",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "review-reputation",
+      "sha256": "58b16af4d40ee11d95d6cab539aa0a96ed10fa5eef76d6c011e69c6abf42e0e5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "risk-assessment",
+      "sha256": "8ba7abc027bf1618ea25598fca1dd4a6f03b87c0be143d7175ff1bc2b5de30dc",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "rivet-sdk",
+      "sha256": "61c87fe76ca926b8bc81fcd9ec9ec8a4d038fece18c8fa34702de0383c61e01c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "roadmap-update",
+      "sha256": "af0dfa3957b900f2719dfc1b18efae1c1679d84b434f29b275b6485b1c95c316",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "route-lead",
+      "sha256": "d0c2c6e13f5af4f8a493242b15dbadb0702231a4edee45142239a3123bc655dc",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "runbook",
+      "sha256": "f7eba2d3ce904696252ddd9becdf6285aac36b268f7c417849b2d68367db734e",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "schedule-meeting",
+      "sha256": "483ec03503522f3d4015fabbeaaed593b9a53e345162e9b36bf70c0de62c49ba",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "scientific-problem-selection",
+      "sha256": "81b5135f99e8c22dda968e0afd8cc7d86eb045f3d6c5a32bc03f3764c46cd765",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "scribe",
+      "sha256": "5835b20f8386a8256d6088b8ba1dffb2394f369ba9e7345fc341f04573b39e91",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "scvi-tools",
+      "sha256": "a10a6a5ea08fb00e17662a7eac5285e60aeb18e533246f5bcc61fb6888f8b8d4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "search-strategy",
+      "sha256": "67a4987084708a78734a246ee33566c7a5a646762ff9c6c4170586ab4c7f4d28",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "search",
+      "sha256": "411b0e9e49863fc9311f830d6a0731cb24bca801dbd67afec9263ef54b129d63",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "seo-ai-visibility",
+      "sha256": "0e4faf5ba8b1c68dd70cda6dfa0558e9939fad00d6b759a0d67108f4ca584f07",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "seo-audit",
+      "sha256": "d546bba1a93a7a2391515ee0c24285d89e6c67dc49c2d8f5e184ce6e8c904d72",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "sequence-load",
+      "sha256": "e4fa3e54a9208e261c206b5c5894b672fbc1057fcff2db72b686b2ce161c68b0",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "setup-zoom-mcp",
+      "sha256": "36a4907d8d238a14418a1e958b31dc50ac55a52c1e8c364df1f943925a674769",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "setup-zoom-oauth",
+      "sha256": "ab724da2d04dc341cc65b56b4fb93a7140457127055a4b852dfaf50e1aaecad1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "setup-zoom-webhooks",
+      "sha256": "082171e4e52c782e8acbc15eaced56705b33e2e398f0032707a673f55372ca06",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "setup-zoom-websockets",
+      "sha256": "4b19005649adc74bc31a9c807de99e311c7bee5a173b41e0ca847ed8aee372b7",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "setup",
+      "sha256": "551577617ed7699380444c46e0fe429148487e0d1aac5a12a014756025277bf4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "signature-request",
+      "sha256": "7ea30e08ab12ac9ce0160b0953826a68e8ea5fcd226c4da4337e062eab2b1448",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "single-cell-rna-qc",
+      "sha256": "86ef1f4c6d070673cc1102bdf3bf66ccbf35a441ac2f12cd825a09cac371dfcf",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "skill-creator",
+      "sha256": "5b5cd1b35a81cfccc27772705e7dfb4c78a3d73c30e7362fdf7605de0df28f42",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "slack-gif-creator",
+      "sha256": "2b038707d2b6ebdfab845c7d14c653e78729d4799066fdebf81d147622d2115a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "slack-messaging",
+      "sha256": "06b920e10395fa167f54f81fa6fc798c8538430d4e3bb2673c06a4623067ebe4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "slack-search",
+      "sha256": "75e57f32962c6cb0db7bb24b6c9a8fa7ffc8cdea1560c18f38936c142efb0d8b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "smb-onboard",
+      "sha256": "b5ec72c9c98077f6a5dbcae930b888b7d9721834e8f4fad649d00fc2e4834c68",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "smb-router",
+      "sha256": "ad50509b3351638eabba84da87877e3d82ad910106fb808612d4d37ce2835aab",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "social-content-engine",
+      "sha256": "4874065c74960a68099d5b90a47972fddb7b60082fdbc7c0f6bf918dda4071a1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "source-management",
+      "sha256": "d0f7fc1e9e74affc1afcfe40d2178d4f9126b9b064376a973d064fddefd3f3f9",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "sox-testing",
+      "sha256": "ca355d58bfbc20873c14927de3644e2f5a36f7ca6656c9dcfb797329ecc349e4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "speed-to-lead",
+      "sha256": "0f2a94c8564cb2e295a0c22c7a00e254d57948ce2f748bdacdd380b09759b63e",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "sprint-planning",
+      "sha256": "f4eeead91762c37e12991873664cb3c4bc4713259f6cc8e5b36383d196028872",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "sql-queries",
+      "sha256": "1cd4ad00a3078cf68e026b858717ddd62d46fa1f623a0960946326426d33b432",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "stakeholder-map",
+      "sha256": "7349dc1249ef5a9c2ee98eb5770f8cdefc445dc44ce82e7e089c548a62d4ebb5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "stakeholder-update",
+      "sha256": "00bf417d62e385f7ca14ab7dd3c15d1e0e60a6d91f29572ab4a2d179a350d797",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "standup",
+      "sha256": "de905f1a10ca1a098f88c9bf404fd9163e97c0c357ec259f89e3aa0aa5273da1",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "start",
+      "sha256": "51ea88d720fe5db85779840302f0c9d08e2b215b4ea95db1956184df2b6fe023",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "statistical-analysis",
+      "sha256": "31880455be262b2d3933ded05875503a0208c33553ce848b66195fe1b3632e45",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "status-report",
+      "sha256": "04a4b256d30e7480ef8180012f1a6d67538e562a98fa9913ae830431b1d8c773",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "synthesize-research",
+      "sha256": "021d5d890c9fb2de1cb45b0820f96cbb539994fb78998633f3a3d82d909db594",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "system-design",
+      "sha256": "67b1296e27bb694f79c2b028e8216ca212b09d18b081f84b6e4fc5365ab72d8f",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "task-management",
+      "sha256": "2fe16f661ac0a7ba109ca9db399e1e92b8654e4f47d2c33a13d068338a4c1d01",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "tax-prep",
+      "sha256": "55efb65761c600d9663934e1789032eb77b727767f080dbf28722a70fa483316",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "tax-season-organizer",
+      "sha256": "c4549cbb36dfcb9642b02cd9a89def112175264a7d48f627005424344314fdc6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "team-pipeline",
+      "sha256": "a6c95274d0a5da0f3cffc222a48b188f8f1e5c514be0b680b878a4c0a362f59d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "tech-debt",
+      "sha256": "28dee7e02a7e3526407d6df511f362ceeaee4dcd968ee9d954da43377f4464b8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "template-skill",
+      "sha256": "fe73cbed721651f1f22fd9d048000b91411d4a9e888566d3804557ba38aad5ed",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "testing-strategy",
+      "sha256": "66f078973ffbe8c867163ff1cfe8ff6339febcce634f368b33e44637573d340b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "theme-factory",
+      "sha256": "5de2d1743ac8ca84395b6616973d0df94c3bbdd553d7c9cf95b4dc2c4d15e566",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "ticket-deflector",
+      "sha256": "6cfe6d942d1adf6ed655a42978275884ea00f463eac1d681c5bfc1c4751864e4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "ticket-triage",
+      "sha256": "5d4571dbe5e2cd1b92507a1564f87fdf07f8b0d3fc5309470e304ecc1711c3c0",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "triage-nda",
+      "sha256": "174e9446f1be83f786fcaf06952e0236f60649b60b70ebb2473c762cd871b1fc",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "ui-toolkit-web",
+      "sha256": "5e34f2ec380e0d3229e51ee5b28acc2bc2e94b4141b7fcd5f83cae9928b8aa09",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "update-opportunity",
+      "sha256": "f572186c7514d20adcc38f004c2c3f9583ebc128d3a116495298e0ca4deebca4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "update",
+      "sha256": "c47bd4949780e9e8f57b52b005641a25e092bda8b60a02f6bacc03e24246ed4b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "user-research",
+      "sha256": "c8cfa00c1d6f162a1621eac223e2a2f694752d179d3ae65ecc69cf84040b1217",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "ux-copy",
+      "sha256": "47205ac2720f83cd2f4134be6f4345d3f38aabb69c5da2a66ee1e507eb7ca63c",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "validate-data",
+      "sha256": "cc4014e6da7b92b0e3e26ef7e76168eeea37b215c9878a6446727282f56693d8",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "variance-analysis",
+      "sha256": "84b0aed757813cd172e6ee24eb4ce64a295b4f66843cb86177fa5e23c0539bb5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "vendor-check",
+      "sha256": "80d340cd8e4a729ec88a5f178687df6a3532e4db1ce021c9368b3590f42b6845",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "vendor-review",
+      "sha256": "5835228b2e3273de6ba00cc246ad5476133481ac68558ac43dc8d7fd6d95e248",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "vercel-cli-with-tokens",
+      "sha256": "c1b896694f894e0577c002d15430eb8d8ecaa35543cecb37f8b47ce3562c3fe4",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "vercel-composition-patterns",
+      "sha256": "60ded750c7efc9042d0db3bce7acdd7cd79a04e34157ef9b0e4bd4b6026759f9",
+      "repository": "vercel-labs/agent-skills",
+      "upstreamCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": "MIT (skill frontmatter)",
+      "sourceMatch": false,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "vercel-optimize",
+      "sha256": "8cd06c1f49286c7df56e6ac9dd9fb10050531102572e4fff9ccc24207be587d8",
+      "repository": "vercel-labs/agent-skills",
+      "upstreamCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": "Not declared in fetched skill",
+      "sourceMatch": true,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "vercel-react-best-practices",
+      "sha256": "e402d64476a52f71dd9d0b51b7bd946a65fe7b55108515e51aefa7097033e481",
+      "repository": "vercel-labs/agent-skills",
+      "upstreamCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": "MIT (skill frontmatter)",
+      "sourceMatch": false,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "vercel-react-native-skills",
+      "sha256": "73b35ff59755a1b0778ab23b13516ef1cd15483ca277f521f272f664cd53821e",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "vercel-react-view-transitions",
+      "sha256": "26649e99ac1cfd85f29c80cca434f4f85a48d268784b19eb1ca5eb51240a8a9b",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "view-pdf",
+      "sha256": "063b1f12d87a6b040ea75cef0d80006f26db224e8f67226b88eb79a9156d87c6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "web-artifacts-builder",
+      "sha256": "64c39cec9c8999955e0321eecd63842d313d01585aea7f1d3baeabc98159d9af",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "web-design-guidelines",
+      "sha256": "17d7239c9233292386c96805dd2182708e594b0a6bec9c385fb201b3e5977b3f",
+      "repository": "vercel-labs/agent-skills",
+      "upstreamCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": "Not declared in fetched skill; linked guidelines MIT",
+      "sourceMatch": false,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "webapp-testing",
+      "sha256": "0d0248d46c8639ab6d0174a4d69744e74371dd66758669b9430224f228196bf4",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "weekly-prep-brief",
+      "sha256": "a9f4289a7b9fa4f30c7c4fff0e3e1e710510c3a75af6e4171f8a3f2ef5378205",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "weekly-wrap",
+      "sha256": "e9508f3e350179f8fc0ac88ff273c97b555aaf9567a7030a404d62d754777d5a",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "win-loss-review",
+      "sha256": "f8c10bd680ad1cacf90d488216589a60e6b672dcdadfd93ff635a334006b22df",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "write-query",
+      "sha256": "302349a87f2ab521a443ebf01d8be6d24bf6ed9624616639d968386cc80f24a6",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "write-spec",
+      "sha256": "d142c4ebf5bd00ad270c5da82903adfd486f60518bd5614ebe5c02883efe8c58",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "writing-guidelines",
+      "sha256": "c91e8a9b527334e34712cb0951f8a73eeb324e0925881008103519b69ad0130c",
+      "repository": "vercel-labs/agent-skills",
+      "upstreamCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "license": "Not declared in fetched skill",
+      "sourceMatch": true,
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "xlsx",
+      "sha256": "d188998ec0ad3877c9fa6e5357a9665850a7d49604e0582b76db6ed3dec4b0f5",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-apps-sdk",
+      "sha256": "fa5093c77ff8711cd44e6811dff11e386f7a41dfdb844fe4af855f4ad298ba27",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-cobrowse-sdk",
+      "sha256": "f4e9c03fb6adb29747bc979e759667ab7a5b2717c60c3342c1d22520f23e9d00",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-general",
+      "sha256": "80ccf4b7e8fc236c3602b3aaef19a7c60fac124c996004e2abfbbf7b93590d6d",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-mcp",
+      "sha256": "7b216a7e790e66d8aa4d7f6a635d9777facb1ae5ec3e8b194d5aec7e9ab36dab",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-oauth",
+      "sha256": "e7b1360287911b931edc8b33eb855817dd060d0a144b40a1e98d682a2552fe15",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "zoom-rtms",
+      "sha256": "cb97d1a335bb9b1e5753bf7c7c0ea4c7c171234eec8903fbdc590a70c6a81a23",
+      "verification": "registered; activation not checked"
+    },
+    {
+      "id": "core-web-vitals",
+      "sha256": "5aa90fab7443c9710aaf233c99b46e42cfcaadca5740954830de1a68f68a3955",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-admin-workflows",
+      "sha256": "b8cf459cb81832aed2209fc28cfa3dfe8bb6cff7f6e26871ca21da6efc5655c7",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-art-direction",
+      "sha256": "c91f2449b33d3f7fa17eb3f3574d3b532482e128c56d76e8a241cc35374b35f2",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-browser",
+      "sha256": "d73b37cd3dcce0fb2b478c90fbd8c9c875503dd41fe56420659cb43ec2d47439",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-business-domain",
+      "sha256": "e043894b8598ae4ca3bfb84da264a1420b527f6a66ee46a3b21b52cf76e64545",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-data-integrity",
+      "sha256": "f1237f95311710e6f0d569a0c80c790236c6acd7ed4ed290f6123dcb7a0ba9b1",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-discovery",
+      "sha256": "75f678191b584c10d64bf045bc9e9b825368b4de041a9620bd0379e4ae68914b",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-next-store",
+      "sha256": "be626cf85c1e55032a76e6c7e5aa110a19a2ac6cc02caa36f03b27c09567a30d",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-operating-manual",
+      "sha256": "e6833745c681d49a071ef75342bff34d053966f0a80b5190090949b08874abb4",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-prepress",
+      "sha256": "d825f6a2f6dc3b028de097e13a4a2f9ae58d23a657d49d5d0cde09c25c789b91",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-pwa",
+      "sha256": "3afbadf46d109e55b34a64bab0260076fd4bd0934c7196659a73fc153e54ff48",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-quoting",
+      "sha256": "760ac52eeeea170731f0e4217c1b45dee697357c03b21844601e45259ad6de37",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-release",
+      "sha256": "8bbb649f4a50ff191d960a26a903d04ed973df5aaa6270f058fa80dbd770782f",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-search-content",
+      "sha256": "08cd4af11382470f321438ca5d47431a4b8219aa67dbc9c48955ddb89999de06",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "mb-storefront-publishing",
+      "sha256": "0f901bd13135c05f2d6168fcce29fe9a020c9a950ee3d939eab3a15853bebe1a",
+      "verification": "activated without model execution in three isolated sessions"
+    },
+    {
+      "id": "performance",
+      "sha256": "4162edfea38d605b437d3b8e457dbbcf0f5cf2647da7e66f03ef36a2df881381",
+      "verification": "activated without model execution in three isolated sessions"
+    }
+  ]
+}

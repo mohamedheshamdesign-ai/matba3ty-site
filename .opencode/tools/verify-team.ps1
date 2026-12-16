@@ -37,7 +37,9 @@ Confirm-TeamRule $primary subagent general deny
 Confirm-TeamRule $primary figma_use_figma '*' deny
 Confirm-TeamRule $primary figma_get_screenshot '*' allow
 Confirm-TeamRule $primary read '.env.local' deny
-foreach ($example in 'git push','npm.cmd run build','npm.cmd run check','next build') { Confirm-TeamRule $primary shell $example deny }
+Confirm-TeamRule $primary shell 'git push origin release/prelaunch' allow
+Confirm-TeamRule $primary shell 'git push origin release/prelaunch --force' deny
+foreach ($example in 'npm.cmd run build','npm.cmd run check','next build') { Confirm-TeamRule $primary shell $example allow }
 Write-Output 'Default primary and 13 specialists passed role and permission checks.'
 
 $commands = Get-TeamRegistry command
@@ -51,12 +53,12 @@ foreach ($command in 'audit','design','ux','research','commercial','implement','
         !$text.Contains('$ARGUMENTS') -or $text.Contains('!`')) { throw "Check command $command" }
 }
 $skills = Get-TeamRegistry skill
-foreach ($name in 'mb-discovery','mb-art-direction','mb-browser','mb-prepress','mb-quoting','mb-next-store','mb-pwa','mb-data-integrity','performance','core-web-vitals') {
+foreach ($name in 'mb-discovery','mb-art-direction','mb-browser','mb-prepress','mb-quoting','mb-next-store','mb-pwa','mb-data-integrity','performance','core-web-vitals','mb-business-domain','mb-admin-workflows','mb-storefront-publishing','mb-search-content','mb-operating-manual','mb-release') {
     $skill = $skills | Where-Object id -eq $name
     $file = (Resolve-Path ".opencode/skills/$name/SKILL.md").Path
     if ($skill.path -ne $file -or !$skill.description -or $skill.content.Length -lt 500) { throw "Check skill $name" }
 }
-Write-Output "Eight resolved command bindings and ten skill bodies passed discovery checks among $($skills.Count) skills."
+Write-Output "Eight resolved command bindings and sixteen skill bodies passed discovery checks among $($skills.Count) skills. Activation is checked separately."
 $models = Get-TeamRegistry model
 $qwen = $models | Where-Object { $_.providerID -eq 'local-qwen' -and $_.id -eq 'qwen3-coder' }
 if (!$qwen.enabled -or !$qwen.capabilities.tools -or 'image' -in $qwen.capabilities.input) { throw 'Check local coding profile' }

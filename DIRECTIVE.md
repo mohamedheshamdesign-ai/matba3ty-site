@@ -1,3 +1,13 @@
+## Owner update, 16 December 2026 — complete transformation and public pre-launch release
+
+The current owner request supersedes earlier local-only, sequential-specialist and private-preview-only release limits. Complete the existing application rather than rewrite it. Audit and verify installed OpenCode capabilities, add only reviewed missing project skills, strengthen the specialist team, finish actual customer and staff journeys, and produce a visually inspected Arabic PDF, editable DOCX and Markdown operating manual from real application screens. Use relevant specialists and independent review; independent questions may run in parallel.
+
+Reviewed GitHub publication to the existing repository, necessary production-mode builds, deployment through the existing hosting account and configuration of the existing `https://www.matba3ty.store/` domain are explicitly authorized. Preserve the old deployment, SSL, unrelated DNS and email records, production database, protected preview, original 25 products, four direct/21 inquiry pricing boundaries, private artwork and existing access. Release from reviewed source on the appropriate branch; preserve unrelated working changes and legacy deletions until their release effect is explicitly reconciled.
+
+The public pre-launch storefront must open without a visitor password, retain noindex, use the existing separate persistent Supabase environment, and clearly explain that submissions need owner confirmation and do not commit production or payment. No Paymob live mode, real payments, dispatch, automatic real customer messages, spending, paid services, destructive resets, unsupported shop promises or fictional public customer records. Keep `.env.local` closed. Create the requested initial administrator through the existing secure backend with forced first-login password change, rate limiting and server authorization; keep the initial password out of source, logs, Git and manuals and preserve the existing administrator until verification. Credentials belong only in an owner-private delivery flow.
+
+Verify actual hosted pages and complete local checks; distinguish provider/account, business-input and physical-device dependencies honestly. This update records authorization, not completion of any release or feature.
+
 ## Owner update, 16 December 2026 — continue from the unfinished step
 
 Continue the current work. Use a specialist only when it clearly helps and run one specialist at a time. Keep communication in English. Preserve the existing private preview scope and production protections.

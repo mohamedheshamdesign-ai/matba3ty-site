@@ -11,10 +11,11 @@ permissions:
   - { action: figma_create_session, resource: "*", effect: allow }
   - { action: figma_search_design_system, resource: "*", effect: allow }
   - { action: figma_whoami, resource: "*", effect: allow }
-  - { action: shell, resource: "*git push*", effect: deny }
-  - { action: shell, resource: "*run check*", effect: deny }
-  - { action: shell, resource: "*run build*", effect: deny }
-  - { action: shell, resource: "*next build*", effect: deny }
+  - { action: shell, resource: "git push origin *", effect: allow }
+  - { action: shell, resource: "*git push*--force*", effect: deny }
+  - { action: shell, resource: "*run check*", effect: allow }
+  - { action: shell, resource: "*run build*", effect: allow }
+  - { action: shell, resource: "*next build*", effect: allow }
   - { action: shell, resource: "*deploy*", effect: ask }
   - { action: shell, resource: "*vercel*deploy*", effect: deny }
   - { action: shell, resource: "*.env*", effect: deny }

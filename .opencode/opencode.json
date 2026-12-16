@@ -9,7 +9,7 @@
     "commercial": { "agent": "matba3ty", "description": "Evaluate a commercial decision, quotation or conversion opportunity", "template": "{file:./workflows/commercial.md}" },
     "implement": { "agent": "matba3ty", "description": "Deliver an approved change and independently verify the result", "template": "{file:./workflows/implement.md}" },
     "visual-qa": { "agent": "matba3ty", "description": "Inspect responsive screenshots and accessibility evidence", "template": "{file:./workflows/visual-qa.md}" },
-    "release-check": { "agent": "matba3ty", "description": "Verify local release readiness without building or publishing", "template": "{file:./workflows/release-check.md}" }
+    "release-check": { "agent": "matba3ty", "description": "Verify reviewed release readiness within the current owner's authorized scope", "template": "{file:./workflows/release-check.md}" }
   },
   "mcp": {
     "servers": {
@@ -39,10 +39,10 @@
     { "action": "edit", "resource": "*.env*", "effect": "deny" },
     { "action": "shell", "resource": "*.env*", "effect": "deny" },
     { "action": "shell", "resource": "*git push*", "effect": "deny" },
-    { "action": "shell", "resource": "*next build*", "effect": "deny" },
-    { "action": "shell", "resource": "*run build*", "effect": "deny" },
-    { "action": "shell", "resource": "*run check", "effect": "deny" },
-    { "action": "shell", "resource": "*run check *", "effect": "deny" },
+    { "action": "shell", "resource": "*next build*", "effect": "ask" },
+    { "action": "shell", "resource": "*run build*", "effect": "ask" },
+    { "action": "shell", "resource": "*run check", "effect": "ask" },
+    { "action": "shell", "resource": "*run check *", "effect": "ask" },
     { "action": "shell", "resource": "*vercel*deploy*", "effect": "deny" },
     { "action": "figma_*", "resource": "*", "effect": "ask" },
     { "action": "figma_get_*", "resource": "*", "effect": "allow" },

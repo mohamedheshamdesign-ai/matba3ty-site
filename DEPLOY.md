@@ -1,5 +1,33 @@
 # Prepare a private test release
 
+## Final release handoff, 16 December 2026
+
+**Netlify production publication succeeded; existing-domain cutover and GitHub publication are blocked by account access.** The actual public-domain browser check returned HTTP 200/valid HTTPS and the old Easy Orders application. Do not describe the new application as live at `www` yet.
+
+| Item | Verified state |
+|---|---|
+| Existing repository | `https://github.com/matba3tystore/matba3ty` |
+| Reviewed release branch | `release/prelaunch-20261216` in `release/public-source/` |
+| Application/manual checkpoint | `6ea76d75bacec1bc5750d04a916fae8079791408` |
+| Remote publication | Push attempted, HTTP 403. Current authenticated account has `push:false`. No pushed release commit. Remote main remains `bc688d0e60e10ecf6c30c1b4c030f9bb0ce41571`. |
+| Hosting project | Existing Netlify site `d06f35ca-fbd6-483e-adbf-0ab8d107fe96`, `matba3ty-demo-f1562b86` |
+| Production deployment | `6b22f73de7ab2203e2a6c19e`, provider state `ready`, context `production` |
+| Public functional review | `https://prelaunch-review--matba3ty-demo-f1562b86.netlify.app/`, deploy `6b22f22821242eb3886b477c` |
+| Protected preview | Existing alias preserved, deploy `6b22f2280bc138a9c775f6c0` |
+| Actual requested URL | `https://www.matba3ty.store/`, still Easy Orders through unchanged DNS |
+| Backend | Existing dedicated Supabase project `hqaifsdftuchvtqsjyzf`; no migration/reset/reseed |
+| Administrator | `admin` provisioned; hosted login requires first password change, privileged API returns 428 beforehand. Existing administrator verified. |
+| Owner-private access | `Admin-Access.cmd` on the original Windows account reads encrypted local input; never copy the encrypted file into Git. |
+| Manual | `docs/manuals/Matba3ty-Complete-User-Manual-AR.{pdf,docx,md}`; PDF57 pages/36 chapters, editable DOCX rendered natively to59 pages |
+
+The verified review host passed all25 product pages/supplied images, six layout widths, English flow, private upload, cart/reload, owner-confirmed request, tracking, quotation, secure admin cookies, forced-change denial, original admin, product save, private CMS draft reload/restoration, public fixture filtering and payment/production/staff-creation denials. The protected preview passed anonymous page/API denial, a513-byte form denial, upload/cart/reload and original staff access. These tests used fictional fixtures and preserved all original records. Physical devices remain separate.
+
+To finish with existing accounts, sign into an account with write access to the existing GitHub repository and push the reviewed release branch without force. Connect the existing registrar account and change only the `www` CNAME from `cname.easy-orders.net` to `matba3ty-demo-f1562b86.netlify.app`. The custom hostname is already attached at Netlify. Keep nameservers, apex, email and unrelated DNS records unchanged. Wait for normal public resolution, obtain/verify the Netlify certificate, then repeat hosted tests on the actual requested URL. A `ssl_url` provider field is not proof of certificate issuance; no Netlify certificate metadata was present before DNS cutover. No purchase is needed.
+
+Rollback: before/during cutover retain the old Easy Orders account/site and restore the original `www` CNAME `cname.easy-orders.net` if the replacement fails. The old site remains active now. For a later code rollback use Netlify deployment `6b22f73de7ab2203e2a6c19e` after domain acceptance, retaining all newer database records. For protected-preview code rollback retain `6b227ee47a7d9c61d669665b`; keep the latest persistent holds on every writer before handling public requests. Never restore the database as a code rollback. Local shop/object checkpoints are partial recovery evidence, not a full Auth-password restore.
+
+Pre-launch limits remain: noindex, estimated prices, owner confirmation, no live Paymob/payment, no simulated success as payment, no production/dispatch and no automatic real messages. Commercial onboarding, retention/scanning/capacity policy, full Auth/object restore and physical-device checks remain open.
+
 ## Authorized final pre-launch release, 16 December 2026
 
 The owner now authorizes push, production builds and existing-domain deployment. Historical no-push/private-only restrictions below are superseded. Existing repository: `https://github.com/matba3tystore/matba3ty`. Existing Netlify site: `d06f35ca-fbd6-483e-adbf-0ab8d107fe96` (`matba3ty-demo-f1562b86`). Preserve its protected `preview` alias and deployment `6b227ee47a7d9c61d669665b` as the previous private-code rollback. The old public release remains Easy Orders; preserve its `www` CNAME `cname.easy-orders.net` as the domain rollback. Registrar nameservers, apex/email records and SSL remain untouched so far.

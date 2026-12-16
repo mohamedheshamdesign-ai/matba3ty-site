@@ -1,5 +1,12 @@
 # Owner inputs for launch
 
+## Only account access blocks final publication/cutover
+
+- GitHub: grant `mohamedheshamdesign-ai` write access to `matba3tystore/matba3ty`, or sign into an existing account that has it. The approved push was attempted and rejected403. Do not share tokens in chat.
+- Registrar: sign into the existing domain's DNS-management account. The prepared change is only `www` CNAME → `matba3ty-demo-f1562b86.netlify.app`; original value `cname.easy-orders.net` is retained for rollback. Nameservers/apex/email stay unchanged. The current browser still sees Easy Orders; Netlify production is ready but not serving this domain yet.
+
+No further spending/build/push/deployment permission is needed. Production package and review tests are complete; finish custom-domain TLS and actual-domain tests after account access. The new admin's initial login and forced-change restriction work; use local `Admin-Access.cmd` for owner-private credentials. Keep live payments, production, dispatch and automatic messages off. Physical-device and commercial/recovery/policy inputs below remain future activation limits.
+
 ## Final publication in progress, 16 December 2026
 
 The current owner explicitly reauthorized GitHub publication, production builds and deployment to the existing domain. Earlier local-only statements below are historical. Existing GitHub and Netlify account access works. DNS still points `www` to `cname.easy-orders.net`; registrar nameservers identify the existing registrar service. No authenticated registrar/domain-management connection is available in the current tooling. A verified replacement and precise reversible CNAME change must precede cutover; preserve all other records. No new purchase or domain is needed.

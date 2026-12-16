@@ -1,5 +1,25 @@
 # Matba3ty review and test report
 
+## Final publication outcome, 16 December 2026
+
+The reviewed application was published to production on the existing Netlify project as `6b22f73de7ab2203e2a6c19e` (`ready`, `production`). The custom domain is attached at the provider, but DNS still points `www` to Easy Orders. A fresh ordinary external browser returned HTTP200 with valid HTTPS and confirmed the old application. New custom-domain TLS and final public-domain acceptance remain blocked by registrar access. GitHub rejected the authorized push with HTTP403; its API confirms the signed-in account has read access and no push permission. No source publication is claimed.
+
+Clean isolated release checkout: offline locked install, TypeScript, lint,125 unit tests and production build passed. Final synchronized desktop/mobile browser suite passed88/88. Both provider packages matched complete source inventories (158 public/160 protected inputs),76 compiled static outputs apiece, server ZIP CRC and locked Linux image libraries; limited credential/path scans found zero matches. Publication history scan inspected883 new blobs with zero credential-pattern findings. Exact compiled/runtime source matches checkpoint `6ea76d7`; the release branch additionally removes the241 retired root implementation paths and adds public provider configuration while preserving the primary tree.
+
+Actual hosted review passed anonymous home/catalog, all25 product pages and supplied images,360/390/768/1024/1280/1440 widths and English direction. Functional checks passed upload, cart/reload, safe pre-launch submission, tracking, quotation, forced first password change (428 before privilege), Secure/HttpOnly/SameSite Strict cookies, existing admin, protected fixture filtering, product save and CMS draft persistence. Staff creation and production returned403; Paymob returned404. No page error or external request was recorded in the successful functional run. Earlier upload/cart attempts used default short assertions; explicit settled-state waits passed, with no app limit weakened. Preview checks also passed the actual513-byte denial, anonymous API/page gate, upload/cart/reload and existing staff login. Regional host routing retained the real HTTPS host and certificate checks; physical networks/devices remain separate.
+
+Final preservation readback revision91: all25 original products, ten original orders, six original quotations,26 original upload references and the published homepage unchanged. Restored the exact absence of the temporary private CMS draft using a guarded revision check. One identified fictional public order and quotation remain, private to their authorized sessions/staff; zero verified payments. No database migration/reset/reseed, live transaction, dispatch, automated customer message or DNS change.
+
+Manual: all nine named figures and an additional overview crop corrected. All57 PDF pages inspected individually across design/QA;36 contents destinations and all printed page numbers verified. Arabic fonts embedded and RTL/shaping accepted. DOCX natively rendered in Word to59 pages and all15 contact sheets inspected, without a blocking layout defect. Markdown chapters preserved. Minor native contents continuation/glossary spacing and old annotation polish remain optional; protected-training screenshot labels are explicit. No credential or password is included.
+
+| Perspective | Evidence and limit |
+|---|---|
+| Business value | Verified pre-launch requests persist for owner review while payment and execution stay blocked. No conversion lift measured. |
+| Customer experience | Hosted discovery/cart/upload/tracking and recovery checks passed; actual-domain availability awaits DNS cutover. |
+| Visual design | Six hosted homepage widths and English screenshot inspected independently; all57 manual pages accepted. Emulation is not a physical phone. |
+| Engineering quality | Clean checkout125 tests/type/lint/build,88 browser cases and exact package inventories passed. GitHub write access is missing. |
+| Reliability/security | Independent fresh reviews cleared the corrected source; hosted auth, privacy, private storage and holds verified. Full Auth restore, retention/scanning and commercial activation remain separate gates. |
+
 ## Final release verification in progress, 16 December 2026
 
 Current source passed TypeScript, lint and 125 tests across 26 files. Fresh security review accepted persistent quotation holds, public recovery/direct-record/file isolation, public staff-creation denial and transaction-time media authentication holds. Targeted success/denial controls use fictional records and preserve state on rejection. The synchronized browser suite passed 88/88 before the final isolation slice; that slice is under final browser verification. Public and protected packages are being rebuilt from the final source.

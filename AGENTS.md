@@ -13,6 +13,7 @@
 - Review staged and unstaged paths before committing. Preserve legacy deletions, owner configuration, reference files and generated next-env.d.ts changes.
 - Local commits are approved after each working phase. The latest owner request authorizes reviewed GitHub publication, necessary production-mode builds and the existing-domain pre-launch deployment. Follow DIRECTIVE.md for exact safeguards, preserve the protected preview, retain noindex and block real payments, dispatch and automatic customer messages. Run checks with fictional data. The requested Arabic manual is an explicit exception to the English-document default.
 - Publish the intended `src/app` source from the reviewed release branch. Keep the primary working tree and owner configuration intact; reconcile retired root application paths only in the isolated release tree. Verify the actual public domain after cutover and never describe a localhost or provider review URL as the published domain.
+- Current release handoff is at the top of `DEPLOY.md`, `REPORT.md` and `PROGRESS.md`: existing Netlify production is ready; GitHub push and actual-domain cutover await repository-write and registrar account access. Do not repeat completed source/manual checks or request already-granted release approval. Preserve the old Easy Orders CNAME rollback and private preview.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

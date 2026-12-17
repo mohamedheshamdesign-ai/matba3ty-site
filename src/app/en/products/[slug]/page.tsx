@@ -23,20 +23,20 @@ export default async function EnglishProduct({params}:Props){
   const {catalog,product,direct}=await load((await params).slug);
   const path=`/products/${product.slug}`;
   return <StoreFrame catalog={catalog}>
-    <article lang="en" dir="ltr" className="reading stack english-product">
+    <article lang="en" dir="ltr" className="panel reading stack english-product">
       <script type="application/ld+json" dangerouslySetInnerHTML={productData(product,product.englishDescription!,true)}/>
-      <div className="breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</div>
+      <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</nav>
       <h1 className="page-title">{product.englishName}</h1>
       {product.image && <Artwork eager image={product.image} alt={product.englishName}/>}
       <p className="whitespace">{product.englishDescription}</p>
-      {direct && !direct.listed && <p>Available quantities in pieces: {direct.quantities.join(', ')}. Printed sides: {direct.sides.join(' or ')}.</p>}
+      {direct && !direct.listed && <p>Available quantities: {direct.quantities.join(', ')} pieces. Sides: {direct.sides.map(side => side === 2 ? 'double-sided' : 'single-sided').join(' or ')}.</p>}
       {catalog.requestsOpen && <p>{direct?'Check the current price in Egyptian pounds for your selection. Review shipping before confirming.':'Tell us the quantity and intended use for a written quote. You can send the brief without artwork.'} The order and quote forms are in Arabic.</p>}
       <div className="row">{catalog.requestsOpen ? <Link href={direct?path:`/quote?product=${product.id}`} className="button">{direct?'Choose options and check price':'Request a quote'}</Link> : <p className="notice stack" role="status">
           <span>Print requests are temporarily paused. You can keep browsing and return when requests reopen.</span>
           <Link className="button secondary" href="/en">Browse products</Link>
         </p>}
         <Link href={path} lang="ar" dir="rtl" className="text-link">المنتج بالعربي</Link></div>
-      <Link className="text-link" href="/en/guide">How to prepare the file</Link>
+      <Link className="text-link" href="/en/guide">How to prepare your artwork file</Link>
     </article>
   </StoreFrame>;
 }

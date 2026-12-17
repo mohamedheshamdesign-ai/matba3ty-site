@@ -59,7 +59,7 @@ All execution used existing local dependencies and fictional isolated fixtures. 
 | TypeScript/lint | Passed again after the two explicit staging/demo tests and restoration of pre-existing generated development imports. |
 | Security review | Fresh non-author security accepted the guard; QA accepted guard and runtime diagnostics, requesting current handoff reconciliation and explicit unaffected-mode test coverage. |
 | Live verification | Home/catalog503 and preview401 reproduced with certificate validation. No repair success claimed. |
-| Publication | Allowed only after final checks, exact outgoing-path/credential scan and non-forced push with documented skip marker. Final SHA/provider readback is recorded in progress. |
+| Publication | Verified fixes pushed non-forced as `f8cd46d0e989a29c0dcf6dcc6aea6a8a8fa85602`; remote SHA matches. Post-push provider readback at01:24:54Z shows no new deployment and unchanged production/preview. Actual503/401 remain. |
 
 The production build regenerated `next-env.d.ts` to build imports. Restored its pre-existing development imports and left that generated file outside the publication paths. No application server remains from this recovery; pre-existing services are preserved.
 

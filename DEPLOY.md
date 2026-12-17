@@ -2,6 +2,8 @@
 
 ## Current automated recovery handoff, 17 December 2026
 
+Verified fixes are pushed to intended main as `f8cd46d0e989a29c0dcf6dcc6aea6a8a8fa85602`; remote SHA matches. The `[skip netlify]` publication produced no new deployment in authenticated provider readback. Full201unit/88browser/build/type/lint and independent security/QA acceptance passed locally; current actual-domain503 and preview401 remain. Do not deploy. Stop before project creation and request only narrow approval for a separate no-charge target; primary handles all approved technical setup through existing sign-in, stopping if a charge appears.
+
 Current intended production remains `6b231d62acdb23bceef4e038` at source `460d33e`, home/catalog HTTP503; protected preview remains `6b231a8876eb643e3fd761fd`, HTTP401. No production/preview release or provider setting was changed. Netlify's current inventory is missing five required values and has a masked `PRELAUNCH_SERVICE_ROLE_KEY` in excess scopes and preview context. Keep deployment held.
 
 Current Supabase account listing exposes only renamed **Matba3ty Site / matba3ty-site**, Free and healthy, with the original preview IDs. Scopy no longer appears; no cause or free slot inferred and no Scopy project-specific request was made. The Dashboard-only capacity endpoint returned401 to the existing CLI session. No distinct production backend or creation entitlement is verified. Earlier two-project/no-slot and owner Dashboard instructions are historical. Stop before project creation, payment or owner decision; the primary can perform subsequent approved technical work without credential sharing.

@@ -20,7 +20,6 @@ export default function OpenGraphImage() {
           backgroundColor: "#172039",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={logo} width={760} height={313} alt="" />
       </div>
     ),

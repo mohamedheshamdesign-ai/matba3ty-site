@@ -216,6 +216,10 @@ details p {
   margin-bottom: 26px;
   max-width: 450px;
 }
+.hero-copy > p.notice {
+  color: var(--ink);
+  font-weight: 600;
+}
 .hero .button {
   margin: 0;
   background: var(--lime);

@@ -1,6 +1,8 @@
 # Automated production recovery audit, 17 December 2026
 
-The live Matba3ty shop is not restored. This audit completes safe automatic investigation, a local security correction and credential-free verification. No production/preview deployment, provider configuration change, database write, project creation, Scopy project request, credential reset, DNS change, purchase or real payment was performed. The owner does not need to choose technical alternatives or share credentials.
+**Post-audit update, 17 December 2026:** after the owner's narrow no-charge approval, a separate production project **matba3ty-production** (`lzsholmnnqjuloakzzjb`) was created in Free organization `ahetuctwbugnifvmooeb`, region `eu-central-1`, ACTIVE_HEALTHY (provider `created_at` `2026-12-17T09:26:52.720664Z`, about 59 minutes before local script timestamps; the `-Execute` run's own preflight capacity snapshot listed only the preview project). The provider accepted it without upgrade/payment/subscription and the organization remained Free; both standard active Free slots are now used (`activeFreeProjectCount: 2`, `remainingStandardFreeSlots: 0`). The project has zero public tables, estimated zero public rows/Auth users/storage objects and zero selected add-ons. Its database password is DPAPI-encrypted at ignored `.data/owner-access/production-db.dpapi`; metadata `.data/owner-access/production-project.json`; verification `.data/production-project-verification.json`; sanitized verification summary in [the recovery preparation outcome](production-recovery-2026-12-17.md). Preview **matba3ty-site** (`hqaifsdftuchvtqsjyzf`) is unchanged and untouched at the data/Auth/object level. No deployment, runtime configuration, DNS or source change occurred. See `PROGRESS.md` for the security-review caveat, which recommended blocking before the Dashboard quota endpoint's `401` was resolved. Statements below that no project was created, that only one project is visible or that creation capacity is unverified describe the earlier audit and are historical.
+
+The live Matba3ty shop is not restored. This audit completes safe automatic investigation, a local security correction and credential-free verification. No production/preview deployment, provider configuration change, database write, project creation, Scopy project request, credential reset, DNS change, purchase or real payment was performed during that audit. The owner does not need to choose technical alternatives or share credentials.
 
 ## Current observations
 
@@ -10,7 +12,7 @@ The live Matba3ty shop is not restored. This audit completes safe automatic inve
 - Logs: the existing deployment build/bundle succeeded. Edge/Functions log requests returned no entries; there is no observed handler crash. The site-wide Edge gate's missing-mode response matches the live empty503 before handler forwarding. Empty logs alone do not certify handler health.
 - Supabase: at `2026-12-17T01:03:59Z`, account listings expose one organization **Matba3ty Site** and one healthy project **matba3ty-site**, Free plan, sole Owner. Their IDs are unchanged from the protected preview: project `hqaifsdftuchvtqsjyzf`, organization `ahetuctwbugnifvmooeb`. The rename does not isolate production. No second backend is available in the returned inventory.
 - Scopy is no longer returned by account listings. This does not establish whether it was transferred, deleted, hidden by permissions or otherwise changed. This recovery made no project-specific requests to Scopy and did not modify it. Earlier two-project/no-free-slot conclusions are historical, not current capacity proof.
-- Account eligibility: Matba3ty still has branching limit zero and no clone/restore-to-new-project/scheduled-backup entitlements. One visible project does not prove spare account-wide capacity: the standard Free limit also counts owned/administered projects across organizations. The official Dashboard source exposes a read-only quota endpoint; the existing CLI account token received401 from it. No new login or creation attempt was used to bypass that boundary. Current no-charge creation eligibility remains unverified.
+- Account eligibility: Matba3ty still has branching limit zero and no clone/restore-to-new-project/scheduled-backup entitlements. One visible project does not prove spare account-wide capacity: the standard Free limit also counts owned/administered projects across organizations. The official Dashboard source exposes a read-only quota endpoint; the existing CLI account token received401 from it. No new login or creation attempt was used to bypass that boundary during that audit. At that time no-charge creation eligibility remained unverified; the later owner-approved creation is recorded above.
 
 ## Recovery paths investigated
 
@@ -29,7 +31,7 @@ The live Matba3ty shop is not restored. This audit completes safe automatic inve
 
 ## Safest practical path
 
-Preserve preview on its existing project. Use a genuinely separate, no-charge production project if the account permits it; verify target identity/emptiness/dependencies and a complete preservation/recovery path before preparing source identity and provider runtime settings. Stop before project creation under the current owner instruction. No purchase, existing-project deletion, pause or repurposing is part of the recommendation.
+Preserve preview on its existing project. Use a genuinely separate, no-charge production project if the account permits it; verify target identity/emptiness/dependencies and a complete preservation/recovery path before preparing source identity and provider runtime settings. At the time of this audit, stop before project creation under the then-current owner instruction; the later owner approval and creation are recorded above. No purchase, existing-project deletion, pause or repurposing is part of the recommendation.
 
 If another no-charge project is unavailable, the permitted automatic path remains blocked. Do not silently change plans, create accounts or replace the backend. The primary should handle all subsequent approved technical preparation through the existing provider session rather than ask the owner to copy passwords or run SQL.
 
@@ -71,7 +73,7 @@ Do not deploy, change runtime values or perform rollback to obtain an apparent20
 
 ## Owner handoff
 
-No technical alternative needs to be chosen. The remaining owner-dependent boundary is permission to create a separate project, with no new charge, if Supabase allows it. Ask only for that narrow approval when all independent checks/publication are complete. The primary can then use the existing sign-in, verify capacity before creation and stop if payment is required. Never request a password, key or token. Do not instruct the owner to configure Netlify variables, copy secrets, run a migration or change DNS.
+No technical alternative needs to be chosen. At the time of this audit, the remaining owner-dependent boundary was permission to create a separate project, with no new charge, if Supabase allows it; that narrow approval was later given and the separate project was created (see the post-audit update above). Never request a password, key or token. Do not instruct the owner to configure Netlify variables, copy secrets, run a migration or change DNS.
 
 ## Five quality checks
 

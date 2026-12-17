@@ -119,53 +119,51 @@ export const staffSchema = z.object({
   active: z.boolean(),
 });
 export type Staff = z.infer<typeof staffSchema>;
+export const categorySchema = z.object({ id, name: title, description: z.string().max(200) });
+export const shippingSchema = z.object({ id, name: title, fee: money, enabled: z.boolean() });
+export const discountSchema = z.object({
+  code: z.string().regex(/^[A-Z0-9-]{2,30}$/),
+  percent: z.number().min(0).max(50),
+  minimum: money,
+  expires: z.iso.datetime(),
+  active: z.boolean(),
+});
+export const settingsSchema = z.object({
+  home: homeSchema.optional(),
+  about: z.string().max(4000).default(""),
+  policyNote: z.string().max(4000).default(""),
+  artworkNote: z.string().max(4000).default(""),
+  shopName: title,
+  headline: title,
+  description: z.string().max(500),
+  banner: z.string().max(200),
+  whatsapp: z.string().regex(/^$|^20\d{10}$/).default(DEFAULT_WHATSAPP),
+  email: z.union([z.literal(""), z.email()]),
+  address: z.string().max(300),
+  transferInstructions: z.string().max(1500),
+  transferEnabled: z.boolean(),
+  quoteRequestsEnabled: z.boolean().default(false),
+  minimumOrder: money,
+  minJobPrice: money,
+  roundingStep: z.union([
+    z.literal(1),
+    z.literal(5),
+    z.literal(10),
+    z.literal(25),
+  ]),
+  pricesVerified: z.boolean(),
+});
 export const configSchema = z
   .object({
-    categories: z
-      .array(z.object({ id, name: title, description: z.string().max(200) }))
-      .min(1),
+    categories: z.array(categorySchema).min(1),
     papers: z.array(paperSchema),
     sizes: z.array(sizeSchema),
     machines: z.array(machineSchema),
     finishing: z.array(finishingSchema),
     products: z.array(productSchema).min(1),
-    shipping: z
-      .array(z.object({ id, name: title, fee: money, enabled: z.boolean() }))
-      .min(1),
-    discounts: z.array(
-      z.object({
-        code: z.string().regex(/^[A-Z0-9-]{2,30}$/),
-        percent: z.number().min(0).max(50),
-        minimum: money,
-        expires: z.iso.datetime(),
-        active: z.boolean(),
-      }),
-    ),
-    settings: z.object({
-      home: homeSchema.optional(),
-      about: z.string().max(4000).default(""),
-      policyNote: z.string().max(4000).default(""),
-      artworkNote: z.string().max(4000).default(""),
-      shopName: title,
-      headline: title,
-      description: z.string().max(500),
-      banner: z.string().max(200),
-      whatsapp: z.string().regex(/^$|^20\d{10}$/).default(DEFAULT_WHATSAPP),
-      email: z.union([z.literal(""), z.email()]),
-      address: z.string().max(300),
-      transferInstructions: z.string().max(1500),
-      transferEnabled: z.boolean(),
-      quoteRequestsEnabled: z.boolean().default(false),
-      minimumOrder: money,
-      minJobPrice: money,
-      roundingStep: z.union([
-        z.literal(1),
-        z.literal(5),
-        z.literal(10),
-        z.literal(25),
-      ]),
-      pricesVerified: z.boolean(),
-    }),
+    shipping: z.array(shippingSchema).min(1),
+    discounts: z.array(discountSchema),
+    settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
     for (const collection of [

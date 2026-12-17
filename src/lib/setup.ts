@@ -7,7 +7,7 @@ import { configSchema, staffSchema, type Staff } from "./schema";
 import type { State } from "./storage";
 import {
   assertProductionProject, cleanProductionState, isEmptyProductionBaseline,
-  productionProject, setupRecoveryMessage,
+  normalizeStoredConfig, productionProject, setupRecoveryMessage,
 } from "./production-initialization";
 
 export const ownerInput = z.object({
@@ -70,9 +70,14 @@ async function authIsEmpty(client: SupabaseClient): Promise<boolean> {
 }
 
 function checkedState(value: unknown): SetupState {
-  if (!stateSchema.safeParse(value).success) throw recovery();
-  // Validate without replacing the original JSON: preserve unknown retained fields.
-  const state = value as SetupState;
+  // Older writers stored partial configs (missing shipping/discounts/settings).
+  // Normalize only the config over safe defaults; every other field stays
+  // strictly validated, and unknown retained fields are preserved.
+  const record = (typeof value === "object" && value !== null && !Array.isArray(value))
+    ? value as Record<string, unknown> : {};
+  const normalized = { ...record, config: normalizeStoredConfig(record.config) };
+  if (!stateSchema.safeParse(normalized).success) throw recovery();
+  const state = normalized as SetupState;
   try {
     checkBackup(shopBackup(state));
   } catch {

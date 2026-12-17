@@ -26,9 +26,8 @@ export const metadata: Metadata = {
     siteName: "مطبعتي Matba3ty",
     locale: "ar_EG",
     type: "website",
-    images: [{ url: "/shop/og.png", width: 1200, height: 630, alt: "مطبعتي Matba3ty" }],
   },
-  twitter: { card: "summary_large_image", images: ["/shop/og.png"] },
+  twitter: { card: "summary_large_image" },
 };
 export default function RootLayout({
   children,

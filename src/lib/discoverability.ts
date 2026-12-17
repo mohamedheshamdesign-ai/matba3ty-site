@@ -16,8 +16,8 @@ export function pageInfo(path:string,title:string,description:string,english=fal
     title:english ? {absolute:`${title} | Matba3ty`} : title,
     description,
     alternates:{canonical:path},
-    openGraph:{title,description,url:path,locale:english?'en_EG':'ar_EG',type:'website',siteName:'مطبعتي Matba3ty',images:[{url:'/shop/og.png',width:1200,height:630,alt:'مطبعتي Matba3ty'}]},
-    twitter:{card:'summary_large_image',title,description,images:['/shop/og.png']},
+    openGraph:{title,description,url:path,locale:english?'en_EG':'ar_EG',type:'website',siteName:'مطبعتي Matba3ty'},
+    twitter:{card:'summary_large_image',title,description},
   };
 }
 

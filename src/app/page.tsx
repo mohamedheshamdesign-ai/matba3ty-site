@@ -33,7 +33,7 @@ export default async function HomePage({ searchParams }: Props) {
       {!category && !q && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@graph':[
-          {'@type':['Organization','LocalBusiness'],'@id':`${site.origin}/#organization`,name:catalog.settings.shopName,alternateName:'Matba3ty',url:site.origin,logo:`${site.origin}/shop/logo-dark.svg`,image:`${site.origin}/shop/og.png`,description:catalog.settings.description||undefined,areaServed:'EG',contactPoint:catalog.settings.whatsapp?{'@type':'ContactPoint',contactType:'customer service',telephone:`+${catalog.settings.whatsapp}`,url:`https://wa.me/${catalog.settings.whatsapp}`,availableLanguage:['ar','en']}:undefined},
+          {'@type':['Organization','LocalBusiness'],'@id':`${site.origin}/#organization`,name:catalog.settings.shopName,alternateName:'Matba3ty',url:site.origin,logo:`${site.origin}/shop/logo-dark.svg`,image:`${site.origin}/opengraph-image`,description:catalog.settings.description||undefined,areaServed:'EG',contactPoint:catalog.settings.whatsapp?{'@type':'ContactPoint',contactType:'customer service',telephone:`+${catalog.settings.whatsapp}`,url:`https://wa.me/${catalog.settings.whatsapp}`,availableLanguage:['ar','en']}:undefined},
           {'@type':'WebSite','@id':`${site.origin}/#website`,name:catalog.settings.shopName,alternateName:'Matba3ty',url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`},potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:`${site.origin}/?q={search_term_string}#products`},'query-input':'required name=search_term_string'}},
         ]})}
       />}

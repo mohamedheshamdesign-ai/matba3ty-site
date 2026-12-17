@@ -11,32 +11,42 @@ export default async function EnglishGuide() {
   return (
     <StoreFrame catalog={catalog}>
       <article lang="en" dir="ltr" className="panel reading stack">
-        <h1 className="page-title">{catalog.settings.home?.englishHeading || "Ordering print in Egypt"}</h1>
-        {catalog.settings.home?.announce && catalog.settings.home.announcementEn && <p>{catalog.settings.home.announcementEn}</p>}
+        <div className="row between">
+          <h1 className="page-title">{catalog.settings.home?.englishHeading || "Ordering print in Egypt"}</h1>
+          <Link className="text-link" href="/" lang="ar" dir="rtl">العربية</Link>
+        </div>
+        {catalog.settings.home?.announce && catalog.settings.home.announcementEn && <p className="notice">{catalog.settings.home.announcementEn}</p>}
         {catalog.demo && (
           <p className="notice">Demo store. Use fictional details only.</p>
         )}
-        {!catalog.requestsOpen && <p className="notice" role="status">Print requests are temporarily paused. You can browse the products and check existing requests in tracking.</p>}
+        {!catalog.requestsOpen && <p className="notice" role="status">Print requests are temporarily paused. You can browse the products and track an existing request.</p>}
         {catalog.requestsOpen && <><p>
           Browse by product or search in English. The product controls and
           checkout are in Arabic. All amounts are in Egyptian pounds.
         </p>
         <div className="row">
           <Link className="button" href="/?q=flyer#products">
-            Find flyers
+            Find flyers (Arabic)
           </Link>
           <Link
             className="button secondary"
             href="/?q=business%20card#products"
           >
-            Business cards
+            Business cards (Arabic)
           </Link>
         </div>
         </>}
-        {[...catalog.products,...catalog.inquiries].filter(translated).map(item=><Link key={item.id} href={`/en/products/${item.slug}`} className="text-link">{item.englishName}</Link>)}
-        {catalog.requestsOpen && <><h2>Choose a route</h2><p>
+        {[...catalog.products,...catalog.inquiries].filter(translated).length > 0 && (
+          <section>
+            <h2>Products</h2>
+            <ul className="stack">
+              {[...catalog.products,...catalog.inquiries].filter(translated).map(item=><li key={item.id}><Link href={`/en/products/${item.slug}`} className="text-link">{item.englishName}</Link></li>)}
+            </ul>
+          </section>
+        )}
+        {catalog.requestsOpen && <><h2>How ordering works</h2><p>
           For a priced product, select size, paper, sides and quantity. Review
-          delivery and the {catalog.prelaunch ? "estimated total before sending a request for owner review" : "final total before confirming"}. For custom work, send
+          delivery and the {catalog.prelaunch ? "estimated total before you send a request for the owner to review" : "final total before confirming"}. For custom work, send
           your brief with quantity, optional dimensions in millimetres and a
           mobile number. You can include multiple items. Accepting a quote lets
           the team follow up about production on WhatsApp. There is no online payment.
@@ -60,7 +70,12 @@ export default async function EnglishGuide() {
         <Link className="text-link" href="/track">
           Track existing requests
         </Link>
-        {catalog.settings.home?.faq.map((item,i)=>item.questionEn && item.answerEn && <section key={i}><h2>{item.questionEn}</h2><p>{item.answerEn}</p></section>)}
+        {catalog.settings.home?.faq.some(item=>item.questionEn && item.answerEn) && (
+          <section>
+            <h2>Frequently asked questions</h2>
+            {catalog.settings.home.faq.map((item,i)=>item.questionEn && item.answerEn && <section key={i}><h3>{item.questionEn}</h3><p>{item.answerEn}</p></section>)}
+          </section>
+        )}
       </article>
     </StoreFrame>
   );

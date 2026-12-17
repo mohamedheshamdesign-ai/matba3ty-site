@@ -24,6 +24,7 @@ import { isPrelaunch } from "@/lib/prelaunch";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
+import { PasswordInput } from "./password-input";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
 type AuthGate = "checking" | "login" | "password" | "ready" | "unavailable" | "recovery";
@@ -571,23 +572,36 @@ export function Admin({ demo }: { demo: boolean }) {
               required
               dir="ltr"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               disabled={busy}
+              aria-invalid={!!error}
+              aria-describedby={error ? "login-error" : undefined}
             />
           </label>
           <label className="field">
             كلمة المرور
-            <input
+            <PasswordInput
               name="password"
-              type="password"
               required
               dir="ltr"
               autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
               disabled={busy}
+              aria-invalid={!!error}
+              aria-describedby={error ? "login-error" : undefined}
             />
           </label>
+          {error && (
+            <p className="error" role="alert" id="login-error">
+              {error}
+            </p>
+          )}
           <button className="button" disabled={busy}>
-            {busy ? "جاري الدخول…" : "دخول"}
+            {busy ? "جاري تسجيل الدخول…" : "تسجيل الدخول"}
           </button>
+          {!demo && <p className="muted">نسيت كلمة المرور؟ تواصل مع مسؤول الحساب لاستعادة الدخول.</p>}
           {demo && (
             <p className="notice">
               البيئة التجريبية بتقبل بريد وهمي وأي كلمة مرور. بيانات تجريبية
@@ -595,17 +609,14 @@ export function Admin({ demo }: { demo: boolean }) {
             </p>
           )}
         </form>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
         <Link className="text-link" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>ارجع للمتجر</Link>
       </main>
     );
   const blockedPanel = (
       <main className="login panel stack" aria-busy={gate === "checking" || (gate === "ready" && !error)}>
-        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+        <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
+          <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+        </Link>
         <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>{gate === "recovery" ? "الحساب محتاج استعادة الدخول" : "بنتأكد من حالة الدخول"}</h1>
         <p role={authError || error ? "alert" : "status"}>
           {authError || (gate === "recovery"

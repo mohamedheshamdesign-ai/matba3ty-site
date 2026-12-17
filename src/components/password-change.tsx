@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { PasswordInput } from "./password-input";
 
 type Field = "currentPassword" | "newPassword" | "confirmPassword";
 type Errors = Partial<Record<Field, string>>;
@@ -236,9 +237,8 @@ export function PasswordChange({
           ] as const).map(([name, label, autocomplete]) => (
             <label className="field" key={name}>
               {label}
-              <input
+              <PasswordInput
                 name={name}
-                type="password"
                 required
                 dir="ltr"
                 autoComplete={autocomplete}

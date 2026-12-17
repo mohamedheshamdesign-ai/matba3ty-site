@@ -64,15 +64,15 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
     name: row[index],
     acceptedAnswer: {
       '@type': 'Answer',
-      text: catalog.requestsOpen ? row[index + 1] : (i === 0 ? (en ? pausedCatalogEn : pausedCatalogAr) : (en ? pausedArtworkEn : pausedArtworkAr))[rowIndex],
+      text: catalog.requestsOpen ? row[index + 1] : `${row[index + 1]} ${(i === 0 ? (en ? pausedCatalogEn : pausedCatalogAr) : (en ? pausedArtworkEn : pausedArtworkAr))[rowIndex]}`,
     },
   })));
   return <StoreFrame catalog={catalog}>
     <script type="application/ld+json" dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@type':'FAQPage',inLanguage:en?'en-EG':'ar-EG',mainEntity:faq})} />
     <article dir={en?'ltr':'rtl'} lang={en?'en':'ar'} className="print-guide">
       <div className="row between"><h1 className="page-title">{en?'Paper, print and artwork guide':'دليل اختيار الورق وتجهيز ملفات الطباعة'}</h1>
-        <Link className="text-link" href={en?'/guide':'/en/guide'} lang={en?'ar':'en'}>{en?'العربية':'English'}</Link></div>
-      <nav className="row"><a className="button" href="#choose">{en?'Help me choose':'ساعدني أختار'}</a><a className="button secondary" href="#artwork">{en?'Check my file':'راجع تجهيز الملف'}</a></nav>
+        <Link className="text-link" href={en?'/guide':'/en/guide'} lang={en?'ar':'en'} dir={en?'rtl':'ltr'}>{en?'العربية':'English'}</Link></div>
+      <nav className="row"><a className="button" href="#choose">{en?'Stock and quantities':'الخامة والكمية'}</a><a className="button secondary" href="#artwork">{en?'Before printing':'قبل الطباعة'}</a></nav>
       <div className="guide-columns">
         <div>
           {[answers,artwork].map((group,i)=><section key={i}>
@@ -80,13 +80,13 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
             {i===1 && !en && catalog.settings.artworkNote && <p className="notice whitespace">{catalog.settings.artworkNote}</p>}
               {group.map((row, rowIndex)=>{
                 const paused = i===0 ? (en?pausedCatalogEn:pausedCatalogAr) : (en?pausedArtworkEn:pausedArtworkAr);
-                return <section key={row[2]}><h3>{row[index]}</h3><p>{catalog.requestsOpen?row[index+1]:paused[rowIndex]}</p></section>;
+                return <section key={row[2]}><h3>{row[index]}</h3><p>{row[index+1]}{!catalog.requestsOpen && <> <strong>{paused[rowIndex]}</strong></>}</p></section>;
               })}
              {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'New print requests are paused. Product browsing remains available.':'استقبال طلبات الطباعة متوقف مؤقتًا. تصفح المنتجات متاح.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
           </section>)}
           <p className="muted">{en?'See the bleed and trim diagram for an example, with different card sizes':'مثال لحدود القص وزيادة الخلفية بمقاسات كروت مختلفة'} · <a className="text-link" lang="en" href="https://www.moo.com/us/business-cards/original" rel="noreferrer">MOO — Design guidelines</a></p>
         </div>
-         <aside className="stack">{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
+         <aside className="stack"><h2>{en?'From the catalog':'عيّنات من القائمة'}</h2>{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
           <Artwork image={p.image} kind={p.artwork} eager={p===samples[0]} alt={en?'':p.imageAlt}/><strong>{en?`${p.englishName || (p.id.includes('cards')?'Business cards':'Flyers')}${translated(p)?'':' (Arabic)'}`:p.name}</strong>
         </Link>)}<Link className="text-link" href="/#products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
       </div>

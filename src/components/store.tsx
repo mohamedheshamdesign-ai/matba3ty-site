@@ -135,7 +135,7 @@ function CatalogSearch({
         aria-controls={suggestions.length ? id : undefined}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
-        placeholder="بتدور على إيه؟ كروت، فلاير، استيكر…"
+        placeholder="ابحث: كروت، فلاير، استيكر…"
         maxLength={80}
         onFocus={(event) => setDraft(event.currentTarget.value)}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -147,6 +147,11 @@ function CatalogSearch({
         {suggestions.length > 0 &&
           `اقتراحات البحث: ${suggestions.length}. استخدم السهم لأسفل للتنقل بينها.`}
       </span>
+      {draft.trim().length >= 2 && suggestions.length === 0 && (
+        <ul id={id} aria-label="اقتراحات البحث" className="absolute inset-x-0 top-full z-10 mt-2 rounded-lg bg-[var(--ink)] p-2 text-white shadow-[var(--lift)]">
+          <li className="flex min-h-11 items-center px-3 py-2">مفيش اقتراحات — دوس بحث وجرّب كلمة أقصر</li>
+        </ul>
+      )}
       {suggestions.length > 0 && (
         <ul
           id={id}
@@ -250,7 +255,7 @@ export function Header({
           </nav>
           <div className="row">
             <Link className="mobile-track" href="/track">تتبّع طلبك</Link>
-            <Link className="bag" href="/cart" aria-label="سلة المشتريات">
+            <Link className="bag" href="/cart" aria-label={count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات"}>
               <ShoppingBag size={21} />
               <span>السلة</span>
               {count > 0 && <b>{count}</b>}
@@ -281,7 +286,7 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
             <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
           </Link>
           <p>{catalog.settings.home?.footer ?? "أفكارك تستاهل تطلع للنور. وإحنا نطبعها على ذوقك."}</p>
-          {catalog.settings.home?.social && <a href={catalog.settings.home.social}>تابعنا ↗</a>}
+          {catalog.settings.home?.social && <a href={catalog.settings.home.social}>تابعنا ↖</a>}
         </div>
         <div>
           <h3>خلّينا نساعدك</h3>
@@ -585,7 +590,7 @@ export function Home({
           </div>
           <div className="browse-tools">
           <details className="category-menu">
-            <summary>{categories.find((item) => item.id === category)?.name || "كل التصنيفات"}</summary>
+            <summary>التصنيف: {categories.find((item) => item.id === category)?.name || "كل التصنيفات"} ⌄</summary>
             <nav className="category-tabs" aria-label="تصنيف المطبوعات">
             <Link
               href="/#products"
@@ -646,6 +651,9 @@ export function Home({
                   )}
                   {product.shortDescription || description(product, catalog)}
                 </p>
+                <span className={product.instant ? "product-badge instant" : "product-badge manual"}>
+                  {product.instant ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : "السعر بعد المراجعة"}
+                </span>
                 <span
                   className={
                     product.instant ? "product-cta" : "product-cta manual"
@@ -725,7 +733,7 @@ export function ProductPhotos({product}:{product:Listing}) {
   const images=[product.image,...(product.gallery??[])].filter(Boolean);
   const alt = active === 0 ? coverAlt(product) || product.name : product.name;
   return <><Artwork eager alt={alt} kind={product.artwork} color={product.color} image={images[active]}/>
-    {images[active] && <a className="text-link inspect-sample" href={images[active].startsWith('media-') ? `/api/v1/media/${images[active]}` : `/shop/${images[active]}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↗</a>}
+    {images[active] && <a className="text-link inspect-sample" href={images[active].startsWith('media-') ? `/api/v1/media/${images[active]}` : `/shop/${images[active]}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>}
     {images.length>1 && <div className="gallery">{images.map((image,index)=><button type="button" key={index} aria-pressed={index===active} aria-label={`صورة ${index+1}`} onClick={()=>setActive(index)}><Artwork thumbnail image={image} kind={product.artwork}/></button>)}</div>}
   </>;
 }
@@ -836,7 +844,7 @@ export function ProductBuilder({
         <div className="stack config-fields">
           <div className="config-heading">
             <div className="eyebrow">
-              {isPrelaunch() ? "تقدير فوري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
+              {isPrelaunch() ? "سعر تقديري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
             </div>
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{description(product, catalog)}</p>
@@ -865,7 +873,7 @@ export function ProductBuilder({
           </div>
           <details>
             <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>
-            {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}</p>)}
+            {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}{isPrelaunch() ? " (تقديري)" : ""}</p>)}
             <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p>
           </details>
           <Options product={product} line={line} change={change} />
@@ -995,7 +1003,7 @@ export function ProductBuilder({
               ))}
           </fieldset>
             <div className="config-total" aria-hidden="true">
-              <span>{product.listed ? "سعر الباقة" : `إجمالي ${line.quantity} قطعة`}</span>
+              <span>{isPrelaunch() ? `التقدير الإجمالي · ${line.quantity} قطعة` : product.listed ? "سعر الباقة" : `إجمالي ${line.quantity} قطعة`}</span>
               <bdi>{quote ? egp(quote.price) : priceError ? "راجع الاختيارات" : "جاري الحساب…"}</bdi>
             </div>
             <div className="quote-help">
@@ -1175,7 +1183,7 @@ export function ProductBuilder({
             }}
           >
             أضف للسلة{" "}
-            {quote && <span aria-hidden="true"> · {egp(quote.price)}</span>}{" "}
+            {quote && <span aria-hidden="true"> · {egp(quote.price)}{isPrelaunch() ? " (تقديري)" : ""}</span>}{" "}
             <ShoppingBag size={19} />
           </button>
           {!catalog.shipping.length && (

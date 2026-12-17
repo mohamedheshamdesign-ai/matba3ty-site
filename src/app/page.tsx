@@ -19,6 +19,7 @@ export async function generateMetadata({
   return {
     ...base,
     title: category ? title : { absolute: 'مطبعتي | اطبع كل حاجة من مكان واحد' },
+    alternates: category ? base.alternates : { canonical: '/', languages: { 'ar-EG': '/', 'en-EG': '/en', 'x-default': '/' } },
     openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | اطبع كل حاجة من مكان واحد', images: hero ? [hero.startsWith('media-') ? `/api/v1/media/${hero}` : `/shop/${hero}.webp`] : base.openGraph?.images },
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
   };

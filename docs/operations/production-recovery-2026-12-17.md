@@ -1,5 +1,7 @@
 # Production recovery preparation, 17 December 2026
 
+**Historical preparation, superseded by [the current automated recovery audit](automated-recovery-2026-12-17.md).** Current account listing exposes only the renamed Matba3ty project with unchanged preview IDs; actual free capacity remains unverified. The earlier two-project/no-slot observations below are timestamped history. Do not follow the owner Dashboard/creation procedures during the current automated-recovery task. Stop before project creation/payment/owner decisions; do not request credentials. Preserve both the preview and Scopy regardless of current visibility.
+
 `www.matba3ty.store` still returns HTTP 503. This session did not change any deployment, provider setting, database record, Auth identity, private file or DNS record. The protected preview still asks for its password. No purchase or project creation was attempted.
 
 ## What is available now

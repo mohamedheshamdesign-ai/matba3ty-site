@@ -1,5 +1,15 @@
 # Owner inputs for launch
 
+## Current automated recovery handoff, 17 December 2026
+
+The current account inventory has changed externally: one accessible Free organization **Matba3ty Site** and one active project **matba3ty-site**, with the same project/organization IDs as the protected preview. This is a rename, not a new isolated backend. Scopy is no longer returned by account listing; no cause, deletion, free slot or account-wide quota can be inferred. This recovery made no project-specific Scopy calls or database requests. The standard free allowance and earlier two-project observations below are historical. An authenticated read of the Dashboard-specific quota endpoint returned401 using the existing CLI session; no remaining creation capacity is verified.
+
+Do not send the owner into a technical Dashboard workflow or request credentials. The recommended path is to retain preview unchanged and use a separate no-charge production project only after its availability is verified. The current instruction requires stopping before project creation, payment or a new owner decision. No project has been created or purchased. If creation approval becomes the remaining blocker, request just that narrow approval so the primary can handle the work through the existing sign-in and stop on any charge. Do not pause/replace/repurpose any existing project.
+
+Production still fails at the Edge and has five missing required settings plus a masked key with excessive scopes/preview context. Even repairing the Edge flags alone cannot restore the saved shop: current production source pins the preview backend, which the owner explicitly excludes. The prior immutable release uses that same backend and is unsuitable as an isolation-preserving rollback. Full coordinated recovery and actual hosted acceptance remain gates. GitHub publication can use reviewed skip-protected commits without a production release. Current checks/publication status are in `PROGRESS.md`; no DNS or data change is needed now.
+
+All earlier owner Dashboard procedures and capacity conclusions below are historical and superseded by this handoff.
+
 ## Latest recovery preparation, 17 December 2026
 
 Current authenticated inspection found exactly two accessible healthy projects: `matba3ty-staging-f1562b86` and `scopy-hq`, each in a Free organization owned by this account. Both standard active Free slots are occupied. No paid organization or branching capacity is available; a special account quota exception is not exposed by the inspected API and the signed-in Dashboard form was not inspected. Neither project is a verified spare production target. Preserve both; do not pause/delete/transfer/repurpose a project or purchase capacity.

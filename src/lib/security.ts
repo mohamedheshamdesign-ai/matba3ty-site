@@ -150,12 +150,15 @@ export function currentStaff(records:Staff[], actor:Staff, permission?:Permissio
 }
 export async function guardOrigin(request: Request) {
   const origin = request.headers.get("origin");
+  if (isPrelaunch()) {
+    const config = prelaunchConfig();
+    const destination = new URL(request.url).origin;
+    if ((destination !== config.origin && destination !== config.reviewOrigin) || origin !== destination)
+      throw new HttpError(403, "راجع البيانات وحاول تاني.");
+    return;
+  }
   const expected =
     process.env.SITE_URL || (isDemo() ? new URL(request.url).origin : "");
-  if (isPrelaunch()) {
-    const review = prelaunchConfig().reviewOrigin;
-    if (review && origin === review && new URL(request.url).origin === review) return;
-  }
   if (!origin || !expected || origin !== new URL(expected).origin)
     throw new HttpError(403, "راجع البيانات وحاول تاني.");
 }

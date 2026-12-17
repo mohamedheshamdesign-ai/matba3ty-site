@@ -1,5 +1,21 @@
 # Matba3ty review and test report
 
+## Current automated recovery, 17 December 2026
+
+Reviewed complete recovery/auth/incident documentation, the historical progress/report/deploy logs and36local diagnostic JSON reports. Fresh authenticated reads show unchanged production/preview deploy IDs, actual TLS-verified home/catalog503 and preview401, five missing production settings and a masked secret with excessive scopes/preview context. Runtime logs return no handler crash evidence. Current account listing shows only renamed Matba3ty Site/matba3ty-site, Free/healthy/same preview IDs; Scopy is not visible and was not queried as a project. Neither a second backend nor actual creation capacity is verified; Dashboard-only quota read returned401. Earlier two-project conclusions and owner Dashboard instructions below are historical.
+
+Fixed the independent security finding in `src/lib/security.ts`: canonical Origin alone cannot authorize mutations sent to an immutable/alternate prelaunch host. `tests/request-origin.test.ts` covers allowed canonical/review hosts, forged Host/forwarded headers, mixed origins and zero provider calls. Backend authored the bounded correction; fresh non-author security and QA accepted it. The hosting adapter's actual external `request.url` interpretation remains a later hosted check; old immutable releases are not modified. No backend pin, provider settings, records, Auth, private objects, DNS or payment settings were changed.
+
+Final full checks after the source correction passed201unit/32files,88browsercases, lint/type and root production build without environment files/provider credentials. The browser runner verified original fictional demo bytes, restored129source/test inputs and stopped only its own server. The final unit result includes12origin cases with explicit unchanged staging/demo fallback coverage. Reviewed GitHub publication is recorded in `PROGRESS.md`. [Detailed options, recommendation and acceptance limits](docs/operations/automated-recovery-2026-12-17.md). No deployment success is claimed.
+
+| Perspective | Evidence and limit |
+|---|---|
+| Business value | Completed safe investigation/checks and narrowed the next action; availability remains blocked by a separate backend and runtime/recovery gates. |
+| Customer experience | Public503 reproduced, private preview retained; local88customer/staff browser journeys pass. |
+| Visual design | No UI/layout change; browser regression passed. New visual design approval is inapplicable. |
+| Engineering quality |201unit/88browser/build/type/lint passed after the source correction; fresh non-author source review accepted it. |
+| Reliability/security | Alternate-host write guard tightened; no production/preview/Scopy data or DNS mutation. Actual isolated recovery and hosted destination interpretation remain gates. |
+
 ## Latest recovery preparation, 17 December 2026
 
 The site remains unavailable: actual TLS-verified home/catalog return empty HTTP503; protected preview returns the expected HTTP401 prompt. Production and preview deployment IDs remain unchanged. Initial runtime inventory was empty; later external drift added `PRELAUNCH_SERVICE_ROLE_KEY` in production+deploy-preview and Builds+Functions+Runtime scopes. Its real value is unverified. The other five required settings remain missing. This session made no deployment or provider/data change and preserved the external setting. The current preflight correctly rejects its extra scopes/contexts independently of masked-value readability.

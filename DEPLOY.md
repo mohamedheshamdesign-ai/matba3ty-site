@@ -1,5 +1,15 @@
 # Matba3ty release operations
 
+## Current automated recovery handoff, 17 December 2026
+
+Current intended production remains `6b231d62acdb23bceef4e038` at source `460d33e`, home/catalog HTTP503; protected preview remains `6b231a8876eb643e3fd761fd`, HTTP401. No production/preview release or provider setting was changed. Netlify's current inventory is missing five required values and has a masked `PRELAUNCH_SERVICE_ROLE_KEY` in excess scopes and preview context. Keep deployment held.
+
+Current Supabase account listing exposes only renamed **Matba3ty Site / matba3ty-site**, Free and healthy, with the original preview IDs. Scopy no longer appears; no cause or free slot inferred and no Scopy project-specific request was made. The Dashboard-only capacity endpoint returned401 to the existing CLI session. No distinct production backend or creation entitlement is verified. Earlier two-project/no-slot and owner Dashboard instructions are historical. Stop before project creation, payment or owner decision; the primary can perform subsequent approved technical work without credential sharing.
+
+Local correction `src/lib/security.ts` now requires the request destination and supplied Origin to match the same approved prelaunch host. The old immutable artifact is unchanged and remains unsuitable: it shares preview authority. Retain full recovery/isolated target/runtime/hosted `request.url` acceptance gates. The new source is being checked locally, not deployed. Reviewed publication may use the documented `[skip netlify]` marker on the final commit, non-forced main push and provider/SHA readback. No repository hooks or workflow files were found in the inspected main tree. See [the automated recovery audit](docs/operations/automated-recovery-2026-12-17.md) and current `PROGRESS.md` for final results.
+
+All earlier procedures below are historical where they conflict with this handoff, especially DNS changes, shared-backend release and owner Dashboard steps.
+
 ## Latest recovery preparation, 17 December 2026
 
 **No deployment is permitted until the owner's isolation and testing gates pass.** Live inspection retains production `6b231d62acdb23bceef4e038` (HTTP503) and protected preview `6b231a8876eb643e3fd761fd` (HTTP401). No provider setting was changed. Current Supabase account access exposes two owned Free organizations with one active project each, using the standard two-project allowance. Neither occupied project is a verified separate production target; no additional no-charge entitlement is verified.

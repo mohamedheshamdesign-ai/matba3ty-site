@@ -37,6 +37,8 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 
 Mutating browser requests must send an Origin exactly matching `SITE_URL`; guest session cookies bind uploaded files and checkout. A future React Native client can reuse the domain layer but needs an explicit mobile authentication/authorization contract and cookie handling; mobile bearer auth is not implemented. Do not disable the origin check to ship a mobile client.
 
+Public prelaunch additionally requires the request destination to be its configured canonical host or explicitly enabled review host, with Origin matching that same destination. A canonical Origin header cannot authorize an immutable or alternate deployment address. Host and forwarded-host request headers cannot override the destination used by this application guard. Actual adapter URL handling requires hosted verification before release.
+
 Money enters as decimal strings; Decimal and the supplied reference engine perform calculations. Customer-supplied prices are never accepted as authority; `expectedTotal` only detects a changed reviewed total. Production checkout also requires owner-verified prices. Orders hold frozen sale/cost/input/snapshot records. Discount applies to item subtotal and shipping is separate.
 
 New orders store a digest of the validated checkout request. The comparison treats equivalent decimal totals and discount code case as equal. The original browser can recover a matching guest confirmation even after a price change. A conflict or a record saved before digests were available requires checking the original order in tracking. A missing confirmation may mean the original request is still in progress.

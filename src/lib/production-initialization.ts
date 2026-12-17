@@ -2,6 +2,7 @@ import { z } from "zod";
 import { importedConfig } from "./catalog-import";
 import { configSchema } from "./schema";
 import { demoConfig } from "./seed";
+import { masterFinishing, masterPapers } from "./master-data-seed";
 import type { State } from "./storage";
 
 export const productionProject = "lzsholmnnqjuloakzzjb";
@@ -46,7 +47,7 @@ export function cleanProductionState(): State {
       name: "القائمة الأصلية",
       description: "أسماء من القائمة الأصلية؛ نطاق الخدمات والتوافر غير مؤكد.",
     }],
-    papers: [], sizes: [], machines: [], finishing: [],
+    papers: masterPapers, sizes: [], machines: [], finishing: masterFinishing,
     products: [
       ...source.products,
       ...imported.products.filter(
@@ -101,7 +102,7 @@ export function cleanProductionState(): State {
       quoteRequestsEnabled: false,
       minimumOrder: "0",
       minJobPrice: "0",
-      whatsapp: "",
+      whatsapp: "201515775759",
       email: "",
       address: "",
     },
@@ -111,7 +112,7 @@ export function cleanProductionState(): State {
       product.sides.length !== 1 || product.sides[0] !== 1 || product.pricing.method !== "markup" ||
       product.pricing.markupPct !== 0 ||
       product.overheadPct !== 0 || product.priceBreaks.length) ||
-      config.papers.length || config.sizes.length || config.machines.length || config.finishing.length ||
+      config.sizes.length || config.machines.length ||
       config.shipping.some(option => option.enabled) || config.settings.pricesVerified || config.settings.transferEnabled) {
     throw new Error("Review the source production catalog before initialization.");
   }

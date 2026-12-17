@@ -12,7 +12,7 @@ const requestSchema = z.object({
   key: z.uuid(),
   name: z.string().trim().min(2).max(100),
   phone: z.string().regex(/^01[0125]\d{8}$/),
-  destination: z.string().trim().max(200),
+  destination: z.string().trim().min(10).max(200),
   items: z
     .array(
       z

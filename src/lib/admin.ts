@@ -8,7 +8,7 @@ import {
   type Staff,
   type Permission,
 } from "./schema";
-import { audit, mutate, readState, type Order } from "./storage";
+import { audit, canAcceptRequests, mutate, readState, type Order } from "./storage";
 import { authorize, currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
 import { staffView } from "./quotations";
@@ -16,6 +16,7 @@ import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
+import { mergeMasterData } from "./master-data-seed";
 
 export const sections = [
   "papers",
@@ -135,12 +136,12 @@ export async function adminState(actor: Staff) {
   const orders = allowed(person, "orders");
   return {
     salesCatalog: allowed(person, "orders")
-      ? publicCatalog(state.config)
+      ? publicCatalog(state.config, canAcceptRequests(state))
       : undefined,
     person,
     authScope: digest(JSON.stringify([person.id, person.role, person.permissions, person.active])),
     storefront: settings ? homeEditor(state) : undefined,
-    featured: catalog ? publicCatalog(state.config).settings.home?.featured ?? [] : [],
+    featured: catalog ? publicCatalog(state.config, canAcceptRequests(state)).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -219,7 +220,9 @@ export async function updateSection(
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (section === "settings") {
       if (person.role !== "owner") after.settings.quoteRequestsEnabled = before.settings.quoteRequestsEnabled;
-      if (isStaging() || isPrelaunch()) Object.assign(after.settings, { pricesVerified: false, transferEnabled: false, transferInstructions: "" });
+      // The owner may verify prices in prelaunch to open direct pricing;
+      // manual transfer stays off until launch.
+      if (isStaging() || isPrelaunch()) Object.assign(after.settings, { transferEnabled: false, transferInstructions: "" });
       // Homepage publishing owns these fields once the first version is live.
       const saved = before.settings;
       after.settings.home = saved.home;
@@ -246,6 +249,27 @@ export async function updateSection(
     });
     audit(state, person.name, `config.${section}.updated`, section);
     return { version: configVersion(after) };
+  });
+}
+// Owner-only, add-missing-only import of the Print Calc paper/finishing
+// master data. Safe to re-run; filled prices are never overwritten.
+export async function importMasterData(person: Staff) {
+  if (person.role !== "owner") throw new HttpError(403, "استيراد الورق والتشطيب للمالك فقط.");
+  return mutate((state) => {
+    const editor = currentStaff(state.staff, person, "catalog", state.authChanges);
+    if (editor.role !== "owner") throw new HttpError(403, "استيراد الورق والتشطيب للمالك فقط.");
+    const before = structuredClone(state.config);
+    const merged = mergeMasterData(state.config);
+    if (!merged.addedPapers && !merged.addedFinishing)
+      return { addedPapers: 0, addedFinishing: 0, version: configVersion(state.config) };
+    state.config = merged.config;
+    state.priceHistory.push({
+      id: randomUUID(), date: new Date().toISOString(), actor: person.name,
+      before, after: structuredClone(merged.config),
+    });
+    audit(state, person.name, "master-data.imported",
+      `papers +${merged.addedPapers}, finishing +${merged.addedFinishing}`);
+    return { addedPapers: merged.addedPapers, addedFinishing: merged.addedFinishing, version: configVersion(merged.config) };
   });
 }
 export async function saveStaff(person: Staff, raw: unknown) {

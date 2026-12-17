@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { homeSchema } from "./home-content";
 
+export const DEFAULT_WHATSAPP = "201515775759";
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
 const id = z.string().regex(/^[a-z0-9-]{1,70}$/);
 const title = z.string().trim().min(1).max(120);
@@ -8,11 +9,14 @@ const percent = z.number().min(0).max(1000);
 export const paperSchema = z.object({
   id,
   name: title,
+  group: z.string().trim().max(120).default(""),
   unit: z.enum(["sheet", "ream", "kg"]),
   pricePerUnit: money,
-  gsm: z.number().positive().max(1000),
-  sizeCm: z.string().regex(/^[1-9]\d{0,2}x[1-9]\d{0,2}$/),
-  sheetsPerReam: z.number().int().positive().max(10000),
+  // Null/empty means "not confirmed yet" for seeded master data; pricing
+  // refuses a paper that lacks the specs its unit needs.
+  gsm: z.number().positive().max(1000).nullable().default(null),
+  sizeCm: z.union([z.string().regex(/^[1-9]\d{0,2}x[1-9]\d{0,2}$/), z.literal("")]).default(""),
+  sheetsPerReam: z.number().int().positive().max(10000).nullable().default(null),
 });
 export const sizeSchema = z.object({
   id,
@@ -146,7 +150,7 @@ export const configSchema = z
       headline: title,
       description: z.string().max(500),
       banner: z.string().max(200),
-      whatsapp: z.string().regex(/^$|^20\d{10}$/),
+      whatsapp: z.string().regex(/^$|^20\d{10}$/).default(DEFAULT_WHATSAPP),
       email: z.union([z.literal(""), z.email()]),
       address: z.string().max(300),
       transferInstructions: z.string().max(1500),
@@ -199,6 +203,17 @@ export const configSchema = z
         ctx.addIssue({
           code: "custom",
           message: "Review each pack price, cost and code before publishing",
+        });
+      // An active priced product must not use unpriced ("0") master data.
+      if (product.active && !product.listed && (
+        product.paperIds.some((value) =>
+          config.papers.some((item) => item.id === value && Number(item.pricePerUnit) <= 0)) ||
+        product.finishingIds.some((value) =>
+          config.finishing.some((item) => item.id === value && Number(item.price) <= 0))
+      ))
+        ctx.addIssue({
+          code: "custom",
+          message: `Unpriced paper or finishing on active product: ${product.id}`,
         });
       if (
         product.otherCategories.some(
@@ -253,7 +268,7 @@ export const checkoutSchema = z.object({
     address: z.string().trim().min(10).max(500),
   }),
   shippingId: id,
-  payment: z.enum(["cod", "transfer", "paymob"]),
+  payment: z.enum(["whatsapp", "cod", "transfer", "paymob"]),
   receiptId: z.uuid().optional(),
   discountCode: z.string().max(30).default(""),
   expectedTotal: money.optional(),

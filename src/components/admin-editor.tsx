@@ -15,6 +15,7 @@ const labels: Record<string, string> = {
   turnaround: "مدة التجهيز",
   id: "الكود الداخلي",
   name: "الاسم",
+  group: "مجموعة الورق",
   unit: "وحدة شراء الورق",
   pricePerUnit: "سعر وحدة الورق بالجنيه",
   gsm: "الجرام",
@@ -345,24 +346,27 @@ export function Editor({
         />
       </label>
     );
+  const nullableNumber = ["gsm", "sheetsPerReam"].includes(name);
   return (
     <label className="field">
       {label}
       <input
         id={path}
-        type={typeof value === "number" ? "number" : "text"}
+        type={typeof value === "number" || nullableNumber ? "number" : "text"}
         step="any"
         value={String(value ?? "")}
         dir={
-          ["name", "headline", "banner", "shopName"].includes(name)
+          ["name", "headline", "banner", "shopName", "group"].includes(name)
             ? "rtl"
             : "ltr"
         }
         onChange={(event) =>
           onChange(
-            typeof value === "number"
-              ? Number(event.target.value)
-              : event.target.value,
+            nullableNumber
+              ? event.target.value === "" ? null : Number(event.target.value)
+              : typeof value === "number"
+                ? Number(event.target.value)
+                : event.target.value,
           )
         }
       />

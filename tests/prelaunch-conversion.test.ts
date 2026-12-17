@@ -37,7 +37,7 @@ function fixture(marked: boolean, publicHost: boolean) {
   }], audit: [], priceHistory: [] };
   state.config.settings.pricesVerified = true;
   const customer = { name: "Fictional buyer", phone: "01000000000", email: "", address: "Fictional town 101" };
-  const input = { idempotencyKey: randomUUID(), lines: [{ productId: "business-cards", sizeId: "card", paperId: "coated-350", quantity: 250, sides: 1, finishingIds: [], uploadId }], customer, shippingId: "cairo", payment: "cod", discountCode: "" };
+  const input = { idempotencyKey: randomUUID(), lines: [{ productId: "business-cards", sizeId: "card", paperId: "coated-350", quantity: 250, sides: 1, finishingIds: [], uploadId }], customer, shippingId: "cairo", payment: "whatsapp", discountCode: "" };
   const { number } = requestQuote(state, { key: randomUUID(), ...customer, destination: customer.address,
     items: [{ product: "business-cards", quantity: 250, width: 90, height: 50, notes: "Fictional specifications", files: [] }] }, buyer);
   const priced = calculateOrder(state, input, seller);

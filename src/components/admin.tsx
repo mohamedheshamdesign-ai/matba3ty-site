@@ -763,7 +763,7 @@ export function Admin({ demo }: { demo: boolean }) {
             version={data.version}
             busy={busy}
             action={action}
-            ownerControls={data.person.role === "owner" && isPrelaunch()}
+            ownerControls={data.person.role === "owner"}
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
@@ -883,6 +883,26 @@ type Action = (
   operation: () => Promise<unknown>,
   message?: string,
 ) => Promise<void>;
+function PaperPriceEquivalents({ record }: { record: Record<string, unknown> }) {
+  const price = Number(record.pricePerUnit);
+  if (!price) return <p role="status">السعر لسه صفر (غير مُسعّر). اكتب سعر وحدة الورق بالجنيه عشان يظهر سعر الشيت وسعر الألف.</p>;
+  let perSheet: number | null = null;
+  if (record.unit === "sheet") perSheet = price;
+  else if (record.unit === "ream" && Number(record.sheetsPerReam) > 0)
+    perSheet = price / Number(record.sheetsPerReam);
+  else if (record.unit === "kg" && Number(record.gsm) > 0 && typeof record.sizeCm === "string") {
+    const [w, h] = record.sizeCm.split("x").map(Number);
+    if (w && h) perSheet = price * Number(record.gsm) * (w / 100) * (h / 100) / 1000;
+  }
+  if (perSheet === null)
+    return <p role="status">كمّل عدد الشيتات في الرزمة (أو الجرام والمقاس لو السعر بالكيلو) عشان يظهر سعر الشيت وسعر الألف.</p>;
+  return (
+    <p>
+      سعر الشيت الواحد: <strong>{egp(perSheet.toFixed(4))}</strong>
+      {" · "}سعر الألف شيت: <strong>{egp((perSheet * 1000).toFixed(2))}</strong>
+    </p>
+  );
+}
 function ResourceEditor({
   section,
   config,
@@ -914,11 +934,12 @@ function ResourceEditor({
       papers: {
         id: "",
         name: "",
+        group: "",
         unit: "sheet",
-        pricePerUnit: "",
-        gsm: 0,
-        sizeCm: "",
-        sheetsPerReam: 500,
+        pricePerUnit: "0",
+        gsm: null,
+        sizeCm: "70x100",
+        sheetsPerReam: null,
       },
       sizes: { id: "", name: "", width: 0, height: 0 },
       machines: {
@@ -1014,7 +1035,7 @@ function ResourceEditor({
             >
               {records.map((item, index) => (
                 <option key={index} value={index}>
-                  {String(item.name || item.code)} · {String(item.id || "")}
+                  {String(item.name || item.code)}{item.group ? ` · ${String(item.group)}` : ""} · {String(item.id || "")}
                 </option>
               ))}
             </select>
@@ -1052,6 +1073,24 @@ function ResourceEditor({
           <p>القسم فاضي. اضغط إضافة صنف.</p>
         )}
       </div>
+      {(section === "papers" || section === "finishing") && ownerControls && (
+        <div className="panel stack">
+          <h2>أنواع الورق والتشطيب الجاهزة</h2>
+          <p>بيضيف أنواع الورق (130) وعمليات التشطيب (18) الناقصة بس، من غير ما يغيّر أي سعر كتبته قبل كده. الأسعار بتبدأ بصفر لحد ما تكتبها، والمنتج النشط مينفعش يستخدم ورق أو تشطيب سعره صفر.</p>
+          <button className="button secondary" disabled={busy} onClick={() =>
+            action(() => api("admin/master-data", {}), "تم استيراد أنواع الورق والتشطيب الناقصة.")
+          }>
+            استيراد أنواع الورق والتشطيب
+          </button>
+        </div>
+      )}
+      {section === "papers" && Boolean(record) && (
+        <div className="panel stack">
+          <h2>سعر الشيت وسعر الألف</h2>
+          <PaperPriceEquivalents record={record as Record<string, unknown>} />
+          <p>لو سعر الورق عندك بالألف شيت، اختار وحدة الشراء «رزمة» واكتب عدد الشيتات في الرزمة 1000 والسعر هو سعر الألف. راجع مقاس الورق (70x100 افتراضي) وعدد شيتات الرزمة قبل اعتماد الأسعار.</p>
+        </div>
+      )}
       {section === "papers" && (
         <form
           className="panel row"
@@ -1489,7 +1528,7 @@ function Orders({
           {data.permissions.includes("orders") && (
             <div className="job-actions" role="group" aria-label="الخطوة التالية في التنفيذ">
               {flow[order.status].filter(status=>status!=='ready' || order.job?.checked).filter(status => !order.paymentReversed || !['production','ready','shipped'].includes(status)).filter((status) => status !== "production" ||
-                (order.proof?.approvedAt && !order.paymentReversed && (order.payment === "cod" || order.paymentVerified))).map((status) => (
+                (order.proof?.approvedAt && !order.paymentReversed && (['cod','whatsapp'].includes(order.payment) || order.paymentVerified))).map((status) => (
                 <button
                   className={status === "cancelled" ? "button secondary cancel-job" : "button"}
                   disabled={busy}
@@ -1512,7 +1551,8 @@ function Orders({
             الدفع:{" "}
             {isStaging()
               ? order.payment === "cod" ? "عند الاستلام — اختبار فقط" : "وسيلة الدفع للاختبار فقط؛ لا تثبت تحصيل مبلغ حقيقي"
-              : order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. راجع الحسابات." : order.payment === "cod"
+              : order.paymentReversed ? "الدفع اتلغى أو المبلغ اترد. راجع الحسابات." : order.payment === "whatsapp"
+              ? "تأكيد على واتساب — بدون دفع أونلاين" : order.payment === "cod"
               ? "عند الاستلام"
               : order.payment === "paymob"
                 ? order.paymentVerified

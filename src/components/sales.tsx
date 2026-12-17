@@ -91,7 +91,8 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
               <p>
                 {requestOnly ? "لا دفع أو تحصيل خلال الإطلاق الأولي" : isStaging()
                   ? order.payment === "cod" ? "الدفع عند الاستلام — اختبار فقط" : "وسيلة الدفع للاختبار فقط؛ لا تثبت تحصيل مبلغ حقيقي"
-                  : order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "cod"
+                  : order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "whatsapp"
+                  ? "تأكيد على واتساب — بدون دفع أونلاين" : order.payment === "cod"
                   ? "الدفع عند الاستلام"
                   : order.payment === "paymob"
                     ? order.paymentVerified ? "تم تأكيد الدفع الإلكتروني" : order.paymentStarted ? "الدفع الإلكتروني بانتظار التأكيد" : "لم يبدأ الدفع الإلكتروني"
@@ -450,7 +451,7 @@ export function QuickOrder({
               address: String(values.get("address") || ""),
             },
             shippingId: String(values.get("shipping") || ""),
-            payment: "cod",
+            payment: "whatsapp",
             idempotencyKey: key,
           };
           run(async () => {
@@ -470,7 +471,7 @@ export function QuickOrder({
         }}
       >
         <fieldset className="stack" disabled={busy} style={{margin:0,padding:0,border:0,minWidth:0}}>
-        <h2>{isPrelaunch() ? "طلب مراجعة بدون دفع" : <>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</>}</h2>
+        <h2>تأكيد الطلب على واتساب{isStaging() ? " — اختبار فقط" : ""}</h2>
         {isStaging() && <p className="notice">طلب تجريبي فقط. مش هيتم دفع أو تحصيل مبلغ حقيقي.</p>}
         {!lines.length && <p>اختار المنتج وأضف التصميم.</p>}
         {lines.map((x, i) => (

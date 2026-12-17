@@ -1,7 +1,7 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { createRequire } from "node:module";
-import { type LineInput, type ShopConfig, lineSchema } from "./schema";
+import { DEFAULT_WHATSAPP, type LineInput, type ShopConfig, lineSchema } from "./schema";
 import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
@@ -90,6 +90,13 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     throw new Error("راجع البيانات وحاول تاني.");
   const size = config.sizes.find((item) => item.id === line.sizeId)!;
   const paper = config.papers.find((item) => item.id === line.paperId)!;
+  if (Number(paper.pricePerUnit) <= 0)
+    throw new Error("سعر الورق ده لسه ما اتحددش. اطلب عرض سعر أو اختار ورق تاني.");
+  if (config.finishing.some((item) => line.finishingIds.includes(item.id) && Number(item.price) <= 0))
+    throw new Error("سعر التشطيب ده لسه ما اتحددش. اطلب عرض سعر.");
+  if (!paper.sizeCm || (paper.unit === "ream" && !paper.sheetsPerReam) ||
+      (paper.unit === "kg" && !paper.gsm))
+    throw new Error("مواصفات الورق ده ناقصة (المقاس أو عدد الشيتات أو الجرام). اطلب عرض سعر.");
   const machine = config.machines.find(
     (item) => item.id === product.machineId,
   )!;
@@ -194,7 +201,9 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   const directPricesOpen = !isPrelaunch() || (requestsOpen && config.settings.pricesVerified);
   const customerInquiries = config.products.filter(product =>
     (!product.active && product.inquiries) || (isPrelaunch() && !directPricesOpen && product.active));
-  if (home && restricted) Object.assign(home, { whatsapp: "", email: "", social: "" });
+  if (home && restricted) Object.assign(home, { email: "", social: "" });
+  if (home && !home.whatsapp) home.whatsapp = config.settings.whatsapp || DEFAULT_WHATSAPP;
+  const visibleProducts = config.products.filter(product => product.active && directPricesOpen);
   const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
@@ -253,9 +262,14 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           quantities,
         }),
       ),
-    papers: config.papers.map(({ id, name, gsm }) => ({ id, name, gsm })),
-    sizes: config.sizes.map(({ id, name, width, height }) => ({ id, name, width, height })),
-    finishing: config.finishing.map(({ id, name }) => ({ id, name })),
+    // Only master rows referenced by visible (direct-priced) products are
+    // public; unattached dashboard master data stays private.
+    papers: config.papers.filter(paper => visibleProducts.some(p => p.paperIds.includes(paper.id)))
+      .map(({ id, name, gsm }) => ({ id, name, gsm })),
+    sizes: config.sizes.filter(size => visibleProducts.some(p => p.sizeIds.includes(size.id)))
+      .map(({ id, name, width, height }) => ({ id, name, width, height })),
+    finishing: config.finishing.filter(item => visibleProducts.some(p => p.finishingIds.includes(item.id)))
+      .map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
     settings: {
       home,
@@ -268,7 +282,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       banner:config.settings.banner,
        email:restricted ? "" : config.settings.email,
       address:config.settings.address,
-       whatsapp:restricted ? "" : config.settings.whatsapp,
+       whatsapp: config.settings.whatsapp || DEFAULT_WHATSAPP,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
        ...(!isPrelaunch() && { minimumOrder: config.settings.minimumOrder }),

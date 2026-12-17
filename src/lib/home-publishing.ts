@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sections, homeSchema, type HomeContent } from "./home-content";
 import { currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
-import { audit, type State } from "./storage";
+import { audit, canAcceptRequests, type State } from "./storage";
 import { checkImages } from "./store-media";
 import { configSchema, type Staff } from "./schema";
 
@@ -15,7 +15,7 @@ export function homeVersion(state: State) {
 }
 
 export function homeEditor(state: State) {
-  const catalog = publicCatalog(state.config);
+  const catalog = publicCatalog(state.config, canAcceptRequests(state));
   const {settings:s} = catalog;
   const products = [...catalog.products,...catalog.inquiries];
   const initial: HomeContent = state.config.settings.home ?? {

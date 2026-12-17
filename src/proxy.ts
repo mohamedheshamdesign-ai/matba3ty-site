@@ -16,7 +16,18 @@ export function proxy(request: NextRequest) {
   const vercel = process.env.VERCEL !== undefined || process.env.VERCEL_ENV !== undefined;
   if (!vercel) return;
   if (!validHostedMode(isStaging(), isPrelaunch())) return denied();
-  if (process.env.VERCEL_ENV === "production") return;
+  if (process.env.VERCEL_ENV === "production") {
+    // Canonical host is www. Vercel already redirects the apex at the
+    // provider level; this exact-host guard only fires if the apex ever
+    // reaches the app, and can never loop (www passes through below).
+    if (request.headers.get("host") === "matba3ty.store") {
+      const url = new URL(request.url);
+      url.protocol = "https:";
+      url.host = "www.matba3ty.store";
+      return Response.redirect(url, 308);
+    }
+    return;
+  }
   if (process.env.VERCEL_ENV !== "preview" || !isStaging()) return denied();
 
   const origin = stagingOrigin();

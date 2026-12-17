@@ -5,7 +5,7 @@ import { publicCatalogForState } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 import {translated} from '@/lib/discoverability';
-export const metadata = pageInfo('/en','Print catalog in Egypt','Browse original catalog labels and an artwork guide. Availability and specifications are unconfirmed; new requests are paused.',true);
+export const metadata = pageInfo('/en','Print catalog in Egypt','Browse original catalog labels and an artwork guide. Availability and specifications are confirmed with the shop team.',true);
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
   return (
@@ -39,7 +39,7 @@ export default async function EnglishGuide() {
           delivery and the {catalog.prelaunch ? "estimated total before sending a request for owner review" : "final total before confirming"}. For custom work, send
           your brief with quantity, optional dimensions in millimetres and a
           mobile number. You can include multiple items. Accepting a quote lets
-          the team follow up about production and payment.
+          the team follow up about production on WhatsApp. There is no online payment.
         </p>
         <Link className="text-link" href="/quote">
           Request a quote
@@ -55,7 +55,7 @@ export default async function EnglishGuide() {
         <h2>{catalog.requestsOpen ? "After submitting" : "Track an existing request"}</h2>
         <p>
           {catalog.requestsOpen ? <>Save the reference and private code. Use them on a different device to
-          check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Requests require owner confirmation and start no production, payment or shipping" : "repeat an order at today’s price"}.</> : "Use the tracking page to review requests you have already submitted. New print requests are temporarily paused."}
+          check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Orders are confirmed with customer service on WhatsApp; there is no online payment" : "repeat an order at today’s price"}.</> : "Use the tracking page to review requests you have already submitted. New print requests are temporarily paused."}
         </p>
         <Link className="text-link" href="/track">
           Track existing requests

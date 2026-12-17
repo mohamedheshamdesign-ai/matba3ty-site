@@ -37,7 +37,7 @@ export interface Order {
   shippingName: string;
   discount: string;
   total: string;
-  payment: "cod" | "transfer" | "paymob";
+  payment: "whatsapp" | "cod" | "transfer" | "paymob";
   providerOrder?: number;
   transactionId?: number;
   paymentStarted?: boolean;
@@ -127,8 +127,11 @@ export const isDemo = () =>
 export function canAcceptRequests(state: Pick<State, "staff" | "ownerBootstrap" | "ownerReady" | "config">) {
   if (!isPrelaunch()) return true;
   const owners = state.staff.filter(person => person.role === "owner" && person.active);
-  if (!state.config.settings.quoteRequestsEnabled || state.ownerReady !== true) return false;
+  if (!state.config.settings.quoteRequestsEnabled) return false;
+  // Legacy owner (created before the bootstrap flow, so no bootstrap record
+  // and no ownerReady flag) counts as ready once an active owner exists.
   if (!state.ownerBootstrap) return owners.length > 0;
+  if (state.ownerReady !== true) return false;
   const bootstrap = state.ownerBootstrap;
   return bootstrap?.phase === "completed" && owners.some(person => person.id === bootstrap.userId);
 }
@@ -235,6 +238,15 @@ export function mutate<T>(
           current.value = { ...current.value, ...cleanProductionState() };
         current.value.config = configSchema.parse(current.value.config);
         const result = await operation(current.value);
+        // Cap append-only history inside the single state document.
+        current.value.priceHistory = current.value.priceHistory.slice(-50);
+        current.value.audit = current.value.audit.slice(-500);
+        if (current.value.reorderOperations) {
+          const completed = current.value.reorderOperations.filter(op => op.phase === "complete");
+          const keep = new Set(completed.slice(-100));
+          current.value.reorderOperations = current.value.reorderOperations.filter(
+            op => op.phase !== "complete" || keep.has(op));
+        }
         if (isDemo()) {
           await mkdir(path.dirname(dataPath), { recursive: true });
           const temporary = `${dataPath}.${randomUUID()}.tmp`;

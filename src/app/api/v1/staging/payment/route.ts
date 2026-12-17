@@ -14,7 +14,7 @@ export function POST(request: Request) {
     const input = trackingInput.extend({ outcome: z.enum(outcomes) }).strict().parse(await body(request));
     return json(await mutate(state => {
       const order = trackedOrder(state, input, identity);
-      if (order.payment !== "cod" || order.paymentVerified) throw new HttpError(409, "غير متاح.");
+      if (!["cod","whatsapp"].includes(order.payment) || order.paymentVerified) throw new HttpError(409, "غير متاح.");
       if (order.demoPayment !== input.outcome) {
         order.demoPayment = input.outcome;
         audit(state, "staging", `demo.payment.${input.outcome}`, order.number);

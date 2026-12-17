@@ -92,7 +92,7 @@ async function fixture() {
     {
       key: randomUUID(),
       ...customer,
-      destination: "Test town",
+      destination: "Test town 101",
       items: [
         {
           product: "",

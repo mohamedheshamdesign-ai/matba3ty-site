@@ -84,3 +84,30 @@ test("a partial Vercel signal cannot bypass the preview proxy", async () => {
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
   expect((await proxy(new Request(origin + "/") as never))?.status).toBe(503);
 });
+
+test("production apex redirects 308 to www, preserving path and query", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+  const response = await proxy(new Request("https://matba3ty.store/cart?x=1", {
+    headers: { host: "matba3ty.store" },
+  }) as never);
+  expect(response?.status).toBe(308);
+  expect(response?.headers.get("location")).toBe("https://www.matba3ty.store/cart?x=1");
+  // www, preview hosts and localhost never redirect.
+  expect(await proxy(new Request("https://www.matba3ty.store/cart", {
+    headers: { host: "www.matba3ty.store" },
+  }) as never)).toBeUndefined();
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
+  vi.stubEnv("VERCEL_URL", host);
+  vi.stubEnv("STAGING_PROJECT_REF", project);
+  vi.stubEnv("STAGING_PASSWORD", password);
+  vi.stubEnv("STAGING_SERVICE_ROLE_KEY", "fictional-preview-service-key-never-valid");
+  const previewApex = await proxy(new Request("https://matba3ty.store/cart", {
+    headers: { host: "matba3ty.store" },
+  }) as never);
+  expect(previewApex?.status).not.toBe(308);
+});

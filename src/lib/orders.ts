@@ -42,11 +42,11 @@ export function calculateOrder(
     throw new HttpError(409, "التسعير المباشر متوقف لحين مراجعة الأسعار.");
   const input = checkoutSchema.parse(raw);
   const config = state.config;
-  if ((isStaging() || isPrelaunch()) && input.payment !== "cod") throw new HttpError(400, "الدفع الحقيقي غير متاح حاليًا.");
+  if ((isStaging() || isPrelaunch()) && input.payment !== "whatsapp") throw new HttpError(400, "تأكيد الطلب بيتم مع خدمة العملاء على واتساب. مفيش دفع أونلاين.");
   if (input.payment === "paymob" && (!paymobEnabled() || input.receiptId))
     throw new HttpError(400, "الدفع الإلكتروني غير متاح.");
-  if (input.payment === "cod" && input.receiptId)
-    throw new HttpError(400, "الدفع عند الاستلام لا يحتاج إيصال.");
+  if ((input.payment === "cod" || input.payment === "whatsapp") && input.receiptId)
+    throw new HttpError(400, "الطلب ده لا يحتاج إيصال.");
   const shipping = config.shipping.find(
     (item) => item.id === input.shippingId && item.enabled,
   );
@@ -155,7 +155,7 @@ export function conversionSource(state: State, priced: ReturnType<typeof calcula
       quote.orderNumber || state.orders.some(order => order.sourceQuote?.number === quote.number))
     throw new HttpError(409, 'حدّث عروض الأسعار وراجع الطلب المرتبط قبل أي محاولة جديدة.');
   const amounts = quote.offerAmounts;
-  const valid = priced.input.payment==='cod' && quote.phone === customer.phone && quote.name === customer.name && !discountCode &&
+  const valid = (priced.input.payment==='cod' || priced.input.payment==='whatsapp') && quote.phone === customer.phone && quote.name === customer.name && !discountCode &&
     quote.destination.trim().length>=10 && deliveryAddress(customer.address)===deliveryAddress(quote.destination) &&
     quote.items.length === priced.lines.length && new Decimal(quote.offer.total).eq(priced.total) &&
     (!amounts || (amounts.length === priced.lines.length + 1 && new Decimal(amounts[priced.lines.length]).eq(priced.shipping))) &&
@@ -274,7 +274,7 @@ export async function createOrder(
     catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
   }
   const input = checkoutSchema.parse(raw);
-  if (employee && input.payment!=='cod') throw new HttpError(400,'الطلب السريع متاح للدفع عند الاستلام فقط.');
+  if (employee && !['cod','whatsapp'].includes(input.payment)) throw new HttpError(400,'الطلب السريع بيتم تأكيده على واتساب فقط.');
   if (input.sourceQuote && !employee) throw new HttpError(403, 'تحويل العرض متاح لفريق الطلبات فقط.');
   if (input.sourceQuote && (raw as {confirmedTerms?: boolean}).confirmedTerms !== true)
     throw new HttpError(409,'أكّد مراجعة المواصفات والتسليم مع العميل.');
@@ -371,7 +371,7 @@ export function transition(order: Order, status: OrderStatus) {
   if (
     (order.paymentReversed &&
       (status === "production" || status === "ready" || status === "shipped")) ||
-    (status === "production" && order.payment !== "cod" && !order.paymentVerified)
+    (status === "production" && !["cod", "whatsapp"].includes(order.payment) && !order.paymentVerified)
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   if (status === 'production') {

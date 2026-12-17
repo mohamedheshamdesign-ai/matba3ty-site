@@ -56,7 +56,7 @@ it("requires current publishing rights, valid references, allowed destinations a
 
 it("keeps the employee draft private and prevents publishing a stale or mismatched breakdown",()=>{
   const state=sample();
-  const {number}=requestQuote(state,{key:randomUUID(),name:"Fictional Buyer",phone:"01000000000",destination:"Sample",items:[100,200].map(quantity=>({product:"flyers",quantity,notes:"test",files:[]}))},digest("sample"));
+  const {number}=requestQuote(state,{key:randomUUID(),name:"Fictional Buyer",phone:"01000000000",destination:"Sample town 101",items:[100,200].map(quantity=>({product:"flyers",quantity,notes:"test",files:[]}))},digest("sample"));
   const amounts=["120.10","100.20","14.20"];
   const value={version:0,terms:"Internal draft",total:"234.50",amounts,explain:true};
   const draft={kind:"draft",number,value};

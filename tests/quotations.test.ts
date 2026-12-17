@@ -50,7 +50,7 @@ const input = {
   key: randomUUID(),
   name: "Test Buyer",
   phone: "01000000000",
-  destination: "Fake town",
+  destination: "Fake town 101",
   items: [item],
 };
 it("binds quote attachments once and returns a single reference on replay", () => {

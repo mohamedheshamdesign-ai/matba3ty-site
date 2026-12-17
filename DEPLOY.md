@@ -1,5 +1,15 @@
 # Matba3ty release operations
 
+## Current domains and environment scopes (launch fix branch)
+
+Production is served by Vercel from `main`. Canonical host is `www.matba3ty.store`; the apex `matba3ty.store` 308-redirects to www at Vercel (Settings, Domains: www as the production domain, apex set to redirect to www with status 308). Both names need valid TLS. DNS at the registrar keeps nameservers and all email records untouched; `www` is a CNAME to the target Vercel shows and the apex is the A/ALIAS record Vercel shows. The app also has an exact-host apex-to-www 308 guard in `src/proxy.ts` for Vercel production as a fallback. Netlify is legacy; do not point DNS back to it.
+
+Environment variables must be scoped per Vercel environment; a variable set for all environments breaks the other mode and the build fails closed with "Invalid hosted deployment mode" by design.
+
+Production scope only: `NEXT_PUBLIC_MATBA3TY_PRELAUNCH=true`, `NEXT_PUBLIC_MATBA3TY_STAGING=false`, `MATBA3TY_STAGING_GATE=false`, `SITE_URL=https://www.matba3ty.store`, `PRELAUNCH_PROJECT_REF`, `PRELAUNCH_SERVICE_ROLE_KEY`, and `OWNER_SETUP_TOKEN` (at least 32 characters; delete it after owner setup and redeploy). Production must not contain `STAGING_*`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `MATBA3TY_DEMO`, `CONTEXT`, `NETLIFY` or `PAYMOB_VERIFIED=true`.
+
+Preview scope only: `NEXT_PUBLIC_MATBA3TY_STAGING=true`, `NEXT_PUBLIC_MATBA3TY_PRELAUNCH=false`, `STAGING_PROJECT_REF`, `STAGING_SERVICE_ROLE_KEY`, `STAGING_PASSWORD`. Preview must not contain any production variable above, `OWNER_SETUP_TOKEN`, `SUPABASE_*`, `MATBA3TY_DEMO`, `CONTEXT`, `NETLIFY` or Paymob secrets. Preview builds then run as the password-gated staging site against the preview Supabase project only. `NEXT_PUBLIC_*` values are fixed at build time, so redeploy after changing them.
+
 ## Current Vercel recovery handoff, 17 December 2026
 
 Latest saved observation `.data/vercel-recovery-observation.json` at `2026-12-17T15:13:55Z` says GitHub main `1414327` reports a Vercel check for team `mohamedheshamdesign-7299s-projects` / project `matba3ty-site`; `https://www.matba3ty.store` returned HTTPS/HTTP 200 with noindex, apex redirected 308 to www, and `/api/v1/catalog` returned HTTP 200 with zero public products. That record does not identify the deployed SHA or prove the current local source is deployed. The protected-preview connection timed out, so current Vercel protection remains unverified. No Vercel CLI/provider credential was available to inspect effective settings. No DNS, provider, shop, Auth, object or customer write was made.

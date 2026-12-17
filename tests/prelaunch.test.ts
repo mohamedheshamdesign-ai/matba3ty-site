@@ -111,7 +111,7 @@ test("prelaunch hides direct estimates until requests are enabled and prices are
   expect(catalog.products).toHaveLength(4);
   expect(catalog.inquiries).toHaveLength(21);
   expect(catalog).toMatchObject({ demo: false, staging: false, prelaunch: true, requestsOpen: true, checkoutOpen: true,
-    settings: { pricesVerified: false, transferEnabled: false, transferInstructions: "", whatsapp: "", email: "" } });
+    settings: { pricesVerified: false, transferEnabled: false, transferInstructions: "", whatsapp: "201515775759", email: "" } });
   expect(publicQuote(state.config, line, true)).toMatchObject({ estimate: true, currency: "EGP" });
   vi.stubEnv("PAYMOB_VERIFIED", "true");
   expect(paymobEnabled()).toBe(false);

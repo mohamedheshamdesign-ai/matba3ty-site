@@ -43,7 +43,9 @@ it("builds only the source catalog with disabled prices, payments and operationa
     product.quantities[0] === 1 && product.sides.length === 1 && product.sides[0] === 1 &&
     product.pricing.method === "markup" && product.pricing.markupPct === 0 &&
     product.overheadPct === 0 && product.priceBreaks.length === 0)).toBe(true);
-  expect(state.config).toMatchObject({ papers: [], sizes: [], machines: [], finishing: [], shipping: [{ enabled: false }] });
+  expect(state.config).toMatchObject({ sizes: [], machines: [], shipping: [{ enabled: false }] });
+  expect(state.config.papers).toHaveLength(130);
+  expect(state.config.finishing).toHaveLength(18);
   expect(state.config.settings).toMatchObject({ pricesVerified: false, transferEnabled: false, transferInstructions: "", quoteRequestsEnabled: false, minimumOrder: "0", minJobPrice: "0" });
   expect(state.staff).toEqual([]);
   expect(state.orders).toEqual([]);

@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [{
       userAgent: "*",
       allow: ["/", "/api/v1/media/"],
-      disallow: ["/api/"],
+      disallow: ["/api/", "/admin", "/cart", "/track"],
     }, ...(isPrelaunch() ? [{ userAgent: "GPTBot", disallow: "/" }] : [])],
     sitemap: !previewOnly && process.env.SITE_URL
       ? new URL('/sitemap.xml',process.env.SITE_URL).href

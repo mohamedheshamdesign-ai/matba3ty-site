@@ -12,17 +12,15 @@ export async function generateMetadata({
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);
   const category = catalog.categories.find((c) => c.id === query.category && [...catalog.products,...catalog.inquiries].some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   const path = category ? `/?category=${category.id}` : '/';
-  const title = category?.name || catalog.settings.headline;
+  const title = category?.name || 'اطبع كل حاجة من مكان واحد';
   const description = category ? `مطبوعات ${category.name} — ${[...catalog.products,...catalog.inquiries].filter(p=>p.categoryId===category.id||p.otherCategories.includes(category.id)).slice(0,3).map(p=>p.name).join('، ')}. قارن المنتجات وراجع طريقة التسعير لكل اختيار.` : catalog.settings.description || `اكتشف مطبوعات ${catalog.settings.shopName} واطلب عرض سعر حسب مواصفاتك.`;
   const hero=catalog.settings.home?.heroImage;
   const base=pageInfo(path,title,description);
   return {
     ...base,
+    title: category ? title : { absolute: 'مطبعتي | اطبع كل حاجة من مكان واحد' },
+    openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | اطبع كل حاجة من مكان واحد', images: hero ? [hero.startsWith('media-') ? `/api/v1/media/${hero}` : `/shop/${hero}.webp`] : base.openGraph?.images },
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
-    openGraph: {
-      ...base.openGraph,
-      images: hero ? [hero.startsWith('media-') ? `/api/v1/media/${hero}` : `/shop/${hero}.webp`] : undefined,
-    },
   };
 }
 export const dynamic = "force-dynamic";
@@ -35,8 +33,8 @@ export default async function HomePage({ searchParams }: Props) {
       {!category && !q && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@graph':[
-          {'@type':'Organization','@id':`${site.origin}/#organization`,name:catalog.settings.shopName,url:site.origin,description:catalog.settings.description||undefined},
-          {'@type':'WebSite','@id':`${site.origin}/#website`,name:catalog.settings.shopName,url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`}},
+          {'@type':['Organization','LocalBusiness'],'@id':`${site.origin}/#organization`,name:catalog.settings.shopName,alternateName:'Matba3ty',url:site.origin,logo:`${site.origin}/shop/logo-dark.svg`,image:`${site.origin}/shop/og.png`,description:catalog.settings.description||undefined,areaServed:'EG',contactPoint:catalog.settings.whatsapp?{'@type':'ContactPoint',contactType:'customer service',telephone:`+${catalog.settings.whatsapp}`,url:`https://wa.me/${catalog.settings.whatsapp}`,availableLanguage:['ar','en']}:undefined},
+          {'@type':'WebSite','@id':`${site.origin}/#website`,name:catalog.settings.shopName,alternateName:'Matba3ty',url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`},potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:`${site.origin}/?q={search_term_string}#products`},'query-input':'required name=search_term_string'}},
         ]})}
       />}
       <Home

@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { AppStatus } from "@/components/app-status";
 import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
-import { isPrelaunch, prelaunchNotice, prelaunchNoticeEn } from "@/lib/prelaunch";
 import { previewOnly, site } from '@/lib/discoverability';
 import "./globals.css";
 import "./counter.css";
@@ -19,10 +18,17 @@ export const metadata: Metadata = {
   metadataBase: site,
   robots:previewOnly ? {index:false} : undefined,
   appleWebApp: { capable: true, title: isStaging() ? "مطبعتي تجريبي" : "مطبعتي", statusBarStyle: "default" },
-  icons: { icon: "/shop/icon-192.png", apple: "/shop/icon-180.png" },
-  title: { default: "مطبعتي | اطبع على ذوقك", template: "%s | مطبعتي" },
+  icons: { icon: [{ url: "/shop/logo-dark.svg", type: "image/svg+xml" }, { url: "/shop/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/shop/icon-180.png" },
+  title: { default: "مطبعتي | اطبع كل حاجة من مكان واحد", template: "%s | مطبعتي" },
   description:
     "مطبوعات تليق بشغلك. كروت شخصية وفلايرات وتغليف، بمقاسات وخامات تختارها بنفسك.",
+  openGraph: {
+    siteName: "مطبعتي Matba3ty",
+    locale: "ar_EG",
+    type: "website",
+    images: [{ url: "/shop/og.png", width: 1200, height: 630, alt: "مطبعتي Matba3ty" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/shop/og.png"] },
 };
 export default function RootLayout({
   children,
@@ -48,7 +54,6 @@ export default function RootLayout({
       </head>
       <body className={isStaging() ? "private-preview" : undefined}>
         {isStaging() && <StagingBanner />}
-        {isPrelaunch() && <aside className="prelaunch-notice" aria-label="مرحلة الإطلاق الأولي"><div className="container"><p><strong>إطلاق أولي · </strong>{prelaunchNotice}</p><p lang="en" dir="ltr">{prelaunchNoticeEn}</p></div></aside>}
         <AppStatus />
         {children}
       </body>

@@ -15,14 +15,14 @@ export async function POST(request: Request) {
     catch (error) {
       const pausedState = await readState();
       if (isPrelaunch() && !canAcceptRequests(pausedState))
-        throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً.");
+        throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
       throw error;
     }
     const actor = input?.sourceQuote ? await staff('orders') : undefined;
     const state = await readState();
     if (actor) currentStaff(state.staff, actor, 'orders', state.authChanges);
     if (isPrelaunch() && !actor && !canAcceptRequests(state))
-      throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً.");
+      throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
     if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا. لا تحوّل أي مبلغ.");
     const priced = calculateOrder(

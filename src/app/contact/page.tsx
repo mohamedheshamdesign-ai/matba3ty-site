@@ -15,19 +15,20 @@ export default async function Contact() {
         <h1 className="page-title">تواصل مع المطبعة</h1>
         {catalog.requestsOpen ? <><p>لو بتسأل عن شغل جديد، ابعت نوع المطبوعات والكمية والمحافظة وأي موعد مهم. تقدر تطلب تسعير لأكتر من منتج حتى لو مش معاك التصميم.</p>
           <Link className="button" href="/quote">اطلب عرض سعر</Link></>
-          : <div className="notice stack" role="status"><p>استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات ومتابعة طلباتك السابقة.</p><Link className="button secondary" href="/#products">تصفح المطبوعات</Link></div>}
-        {address && <p>{address}</p>}
+          : <div className="notice stack" role="status"><p>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات ومتابعة طلباتك السابقة.</p><Link className="button secondary" href="/#products">تصفح المطبوعات</Link></div>}
+        {address && <p><strong>العنوان: </strong>{address}</p>}
         <StagingMessage channel="whatsapp" />
         <StagingMessage channel="email" />
         {whatsapp && (
-          <a className="button" href={`https://wa.me/${whatsapp}`}>
-            راسلنا على واتساب
-          </a>
+          <>
+            <a className="button secondary" href={`https://wa.me/${whatsapp}`}>
+              {catalog.requestsOpen ? "راسلنا على واتساب" : "راسلنا على واتساب بخصوص طلب سابق"}
+            </a>
+            <p className="muted">رقم واتساب المطبعة: <bdi dir="ltr">+{whatsapp}</bdi></p>
+          </>
         )}
         {email && (
-          <a className="text-link" href={`mailto:${email}`}>
-            {email}
-          </a>
+          <p><strong>البريد: </strong><a className="text-link email-link" href={`mailto:${email}`}>{email}</a></p>
         )}
         {!email && !whatsapp && <p>التواصل المباشر غير متاح حاليًا.</p>}
         <h2>عندك طلب أو عرض سعر؟</h2>

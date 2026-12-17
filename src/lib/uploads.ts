@@ -56,7 +56,7 @@ export async function storeUpload(
 ) {
   const initialState = await readState();
   if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(initialState))
-    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا.");
   if (purpose === "proof") {
     if (!proofActor) throw new HttpError(403, "راجع صلاحية الحساب.");
     currentStaff(initialState.staff, proofActor, "orders", initialState.authChanges);
@@ -77,7 +77,7 @@ export async function storeUpload(
     const authorize = (state: State) => {
       if (isPrelaunch() && purpose !== "proof") {
         try { requireCustomerRequests(state); }
-        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا."); }
       }
       if (purpose === "proof") currentStaff(state.staff, proofActor!, "orders", state.authChanges);
     };
@@ -136,7 +136,7 @@ export async function storeUpload(
     savedId = await mutate((state) => {
       if (isPrelaunch() && purpose !== "proof") {
         try { requireCustomerRequests(state); }
-        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا."); }
       }
       if (purpose === "proof") currentStaff(state.staff, proofActor!, "orders", state.authChanges);
       const existing = state.uploads.find(sameFile);
@@ -159,7 +159,7 @@ export async function storeUpload(
   if (!reserved) throw new HttpError(503, "تعذّر تأكيد حجز الملف. أعد نفس الملف لاحقاً.");
   if (isPrelaunch() && purpose !== "proof") {
     try { requireCustomerRequests(current); }
-    catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+    catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا."); }
   }
   if (purpose === "proof") currentStaff(current.staff, proofActor!, "orders", current.authChanges);
   if (savedId !== id) {
@@ -227,7 +227,7 @@ async function removeStored(location: string) {
   if (isDemo()) {
     try { await unlink(path.join(process.cwd(), ".data", location)); }
     catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new HttpError(503, "تعذّر إكمال تنظيف الملف مؤقتاً.");
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new HttpError(503, "تعذّر إكمال تنظيف الملف مؤقتًا.");
     }
     return;
   }
@@ -345,7 +345,7 @@ export async function savePart(
 ) {
   const state = await readState();
   if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(state))
-    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا.");
   if (purpose === "proof") {
     if (!proofActor || identity !== digest(proofActor.id)) throw new HttpError(403, "راجع صلاحية الحساب.");
     currentStaff(state.staff, proofActor, "orders", state.authChanges);
@@ -354,7 +354,7 @@ export async function savePart(
   const bytes = Buffer.from(await file.arrayBuffer());
   const current = await readState();
   if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(current))
-    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا.");
   if (purpose === "proof") {
     if (!proofActor || identity !== digest(proofActor.id)) throw new HttpError(403, "راجع صلاحية الحساب.");
     currentStaff(current.staff, proofActor, "orders", current.authChanges);
@@ -382,7 +382,7 @@ export async function assemble(
   purpose: Upload["purpose"],
 ) {
   if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(await readState()))
-    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتًا.");
   const parts: Uint8Array<ArrayBuffer>[] = [];
   for (let i = 0; i < Math.ceil(size / chunkSize); i++) {
     const location = `${identity}/parts/${attemptId}/${purpose}/${hash}/${i}`;

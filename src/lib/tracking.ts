@@ -90,7 +90,7 @@ export function prepareReorderUploads(
   if (input.action !== "reorder") throw new HttpError(400, "راجع الطلب.");
   const order = trackedOrder(state, input, identity, true);
   try { requireCustomerRequests(state); }
-  catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتاً."); }
+  catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتًا."); }
   const plan: ReorderUploadPlan = new Map();
   for (const { input: line } of order.lines) {
     const source = state.uploads.find(file =>
@@ -126,7 +126,7 @@ export function reorderItems(
   if (input.action !== "reorder") throw new HttpError(400, "راجع الطلب.");
   const order = trackedOrder(state, input, identity, true);
   try { requireCustomerRequests(state); }
-  catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتاً."); }
+  catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتًا."); }
   return order.lines.map(({ input: line }) => {
     const file = state.uploads.find(upload =>
       upload.id === line.uploadId && upload.orderId === order.id && upload.purpose === "design");
@@ -163,7 +163,7 @@ export function customerAction(
   const order = trackedOrder(state, input, identity, true);
   if (input.action === "reorder") {
     try { requireCustomerRequests(state); }
-    catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتاً."); }
+    catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتًا."); }
   }
   if (input.action === "approve" && (isPrelaunch() || order.prelaunch))
     throw new HttpError(403, "اعتماد التنفيذ متوقف خلال الإطلاق الأولي. الطلب محفوظ للمراجعة.");

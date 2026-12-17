@@ -24,7 +24,6 @@ export function Options({
   line: LineInput;
   change: (line: LineInput) => void;
 }) {
-  const pack = product.packs?.find((p) => p.id === line.packId);
   return (
     <>
       {product.listed && (
@@ -40,7 +39,6 @@ export function Options({
               </option>
             ))}
           </select>
-          <small>{pack?.name}</small>
         </label>
       )}
       {(
@@ -49,7 +47,12 @@ export function Options({
           ["turnaround", "مدة التجهيز", product.turnaround],
         ] as const
       ).map(([key, label, choices]) =>
-        choices?.length ? (
+        choices?.length === 1 ? (
+          <p key={key} className="field">
+            <span>{label}</span>
+            <strong>{choices[0]}</strong>
+          </p>
+        ) : choices?.length ? (
           <label key={key} className="field">
             {label}
             <select

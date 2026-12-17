@@ -20,7 +20,7 @@ export async function generateMetadata({
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
   const direct=catalog.checkoutOpen && catalog.products.some(p=>p.id===product.id);
-  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'المنتجات متاحة للتصفح واستقبال الطلبات متوقف مؤقتاً.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
+  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'المنتجات متاحة للتصفح واستقبال الطلبات متوقف مؤقتًا.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
 }
 export default async function ProductPage({
   params,
@@ -40,7 +40,7 @@ export default async function ProductPage({
       <div><ProductPhotos product={inquiry}/></div>
       <section className="stack">
         <h1 className="page-title">{inquiry.name}</h1>
-        <p>{description(inquiry,catalog)}</p>
+        {description(inquiry,catalog) && <p>{description(inquiry,catalog)}</p>}
         {translated(inquiry) && <Link className="text-link" lang="en" href={`/en/products/${slug}`}>English</Link>}
         {catalog.requestsOpen ? <>
           <h2>السعر بعد مراجعة التفاصيل</h2>
@@ -50,6 +50,7 @@ export default async function ProductPage({
         </> : <p className="notice stack" role="status">
           <span>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تكمّل تصفح المنتجات وترجع لما الطلبات تفتح.</span>
           <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+          <Link className="text-link" href="/track">تابع طلب سابق</Link>
         </p>}
       </section>
     </div>
@@ -63,10 +64,11 @@ export default async function ProductPage({
           <Artwork image={archived.slug} />
           <div className="stack">
             <h1 className="page-title">{archived.name}</h1>
-            <p>الطلب أونلاين للمنتج ده غير متاح حاليًا.</p>
-            <Link className="button" href="/contact">
-              استفسر عن المنتج
+            <p>الطلب أونلاين للمنتج ده غير متاح حاليًا.{!catalog.requestsOpen && " واستقبال طلبات الطباعة متوقف مؤقتًا."}</p>
+            <Link className="button secondary" href="/#products">
+              تصفح المنتجات
             </Link>
+            {catalog.requestsOpen && <Link className="text-link" href="/contact">استفسر عن المنتج</Link>}
           </div>
         </div>
       </StoreFrame>

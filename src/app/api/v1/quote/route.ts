@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const state = await readState();
     const { config } = state;
     if (isPrelaunch() && !canAcceptRequests(state))
-      throw new HttpError(503, "استقبال التسعير متوقف مؤقتاً.");
+      throw new HttpError(503, "استقبال التسعير متوقف مؤقتًا.");
     const input = lineSchema.parse(await body(request));
     if (!isDemo() && !isStaging() && !isPrelaunch() && !config.settings.pricesVerified)
       throw new HttpError(409, "التسعير المباشر متوقف. اطلب عرض سعر للمراجعة.");

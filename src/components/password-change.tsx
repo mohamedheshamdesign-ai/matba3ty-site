@@ -219,7 +219,7 @@ export function PasswordChange({
       <Link className="wordmark" href="/" aria-disabled={busy !== null}
         style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}
         onNavigate={(event) => { if (!canLeave()) event.preventDefault(); }}>
-        <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
+        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
       </Link>
       <h1 id="password-change-heading" ref={heading} tabIndex={-1}
         style={{ lineHeight: 1.4, letterSpacing: "normal" }}>غيّر كلمة المرور قبل الدخول</h1>

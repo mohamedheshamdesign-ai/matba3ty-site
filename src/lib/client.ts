@@ -52,10 +52,13 @@ export async function api<T>(
   }
   return result as T;
 }
+// Money is always shown in Egyptian pounds (never piastres, no trailing
+// zeros) with Latin digits, matching quantities, sizes and phone numbers.
 export const egp = (amount: string | number) =>
-  new Intl.NumberFormat("ar-EG", {
+  new Intl.NumberFormat("ar-EG-u-nu-latn", {
     style: "currency",
     currency: "EGP",
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(amount));
 

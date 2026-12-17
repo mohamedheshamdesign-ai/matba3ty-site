@@ -542,7 +542,7 @@ export function Admin({ demo }: { demo: boolean }) {
     return (
       <main className="login panel stack">
         <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
-          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
+          <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
         </Link>
         <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>أهلًا بيك في الإدارة</h1>
         <p className="muted">ادخل بحساب الموظف المسجّل للمطبعة.</p>
@@ -605,7 +605,7 @@ export function Admin({ demo }: { demo: boolean }) {
     );
   const blockedPanel = (
       <main className="login panel stack" aria-busy={gate === "checking" || (gate === "ready" && !error)}>
-        <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
+        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
         <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>{gate === "recovery" ? "الحساب محتاج استعادة الدخول" : "بنتأكد من حالة الدخول"}</h1>
         <p role={authError || error ? "alert" : "status"}>
           {authError || (gate === "recovery"
@@ -659,7 +659,7 @@ export function Admin({ demo }: { demo: boolean }) {
         <Link href="/" className="wordmark" onNavigate={(event) => {
           if (!canLeaveEditor(editorGuard.current) || !leaveSale()) event.preventDefault();
         }}>
-          <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
+          <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
         </Link>
         <small>{data.person.name}</small>
         <button className="admin-menu-button" ref={menuButton} aria-controls="admin-navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>أقسام الإدارة · {nav.find(([key])=>key===tab)?.[1]} <span aria-hidden="true">{menu?"−":"+"}</span></button>

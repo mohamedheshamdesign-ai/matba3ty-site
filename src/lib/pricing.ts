@@ -154,7 +154,7 @@ export function priceLine(config: ShopConfig, input: LineInput) {
 }
 export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = !isPrelaunch()) {
   if (isPrelaunch() && !requestsOpen)
-    throw new Error("استقبال الطلبات متوقف مؤقتاً.");
+    throw new Error("استقبال الطلبات متوقف مؤقتًا.");
   if (isPrelaunch() && !config.settings.pricesVerified)
     throw new Error("التسعير المباشر متوقف لحين مراجعة الأسعار.");
   const { productName, options, quantity, price, unitPrice } = priceLine(
@@ -182,11 +182,11 @@ function publicHome({settings:{home},products,categories}:ShopConfig, requestsOp
     button:visible("hero")?(!requestsOpen&&quotePath(home.link)?"تصفح المطبوعات":home.button):"",link:visible("hero")?safe(home.link):"",
     secondary:visible("hero")?(!requestsOpen&&quotePath(home.secondaryLink)?"":home.secondary):"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
     announce:home.announce,
-    announcement:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"استقبال الطلبات متوقف مؤقتاً. تصفح المنتجات متاح.":home.announcement):"",
+    announcement:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"استقبال الطلبات متوقف مؤقتًا. تصفح المنتجات متاح.":home.announcement):"",
     announcementEn:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"Print requests are paused. Product browsing remains available.":home.announcementEn):"",
     announcementLink:home.announce&&!(!requestsOpen&&quotePath(home.announcementLink))?safe(home.announcementLink):"",
     promoTitle:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"تصفح المطبوعات":home.promoTitle):"",
-    promoText:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات.":home.promoText):"",
+    promoText:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"استقبال طلبات الطباعة متوقف مؤقتًا. يمكنك تصفح المنتجات.":home.promoText):"",
     promoImage:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"":home.promoImage):"",promoLink:visible("promo")?safe(home.promoLink):"",
     featuredTitle:visible("featured")?home.featuredTitle:"",count:home.count,
     featured:visible("featured")?home.featured.filter(id=>available.some(p=>p.id===id)).slice(0,home.count):[],

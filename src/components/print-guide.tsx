@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {Artwork,StoreFrame} from './store';
 import type {PublicCatalog} from '@/lib/pricing';
-import {translated} from '@/lib/discoverability';
+import {structured,translated} from '@/lib/discoverability';
 
 const answers = [
   ['إيه الورق المناسب للكارت؟','لو الكارت هيتكتب عليه، اسأل عن خامة تقبل الكتابة وجرّب القلم على عيّنة. لو فيه صورة كبيرة، قارن انعكاس الضوء على العيّنة قبل ما تختار التشطيب.',
@@ -32,7 +32,7 @@ const pausedCatalogAr = [
   'وزن الخامات غير معروض حالياً لهذه المنتجات.',
   'لا توجد خيارات تشطيب معروضة حالياً.',
   'مقاسات المنتجات والكميات المتاحة غير معروضة حالياً.',
-  'استقبال طلبات عروض الأسعار متوقف مؤقتاً. تصفّح المطبوعات ويمكنك العودة لاحقاً.',
+  'استقبال طلبات عروض الأسعار متوقف مؤقتًا. تصفّح المطبوعات وتقدر ترجع لنا بعدين.',
   'الأسعار والشحن والحد الأدنى للطلب غير معروضة حالياً.',
 ];
 const pausedCatalogEn = [
@@ -47,7 +47,7 @@ const pausedArtworkAr = [
   'استقبال رفع الملفات متوقف حالياً. لا ترفع ملفاً إلى أن تتأكد من تفاصيل المنتج.',
   'المقاس والزيادة الآمنة وإعداد اللون تتحدد بعد تأكيد المنتج. احتفظ بملفك الأصلي.',
   'يمكنك مراجعة المعاينات الموجودة للطلبات السابقة من صفحة التتبّع.',
-  'إعادة الطلب تنشئ طلب طباعة جديداً؛ استقبال الطلبات الجديدة متوقف مؤقتاً.',
+  'إعادة الطلب تنشئ طلب طباعة جديداً؛ استقبال الطلبات الجديدة متوقف مؤقتًا.',
 ];
 const pausedArtworkEn = [
   'File uploads are currently paused. Keep your original file until the product details are confirmed.',
@@ -59,7 +59,16 @@ const pausedArtworkEn = [
 export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean}) {
   const index=en?2:0;
   const samples=[...catalog.products,...catalog.inquiries].filter(item=>['business-cards','flyers','printing-business-cards','printing-flyers'].includes(item.id)).slice(0,2);
+  const faq = [answers, artwork].flatMap((group, i) => group.map((row, rowIndex) => ({
+    '@type': 'Question',
+    name: row[index],
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: catalog.requestsOpen ? row[index + 1] : (i === 0 ? (en ? pausedCatalogEn : pausedCatalogAr) : (en ? pausedArtworkEn : pausedArtworkAr))[rowIndex],
+    },
+  })));
   return <StoreFrame catalog={catalog}>
+    <script type="application/ld+json" dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@type':'FAQPage',inLanguage:en?'en-EG':'ar-EG',mainEntity:faq})} />
     <article dir={en?'ltr':'rtl'} lang={en?'en':'ar'} className="print-guide">
       <div className="row between"><h1 className="page-title">{en?'Paper, print and artwork guide':'دليل اختيار الورق وتجهيز ملفات الطباعة'}</h1>
         <Link className="text-link" href={en?'/guide':'/en/guide'} lang={en?'ar':'en'}>{en?'العربية':'English'}</Link></div>
@@ -73,7 +82,7 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
                 const paused = i===0 ? (en?pausedCatalogEn:pausedCatalogAr) : (en?pausedArtworkEn:pausedArtworkAr);
                 return <section key={row[2]}><h3>{row[index]}</h3><p>{catalog.requestsOpen?row[index+1]:paused[rowIndex]}</p></section>;
               })}
-             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'New print requests are paused. Product browsing remains available.':'استقبال طلبات الطباعة متوقف مؤقتاً. تصفح المنتجات متاح.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
+             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'New print requests are paused. Product browsing remains available.':'استقبال طلبات الطباعة متوقف مؤقتًا. تصفح المنتجات متاح.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
           </section>)}
           <p className="muted">{en?'See the bleed and trim diagram for an example, with different card sizes':'مثال لحدود القص وزيادة الخلفية بمقاسات كروت مختلفة'} · <a className="text-link" lang="en" href="https://www.moo.com/us/business-cards/original" rel="noreferrer">MOO — Design guidelines</a></p>
         </div>

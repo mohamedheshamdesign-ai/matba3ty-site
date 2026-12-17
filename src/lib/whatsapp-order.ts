@@ -16,7 +16,8 @@ export interface WhatsAppOrderDetails {
   total: string;
   customer: { name: string; phone: string; address: string };
 }
-const egp = (value: string) => `${value} جنيه`;
+// Pounds only in customer-facing text: drop trailing decimal zeros.
+const egp = (value: string) => `${value.replace(/\.(\d*?)0+$/, ".$1").replace(/\.$/, "")} جنيه`;
 export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
   const lines = order.lines.map((line, index) =>
     `${index + 1}. ${line.productName} — ${line.options} — الكمية ${line.quantity} — ${egp(line.price)}`);

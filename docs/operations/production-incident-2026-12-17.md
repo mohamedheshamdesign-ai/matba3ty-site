@@ -1,5 +1,7 @@
 # Production HTTP 503 incident, 17 December 2026
 
+Continuation: [the latest recovery preparation](production-recovery-2026-12-17.md) verifies account plans/capacity and records later provider drift. At00:38:59Z one external secret definition appeared with excessive scope and preview context; the earlier empty inventory below is historical. This session did not change provider settings or deploy. The updated local preflight rejects the external definition while preserving its value as unverified. Five other required settings remain missing; isolation, coordinated recovery and hosted acceptance remain held.
+
 The current production deployment is not accepted. The failure is a missing runtime configuration at the site-wide Edge Function. A successful build did not configure the Edge or Node Functions environments.
 
 ## Confirmed evidence

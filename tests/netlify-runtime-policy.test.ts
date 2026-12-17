@@ -24,6 +24,79 @@ test("configured runtime never certifies the existing shared backend for release
   });
 });
 
+test.each([
+  "NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "NEXT_PUBLIC_MATBA3TY_STAGING", "MATBA3TY_STAGING_GATE",
+  "SITE_URL", "PRELAUNCH_PROJECT_REF", "PRELAUNCH_SERVICE_ROLE_KEY",
+])("required production value %s must not apply to all deploy contexts", key => {
+  const records = inventory();
+  const record = records.find(item => item.key === key)!;
+  record.values[0].context = "all";
+  const result = validateProductionRuntime(records);
+  expect(result.configured).toBe(false);
+  expect(result.issues).toContainEqual({ key, code: "production-context-required" });
+  expect(result.releaseReady).toBe(false);
+});
+
+test.each([{ scopes: ["builds"] }, { scopes: ["builds", "functions"] }, { scopes: ["functions", "runtime"] }])(
+  "production server credential rejects excessive scopes $scopes", ({ scopes }) => {
+    const records = inventory();
+    records.find(item => item.key === "PRELAUNCH_SERVICE_ROLE_KEY")!.scopes = scopes;
+    const before = JSON.stringify(records);
+    const result = validateProductionRuntime(records);
+    expect(result.configured).toBe(false);
+    expect(result.issues).toContainEqual({ key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "functions-only-required" });
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(JSON.stringify(records)).toBe(before);
+  },
+);
+
+test("production credential cannot also be configured for a preview", () => {
+  const records = inventory();
+  records[5].values.push({ context: "deploy-preview", value: secret });
+  expect(validateProductionRuntime(records).issues).toContainEqual({
+    key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "production-only-credential",
+  });
+  expect(validateProductionRuntime([], records).configured).toBe(false);
+});
+
+test("masked secret inventory stays unverified while excessive scope and preview context are reported", () => {
+  const records = inventory();
+  const credential = records[5] as typeof records[5] & { is_secret: boolean };
+  credential.is_secret = true;
+  credential.scopes = ["builds", "functions", "runtime"];
+  credential.values = [
+    { context: "production", value: "********" },
+    { context: "deploy-preview", value: "********" },
+  ];
+  const result = validateProductionRuntime(records);
+  expect(result.configured).toBe(false);
+  expect(result.issues).toEqual(expect.arrayContaining([
+    { key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "unreadable-value" },
+    { key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "functions-only-required" },
+    { key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "production-only-credential" },
+  ]));
+  expect(JSON.stringify(result)).not.toContain("********");
+  expect(result.releaseReady).toBe(false);
+});
+
+test("a site production value cannot hide masked account credentials in previews or builds", () => {
+  const shared = inventory();
+  const credential = shared[5] as typeof shared[5] & { is_secret: boolean };
+  credential.is_secret = true;
+  credential.scopes = ["builds", "functions"];
+  credential.values = [{ context: "deploy-preview", value: "********" }];
+  const before = JSON.stringify(shared);
+  const result = validateProductionRuntime(inventory(), shared);
+  expect(result.configured).toBe(false);
+  expect(result.issues).toEqual(expect.arrayContaining([
+    { key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "functions-only-required" },
+    { key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "production-only-credential" },
+  ]));
+  expect(JSON.stringify(shared)).toBe(before);
+  expect(JSON.stringify(result)).not.toContain("********");
+  expect(JSON.stringify(result)).not.toContain(secret);
+});
+
 test.each(["builds", "runtime"])("%s scope cannot supply Functions", scope => {
   const records = inventory().map(item => ({ ...item, scopes: [scope] }));
   expect(validateProductionRuntime(records).issues).toContainEqual({ key: "SITE_URL", code: "missing-functions-scope" });
@@ -84,7 +157,9 @@ test("shared Functions settings are included, with site precedence for the appli
   const shared = inventory({ MATBA3TY_DEMO: "false" });
   expect(validateProductionRuntime(inventory(), shared).issues).toContainEqual({ key: "MATBA3TY_DEMO", code: "forbidden" });
   expect(validateProductionRuntime(inventory({ MATBA3TY_DEMO: "" }), shared).configured).toBe(true);
-  const builds = inventory({ MATBA3TY_DEMO: "" }).map(item => ({ ...item, scopes: ["builds"] }));
+  const builds = inventory({ MATBA3TY_DEMO: "" })
+    .filter(item => item.key !== "PRELAUNCH_SERVICE_ROLE_KEY")
+    .map(item => ({ ...item, scopes: ["builds"] }));
   expect(validateProductionRuntime(builds, shared).configured).toBe(false);
   expect(validateProductionRuntime(builds, inventory()).configured).toBe(true);
   const previewOnly = inventory({ MATBA3TY_DEMO: "" });

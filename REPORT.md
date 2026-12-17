@@ -1,5 +1,21 @@
 # Matba3ty review and test report
 
+## Latest recovery preparation, 17 December 2026
+
+The site remains unavailable: actual TLS-verified home/catalog return empty HTTP503; protected preview returns the expected HTTP401 prompt. Production and preview deployment IDs remain unchanged. Initial runtime inventory was empty; later external drift added `PRELAUNCH_SERVICE_ROLE_KEY` in production+deploy-preview and Builds+Functions+Runtime scopes. Its real value is unverified. The other five required settings remain missing. This session made no deployment or provider/data change and preserved the external setting. The current preflight correctly rejects its extra scopes/contexts independently of masked-value readability.
+
+Verified all projects accessible to the existing Supabase session: `matba3ty-staging-f1562b86` and `scopy-hq`, both active/healthy, in separate Free organizations with the current account as sole Owner. Both standard active Free slots are consumed; no paid-plan/branching capacity is present. A Dashboard-specific quota exception remains unverified. The existing Matba3ty project is the occupied shared/pinned backend; Scopy belongs to another workload and its schema statistics were unavailable. Neither is established as a safe spare. Only read-only account/system-catalog metadata was requested, with no application record/Auth identity/file-content inspection or writes.
+
+Prepared [the owner recovery guide](docs/operations/production-recovery-2026-12-17.md) and [a non-secret configuration matrix](docs/operations/production-runtime-plan.json). Thirty local Edge path/context cases plus three runtime checks pass against current source, with zero network/DB/provider calls and no real credentials. Production flags forward to a fictional handler; preview restrictions and cross-context denials remain intact. QA found a diagnostic credential scope/context gap; eight fictional cases reproduced it. Corrected the checker/tests locally and expanded the masked/site/account regressions:44affectedtests, lint, typecheck and syntax pass. This is configuration preparation, not hosted recovery. Current application source pins production to preview and will need a reviewed identity change after a distinct target/recovery is verified. No application/UI/Edge source changed; unchanged full browser/build checks were retained instead of repeated. Fresh independent review status is in `PROGRESS.md`.
+
+| Perspective | Evidence and remaining limit |
+|---|---|
+| Business value | Verified current capacity before any creation/purchase request; identified independent hosting repair. Availability remains unresolved. |
+| Customer experience | Reproduced public failure and preserved preview password protection. No customer journey changed. |
+| Visual design | No UI change; new screenshot/visual-finish claim is inapplicable. |
+| Engineering quality | Matrix passes30Edge cases/3runtime assertions; local diagnostic checker correction passes44affectedtests/lint/type/syntax. Application/dependencies unchanged; earlier88browser/build checks were retained. |
+| Reliability/security | No existing data/credentials/provider/DNS modified. Distinct backend, full coordinated recovery, future affected checks and actual hosted acceptance remain release gates. |
+
 ## Active production incident, 17 December 2026
 
 Reviewed diagnostics/tests/documentation are pushed to GitHub main as `9016761032ad97febf682c7335171433ccf3d2f3`, with `[skip netlify]`. Post-push Netlify readback confirms no new deployment and unchanged published production `6b231d62acdb23bceef4e038`. Post-push live home/catalog remain HTTP 503; protected preview remains HTTP 401. This is a verified diagnostic checkpoint, not a completed availability repair.

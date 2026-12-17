@@ -41,8 +41,12 @@ function validateProductionRuntime(records, sharedRecords = []) {
     const candidates = scoped[0].values.filter(item => item?.context === 'production' || item?.context === 'all');
     if (!candidates.length) return { error: 'missing-context-value' };
     if (candidates.length !== 1) return { error: 'ambiguous-context' };
-    if (typeof candidates[0].value !== 'string') return { error: 'unreadable-value' };
-    return { value: candidates[0].value };
+    const metadata = { context: candidates[0].context, scopes: scoped[0].scopes,
+      contexts: scoped[0].values.map(item => item?.context) };
+    if (typeof candidates[0].value !== 'string' ||
+        (scoped[0].is_secret === true && (candidates[0].value.length < 32 || /^\*+$/.test(candidates[0].value))))
+      return { ...metadata, error: 'unreadable-value' };
+    return { ...metadata, value: candidates[0].value };
   };
   const absent = ['missing', 'missing-functions-scope', 'missing-context-value'];
   const read = key => {
@@ -51,10 +55,21 @@ function validateProductionRuntime(records, sharedRecords = []) {
     const shared = readSource(sharedRecords, key);
     return shared.error === 'missing' ? selected : shared;
   };
+  // A production override must not conceal a shared secret reaching previews or builds.
+  const credentialDefinitions = [...records, ...sharedRecords].filter(item => item?.key === 'PRELAUNCH_SERVICE_ROLE_KEY');
+  if (credentialDefinitions.some(item => !Array.isArray(item.scopes) || !Array.isArray(item.values)))
+    issue('PRELAUNCH_SERVICE_ROLE_KEY', 'invalid-inventory');
+  if (credentialDefinitions.some(item => Array.isArray(item.scopes) &&
+      (item.scopes.length !== 1 || item.scopes[0] !== 'functions')))
+    issue('PRELAUNCH_SERVICE_ROLE_KEY', 'functions-only-required');
+  if (credentialDefinitions.some(item => Array.isArray(item.values) &&
+      (item.values.length !== 1 || item.values[0]?.context !== 'production')))
+    issue('PRELAUNCH_SERVICE_ROLE_KEY', 'production-only-credential');
   for (const [key, accepts] of Object.entries(required)) {
     const selected = read(key);
     if (selected.error) issue(key, selected.error);
     else if (!accepts(selected.value)) issue(key, 'invalid-value');
+    if (selected.context && selected.context !== 'production') issue(key, 'production-context-required');
   }
   for (const key of forbidden) {
     const selected = read(key);

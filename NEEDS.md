@@ -1,5 +1,15 @@
 # Owner inputs for launch
 
+## Latest recovery preparation, 17 December 2026
+
+Current authenticated inspection found exactly two accessible healthy projects: `matba3ty-staging-f1562b86` and `scopy-hq`, each in a Free organization owned by this account. Both standard active Free slots are occupied. No paid organization or branching capacity is available; a special account quota exception is not exposed by the inspected API and the signed-in Dashboard form was not inspected. Neither project is a verified spare production target. Preserve both; do not pause/delete/transfer/repurpose a project or purchase capacity.
+
+The only owner step currently needed is a read-only Dashboard capacity check, if desired: choose **Matba3ty Staging f1562b86**, open **New project**, and stop if a limit/upgrade/payment message appears. Share ordinary message text only, never credentials. Exact conditional creation steps for a genuinely available no-charge slot, all production environment names, and the separate Edge repair are in [the recovery guide](docs/operations/production-recovery-2026-12-17.md). Do not create a project on a billable plan as part of these instructions.
+
+Production remains HTTP503 and preview remains protected HTTP401. Deployment is held until distinct backend identities, complete recovery, correct build/runtime settings and applicable checks pass. This session made no data/secret/provider/DNS changes. The source still pins production to preview, so the prepared runtime matrix deliberately has no production target and cannot be applied as a release. Full Auth recovery and legitimate production-data placement remain unverified. Older launch authorization does not bypass the current isolation/testing gate.
+
+Later readback found an external `PRELAUNCH_SERVICE_ROLE_KEY` definition assigned to production and deploy-preview with Builds/Functions/Runtime scopes; this session did not add or modify it. The actual value is unverified, the other five settings remain missing, and deployments are unchanged. Preserve the external setting during inspection; resolve its extra contexts/scopes privately before any future release. The local checker now rejects those metadata defects even for masked/overridden account credentials. No credential should be pasted into chat.
+
 ## Current incident blocker, 17 December 2026
 
 GitHub and Netlify access work, the intended repository/main is linked, and DNS already reaches Netlify. No registrar action or renewed build/push/deploy approval is needed for this incident. Production `6b231d62acdb23bceef4e038` returns HTTP 503 at the Edge because its site runtime inventory is empty. Exact missing Functions variables are `NEXT_PUBLIC_MATBA3TY_PRELAUNCH`, `NEXT_PUBLIC_MATBA3TY_STAGING`, `MATBA3TY_STAGING_GATE`, `SITE_URL`, `PRELAUNCH_PROJECT_REF` and `PRELAUNCH_SERVICE_ROLE_KEY`.

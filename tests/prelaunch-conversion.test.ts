@@ -20,6 +20,8 @@ vi.mock("../src/lib/storage", async (load) => ({
 import { calculateOrder, createOrder, reviewId, transition } from "../src/lib/orders";
 import { requestQuote, offerQuote, decideQuote } from "../src/lib/quotations";
 import { customerAction, trackedOrder } from "../src/lib/tracking";
+import { prepareReorderUploads } from "../src/lib/tracking";
+import { checkBackup, shopBackup } from "../src/lib/backup";
 import { digest } from "../src/lib/security";
 import { demoConfig } from "../src/lib/seed";
 
@@ -31,8 +33,9 @@ function fixture(marked: boolean, publicHost: boolean) {
   const uploadId = randomUUID();
   const state: State = { config: structuredClone(demoConfig), staff: [actor], orders: [], uploads: [{
     id: uploadId, sessionHash: seller, path: `${seller}/${uploadId}`, purpose: "design", mime: "application/pdf",
-    name: "fictional.pdf", size: 20, createdAt: new Date().toISOString(),
+    name: "fictional.pdf", size: 20, contentHash: "d".repeat(64), createdAt: new Date().toISOString(),
   }], audit: [], priceHistory: [] };
+  state.config.settings.pricesVerified = true;
   const customer = { name: "Fictional buyer", phone: "01000000000", email: "", address: "Fictional town 101" };
   const input = { idempotencyKey: randomUUID(), lines: [{ productId: "business-cards", sizeId: "card", paperId: "coated-350", quantity: 250, sides: 1, finishingIds: [], uploadId }], customer, shippingId: "cairo", payment: "cod", discountCode: "" };
   const { number } = requestQuote(state, { key: randomUUID(), ...customer, destination: customer.address,
@@ -96,6 +99,29 @@ test("public conversion rejects an unmarked private-preview quotation without sa
   const before = JSON.stringify(saved.state);
   await expect(createOrder(input, seller, actor)).rejects.toMatchObject({ status: 409 });
   expect(JSON.stringify(saved.state)).toBe(before);
+});
+
+test("reorder binds each copied design to a fresh object path accepted by backup validation", async () => {
+  const { actor, seller, buyer, input: checkoutInput } = fixture(true, false);
+  await createOrder(checkoutInput, seller, actor);
+  const state = saved.state;
+  state.ownerReady = true;
+  state.config.settings.quoteRequestsEnabled = true;
+  state.config.settings.pricesVerified = true;
+  const order = state.orders[0];
+  const quote = state.quotations![0];
+  const reorderInput = { number: order.number, token: "", sourceQuote: { number: quote.number, token: "" }, action: "reorder" as const };
+  const plan = prepareReorderUploads(state, reorderInput, buyer);
+  const result = customerAction(state, reorderInput, buyer, plan);
+  expect("items" in result).toBe(true);
+  if (!("items" in result)) throw new Error("Fictional reorder result missing items");
+  expect(result.items).toHaveLength(order.lines.length);
+  for (const [sourceId, prepared] of plan) {
+    expect(prepared.copy.id).not.toBe(sourceId);
+    expect(prepared.copy.path).toBe(`${buyer}/${prepared.copy.id}`);
+    expect(prepared.copy.path).not.toBe(prepared.source.path);
+  }
+  expect(checkBackup(shopBackup(state)).distinctObjects).toBe(state.uploads.length);
 });
 
 test("public recovery cannot return or recreate an unmarked saved order with its exact key and seller", async () => {

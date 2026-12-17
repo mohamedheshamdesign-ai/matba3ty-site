@@ -116,7 +116,13 @@ export function QuoteRequest({
   return (
     <StoreFrame catalog={catalog}>
       <div className="brief stack">
-        {result ? (
+        {!catalog.requestsOpen ? (
+          <section className="panel stack" role="status">
+            <h1 className="page-title">استقبال الطلبات متوقف مؤقتاً</h1>
+            <p>المتجر يجهز لاستقبال طلبات الطباعة. تقدر تتصفح المنتجات وترجع لاحقاً.</p>
+            <Link className="button" href="/">العودة للمطبوعات</Link>
+          </section>
+        ) : result ? (
           <section className="panel stack" role="status">
             <h1 className="page-title">استلمنا طلب التسعير</h1>
             {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. إرسال الطلب أو تسجيل الموافقة المبدئية لا يبدأ الطباعة أو الدفع أو الشحن.</p>}

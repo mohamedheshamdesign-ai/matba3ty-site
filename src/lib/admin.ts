@@ -218,6 +218,7 @@ export async function updateSection(
       throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
     const after = configSchema.parse({ ...state.config, [section]: value });
     if (section === "settings") {
+      if (person.role !== "owner") after.settings.quoteRequestsEnabled = before.settings.quoteRequestsEnabled;
       if (isStaging() || isPrelaunch()) Object.assign(after.settings, { pricesVerified: false, transferEnabled: false, transferInstructions: "" });
       // Homepage publishing owns these fields once the first version is live.
       const saved = before.settings;

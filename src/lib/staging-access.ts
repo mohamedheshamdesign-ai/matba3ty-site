@@ -77,7 +77,9 @@ export async function gate(request: Request, config: Access) {
   const {origin, password, project} = config;
   const url = new URL(request.url);
   const path = url.pathname;
-  if (!/^[a-zA-Z0-9_-]{32,128}$/.test(password) || !/^[a-z0-9]{20}$/.test(project) || !/^https:\/\/preview--[a-z0-9-]+\.netlify\.app$/.test(origin))
+  if (!/^[a-zA-Z0-9_-]{32,128}$/.test(password) || !/^[a-z0-9]{20}$/.test(project) ||
+      !(/^https:\/\/preview--[a-z0-9-]+\.netlify\.app$/.test(origin) ||
+        /^https:\/\/matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(origin)))
     return new Response(null, {status:503, headers});
   if (url.origin !== origin) return new Response(null, { status: 403, headers });
   const read = request.method === "GET" || request.method === "HEAD";

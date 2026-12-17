@@ -1,11 +1,11 @@
 import { StoreFrame } from "@/components/store";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
-  const catalog = publicCatalog((await readState()).config);
+  const catalog = publicCatalogForState(await readState());
   return (
     <StoreFrame catalog={catalog}>
       <article className="reading panel">

@@ -1,5 +1,5 @@
 import { readState } from "@/lib/storage";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 import { QuoteRequest } from "@/components/quote-request";
 import { quoteFields } from "@/lib/quote-handoff";
 
@@ -16,7 +16,7 @@ export default async function QuotePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [state, query] = await Promise.all([readState(), searchParams]);
-  const catalog = publicCatalog(state.config);
+  const catalog = publicCatalogForState(state);
   const product = [...catalog.products, ...catalog.inquiries].find(
     (p) => p.id === query.product,
   );

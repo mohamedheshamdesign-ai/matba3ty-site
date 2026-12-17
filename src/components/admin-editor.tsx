@@ -1,5 +1,6 @@
 "use client";
 import type { ShopConfig } from "@/lib/schema";
+import { isPrelaunch } from "@/lib/prelaunch";
 
 const labels: Record<string, string> = {
   about: "عن المطبعة",
@@ -69,6 +70,7 @@ const labels: Record<string, string> = {
   minJobPrice: "أقل سعر طباعة للصنف",
   roundingStep: "تقريب السعر لأقرب",
   pricesVerified: "اعتماد الأسعار بعد المراجعة",
+  quoteRequestsEnabled: "فتح استقبال طلبات عروض الأسعار (بعد مراجعة المالك)",
 };
 const choices: Record<string, [string, string][]> = {
   unit: [
@@ -105,13 +107,16 @@ export function Editor({
   name = "",
   config,
   path = "resource",
+  ownerControls = false,
 }: {
   value: unknown;
   onChange: (value: unknown) => void;
   name?: string;
   config?: ShopConfig;
   path?: string;
+  ownerControls?: boolean;
 }) {
+  if (name === "quoteRequestsEnabled" && (!isPrelaunch() || !ownerControls)) return null;
   if (path.startsWith("operating-") && ["home","headline","description","banner","email","address","whatsapp"].includes(name)) return null;
   const label =
     name === "price" && path.includes("packs")
@@ -280,6 +285,7 @@ export function Editor({
           .map(([key, entry]) => (
             <Editor
               config={config}
+              ownerControls={ownerControls}
               key={key}
               name={key}
               path={`${path}-${key}`}

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { configSchema, staffSchema } from "./schema";
+import { configSchema, lineSchema, staffSchema } from "./schema";
 import { homeSchema } from "./home-content";
 import { authChangeSchema } from "./auth-policy";
 import type { State } from "./storage";
+import { isSafeUploadPath } from "./upload-path";
 
 const format = "matba3ty-backup-v1";
 
@@ -22,7 +23,8 @@ export function shopBackup(state: State) {
 
 // Parse only fields needed to check links. Preserve the full original JSON for restore.
 const snapshot = z.object({
-  authChanges: z.array(authChangeSchema).refine(changes => new Set(changes.map(change => change.userId)).size === changes.length).optional(),
+  authChanges: z.array(authChangeSchema).max(1)
+    .refine(changes => new Set(changes.map(change => change.userId)).size === changes.length).optional(),
   homeDraft: homeSchema.optional(),
   previousHome: homeSchema.optional(),
   media: z.array(z.object({id:z.string().regex(/^media-[a-f0-9]{64}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1).max(273068)})).default([]),
@@ -58,11 +60,31 @@ const snapshot = z.object({
       id: z.uuid(),
       path: z.string().min(1),
       sessionHash:z.string().optional(),
+      contentHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+      size:z.number().int().positive().max(20*1024*1024).optional(),
+      name:z.string().optional(),
       purpose: z.enum(["design", "receipt", "proof"]),
       orderId: z.uuid().optional(),
       quotationId: z.string().optional(),
     }),
   ),
+  reorderOperations: z.array(z.object({
+    keyHash: z.string().regex(/^[a-f0-9]{64}$/),
+    requestHash: z.string().regex(/^[a-f0-9]{64}$/),
+    sessionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    orderId: z.uuid(),
+    sourceUploadIds: z.array(z.uuid()).min(1).max(20),
+    uploadIds: z.array(z.uuid()).min(1).max(20),
+    copies: z.array(z.object({
+      id: z.uuid(), path: z.string(), sessionHash: z.string().regex(/^[a-f0-9]{64}$/),
+      contentHash: z.string().regex(/^[a-f0-9]{64}$/), size: z.int().positive().max(20*1024*1024),
+      name: z.string(), mime: z.string(), purpose: z.literal("design"),
+      orderId: z.uuid().optional(), quotationId: z.string().optional(), createdAt: z.iso.datetime(),
+    })).min(1).max(20),
+    items: z.array(lineSchema.extend({ key: z.uuid(), name: z.string(), options: z.string(), fileName: z.string(), price: z.string() })).min(1).max(20),
+    phase: z.enum(["copying", "complete"]),
+    createdAt: z.iso.datetime(),
+  })).optional(),
 });
 
 export function checkBackup(raw: unknown) {
@@ -80,7 +102,9 @@ export function checkBackup(raw: unknown) {
   )
     throw new Error("Backup checksum mismatch");
 
-  const { orders, uploads, quotations = [], media, config, homeDraft, previousHome } = snapshot.parse(backup.state);
+  const { orders, uploads, quotations = [], reorderOperations = [], media, config, homeDraft, previousHome } = snapshot.parse(backup.state);
+  if (uploads.some(file => !isSafeUploadPath(file)))
+    throw new Error("Invalid private upload path");
   const assets = new Map(media.map(item=>[item.id,item.scope]));
   if (assets.size!==media.length || Buffer.byteLength(JSON.stringify(media))>4*1024*1024 || media.some(item=>
     item.id!==`media-${createHash("sha256").update(`${item.scope}:${item.data}`).digest("hex")}`))
@@ -94,6 +118,7 @@ export function checkBackup(raw: unknown) {
   const quoteNumbers = new Set(quotations.map((quote) => quote.number));
   if (
     files.size !== uploads.length ||
+    new Set(uploads.map(file => file.path)).size !== uploads.length ||
     orderIds.size !== orders.length ||
     new Set(orders.map((order) => order.number)).size !== orders.length ||
     quoteNumbers.size !== quotations.length
@@ -103,6 +128,36 @@ export function checkBackup(raw: unknown) {
   const linked = new Set<string>();
   const byQuote = new Map(quotations.map(q=>[q.number,q]));
   const byOrder = new Map(orders.map(o=>[o.number,o]));
+  const plannedReorderIds = new Set<string>();
+  const plannedReorderPaths = new Set<string>();
+  if (new Set(reorderOperations.map(operation => operation.keyHash)).size !== reorderOperations.length)
+    throw new Error("Duplicate reorder operation key");
+  for (const operation of reorderOperations) {
+    const order = orders.find(item => item.id === operation.orderId);
+    if (!order || operation.sourceUploadIds.length !== operation.uploadIds.length ||
+        operation.uploadIds.length !== operation.items.length || operation.copies.length !== operation.uploadIds.length ||
+        JSON.stringify(operation.sourceUploadIds) !== JSON.stringify(order.lines.map(line => line.input.uploadId)) ||
+        new Set(operation.uploadIds).size !== operation.uploadIds.length)
+      throw new Error("Invalid reorder operation");
+    for (let index = 0; index < operation.uploadIds.length; index++) {
+      const source = files.get(operation.sourceUploadIds[index]);
+      const planned = operation.copies[index];
+      const copy = operation.phase === "complete" ? files.get(operation.uploadIds[index]) : planned;
+      if (plannedReorderIds.has(planned.id) || plannedReorderPaths.has(planned.path) ||
+          !source || source.orderId !== operation.orderId || source.purpose !== "design" ||
+          !copy || copy.purpose !== "design" || copy.sessionHash !== operation.sessionHash ||
+          planned.id !== operation.uploadIds[index] || !isSafeUploadPath(planned) ||
+          planned.size !== source.size || planned.contentHash !== source.contentHash ||
+          planned.orderId || planned.quotationId ||
+          (operation.phase === "copying" && (files.has(planned.id) || uploads.some(file => file.path === planned.path))) ||
+          copy.path !== `${operation.sessionHash}/${copy.id}` ||
+          (operation.phase === "complete" && (copy.path !== planned.path || copy.contentHash !== planned.contentHash || copy.size !== planned.size)) ||
+          operation.items[index].uploadId !== copy.id)
+        throw new Error("Invalid reorder upload reference");
+      plannedReorderIds.add(planned.id);
+      plannedReorderPaths.add(planned.path);
+    }
+  }
   function checkLink(
     id: string,
     purpose: State["uploads"][number]["purpose"],

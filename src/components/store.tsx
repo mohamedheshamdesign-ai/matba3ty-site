@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   description,
   type Listing,
-  catalogFilter, minimumQuantity, searchQuantity,
+  catalogFilter, isQuotePath, minimumQuantity, searchQuantity,
   printIndex,
   purposes,
   uses,
@@ -163,7 +163,7 @@ function CatalogSearch({
               >
                 <bdi className="[overflow-wrap:anywhere]">{item.name}</bdi>
                 <small className="shrink-0">
-                  {item.instant ? "احسب السعر" : "اطلب عرض سعر"}
+                  {item.instant ? "احسب السعر" : catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
                   {item.instant && searchQuantity(draft,item) && <> · <bdi>{searchQuantity(draft,item)}</bdi> قطعة</>}
                 </small>
               </Link>
@@ -209,7 +209,7 @@ export function Header({
       </a>
       {catalog.demo && (catalog.settings.home || !catalog.settings.banner) && <div className="announcement">نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.</div>}
       {catalog.settings.banner && (
-        <div className="announcement">{catalog.settings.home?.announcementLink ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : catalog.settings.banner}</div>
+        <div className="announcement">{catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink)) ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : !catalog.requestsOpen && catalog.settings.home?.announcementLink && isQuotePath(catalog.settings.home.announcementLink) ? "استقبال الطلبات متوقف مؤقتاً. تصفح المنتجات متاح." : catalog.settings.banner}</div>
       )}
       <header
         className="site-header"
@@ -244,7 +244,7 @@ export function Header({
             <Link href="/#products" onClick={() => setOpen(false)}>
               كل المطبوعات
             </Link>
-            <Link href="/quote">طلب عرض سعر</Link>
+            {catalog.requestsOpen && <Link href="/quote">طلب عرض سعر</Link>}
             <Link href="/track">تتبّع طلبك</Link>
             <Link href="/guide">دليل الطباعة</Link>
           </nav>
@@ -405,7 +405,7 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
           />
           <span>
             <strong>{sample.name}</strong>
-            <small>{sample.instant ? "احسب السعر" : "اطلب عرض سعر"}<ArrowUpLeft size={16} aria-hidden="true" /></small>
+            <small>{sample.instant ? "احسب السعر" : catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}<ArrowUpLeft size={16} aria-hidden="true" /></small>
           </span>
         </Link>
       ))}
@@ -414,13 +414,13 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
 }
 export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:HomeContent}) {
   const items=printIndex(catalog);
-  const safe=(href:string)=>href.startsWith("/products/")&&!items.some(p=>href===`/products/${p.slug}`)?"/#products":href;
+  const safe=(href:string)=>(!catalog.requestsOpen&&isQuotePath(href)) || (href.startsWith("/products/")&&!items.some(p=>href===`/products/${p.slug}`))?"/#products":href;
   return <div className="home-content">{c.order.map(section=>{
     if(c.hidden.includes(section))return null;
     if(section==="hero")return <div className="sample-stage" key={section}><section className="container hero print-counter">
       <div className="hero-copy"><h1>{c.headline}</h1><p>{c.description}</p>
-        <div className="row"><Link href={safe(c.link)} className="button">{c.button}<ChevronLeft size={21}/></Link>
-        {c.secondary&&<Link href={safe(c.secondaryLink)} className="button secondary"><ClipboardList size={20}/>{c.secondary}</Link>}</div>
+        <div className="row"><Link href={safe(c.link)} className="button">{!catalog.requestsOpen&&isQuotePath(c.link)?"تصفح المطبوعات":c.button}<ChevronLeft size={21}/></Link>
+        {c.secondary&&(catalog.requestsOpen||!isQuotePath(c.secondaryLink))&&<Link href={safe(c.secondaryLink)} className="button secondary"><ClipboardList size={20}/>{c.secondary}</Link>}</div>
       </div>{c.heroImage && <Artwork eager image={c.heroImage} alt={c.headline}/>}
     </section></div>;
     if(section==="featured")return <div className="sample-stage" key={section}><section className="container print-featured">{c.featuredTitle&&<h2>{c.featuredTitle}</h2>}<Samples catalog={catalog} content={c}/></section></div>;
@@ -429,13 +429,15 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
       const product=items.find(p=>p.categoryId===id||p.otherCategories.includes(id));
       return category&&product?<Link key={id} className="button secondary" href={`/?category=${id}#products`}>{category.name}</Link>:null;
     })}</div></section>;
-    if(section==="promo")return <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
+    if(section==="promo")return !catalog.requestsOpen&&isQuotePath(c.promoLink)
+      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>استقبال الطلبات متوقف مؤقتاً</h2><p>يمكنك تصفح المنتجات والعودة لاحقاً.</p><Link className="text-link" href="/#products">تصفح المطبوعات</Link></div></section>
+      : <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
     if(section==="steps")return <section key={section} className="container home-band"><h2>{c.stepsTitle}</h2><ol className="steps">{c.steps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><p>{step}</p></li>)}</ol></section>;
     return <section key={section} className="container home-band"><h2>{c.faqTitle}</h2>{c.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
   })}</div>;
 }
 
-function ProductGuide({ items }: { items: ReturnType<typeof printIndex> }) {
+function ProductGuide({ items, requestsOpen }: { items: ReturnType<typeof printIndex>; requestsOpen: boolean }) {
   const groups = purposes
     .map((p) => ({ ...p, options: items.filter((i) => p.ids.includes(i.id)) }))
     .filter((p) => p.options.length);
@@ -463,15 +465,13 @@ function ProductGuide({ items }: { items: ReturnType<typeof printIndex> }) {
             <strong>{item.name}</strong>
             <span>{uses[item.id]}</span>
             <b>
-              {item.instant ? "احسب السعر" : "اطلب عرض سعر"}
+              {item.instant ? "احسب السعر" : requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
               <ChevronLeft size={16} />
             </b>
           </Link>
         ))}
       </div>
-      <Link className="text-link" href="/quote">
-        محتاج مساعدة في حاجة تانية؟ اوصف لنا فكرتك
-      </Link>
+      {requestsOpen && <Link className="text-link" href="/quote">محتاج مساعدة في حاجة تانية؟ اوصف لنا فكرتك</Link>}
     </details>
   );
 }
@@ -527,13 +527,14 @@ export function Home({
                     ? "اختار مطبوعاتك وحدّد الكمية عشان تحسب السعر بالجنيه. محتار في المقاس أو الخامة؟ ابعت لنا فكرتك للتسعير."
                     : catalog.settings.description}
                 </p>
+                {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات.</p>}
                 <div className="row">
                   <Link href="#products" className="button">
                     كل المطبوعات <ChevronLeft size={21} />
                   </Link>
-                  <Link href="/quote" className="button secondary">
+                  {catalog.requestsOpen && <Link href="/quote" className="button secondary">
                     <ClipboardList size={20} /> اطلب عرض سعر
-                  </Link>
+                  </Link>}
                 </div>
               </div>
               <Samples catalog={catalog} />
@@ -568,8 +569,8 @@ export function Home({
                 onChange={(e) => setMode(e.target.value)}
               >
                 <option value="all">كل طرق التسعير</option>
-                <option value="instant">سعر فوري</option>
-                <option value="request">عرض سعر</option>
+                {catalog.products.length > 0 && <option value="instant">سعر فوري</option>}
+                {catalog.requestsOpen && <option value="request">عرض سعر</option>}
               </select>
               <select
                 aria-label="ترتيب المنتجات"
@@ -603,7 +604,7 @@ export function Home({
             ))}
             </nav>
           </details>
-          <ProductGuide items={all} />
+          <ProductGuide items={all} requestsOpen={catalog.requestsOpen} />
           </div>
           <div className="product-grid">
             {!products.length && (
@@ -618,9 +619,9 @@ export function Home({
                 >
                   عرض كل المنتجات
                 </Link>
-                <Link className="text-link" href="/quote">
+                {catalog.requestsOpen && <Link className="text-link" href="/quote">
                   اوصف لنا اللي محتاجه
-                </Link>
+                </Link>}
               </div>
             )}
             {products.map((product, index) => (
@@ -657,7 +658,7 @@ export function Home({
                     </>
                   ) : (
                     <>
-                      <ClipboardList size={17} /> اطلب عرض سعر
+                      <ClipboardList size={17} /> {catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
                     </>
                   )}
                 </span>
@@ -665,7 +666,7 @@ export function Home({
             ))}
           </div>
         </section>
-        {(filtered || !catalog.settings.home) && <section className="container why-section">
+        {catalog.requestsOpen && (filtered || !catalog.settings.home) && <section className="container why-section">
           <div>
             <div className="eyebrow">بسيطة من أولها لآخرها</div>
             <h2>من الملف للمطبعة</h2>
@@ -860,7 +861,7 @@ export function ProductBuilder({
               )}
             </div>
             {priceError && <button className="button secondary" onClick={calculate}>إعادة حساب السعر</button>}
-            <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>
+            {catalog.settings.minimumOrder !== undefined && <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>}
           </div>
           <details>
             <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>

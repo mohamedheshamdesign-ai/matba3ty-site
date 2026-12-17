@@ -16,7 +16,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 function configure() {
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
-  vi.stubEnv("STAGING_PROJECT_REF", "a".repeat(20));
+  vi.stubEnv("STAGING_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
   vi.stubEnv("SITE_URL", origin);
   vi.stubEnv("STAGING_PASSWORD", randomBytes(32).toString("hex"));
   vi.stubEnv("STAGING_SERVICE_ROLE_KEY", randomBytes(32).toString("hex"));
@@ -44,6 +44,14 @@ test("staging fails closed on missing or mixed settings", async () => {
   expect(paymobEnabled()).toBe(false);
   expect(() => stagingConfig()).toThrow();
   expect((await gate(new Request(origin),{origin,password:"",project:""}))?.status).toBe(503);
+});
+
+test("the private preview is pinned to its approved project", () => {
+  configure();
+  vi.stubEnv("STAGING_PROJECT_REF", "aaaaaaaaaaaaaaaaaaaa");
+  expect(() => stagingConfig()).toThrow("Invalid private staging configuration");
+  vi.stubEnv("STAGING_PROJECT_REF", "lzsholmnnqjuloakzzjb");
+  expect(() => stagingConfig()).toThrow("Invalid private staging configuration");
 });
 
 test("the private gate covers the shop and API while allowing offline assets", async () => {

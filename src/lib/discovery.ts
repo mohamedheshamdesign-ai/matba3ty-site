@@ -2,6 +2,7 @@ import type { PublicCatalog } from "./pricing";
 
 export type Listing = PublicCatalog["inquiries"][number];
 type SearchProduct = Listing | PublicCatalog['products'][number];
+export const isQuotePath = (path: string) => /^\/quote(?:[?#]|$)/.test(path);
 const aliases = new Map([
   ['business-cards','visiting cards بيزنس كارد'],['printing-business-cards','visiting cards بيزنس كارد'],
   ['thank-you','thank you cards'],['appointment','appointment cards'],['flyers','brochures leaflets'],

@@ -5,8 +5,18 @@ export function validHostedMode(
   environment: Record<string, string | undefined> = process.env,
 ) {
   const context = environment.CONTEXT;
-  if (environment.NETLIFY !== "true" && !context)
+  const vercel = environment.VERCEL !== undefined || environment.VERCEL_ENV !== undefined;
+  const netlify = environment.NETLIFY !== undefined || context !== undefined;
+  if (vercel) {
+    if (netlify || environment.VERCEL !== "1" || environment.MATBA3TY_DEMO !== undefined) return false;
+    if (environment.VERCEL_ENV === "production") return prelaunch && !staging;
+    if (environment.VERCEL_ENV === "preview") return staging && !prelaunch;
+    return false;
+  }
+  if (!netlify)
     return environment.NODE_ENV !== "production" || staging !== prelaunch;
+  if (environment.NETLIFY !== undefined && environment.NETLIFY !== "true") return false;
+  if (environment.MATBA3TY_DEMO !== undefined) return false;
   if (context === "dev" && environment.NODE_ENV === "development") return true;
   if (context === "production") return prelaunch && !staging;
   if (context === "deploy-preview" || context === "branch-deploy") return staging && !prelaunch;

@@ -5,7 +5,8 @@ import { validHostedMode } from "./src/lib/deployment-policy";
 const staging = process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
 const prelaunch = process.env.NEXT_PUBLIC_MATBA3TY_PRELAUNCH === "true";
 const localDemo = process.env.MATBA3TY_DEMO === "true" &&
-  process.env.NETLIFY !== "true" && !process.env.CONTEXT;
+  [process.env.NETLIFY, process.env.CONTEXT, process.env.VERCEL, process.env.VERCEL_ENV]
+    .every(value => value === undefined);
 if (!localDemo && !validHostedMode(staging, prelaunch)) throw new Error("Invalid hosted deployment mode");
 if (prelaunch && staging) throw new Error("Private preview and public pre-launch builds are separate");
 if (!prelaunch && (process.env.PRELAUNCH_PROJECT_REF || process.env.PRELAUNCH_SERVICE_ROLE_KEY))

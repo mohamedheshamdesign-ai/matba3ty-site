@@ -84,7 +84,9 @@ export async function uploadFile(
     ),
     (n) => n.toString(16).padStart(2, "0"),
   ).join("");
-  const key = `mt_resume_${purpose}_${hash}`;
+  const nameKey = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(file.name))),
+    value => value.toString(16).padStart(2, "0")).join("");
+  const key = `mt_resume_${purpose}_${hash}_${file.size}_${nameKey}`;
   const count = Math.ceil(file.size / size);
   const form = new FormData();
   for (const [name, value] of Object.entries({
@@ -95,15 +97,21 @@ export async function uploadFile(
   }))
     form.set(name, value);
   let start = 0;
+  let attemptId = crypto.randomUUID();
   try {
-    const saved = Number(localStorage.getItem(key));
-    if (Number.isInteger(saved) && saved > 0 && saved <= count) start = saved;
+    const saved = JSON.parse(localStorage.getItem(key) || "null") as { id?: unknown; next?: unknown } | null;
+    if (typeof saved?.id === "string" && /^[0-9a-f-]{36}$/i.test(saved.id) &&
+        Number.isInteger(saved.next) && Number(saved.next) > 0 && Number(saved.next) <= count) {
+      attemptId = saved.id;
+      start = Number(saved.next);
+    }
   } catch {
     // A browser may allow uploads while blocking persistent storage.
   }
+  form.set("attemptId", attemptId);
   function remember(next: number) {
     try {
-      if (next) localStorage.setItem(key, String(next));
+      if (next) localStorage.setItem(key, JSON.stringify({ id: attemptId, next }));
       else localStorage.removeItem(key);
     } catch {
       // Resume hints are optional. The server checks the assembled file.

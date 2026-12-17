@@ -18,7 +18,7 @@ function setup(marker: string) {
 }
 
 it("stops after one full restart on repeated assembly conflicts", async () => {
-  const { send } = setup("1");
+  const { send } = setup(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111", next: 1 }));
   send.mockImplementation(async (_, options) => {
     const form = options?.body as FormData;
     return form.has("file")
@@ -29,6 +29,8 @@ it("stops after one full restart on repeated assembly conflicts", async () => {
     "Missing part",
   );
   expect(send).toHaveBeenCalledTimes(3);
+  const attempts = send.mock.calls.map(([, options]) => (options?.body as FormData).get("attemptId"));
+  expect(new Set(attempts).size).toBe(1);
 });
 
 it("keeps progress and stops when a final response is lost", async () => {

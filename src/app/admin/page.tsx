@@ -13,9 +13,13 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   if (
     !isDemo() && !isStaging() &&
-    (process.env.OWNER_SETUP_TOKEN?.length ?? 0) >= 32 &&
-    (await needsSetup(supabase()))
-  )
-    return <OwnerSetup />;
+    (process.env.OWNER_SETUP_TOKEN?.length ?? 0) >= 32
+  ) {
+    const setup = await needsSetup(supabase());
+    if (setup === "new") return <OwnerSetup />;
+    if (setup === "reconcile") return <OwnerSetup recovery />;
+    if (setup === "password-reconcile") return <OwnerSetup recovery passwordRecovery />;
+    if (setup === "blocked") return <OwnerSetup blocked />;
+  }
   return <Admin demo={isDemo()} />;
 }

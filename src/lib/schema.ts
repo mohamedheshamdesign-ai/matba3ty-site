@@ -151,6 +151,7 @@ export const configSchema = z
       address: z.string().max(300),
       transferInstructions: z.string().max(1500),
       transferEnabled: z.boolean(),
+      quoteRequestsEnabled: z.boolean().default(false),
       minimumOrder: money,
       minJobPrice: money,
       roundingStep: z.union([

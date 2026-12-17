@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { readState } from "@/lib/storage";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 import { ProductBuilder, ProductPhotos, StoreFrame, Artwork } from "@/components/store";
 import Link from "next/link";
 import listings from "@/lib/listings.json";
 import { cache } from "react";
 import { description, searchQuantity } from "@/lib/discovery";
 import {productData,productInfo,translated} from '@/lib/discoverability';
-const getCatalog = cache(async () => publicCatalog((await readState()).config));
+const getCatalog = cache(async () => publicCatalogForState(await readState()));
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
@@ -20,7 +20,7 @@ export async function generateMetadata({
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
   const direct=catalog.checkoutOpen && catalog.products.some(p=>p.id===product.id);
-  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
+  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'المنتجات متاحة للتصفح واستقبال الطلبات متوقف مؤقتاً.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
 }
 export default async function ProductPage({
   params,
@@ -42,10 +42,15 @@ export default async function ProductPage({
         <h1 className="page-title">{inquiry.name}</h1>
         <p>{description(inquiry,catalog)}</p>
         {translated(inquiry) && <Link className="text-link" lang="en" href={`/en/products/${slug}`}>English</Link>}
-        <h2>السعر بعد مراجعة التفاصيل</h2>
-        <p>ابعت الاستخدام والكمية وأي مقاس أو خامة في بالك. هنراجع إمكانية التنفيذ والتكلفة والتسليم معاك. تقدر ترفق أمثلة أو تطلب مساعدة من غير ملف.</p>
-        <Link href={`/quote?product=${inquiry.id}`} className="button">اطلب عرض سعر</Link>
-        <details><summary>إيه اللي بيحصل بعد الإرسال؟</summary><p>هتاخد رقم خاص تراجع بيه العرض وتقدر تقبله أو ترفضه. أي طباعة محتاجة مراجعة واعتماد التصميم الأول.</p></details>
+        {catalog.requestsOpen ? <>
+          <h2>السعر بعد مراجعة التفاصيل</h2>
+          <p>ابعت الاستخدام والكمية وأي مقاس أو خامة في بالك. هنراجع إمكانية التنفيذ والتكلفة والتسليم معاك. تقدر ترفق أمثلة أو تطلب مساعدة من غير ملف.</p>
+          <Link href={`/quote?product=${inquiry.id}`} className="button">اطلب عرض سعر</Link>
+          <details><summary>إيه اللي بيحصل بعد الإرسال؟</summary><p>هتاخد رقم خاص تراجع بيه العرض وتقدر تقبله أو ترفضه. أي طباعة محتاجة مراجعة واعتماد التصميم الأول.</p></details>
+        </> : <p className="notice stack" role="status">
+          <span>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تكمّل تصفح المنتجات وترجع لما الطلبات تفتح.</span>
+          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+        </p>}
       </section>
     </div>
   </StoreFrame>;

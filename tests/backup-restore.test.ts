@@ -36,16 +36,19 @@ async function fixture() {
         permissions: [],
       },
     ],
-    uploads: [1, 2].map(() => ({
-      id: randomUUID(),
+  uploads: [1, 2].map(() => {
+    const id = randomUUID();
+    return {
+      id,
       sessionHash,
-      path: randomUUID(),
+      path: `${sessionHash}/${id}`,
       name: "test.pdf",
       mime: "application/pdf",
       size: 16,
       purpose: "design",
       createdAt: new Date().toISOString(),
-    })),
+    };
+  }),
   };
   vi.stubEnv("MATBA3TY_DEMO", "true");
   vi.spyOn(storage, "mutate").mockImplementation(async (operation) =>
@@ -104,7 +107,7 @@ async function fixture() {
   return state;
 }
 
-it("restores the dashboard export in a fresh database and preserves the full shop document", async () => {
+it("restores the dashboard state document in a fresh database; Auth and object recovery are separate", async () => {
   const original = await fixture();
   const owner=original.staff[0];
   const data=(await readFile('public/shop/printing-business-cards.webp')).toString('base64');
@@ -187,4 +190,83 @@ it("flags changes, incomplete links and duplicate IDs while accepting legacy bac
   state.uploads.pop();
   state.uploads.pop();
   expect(() => checkBackup(shopBackup(state))).toThrow(/attachment/);
+});
+
+it("rejects separate attachment records that reuse one private object path", async () => {
+  const state = await fixture();
+  (state.uploads[1] as Partial<typeof state.uploads[1]>).sessionHash = undefined;
+  state.uploads[1].path = state.uploads[0].path;
+  expect(() => checkBackup(shopBackup(state))).toThrow(/Duplicate/);
+});
+
+it("rejects backups with overlapping password-change locks", async () => {
+  const state = await fixture();
+  state.authChanges = [randomUUID(), randomUUID()].map(userId => ({
+    id: randomUUID(), userId, credentialVersion: "a".repeat(64),
+    startedAt: new Date().toISOString(), phase: "reserved" as const,
+  }));
+  expect(() => checkBackup(shopBackup(state))).toThrow();
+});
+
+it("rejects traversal and noncanonical session-bound upload paths", async () => {
+  const state = await fixture();
+  state.uploads[0].path = "../../outside.txt";
+  expect(() => checkBackup(shopBackup(state))).toThrow(/path/);
+  state.uploads[0].path = `other/${state.uploads[0].id}`;
+  expect(() => checkBackup(shopBackup(state))).toThrow(/path/);
+});
+
+it("continues accepting earlier proof versions on a valid private path", async () => {
+  const state = await fixture();
+  const order = state.orders[0];
+  const identity = security.digest("fictional proof operator");
+  const olderId = randomUUID();
+  const currentId = randomUUID();
+  state.uploads.push(...[olderId, currentId].map(id => ({
+    id, sessionHash: identity, path: `${identity}/${id}`, name: "fictional-proof.pdf", mime: "application/pdf",
+    size: 20, purpose: "proof" as const, orderId: order.id, createdAt: new Date().toISOString(),
+  })));
+  order.proof = { id: currentId, sentAt: new Date().toISOString() };
+  expect(checkBackup(shopBackup(state)).distinctObjects).toBe(state.uploads.length);
+});
+
+it("validates pending reorder manifests against order line order and completed byte metadata", async () => {
+  const state = await fixture();
+  const order = state.orders[0];
+  const first = state.uploads[0];
+  const second = state.uploads[1];
+  first.contentHash = "a".repeat(64);
+  second.contentHash = "b".repeat(64);
+  second.orderId = order.id;
+  second.quotationId = undefined;
+  for (const quote of state.quotations ?? [])
+    for (const item of quote.items) item.files = [];
+  order.lines.push({ ...order.lines[0], input: { ...order.lines[0].input, uploadId: second.id } });
+  const identity = security.digest("fictional reorder browser");
+  const copies = [first, second].map(source => {
+    const id = randomUUID();
+    return {
+      ...source, id, sessionHash: identity, path: `${identity}/${id}`, contentHash: source.contentHash,
+      orderId: undefined, quotationId: undefined,
+    };
+  });
+  const operation = {
+    keyHash: "c".repeat(64), requestHash: "d".repeat(64), sessionHash: identity,
+    orderId: order.id, sourceUploadIds: [first.id, second.id], uploadIds: copies.map(file => file.id), copies,
+    items: order.lines.map((line, index) => ({ ...line.input, uploadId: copies[index].id,
+      key: randomUUID(), name: "Fictional print", options: "Fictional options", fileName: "fictional.pdf", price: "10" })),
+    phase: "copying" as const, createdAt: new Date().toISOString(),
+  };
+  state.reorderOperations = [operation];
+  expect(checkBackup(shopBackup(state)).distinctObjects).toBe(state.uploads.length);
+  state.reorderOperations.push({ ...operation, keyHash: "f".repeat(64), requestHash: "e".repeat(64) });
+  expect(() => checkBackup(shopBackup(state))).toThrow(/reorder/i);
+  state.reorderOperations.pop();
+  state.reorderOperations[0].sourceUploadIds.reverse();
+  expect(() => checkBackup(shopBackup(state))).toThrow(/reorder/i);
+  state.reorderOperations[0] = { ...operation, sourceUploadIds: [first.id, second.id], phase: "complete" };
+  state.uploads.push(...copies);
+  expect(checkBackup(shopBackup(state)).distinctObjects).toBe(state.uploads.length);
+  state.uploads.at(-1)!.contentHash = "e".repeat(64);
+  expect(() => checkBackup(shopBackup(state))).toThrow(/reorder/i);
 });

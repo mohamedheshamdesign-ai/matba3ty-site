@@ -12,11 +12,13 @@ test("password rules preserve exact characters and reject unchanged credentials"
     expect(passwordChangeSchema.safeParse({ currentPassword, newPassword: candidate }).success).toBe(false);
 });
 
-test("one durable operation owns password rotation across retries and unconfirmed cleanup", () => {
+test("one global durable operation owns password rotation across retries and unconfirmed cleanup", () => {
   const operation: AuthChange = { id: randomUUID(), userId: randomUUID(), credentialVersion: randomBytes(32).toString("hex"), startedAt: new Date().toISOString(), phase: "reserved" };
   const first = reservePasswordChange(undefined, operation)!;
   expect(hasAuthChange(first, operation.userId)).toBe(true);
   expect(reservePasswordChange(first, { ...operation, id: randomUUID() })).toBeNull();
+  expect(reservePasswordChange(first, { ...operation, id: randomUUID(), userId: randomUUID() })).toBeNull();
+  expect(reservePasswordChange([...first, { ...operation, id: randomUUID(), userId: randomUUID() }], operation)).toBeNull();
   expect(releasePasswordChange(first, { ...operation, id: randomUUID() })).toEqual(first);
   const updating = markPasswordChangeUpdating(first, operation)!;
   expect(releasePasswordChange(updating, operation)).toEqual(updating);

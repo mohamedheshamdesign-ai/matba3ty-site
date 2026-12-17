@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { checkoutSchema, type OrderStatus, type Staff } from "./schema";
-import { audit, isDemo, mutate, type Order, type State } from "./storage";
+import { audit, isDemo, mutate, readState, requireCustomerRequests, type Order, type State } from "./storage";
 import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
@@ -38,6 +38,8 @@ export function calculateOrder(
   sessionHash: string,
   reviewBeforeTransfer = false,
 ) {
+  if (isPrelaunch() && !state.config.settings.pricesVerified)
+    throw new HttpError(409, "التسعير المباشر متوقف لحين مراجعة الأسعار.");
   const input = checkoutSchema.parse(raw);
   const config = state.config;
   if ((isStaging() || isPrelaunch()) && input.payment !== "cod") throw new HttpError(400, "الدفع الحقيقي غير متاح حاليًا.");
@@ -267,6 +269,10 @@ export async function createOrder(
   sessionHash: string,
   employee?: Staff,
 ) {
+  if (isPrelaunch() && !employee) {
+    try { requireCustomerRequests(await readState()); }
+    catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
+  }
   const input = checkoutSchema.parse(raw);
   if (employee && input.payment!=='cod') throw new HttpError(400,'الطلب السريع متاح للدفع عند الاستلام فقط.');
   if (input.sourceQuote && !employee) throw new HttpError(403, 'تحويل العرض متاح لفريق الطلبات فقط.');
@@ -277,6 +283,10 @@ export async function createOrder(
     const agent = employee && currentStaff(state.staff, employee, "orders", state.authChanges);
     const existing = savedConfirmation(state, input, sessionHash, agent);
     if (existing) return existing;
+    if (!agent) {
+      try { requireCustomerRequests(state); }
+      catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
+    }
     if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
     const priced = calculateOrder(state, input, sessionHash);

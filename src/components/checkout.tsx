@@ -25,6 +25,7 @@ import {
 import { StagingPaymentSimulator } from "./staging-controls";
 import { StagingMessage } from "./staging-message";
 import { ArtworkCheck } from "./artwork-check";
+import { appendUniqueByKey } from "@/lib/cart-items";
 
 interface Totals {
   reviewId: string;
@@ -492,7 +493,7 @@ export function Checkout({
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
-      {isPrelaunch() && <p className="notice">راجع المواصفات والتقدير قبل إرسال الطلب للمراجعة. السعر والخامات وإمكانية التوصيل وتكلفته تحتاج تأكيد صاحب المطبعة. لا يُطلب منك دفع الآن.</p>}
+      {isPrelaunch() && <p className="notice">استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات ومراجعة الطلبات السابقة.</p>}
       {isStaging() && (
         <p className="notice">
           مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم، ومفيش
@@ -523,12 +524,10 @@ export function Checkout({
       ) : !catalog.checkoutOpen || !catalog.shipping.length ? (
         <div className="panel stack">
           <p>
-            الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك
-            للتسعير.
+            {catalog.requestsOpen ? "الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك للتسعير." : "استقبال الطلبات متوقف مؤقتاً. السلة محفوظة على هذا الجهاز. تقدر تكمّل تصفح المنتجات أو تتابع طلباتك السابقة."}
           </p>
-          <Link className="button" href="/quote">
-            طلب عرض سعر
-          </Link>
+          {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
+            : <Link className="button secondary" href="/#products">تصفح المنتجات</Link>}
         </div>
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">
@@ -652,12 +651,12 @@ export function Checkout({
                 {totals
                   ? "راجع المبالغ المحدثة قبل تأكيد الطلب."
                   : "هنراجع الأسعار الحالية قبل التأكيد."}{" "}
-                الحد الأدنى للمطبوعات {egp(catalog.settings.minimumOrder)}
+                {catalog.settings.minimumOrder !== undefined && <>الحد الأدنى للمطبوعات {egp(catalog.settings.minimumOrder)}</>}
               </small>
               <Link className="text-link" href="/#products">
                 إضافة مطبوعات تانية
               </Link>
-              <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>
+              {catalog.requestsOpen && <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>}
             </section>
             <section className="panel stack">
               <h2 id="delivery" tabIndex={-1}>نوصل لك فين؟</h2>
@@ -993,18 +992,35 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       if (action === "reorder") {
         const cart = cartSnapshot();
         if (!cart) throw new Error("تعذّر قراءة السلة المحفوظة. راجع السلة الأول.");
-        if (cart.length + order.lines.length > 20)
+        const storageKey = `mt_reorder_${order.number}`;
+        let saved: string | null;
+        try {
+          saved = localStorage.getItem(storageKey);
+          if (saved && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved))
+            throw new Error("تعذّر استعادة محاولة إعادة الطلب. راجع السلة قبل المتابعة.");
+        } catch (cause) {
+          if (cause instanceof Error && cause.message.includes("تعذّر استعادة")) throw cause;
+          throw new Error("تعذّر استعادة محاولة إعادة الطلب. راجع السلة قبل المتابعة.");
+        }
+        if (!saved && cart.length + order.lines.length > 20)
           throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+        const reorderKey = saved || crypto.randomUUID();
+        if (!saved) {
+          try { localStorage.setItem(storageKey, reorderKey); }
+          catch { throw new Error("تعذّر حفظ محاولة إعادة الطلب. أعد المحاولة بعد تفعيل التخزين المحلي."); }
+        }
         const { items } = await api<{ items: CartItem[] }>(
           "tracking",
-          data,
+          { ...data, reorderKey },
           "PATCH",
         );
         await updateCart(current => {
-          if (current.length + items.length > 20)
+          const next = appendUniqueByKey(current, items);
+          if (next.length > 20)
             throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
-          return [...current, ...items];
+          return next;
         });
+        localStorage.removeItem(storageKey);
         router.push("/cart");
       } else if (action === "download") {
         const response = await fetch("/api/v1/tracking", {
@@ -1253,13 +1269,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   </button>
                 </>
               ))}
-            <button
+            {catalog.requestsOpen && <button
               disabled={busy}
               className="button secondary"
               onClick={() => respond("reorder")}
             >
               {isPrelaunch() ? "أضف نفس الملفات للسلة لمراجعة تقدير جديد" : "أعد الطلب بنفس الملفات بالسعر الحالي"}
-            </button>
+            </button>}
           </section>
         )}
         <section className="stack" id="quotes">
@@ -1384,9 +1400,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : null}
             </article>
           )}
-          <Link href="/quote" className="text-link">
+          {catalog.requestsOpen && <Link href="/quote" className="text-link">
             طلب عرض سعر جديد
-          </Link>
+          </Link>}
         </section>
       </div>
     </StoreFrame>

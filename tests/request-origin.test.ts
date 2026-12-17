@@ -56,6 +56,9 @@ test("protected staging retains its configured origin requirement", async () => 
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
   vi.stubEnv("SITE_URL", staging);
+  vi.stubEnv("STAGING_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
+  vi.stubEnv("STAGING_PASSWORD", "fictional-staging-password-for-origin-tests");
+  vi.stubEnv("STAGING_SERVICE_ROLE_KEY", "fictional-staging-service-key-for-origin-tests");
   await expect(guardOrigin(new Request(staging + paths[0], { method: "POST", headers: { origin: staging } }))).resolves.toBeUndefined();
   await expect(guardOrigin(new Request(staging + paths[0], { method: "POST", headers: { origin: canonical } }))).rejects.toMatchObject({ status: 403 });
 });

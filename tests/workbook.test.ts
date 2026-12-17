@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { Readable } from "node:stream";
+import { createRequire } from "node:module";
 import ExcelJS from "exceljs";
 import { exportWorkbook, importWorkbook, validateArchive } from "../src/lib/workbook";
 import { demoConfig } from "../src/lib/seed";
+
+type ZipEntry = { path: string; autodrain(): unknown };
+type ZipParser = AsyncIterable<ZipEntry>;
+const unzip = createRequire(import.meta.url)("unzipper") as {
+  Parse(options: { forceStream: true }): NodeJS.ReadWriteStream;
+};
 
 describe("Excel import safety", () => {
   it('omits shop settings from catalog-only exports',async()=>{
@@ -15,6 +23,17 @@ describe("Excel import safety", () => {
     expect((await importWorkbook(bytes, demoConfig, "papers")).value).toEqual(demoConfig.papers);
     expect((await importWorkbook(bytes, demoConfig, "products")).value).toEqual(demoConfig.products);
     expect((await importWorkbook(bytes, demoConfig, "settings")).value).toEqual(demoConfig.settings);
+  });
+  it("keeps ExcelJS streaming reads compatible with the patched ZIP parser", async () => {
+    const bytes = Buffer.from(await exportWorkbook(demoConfig));
+    const parser = Readable.from([bytes]).pipe(unzip.Parse({ forceStream: true })) as unknown as ZipParser;
+    const entries: string[] = [];
+    for await (const entry of parser) {
+      entries.push(entry.path);
+      entry.autodrain();
+    }
+    expect(entries).toContain("xl/workbook.xml");
+    expect(entries).toContain("xl/worksheets/sheet1.xml");
   });
   it("rejects formulas rather than evaluating or trusting cached results", async () => {
     const book = new ExcelJS.Workbook();

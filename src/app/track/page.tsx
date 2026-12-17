@@ -1,8 +1,8 @@
 import { Tracking } from "@/components/checkout";
 import { readState } from "@/lib/storage";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "تتبّع طلبك", robots: { index: false } };
 export default async function TrackPage() {
-  return <Tracking catalog={publicCatalog((await readState()).config)} />;
+  return <Tracking catalog={publicCatalogForState(await readState())} />;
 }

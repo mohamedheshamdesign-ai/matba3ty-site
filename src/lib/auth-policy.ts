@@ -31,7 +31,7 @@ export const authChangeSchema = z.strictObject({
 });
 export type AuthChange = z.infer<typeof authChangeSchema>;
 const authChangesSchema = z.array(authChangeSchema).refine(
-  (changes) => new Set(changes.map((change) => change.userId)).size === changes.length,
+  (changes) => changes.length <= 1 && new Set(changes.map((change) => change.userId)).size === changes.length,
 );
 
 export function hasAuthChange(changes: unknown, userId: string): boolean {
@@ -43,7 +43,7 @@ export function reservePasswordChange(changes: unknown, operation: AuthChange) {
   const parsed = authChangesSchema.safeParse(changes === undefined ? [] : changes);
   const owned = authChangeSchema.safeParse(operation);
   if (!parsed.success || !owned.success || owned.data.phase !== "reserved" ||
-      parsed.data.some((change) => change.userId === owned.data.userId)) return null;
+      parsed.data.length !== 0) return null;
   return [...parsed.data, owned.data];
 }
 

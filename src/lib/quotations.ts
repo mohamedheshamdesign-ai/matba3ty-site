@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import Decimal from "decimal.js";
 import { egp } from "./client";
-import { audit, type State } from "./storage";
+import { audit, requireCustomerRequests, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 import { isPrelaunch } from "./prelaunch";
 
@@ -112,6 +112,8 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
       );
     return customerView(existing);
   }
+  try { requireCustomerRequests(state); }
+  catch { throw new HttpError(503, "استقبال طلبات عروض الأسعار غير متاح مؤقتاً."); }
   const items = input.items.map((item) => {
     const product = state.config.products.find(
       (p) => p.id === item.product && (p.active || p.inquiries),

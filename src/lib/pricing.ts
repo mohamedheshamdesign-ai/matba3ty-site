@@ -2,7 +2,7 @@ import "server-only";
 import Decimal from "decimal.js";
 import { createRequire } from "node:module";
 import { type LineInput, type ShopConfig, lineSchema } from "./schema";
-import { isDemo } from "./storage";
+import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
@@ -145,17 +145,23 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     input: line,
   };
 }
-export function publicQuote(config: ShopConfig, line: LineInput) {
+export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = !isPrelaunch()) {
+  if (isPrelaunch() && !requestsOpen)
+    throw new Error("استقبال الطلبات متوقف مؤقتاً.");
+  if (isPrelaunch() && !config.settings.pricesVerified)
+    throw new Error("التسعير المباشر متوقف لحين مراجعة الأسعار.");
   const { productName, options, quantity, price, unitPrice } = priceLine(
     config,
     line,
   );
   return { productName, options, quantity, price, unitPrice, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
 }
-function publicHome({settings:{home},products,categories}:ShopConfig) {
+function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean) {
   if(!home)return;
   const available=products.filter(p=>p.active||p.inquiries);
+  const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
   const safe=(link:string)=>{
+    if (!requestsOpen && quotePath(link)) return "/#products";
     if(link.startsWith("/products/")&&!available.some(p=>link===`/products/${p.slug}`))return "/#products";
     if(link.startsWith("/?")&&!categories.some(c=>link===`/?category=${c.id}#products`))return "/#products";
     return link;
@@ -166,12 +172,15 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
     email:home.email,address:home.address,whatsapp:home.whatsapp,
     headline:visible("hero")?home.headline:"",description:visible("hero")?home.description:"",
     englishHeading:visible("hero")?home.englishHeading:"",heroImage:visible("hero")?home.heroImage:"",
-    button:visible("hero")?home.button:"",link:visible("hero")?safe(home.link):"",
-    secondary:visible("hero")?home.secondary:"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
-    announce:home.announce,announcement:home.announce?home.announcement:"",announcementEn:home.announce?home.announcementEn:"",
-    announcementLink:home.announce?safe(home.announcementLink):"",
-    promoTitle:visible("promo")?home.promoTitle:"",promoText:visible("promo")?home.promoText:"",
-    promoImage:visible("promo")?home.promoImage:"",promoLink:visible("promo")?safe(home.promoLink):"",
+    button:visible("hero")?(!requestsOpen&&quotePath(home.link)?"تصفح المطبوعات":home.button):"",link:visible("hero")?safe(home.link):"",
+    secondary:visible("hero")?(!requestsOpen&&quotePath(home.secondaryLink)?"":home.secondary):"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
+    announce:home.announce,
+    announcement:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"استقبال الطلبات متوقف مؤقتاً. تصفح المنتجات متاح.":home.announcement):"",
+    announcementEn:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"Print requests are paused. Product browsing remains available.":home.announcementEn):"",
+    announcementLink:home.announce&&!(!requestsOpen&&quotePath(home.announcementLink))?safe(home.announcementLink):"",
+    promoTitle:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"تصفح المطبوعات":home.promoTitle):"",
+    promoText:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات.":home.promoText):"",
+    promoImage:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"":home.promoImage):"",promoLink:visible("promo")?safe(home.promoLink):"",
     featuredTitle:visible("featured")?home.featuredTitle:"",count:home.count,
     featured:visible("featured")?home.featured.filter(id=>available.some(p=>p.id===id)).slice(0,home.count):[],
     categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id)):[],
@@ -179,23 +188,28 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
     faqTitle:visible("faq")?home.faqTitle:"",faq:visible("faq")?home.faq:[],
   };
 }
-export function publicCatalog(config: ShopConfig) {
-  const home=publicHome(config);
+export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch()) {
+  const home=publicHome(config, requestsOpen);
   const restricted = isStaging() || isPrelaunch();
+  const directPricesOpen = !isPrelaunch() || (requestsOpen && config.settings.pricesVerified);
+  const customerInquiries = config.products.filter(product =>
+    (!product.active && product.inquiries) || (isPrelaunch() && !directPricesOpen && product.active));
   if (home && restricted) Object.assign(home, { whatsapp: "", email: "", social: "" });
   const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
     staging: isStaging(),
     prelaunch: isPrelaunch(),
-    checkoutOpen: isDemo() || restricted || config.settings.pricesVerified,
-    inquiries: config.products.filter(p => !p.active && p.inquiries).map(
+    requestsOpen,
+      checkoutOpen: requestsOpen && (isDemo() || isStaging() || config.settings.pricesVerified) &&
+        (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
+     inquiries: customerInquiries.map(
       ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
         ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
     ),
     categories: config.categories,
-    products: config.products
-      .filter((product) => product.active)
+     products: config.products
+       .filter((product) => product.active && directPricesOpen)
       .map(
         ({
           gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
@@ -257,11 +271,14 @@ export function publicCatalog(config: ShopConfig) {
        whatsapp:restricted ? "" : config.settings.whatsapp,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
-      minimumOrder:config.settings.minimumOrder,
+       ...(!isPrelaunch() && { minimumOrder: config.settings.minimumOrder }),
       transferInstructions: transferEnabled
         ? config.settings.transferInstructions
         : "",
     },
   };
+}
+export function publicCatalogForState(state: State) {
+  return publicCatalog(state.config, canAcceptRequests(state));
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;

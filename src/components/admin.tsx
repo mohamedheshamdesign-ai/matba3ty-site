@@ -763,6 +763,7 @@ export function Admin({ demo }: { demo: boolean }) {
             version={data.version}
             busy={busy}
             action={action}
+            ownerControls={data.person.role === "owner" && isPrelaunch()}
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
@@ -888,12 +889,14 @@ function ResourceEditor({
   version,
   busy,
   action,
+  ownerControls,
 }: {
   section: Section;
   config: ShopConfig;
   version: string;
   busy: boolean;
   action: Action;
+  ownerControls: boolean;
 }) {
   const [value, setValue] = useState<unknown>(structuredClone(config[section]));
   const [selected, setSelected] = useState(0);
@@ -1029,6 +1032,7 @@ function ResourceEditor({
               key={selected}
               path={section==="settings" ? "operating" : "resource"}
               config={config}
+              ownerControls={ownerControls}
               value={record}
               onChange={(next) =>
                 setValue(

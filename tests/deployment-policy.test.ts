@@ -34,6 +34,58 @@ test("ordinary local development remains available without hosting signals", () 
   expect(validHostedMode(false, true, { NODE_ENV: "production" })).toBe(true);
 });
 
+test.each([
+  ["production", false, true, true],
+  ["production", true, false, false],
+  ["production", false, false, false],
+  ["production", true, true, false],
+  ["preview", true, false, true],
+  ["preview", false, true, false],
+  ["preview", false, false, false],
+  ["preview", true, true, false],
+  ["development", false, true, false],
+  ["unknown", false, true, false],
+  ["", false, true, false],
+])("Vercel %s requires staging=%s prelaunch=%s", (context, staging, prelaunch, allowed) => {
+  expect(validHostedMode(staging, prelaunch, { VERCEL: "1", VERCEL_ENV: context, NODE_ENV: "production" })).toBe(allowed);
+});
+
+test.each([
+  { VERCEL: "1" },
+  { VERCEL_ENV: "production" },
+  { VERCEL: "true", VERCEL_ENV: "production" },
+  { VERCEL: "", VERCEL_ENV: "production" },
+  { VERCEL: "1", VERCEL_ENV: "production", CONTEXT: "production" },
+  { VERCEL: "1", VERCEL_ENV: "production", NETLIFY: "false" },
+  { VERCEL: "1", VERCEL_ENV: "production", MATBA3TY_DEMO: "true" },
+  { NETLIFY: "false", CONTEXT: "production" },
+  { NETLIFY: "true", CONTEXT: "production", MATBA3TY_DEMO: "true" },
+])("malformed or conflicting provider configuration fails closed: %j", environment => {
+  expect(validHostedMode(false, true, environment)).toBe(false);
+});
+
+test("Vercel Preview rejects copied production authority before any provider access", async () => {
+  vi.stubEnv("VERCEL", "1"); vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
+  vi.stubEnv("SITE_URL", "https://www.matba3ty.store");
+  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");
+  vi.stubEnv("PRELAUNCH_SERVICE_ROLE_KEY", "fictional-production-key-never-valid".repeat(2));
+  expect(() => supabase()).toThrow("Invalid hosted deployment mode");
+  expect(await hasPreviewAccess()).toBe(false);
+  expect(paymobEnabled()).toBe(false);
+  expect(provider.createClient).not.toHaveBeenCalled();
+  expect(provider.cookies).not.toHaveBeenCalled();
+});
+
+test("a local demo flag cannot bypass a Vercel production build", async () => {
+  vi.stubEnv("VERCEL", "1"); vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("MATBA3TY_DEMO", "true");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
+  await expect(import("../next.config")).rejects.toThrow("Invalid hosted deployment mode");
+});
+
 test.each(["production", "deploy-preview", "branch-deploy", ""])(
   "missing hosted mode in %j denies before provider or cookie access and disables payment", async context => {
     vi.stubEnv("NETLIFY", "true"); vi.stubEnv("CONTEXT", context);

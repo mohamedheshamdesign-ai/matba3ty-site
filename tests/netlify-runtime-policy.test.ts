@@ -1,0 +1,95 @@
+import { expect, test } from "vitest";
+import { validateProductionRuntime } from "../scripts/netlify-runtime-policy.cjs";
+
+const secret = "fictional-service-key-for-local-tests-only";
+function inventory(changes: Record<string, string> = {}) {
+  return Object.entries({
+    NEXT_PUBLIC_MATBA3TY_PRELAUNCH: "true", NEXT_PUBLIC_MATBA3TY_STAGING: "false",
+    MATBA3TY_STAGING_GATE: "false", SITE_URL: "https://www.matba3ty.store",
+    PRELAUNCH_PROJECT_REF: "hqaifsdftuchvtqsjyzf", PRELAUNCH_SERVICE_ROLE_KEY: secret,
+    ...changes,
+  }).map(([key, value]) => ({ key, scopes: ["functions"], values: [{ context: "production", value }] }));
+}
+
+test("empty provider inventory catches the incident despite successful TOML build", () => {
+  const result = validateProductionRuntime([]);
+  expect(result.configured).toBe(false);
+  expect(result.issues).toContainEqual({ key: "MATBA3TY_STAGING_GATE", code: "missing" });
+  expect(result.issues).toContainEqual({ key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "missing" });
+});
+
+test("configured runtime never certifies the existing shared backend for release", () => {
+  expect(validateProductionRuntime(inventory())).toEqual({
+    configured: true, issues: [], isolationVerified: false, releaseReady: false,
+  });
+});
+
+test.each(["builds", "runtime"])("%s scope cannot supply Functions", scope => {
+  const records = inventory().map(item => ({ ...item, scopes: [scope] }));
+  expect(validateProductionRuntime(records).issues).toContainEqual({ key: "SITE_URL", code: "missing-functions-scope" });
+});
+
+test("uncertain context overlaps fail instead of guessing precedence", () => {
+  const records = inventory().map(item => ({ ...item, values: [
+    { context: "all", value: "fictional-invalid" }, ...item.values,
+  ] }));
+  expect(validateProductionRuntime(records).configured).toBe(false);
+  const branch = inventory();
+  branch[0].values.push({ context: "branch", value: "false", context_parameter: "main" } as typeof branch[0]["values"][0]);
+  expect(validateProductionRuntime(branch).issues).toContainEqual({ key: branch[0].key, code: "ambiguous-context" });
+  const keys = inventory();
+  keys[5].values = [{ context: "all", value: secret }, { context: "production", value: "" }];
+  expect(validateProductionRuntime(keys).configured).toBe(false);
+});
+
+test("duplicate winners and missing contexts fail closed", () => {
+  const records = inventory();
+  records[5].values.push({ ...records[5].values[0] });
+  expect(validateProductionRuntime(records).issues).toContainEqual({ key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "ambiguous-context" });
+  expect(validateProductionRuntime(inventory().map(item => ({ ...item,
+    values: item.values.map(value => ({ ...value, context: "deploy-preview" })),
+  }))).configured).toBe(false);
+});
+
+test.each(["STAGING_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OWNER_SETUP_TOKEN", "MATBA3TY_DEMO"])(
+  "effective %s conflicts without disclosing values", key => {
+    const records = inventory({ [key]: "fictional-private-canary" });
+    const before = JSON.stringify(records);
+    const result = validateProductionRuntime(records);
+    expect(result.issues).toContainEqual({ key, code: "forbidden" });
+    expect(JSON.stringify(result)).not.toContain("fictional-private-canary");
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(JSON.stringify(records)).toBe(before);
+  },
+);
+
+test("preview-only settings do not contaminate production and payment stays off", () => {
+  const records = inventory({ STAGING_SERVICE_ROLE_KEY: secret });
+  records[6].values[0].context = "deploy-preview";
+  expect(validateProductionRuntime(records).configured).toBe(true);
+  expect(validateProductionRuntime(inventory({ PAYMOB_VERIFIED: "true" })).configured).toBe(false);
+  expect(validateProductionRuntime(inventory({ MATBA3TY_DEMO: "false" })).configured).toBe(false);
+});
+
+test("malformed or redacted inventories cannot be mistaken for configured", () => {
+  expect(validateProductionRuntime(null).configured).toBe(false);
+  expect(validateProductionRuntime(inventory(), null).configured).toBe(false);
+  expect(validateProductionRuntime(inventory().map(item => ({ ...item, scopes: "not-functions" }))).configured).toBe(false);
+  const records = inventory();
+  records[5].values[0].value = null as unknown as string;
+  expect(validateProductionRuntime(records).configured).toBe(false);
+});
+
+test("shared Functions settings are included, with site precedence for the applicable scope and context", () => {
+  const shared = inventory({ MATBA3TY_DEMO: "false" });
+  expect(validateProductionRuntime(inventory(), shared).issues).toContainEqual({ key: "MATBA3TY_DEMO", code: "forbidden" });
+  expect(validateProductionRuntime(inventory({ MATBA3TY_DEMO: "" }), shared).configured).toBe(true);
+  const builds = inventory({ MATBA3TY_DEMO: "" }).map(item => ({ ...item, scopes: ["builds"] }));
+  expect(validateProductionRuntime(builds, shared).configured).toBe(false);
+  expect(validateProductionRuntime(builds, inventory()).configured).toBe(true);
+  const previewOnly = inventory({ MATBA3TY_DEMO: "" });
+  previewOnly[6].values[0].context = "deploy-preview";
+  expect(validateProductionRuntime(previewOnly, shared).configured).toBe(false);
+  const emptySpecific = inventory({ PRELAUNCH_SERVICE_ROLE_KEY: "" });
+  expect(validateProductionRuntime(emptySpecific, inventory()).configured).toBe(false);
+});

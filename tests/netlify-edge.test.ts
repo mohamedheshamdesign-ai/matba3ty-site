@@ -12,7 +12,7 @@ const previewEnvironment = {
   STAGING_PASSWORD: "fictional-preview-password-for-tests",
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 function invocation(environment: Record<string, string>, deployContext = "deploy-preview") {
   vi.stubGlobal("Netlify", { env: { get: (name: string) => environment[name] } });
@@ -29,6 +29,21 @@ test("explicit production mode serves the public storefront without a preview co
   expect(response.status).toBe(200);
   expect(context.next).toHaveBeenCalledOnce();
 });
+
+test.each(["/", "/robots.txt", "/api/v1/catalog", "/admin", "/_next/static/fictional.js"])(
+  "build flags alone cannot supply missing Edge runtime configuration on %s", async path => {
+    vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
+    vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+    vi.stubEnv("MATBA3TY_STAGING_GATE", "false");
+    const context = invocation({}, "production");
+    const response = await preview(new Request("https://shop.example" + path), context);
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive, nosnippet");
+    expect(context.next).not.toHaveBeenCalled();
+  },
+);
 
 test.each(["deploy-preview", "branch-deploy", "dev", ""])(
   "a public flag cannot bypass the gate in context %j", async deployContext => {

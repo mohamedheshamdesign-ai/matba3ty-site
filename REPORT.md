@@ -1,5 +1,23 @@
 # Matba3ty review and test report
 
+## Active production incident, 17 December 2026
+
+The website is still unavailable. Confirmed cause: the site-wide Edge Function rejects production requests because the actual Netlify runtime-variable inventory is empty. The build-only mode flags in `netlify.toml` did not configure Edge or Node Functions runtime. The actual www domain, provider hostname and robots route returned empty HTTP 503 with exact gate headers and valid TLS. Published `6b231d62acdb23bceef4e038` is ready at `460d33e`; GitHub main is now linked. This release and `7026f84` lack the needed runtime settings; their only source difference is generated `next-env.d.ts`. No handler crash was observed; runtime queries returned no logs, and the rejecting requests do not reach the handler.
+
+Protected preview still returns its expected HTTP 401 prompt. Old immutable `6b22f73de7ab2203e2a6c19e` serves application content with HTTP 200, but rollback was not performed. Missing `PRELAUNCH_PROJECT_REF` and `PRELAUNCH_SERVICE_ROLE_KEY` would also block the application after the Edge mode is repaired. Generic Supabase credentials are rejected in this mode. Existing secure sources identify the same backend used by preview; no suitable isolated Matba3ty target is accessible. Restoring that shared configuration would violate the owner's isolation requirement and permit shared writes. Production remains held pending a safe separation that preserves the occupied DB/Auth/files and protected preview.
+
+Added a read-only names-only provider preflight in `scripts/{check-netlify-runtime,netlify-runtime-policy}.cjs`, its fictional tests and an exact reproduction of the Edge 503 in `tests/netlify-edge.test.ts`. No runtime dependency or deployed application/UI code changed. [Detailed evidence and secure repair contract](docs/operations/production-incident-2026-12-17.md). Lint, typecheck and current root production build passed; the final full unit suite passed 177/177 across 31 files. All 88 isolated browser cases passed in 5.3 minutes. Independent post-exit cleanup verified the original demo bytes, all 129 restored source/test inputs and stopped test listener. Fresh non-author QA accepted the corrected diagnostics, including account/site scope resolution and conservative ambiguity rejection. No production credentials were copied locally; no customer/database/object/Auth/payment/DNS mutation occurred. The available CLI has no `env:pull`; its value-emitting commands were not displayed or redirected into Git.
+
+| Perspective | Evidence and limit |
+|---|---|
+| Business value | Exact failure identified; preflight detects missing Functions settings before release. Availability remains unresolved. |
+| Customer experience | Current production HTTP 503 is reproduced; working protected preview preserved. The isolated customer/staff browser runner exited 0. |
+| Visual design | Product UI and Arabic RTL source unchanged; no redesign or visual completion claim. |
+| Engineering quality | Lint/typecheck/build, 177 unit tests and 88 browser tests pass; fresh independent QA accepted the corrected diagnostics. |
+| Reliability/security | No production/data/secret mutation; Edge denial preserved; shared-backend isolation and coordinated recovery remain genuine release gates. |
+
+All following status entries are historical and do not override this incident record.
+
 ## Production launch status, 17 December 2026
 
 The production launch is not complete. Reviewed application fixes are published to GitHub main at `3f23aa119bf948e43f0f17322b21e887dc549f53`; subsequent commits contain handover notes only. Protected preview deployment `6b231a8876eb643e3fd761fd` is ready and passed hosted checks; old production `6b22f73de7ab2203e2a6c19e` remains unchanged. Netlify has no site-level environment variables; the draft receives explicit deploy-specific Functions settings. Its latest repository URL is internal to the provider rather than the requested GitHub URL, so automatic synchronization is not established. No production, DNS or database mutation occurred.

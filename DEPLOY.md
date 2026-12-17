@@ -1,5 +1,13 @@
 # Matba3ty release operations
 
+## Active production incident, 17 December 2026
+
+Current production is `6b231d62acdb23bceef4e038`, ready at `460d33e`, from the now-linked GitHub `main`. Actual `https://www.matba3ty.store/`, provider host and `robots.txt` return empty HTTP 503 with the Edge gate's exact headers. Netlify's actual site runtime-variable inventory is empty; TOML configures builds only. Protected preview remains HTTP 401 as expected; old immutable `6b22f73de7ab2203e2a6c19e` returns HTTP 200 with application content. No rollback or hosted change occurred. Older statements below about www still serving Easy Orders, unchanged production and an absent Git link are historical.
+
+See [the incident record](docs/operations/production-incident-2026-12-17.md). Run `node scripts/check-netlify-runtime.cjs` through the existing authenticated CLI before release; it emits variable names and issue codes only. Its current expected exit 1 identifies all six absent production Functions variables. Even configured values do not clear isolation/recovery or live acceptance. The source still pins public prelaunch to the protected preview's shared backend, so copying its credential would violate the current isolation requirement. Preserve the existing production DB/Auth/files and preview; obtain an appropriate separate Matba3ty target under existing entitlements before resolving that boundary. Do not use the unrelated accessible project, invent credentials, reset data or deploy the incomplete configuration.
+
+Production-mode build, lint and typecheck passed; the final full unit suite passed 177/177 and the full isolated browser suite passed 88/88. Original demo data and all 129 copied source/test inputs are verified restored, and the test listener is stopped. Fresh independent QA accepted the corrected preflight. Diagnostic/test/documentation publication uses `[skip netlify]` to avoid another knowingly broken automatic production deploy. Actual-domain restoration remains incomplete.
+
 ## Current production launch handoff, 17 December 2026
 
 Application source is published to GitHub main at `3f23aa119bf948e43f0f17322b21e887dc549f53`; later commits contain handover notes only. Netlify account reads work; the intended site remains on old ready production `6b22f73de7ab2203e2a6c19e`, without a verified link to the requested GitHub repository or site-level environment variables. Three earlier failed deploy records say `Deploy canceled` and have no hosted build IDs. Root TOML explicitly registers `preview` on `/*`; both final artifacts passed route/config/static/server/Linux-library checks. Production isolation, full recovery and domain acceptance remain gates.

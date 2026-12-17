@@ -1,5 +1,15 @@
 # Owner inputs for launch
 
+## Current incident blocker, 17 December 2026
+
+GitHub and Netlify access work, the intended repository/main is linked, and DNS already reaches Netlify. No registrar action or renewed build/push/deploy approval is needed for this incident. Production `6b231d62acdb23bceef4e038` returns HTTP 503 at the Edge because its site runtime inventory is empty. Exact missing Functions variables are `NEXT_PUBLIC_MATBA3TY_PRELAUNCH`, `NEXT_PUBLIC_MATBA3TY_STAGING`, `MATBA3TY_STAGING_GATE`, `SITE_URL`, `PRELAUNCH_PROJECT_REF` and `PRELAUNCH_SERVICE_ROLE_KEY`.
+
+One backend decision/input remains: make an appropriate separate Matba3ty Supabase target available under an existing entitlement, preserving both occupied projects and the current production DB/Auth/private files. Only the current shared Matba3ty backend and an unrelated project are accessible. The code pins public prelaunch to the preview backend; restoring its key under another name does not isolate them. Resolve which side moves and verify coordinated recovery before any migration or production release. Do not purchase a project, pause another service, repurpose the unrelated project, reset data or paste credentials into chat.
+
+After that boundary is verified, restore the correct production server credential privately via Netlify's environment interface or an authenticated captured CLI/API flow, with production context and Functions scope. Retain preview-specific settings. No valid secret has been replaced or invented, and no production credential has been exported to local development. Local browser checks use the existing isolated fictional demo; a local Supabase configuration requires a suitable separate development target.
+
+See [the incident record](docs/operations/production-incident-2026-12-17.md) and newest `PROGRESS.md`. The older DNS, repository-link and ready-production statements below are superseded by current observations.
+
 ## Current launch gates, 17 December 2026
 
 GitHub and Netlify account access work. Application source is published at `3f23aa119bf948e43f0f17322b21e887dc549f53`; later commits are handover notes. Protected preview `6b231a8876eb643e3fd761fd` passed hosted gate/admin/catalog/private-file checks; old production is unchanged. There is no verified automatic link to the requested GitHub repository. No additional free Supabase project capacity is verified; do not pause another project, create a billable project or spend money to isolate production.

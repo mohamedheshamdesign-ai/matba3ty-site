@@ -6,7 +6,7 @@
     "db:bootstrap": "tsx scripts/bootstrap.ts",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build --webpack",
-    "start": "next start --hostname 127.0.0.1",
+    "start": "next start",
     "lint": "eslint src tests next.config.ts playwright.config.ts vitest.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -21,4 +21,18 @@ Use `/quote` for a custom request, `/track` for orders and offers, `/install` fo
 
 Use `npm.cmd run check` for lint, TypeScript, Vitest and production build. `npm.cmd run test:e2e` starts a local Playwright server on port 3100 with its own state.
 
+## Vercel deployment
+
+The production site is deployed as a standard Next.js application on Vercel. Connect this repository and the `main` branch, then add these variables to the **Production** environment only:
+
+```text
+NEXT_PUBLIC_MATBA3TY_PRELAUNCH=true
+NEXT_PUBLIC_MATBA3TY_STAGING=false
+SITE_URL=https://www.matba3ty.store
+PRELAUNCH_PROJECT_REF=lzsholmnnqjuloakzzjb
+PRELAUNCH_SERVICE_ROLE_KEY=<production Supabase secret>
+```
+
+Keep `PRELAUNCH_SERVICE_ROLE_KEY` server-only and never add it to Preview, Development, browser-exposed variables, or the repository. The old `netlify/` Edge Function is not used by Vercel; Vercel runs the Next.js application directly. Preview deployments should remain disabled until separate preview credentials are configured.
+
 See [the owner guide](ADMIN-GUIDE.md), [release instructions](DEPLOY.md), [API](docs/API.md), [test report](REPORT.md) and [outstanding decisions](NEEDS.md).

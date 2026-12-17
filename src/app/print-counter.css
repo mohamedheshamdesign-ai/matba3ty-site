@@ -150,3 +150,31 @@ html[data-standalone=true] .footer a[href="/install"] { display:none; }
   .sample-index a > span {color:var(--slate);}
   .print-config .file-tips a {display:inline-flex; align-items:center; min-height:44px;}
 }
+
+/* UI/UX polish pass (Dec 2026): tap targets, disabled contrast, card rhythm. */
+.text-link { display: inline-flex; align-items: center; min-height: 44px; }
+p .text-link, small .text-link, .notice .text-link { display: inline; min-height: 0; }
+button:disabled { opacity: 1; cursor: not-allowed; }
+.button:disabled { background: #6b7280; border-color: #6b7280; color: #fff; }
+.button.secondary:disabled, .text-link:disabled { background: #eef1f6; border-color: var(--line); color: #46546e; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #00788d; outline-offset: 3px; }
+.footer :focus-visible { outline-color: #ffcd38; }
+.order-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.copy-button { min-height: 44px; padding: 6px 16px; }
+.email-link { overflow-wrap: anywhere; }
+.product-card h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.product-card .artwork { background: #edf1f6; }
+.product-card:focus-visible { outline: 3px solid #00788d; outline-offset: 4px; border-radius: var(--sample); }
+.footer a:not(.wordmark) { display: flex; align-items: center; min-height: 44px; margin-bottom: 2px; }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; }
+input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; flex: none; }
+@media (max-width: 700px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+  .footer-grid > div:first-child { grid-column: 1 / -1; }
+}
+.badge-offered { background: #d9f2e3; color: #14532d; border-color: #9fd3ae; }
+.badge-accepted { background: #dbeafe; color: #1e3a5f; border-color: #a8c6e8; }
+.badge-declined { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+.offer { border-color: #00788d; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }

@@ -209,7 +209,7 @@ export function Header({
       </a>
       {catalog.demo && (catalog.settings.home || !catalog.settings.banner) && <div className="announcement">نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.</div>}
       {catalog.settings.banner && (
-        <div className="announcement">{catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink)) ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : !catalog.requestsOpen && catalog.settings.home?.announcementLink && isQuotePath(catalog.settings.home.announcementLink) ? "استقبال الطلبات متوقف مؤقتاً. تصفح المنتجات متاح." : catalog.settings.banner}</div>
+        <div className="announcement">{catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink)) ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : !catalog.requestsOpen && catalog.settings.home?.announcementLink && isQuotePath(catalog.settings.home.announcementLink) ? "استقبال الطلبات متوقف مؤقتًا. تصفح المنتجات متاح." : catalog.settings.banner}</div>
       )}
       <header
         className="site-header"
@@ -226,7 +226,7 @@ export function Header({
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
             <Image
-              src="/shop/logo.png"
+              src="/shop/logo-white.svg"
               alt="مطبعتي"
               width={114}
               height={47}
@@ -278,7 +278,7 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
       <div className="container grid footer-grid">
         <div>
           <Link href="/" className="wordmark">
-            <Image src="/shop/logo.png" alt="مطبعتي" width={114} height={47} />
+            <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
           </Link>
           <p>{catalog.settings.home?.footer ?? "أفكارك تستاهل تطلع للنور. وإحنا نطبعها على ذوقك."}</p>
           {catalog.settings.home?.social && <a href={catalog.settings.home.social}>تابعنا ↗</a>}
@@ -430,7 +430,7 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
       return category&&product?<Link key={id} className="button secondary" href={`/?category=${id}#products`}>{category.name}</Link>:null;
     })}</div></section>;
     if(section==="promo")return !catalog.requestsOpen&&isQuotePath(c.promoLink)
-      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>استقبال الطلبات متوقف مؤقتاً</h2><p>يمكنك تصفح المنتجات والعودة لاحقاً.</p><Link className="text-link" href="/#products">تصفح المطبوعات</Link></div></section>
+      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>استقبال الطلبات متوقف مؤقتًا</h2><p>تقدر تتصفح المنتجات وترجع لنا بعدين.</p><Link className="text-link" href="/#products">تصفح المطبوعات</Link></div></section>
       : <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
     if(section==="steps")return <section key={section} className="container home-band"><h2>{c.stepsTitle}</h2><ol className="steps">{c.steps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><p>{step}</p></li>)}</ol></section>;
     return <section key={section} className="container home-band"><h2>{c.faqTitle}</h2>{c.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
@@ -527,7 +527,7 @@ export function Home({
                     ? "اختار مطبوعاتك وحدّد الكمية عشان تحسب السعر بالجنيه. محتار في المقاس أو الخامة؟ ابعت لنا فكرتك للتسعير."
                     : catalog.settings.description}
                 </p>
-                {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات.</p>}
+                {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات.</p>}
                 <div className="row">
                   <Link href="#products" className="button">
                     كل المطبوعات <ChevronLeft size={21} />
@@ -556,7 +556,7 @@ export function Home({
                   )}
                 </h1>
               ) : (
-                catalog.settings.home?.hidden.includes("hero") ? <h1>دليل المطبوعات</h1> : <h2>دليل المطبوعات</h2>
+                catalog.settings.home?.hidden.includes("hero") ? <h1>اطبع كل حاجة من مكان واحد</h1> : <h2>كل المطبوعات</h2>
               )}
               <p role="status">
                 {products.length} نتيجة · اختار منتج عشان تشوف التفاصيل

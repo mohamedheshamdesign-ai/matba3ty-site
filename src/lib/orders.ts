@@ -271,7 +271,7 @@ export async function createOrder(
 ) {
   if (isPrelaunch() && !employee) {
     try { requireCustomerRequests(await readState()); }
-    catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
+    catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا."); }
   }
   const input = checkoutSchema.parse(raw);
   if (employee && !['cod','whatsapp'].includes(input.payment)) throw new HttpError(400,'الطلب السريع بيتم تأكيده على واتساب فقط.');
@@ -285,7 +285,7 @@ export async function createOrder(
     if (existing) return existing;
     if (!agent) {
       try { requireCustomerRequests(state); }
-      catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
+      catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا."); }
     }
     if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");

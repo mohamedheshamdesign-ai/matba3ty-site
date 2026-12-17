@@ -55,6 +55,25 @@ function checkoutIdentity(items: CartItem[]) {
     throw new Error("راجع آخر طلباتك قبل تأكيد طلب جديد.");
   return items.some(item => saved.lines.includes(item.key)) ? saved.key : fallback;
 }
+export function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="button secondary copy-button"
+      aria-label={label}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch { /* clipboard unavailable; value stays visible to copy manually */ }
+      }}
+    >
+      {copied ? "اتنسخ ✓" : "نسخ"}
+    </button>
+  );
+}
 // One client-side navigation only. Never put the private tracking code in a URL.
 let trackingHandoff = "";
 export function Checkout({ catalog }: { catalog: PublicCatalog }) {
@@ -373,7 +392,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           </span>
           <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>طلبك وصلنا!</h1>
           <p>تم حفظ طلبك. أكّد الطلب مع خدمة العملاء على واتساب عشان نبدأ مراجعة التصميم والمواصفات. مفيش دفع أونلاين.</p>
-          <strong dir="ltr">{confirmation.number}</strong>
+          <p className="order-ref"><span>رقم الطلب:</span> <strong dir="ltr">{confirmation.number}</strong> <CopyButton value={confirmation.number} label="نسخ رقم الطلب" /></p>
           {storageWarning && <p className="notice" role="status">{storageWarning}</p>}
           {changedDuringConfirmation && (
             <p className="notice" role="alert">
@@ -382,7 +401,8 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
             </p>
           )}
           <p className="price">{isPrelaunch() && <small>الإجمالي التقديري </small>}{egp(confirmation.total)}</p>
-          {totals && catalog.settings.whatsapp && (
+          {totals && catalog.settings.whatsapp ? (<>
+            <p className="notice" role="status">الخطوة الأخيرة: ابعت الطلب على واتساب عشان نبدأ مراجعة التصميم والمواصفات.</p>
             <a className="button" target="_blank" rel="noreferrer" href={whatsappOrderUrl(catalog.settings.whatsapp, {
               number: confirmation.number,
               lines: totals.lines.map((line, index) => ({ ...line, quantity: items[index]?.quantity ?? 1 })),
@@ -391,6 +411,8 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
             })}>
               إرسال الطلب على واتساب
             </a>
+          </>) : (
+            <p className="notice" role="status">رقم واتساب مش متاح دلوقتي. احتفظ برقم الطلب وتواصل معانا من <Link className="text-link" href="/contact">صفحة التواصل</Link>.</p>
           )}
           {isStaging() && (
             <StagingPaymentSimulator
@@ -404,11 +426,9 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               : "احتفظ برقم الطلب. تقدر تتابعه من نفس المتصفح."}
           </p>
           {confirmation.token && (
-            <code className="token" dir="ltr">
-              {confirmation.token}
-            </code>
+            <p className="order-ref"><span>رمز التتبّع:</span> <code className="token" dir="ltr">{confirmation.token}</code> <CopyButton value={confirmation.token} label="نسخ رمز التتبّع" /></p>
           )}
-          <Link className="button" href="/track" onNavigate={() => { trackingHandoff = confirmation.number; }}>
+          <Link className="button secondary" href="/track" onNavigate={() => { trackingHandoff = confirmation.number; }}>
             تابع طلبك <ArrowUpLeft />
           </Link>
         </div>
@@ -444,7 +464,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
-      {isPrelaunch() && !catalog.requestsOpen && <p className="notice">استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات ومراجعة الطلبات السابقة.</p>}
+      {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات وتراجع طلباتك السابقة.</p>}
       {isStaging() && (
         <p className="notice">
           مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم.
@@ -474,10 +494,16 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
       ) : !catalog.checkoutOpen || !catalog.shipping.length ? (
         <div className="panel stack">
           <p>
-            {catalog.requestsOpen ? "الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك للتسعير." : "استقبال الطلبات متوقف مؤقتاً. السلة محفوظة على هذا الجهاز. تقدر تكمّل تصفح المنتجات أو تتابع طلباتك السابقة."}
+            {catalog.requestsOpen ? "الطلب المباشر متوقف مؤقتًا. سلّتك محفوظة زي ما هي. تقدر تبعت مواصفاتك للتسعير." : "سلّتك محفوظة على جهازك زي ما هي لحد ما الاستقبال يرجع."}
           </p>
+          {items.map((item) => (
+            <div key={item.key} className="row between cart-item">
+              <bdi>{item.name}</bdi><span>الكمية {item.quantity}</span>
+            </div>
+          ))}
           {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
-            : <Link className="button secondary" href="/#products">تصفح المنتجات</Link>}
+            : <><Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+              <Link className="text-link" href="/track">تابع طلباتك السابقة</Link></>}
         </div>
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">
@@ -609,7 +635,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               {catalog.requestsOpen && <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>}
             </section>
             <section className="panel stack">
-              <h2 id="delivery" tabIndex={-1}>نوصل لك فين؟</h2>
+              <h2 id="delivery" tabIndex={-1}>بيانات التواصل والتوصيل</h2>
               <div className="grid two">
                 {(
                   [
@@ -717,10 +743,12 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
                   <span>{isPrelaunch() ? "تقدير التوصيل" : "الشحن"} · {totals.shippingName}</span>
                   <b>{egp(totals.shipping)}</b>
                 </div>
-                <div className="row between">
-                  <span>الخصم</span>
-                  <b>{egp(totals.discount)}</b>
-                </div>
+                {Number(totals.discount) > 0 && (
+                  <div className="row between">
+                    <span>الخصم</span>
+                    <b>{egp(totals.discount)}</b>
+                  </div>
+                )}
                 <div className="row between total">
                   <span>{isPrelaunch() ? "الإجمالي التقديري" : "الإجمالي"}</span>
                   <strong>{egp(totals.total)}</strong>
@@ -731,13 +759,14 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
             )}
             {error && (
               <p role="alert" className="error">
-                {error}{" "}
-                <Link className="text-link" href="/track">
-                  راجع آخر طلباتك
-                </Link>
+                {error}
+                {/طلباتك|تأكيد طلب|طلب جديد/.test(error) && (
+                  <>{" "}<Link className="text-link" href="/track">راجع آخر طلباتك</Link></>
+                )}
               </p>
             )}
             {replacement && <p role="status">أكّد تغيير التصميم أو اختار الاحتفاظ بالأصلي قبل مراجعة الإجمالي.</p>}
+            <small className="muted">{totals ? "خطوة ٢ من ٢ — ده تأكيد الطلب، وبعده هتبعته على واتساب." : "خطوة ١ من ٢ — لسه ما أكّدتش الطلب."}</small>
             <button
               disabled={
                 hasConflicts ||
@@ -748,7 +777,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               type="submit"
             >
               {busy
-                ? "لحظة…"
+                ? totals ? "جاري تأكيد الطلب…" : "جاري مراجعة الإجمالي…"
                 : totals
                     ? isPrelaunch() ? "أرسل الطلب للمراجعة" : "تأكيد الطلب"
                     : "راجع الإجمالي"}
@@ -1010,6 +1039,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               value={number}
               disabled={busy}
               maxLength={40}
+              placeholder="MT-A1B2C3D4E5"
+              autoComplete="off"
               onChange={(event) => {
                 setOrder(undefined);
                 setNumber(event.target.value.trim().toUpperCase());
@@ -1029,13 +1060,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               maxLength={64}
               onChange={(event) => {
                 setOrder(undefined);
-                setToken(event.target.value);
+                setToken(event.target.value.trim());
               }}
             />
             <small>تقدر تسيبه فاضي لو بتتابع من نفس المتصفح.</small>
           </label>
           <button disabled={busy} className="button">
-            تتبّع الطلب
+            {busy ? "جاري البحث…" : "تتبّع الطلب"}
           </button>
           {error && (
             <p className="error" role="alert">
@@ -1111,6 +1142,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   >
                     تحميل نسخة المراجعة
                   </button>
+                  {reviewed !== order.proof.id && <small className="muted">حمّل نسخة المراجعة الأول، وبعدها زرار الموافقة هيتفعّل.</small>}
                   {order.lines.length > 1 && (
                     <p className="notice">الموافقة بتشمل كل بنود الطلب ({order.lines.length}). راجع كل التصميمات في الملف، ولو فيه تصميم ناقص أو محتاج تعديل، اطلب تعديل قبل الموافقة.</p>
                   )}
@@ -1184,14 +1216,16 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 maxLength={32}
                 disabled={busy}
                 value={qNumber}
+                placeholder="Q-A1B2C3D4E5F6"
+                autoComplete="off"
                 onChange={(e) => {
-                  setQNumber(e.target.value);
+                  setQNumber(e.target.value.trim().toUpperCase());
                   setQuote(undefined);
                 }}
               />
             </label>
             <label>
-              رمز العرض لو بتستخدم جهاز تاني
+              رمز العرض (لو من جهاز تاني)
               <input
                 name="quoteToken"
                 type="password"
@@ -1201,13 +1235,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 disabled={busy}
                 value={qToken}
                 onChange={(e) => {
-                  setQToken(e.target.value);
+                  setQToken(e.target.value.trim());
                   setQuote(undefined);
                 }}
               />
             </label>
             <button className="button" disabled={busy}>
-              عرض التفاصيل
+              {busy ? "جاري البحث…" : "راجع عرض السعر"}
             </button>
             {qError && (
               <p role="alert" className="error">
@@ -1221,7 +1255,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               {quote.status === "offered" && (
                 <>
                   <p>
-                    الموافقة بتبلغ الفريق بقرارك. هنأكد معاك التنفيذ على واتساب.
+                    {catalog.requestsOpen
+                      ? "الموافقة بتبلغ الفريق بقرارك. هنأكد معاك التنفيذ على واتساب."
+                      : "استقبال الطلبات متوقف مؤقتًا. تقدر تسجّل موافقتك المبدئية، والتأكيد النهائي هيتم على واتساب لما الاستقبال يرجع."}
                   </p>
                   <div className="row">
                     <button

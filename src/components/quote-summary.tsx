@@ -15,14 +15,14 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
     <>
       <div className="row between">
         <strong dir="ltr">{quote.number}</strong>
-        <span className="badge">{quoteLabels[quote.status]}</span>
+        <span className={`badge badge-${quote.status}`}>{quoteLabels[quote.status]}</span>
       </div>
       {quote.items.map((item, index) => (
         <div className="brief-line" key={index}>
           <strong>
             {item.title} × {item.quantity}
           </strong>
-          {item.width && (
+          {item.width && item.height && (
             <span>
               {" "}
               ·{" "}
@@ -39,7 +39,7 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
       {quote.destination && <p>التسليم المطلوب — {quote.destination}</p>}
       {quote.offer && (
         <div className="offer">
-          <strong>{isPrelaunch() || quote.prelaunch ? "الإجمالي التقديري شامل تقدير التسليم" : "الإجمالي شامل التسليم"} {egp(quote.offer.total)}</strong>
+          <strong>{isPrelaunch() || quote.prelaunch ? "الإجمالي التقديري شامل تقدير التسليم" : "الإجمالي شامل التسليم"}: {egp(quote.offer.total)}</strong>
           <p className="whitespace">{quote.offer.message}</p>
         </div>
       )}

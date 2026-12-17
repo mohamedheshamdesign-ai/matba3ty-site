@@ -9,12 +9,12 @@ import { isPrelaunch } from "@/lib/prelaunch";
 async function allowStaffProofToReachPurpose() {
   if (!isPrelaunch() || canAcceptRequests(await readState())) return;
   try { await staff("orders"); }
-  catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً."); }
+  catch { throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا."); }
 }
 
 async function requireOpenCustomerUpload(purpose: "design" | "receipt" | "proof") {
   if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(await readState()))
-    throw new HttpError(503, "استقبال الطلبات متوقف مؤقتاً.");
+    throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
 }
 
 export async function PUT(request: Request) {

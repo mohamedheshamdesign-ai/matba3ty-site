@@ -113,7 +113,7 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
     return customerView(existing);
   }
   try { requireCustomerRequests(state); }
-  catch { throw new HttpError(503, "استقبال طلبات عروض الأسعار غير متاح مؤقتاً."); }
+  catch { throw new HttpError(503, "استقبال طلبات عروض الأسعار غير متاح مؤقتًا."); }
   const items = input.items.map((item) => {
     const product = state.config.products.find(
       (p) => p.id === item.product && (p.active || p.inquiries),

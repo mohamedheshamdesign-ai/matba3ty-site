@@ -8,6 +8,7 @@ import { api, uploadFile, normalizePhone } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame } from "./store";
+import { CopyButton } from "./checkout";
 import { type Quote, QuoteSummary, quoteMessage } from "./quote-summary";
 
 type Attachment = { id: string; name: string };
@@ -81,7 +82,7 @@ export function QuoteRequest({
     if (!review) {
       if (items.some((i) => !!i.width !== !!i.height))
         return setError(
-          "اكتب العرض والارتفاع مع بعض بالملّيمتر، أو سيب الاتنين فاضيين.",
+          "اكتب العرض والارتفاع مع بعض بالمليمتر، أو سيب الاتنين فاضيين.",
         );
       if (items.some((i) => !i.product && !i.notes.trim()))
         return setError("اوصف الطلب المخصص في الملاحظات.");
@@ -118,9 +119,10 @@ export function QuoteRequest({
       <div className="brief stack">
         {!catalog.requestsOpen ? (
           <section className="panel stack" role="status">
-            <h1 className="page-title">استقبال الطلبات متوقف مؤقتاً</h1>
-            <p>المتجر يجهز لاستقبال طلبات الطباعة. تقدر تتصفح المنتجات وترجع لاحقاً.</p>
-            <Link className="button" href="/">العودة للمطبوعات</Link>
+            <h1 className="page-title">استقبال الطلبات متوقف مؤقتًا</h1>
+            <p>لسه بنجهّز لاستقبال طلبات الطباعة. تقدر تتصفح المنتجات وترجع لنا بعدين، أو تتابع عرض سعر سابق.</p>
+            <Link className="button" href="/#products">تصفح المطبوعات</Link>
+            <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
         ) : result ? (
           <section className="panel stack" role="status">
@@ -132,17 +134,12 @@ export function QuoteRequest({
               {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}
             </p>
             {result.token && (
-              <code className="token" dir="ltr">
-                {result.token}
-              </code>
+              <p className="order-ref"><span>رمز العرض:</span> <code className="token" dir="ltr">{result.token}</code> <CopyButton value={result.token} label="نسخ رمز العرض" /></p>
             )}
-            <Link className="button" href="/track#quotes">
-              متابعة عروض الأسعار
-            </Link>
             <StagingMessage channel="whatsapp" />
             {catalog.settings.whatsapp && (
               <a
-                className="text-link"
+                className="button"
                 target="_blank"
                 rel="noreferrer"
                 href={quoteMessage(result, catalog.settings.whatsapp)}
@@ -150,6 +147,9 @@ export function QuoteRequest({
                 كمّل على واتساب بملخص المواصفات
               </a>
             )}
+            <Link className="button secondary" href="/track#quotes">
+              متابعة عروض الأسعار
+            </Link>
           </section>
         ) : (
           <>
@@ -180,7 +180,7 @@ export function QuoteRequest({
                           مم
                         </p>
                       )}
-                      <p>{i.notes}</p>
+                      {i.notes && <p><span className="muted">المواصفات: </span>{i.notes}</p>}
                       {i.files.map((f) => (
                         <div dir="auto" key={f.id}>
                           {f.name}
@@ -189,7 +189,7 @@ export function QuoteRequest({
                     </div>
                   ))}
                   <p>
-                    {contact.name} · <bdi>{contact.phone}</bdi> ·{" "}
+                    {contact.name} · <bdi dir="ltr">{contact.phone}</bdi> ·{" "}
                     {contact.destination}
                   </p>
                   <button
@@ -274,11 +274,11 @@ export function QuoteRequest({
                         </label>
                       </div>
                       <details open={i.width || i.height ? true : undefined}>
-                        <summary>مقاس خاص بالملّيمتر (اختياري)</summary>
+                        <summary>مقاس خاص بالمليمتر (اختياري)</summary>
                         <div className="grid two">
                           {(["width", "height"] as const).map((k) => (
                             <label key={k}>
-                              {k === "width" ? "العرض" : "الارتفاع"} بالملّيمتر
+                              {k === "width" ? "العرض" : "الارتفاع"} بالمليمتر
                               <input
                                 type="number"
                                 min="0.1"
@@ -301,7 +301,7 @@ export function QuoteRequest({
                           required={!i.product}
                           maxLength={i.notes.length > 1000 ? undefined : 1000}
                           aria-invalid={i.notes.length > 1000}
-                          placeholder="مثلاً هوزعها في معرض ومحتاج مساعدة في اختيار الورق"
+                          placeholder="مثلاً هوزّعها في معرض ومحتاج مساعدة في اختيار الورق"
                           value={i.notes}
                           onChange={(e) =>
                             change(i.id, { notes: e.target.value })

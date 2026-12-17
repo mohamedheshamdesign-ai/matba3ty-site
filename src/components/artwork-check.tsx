@@ -166,12 +166,12 @@ function PagePreview({
             !fit(meta.width, meta.height) &&
             !fit(meta.height, meta.width) && (
               <p className="notice">
-                مقاس الصفحة دي مختلف عن اختيارك. راجع مقاس القص والزيادات.
+                مقاس الصفحة دي <bdi dir="ltr">{meta.width} × {meta.height}</bdi> مم، واختيارك <bdi dir="ltr">{size.width} × {size.height}</bdi> مم. راجع مقاس القص والزيادات.
               </p>
             )}
           {size && pages !== sides && (
             <p className="notice">
-              عدد الصفحات مختلف عن عدد الأوجه. راجع ترتيب التصميم واختيار الطباعة.
+              الملف {pages} صفحة واخترت طباعة {sides === 1 ? "وجه واحد" : "وجهين"}. راجع ترتيب التصميم واختيار الطباعة.
             </p>
           )}
         </div>

@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     siteName: "مطبعتي Matba3ty",
     locale: "ar_EG",
     type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "مطبعتي Matba3ty — اطبع كل حاجة من مكان واحد" }],
   },
   twitter: { card: "summary_large_image" },
 };

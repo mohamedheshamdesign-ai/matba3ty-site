@@ -216,6 +216,11 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   // An empty stored WhatsApp means "not set yet", not "hide the number":
   // fall back to the shop's real default number.
   if (storedSettings.whatsapp === "") delete storedSettings.whatsapp;
+  // Retired launch copy the owner asked to replace everywhere; only the
+  // exact old defaults are mapped, owner-edited text is never touched.
+  if (storedSettings.headline === "دليل المطبوعات") delete storedSettings.headline;
+  if (storedSettings.description === "تصفّح دليل المطبوعات. مواصفات التنفيذ والتكلفة والتسليم غير مؤكدة حالياً.")
+    delete storedSettings.description;
   const pick = <T>(key: string, fallback: T[]): unknown =>
     Array.isArray(stored[key]) && stored[key].length > 0 ? stored[key] : fallback;
   const candidate = {

@@ -5,7 +5,7 @@ import { publicCatalogForState } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 import {translated} from '@/lib/discoverability';
-export const metadata = pageInfo('/en','Print catalog in Egypt','Browse original catalog labels and an artwork guide. Availability and specifications are confirmed with the shop team.',true);
+export const metadata = {...pageInfo('/en','Print catalog in Egypt','Browse the Matba3ty print catalog and artwork guide. Availability and specifications are confirmed with the shop team on WhatsApp.',true),alternates:{canonical:'/en',languages:{'ar-EG':'/','en-EG':'/en','x-default':'/'}}};
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
   return (

@@ -25,7 +25,7 @@ export function nextStep(order: Order, permissions: string[]) {
       return order.proof ? "في انتظار اعتماد العميل للمعاينة" : "جهّز معاينة لكل بنود الطلب";
     case "approved":
       if (!order.proof?.approvedAt) return "راجع اعتماد المعاينة قبل الطباعة";
-      if (order.payment !== "cod" && !order.paymentVerified) return "انتظر تأكيد الدفع قبل الطباعة";
+      if (!["cod","whatsapp"].includes(order.payment) && !order.paymentVerified) return "انتظر تأكيد الدفع قبل الطباعة";
       return "راجع النسخة المعتمدة قبل بدء الطباعة";
     case "production": return order.job?.checked ? 'جهّز الطلب للشحن' : "اتأكد من الجودة والكمية قبل التجهيز للشحن";
     case "ready": return "راجع بيانات التسليم قبل الشحن";
@@ -77,7 +77,7 @@ export function WorkQueue({ data, open, production }: { data: Data; open: Open; 
       if (preparing && job?.due===day) tags.add('due');
       if (preparing && job?.due && job.due>day) tags.add('upcoming');
       if (status==='production' && (!job?.checked || (order.lines.length>1 && job.items?.filter(item=>item==='finished').length!==order.lines.length))) tags.add('quality');
-      if (status==='approved' && order.proof?.approvedAt && !order.paymentReversed && (order.payment==='cod'||order.paymentVerified)) tags.add('eligible');
+      if (status==='approved' && order.proof?.approvedAt && !order.paymentReversed && (['cod','whatsapp'].includes(order.payment)||order.paymentVerified)) tags.add('eligible');
       if (order.paymentReversed && status!=='delivered') tags.add('hold');
     }
     if (finance && transferDue(order)) tags.add("transfer");

@@ -6,7 +6,7 @@ Visit `/admin`. On first setup, enter the private setup code from your installer
 
 On a phone, open the dark administration menu. Daily tasks and the shop are first. Expand the production and management groups for less frequent tasks. Save before switching. If someone else changed the record, refresh and check their changes before saving again.
 
-The overview shows overdue work first, then work due today and urgent jobs. Select a number to open its records. An order may need both artwork and receipt review. Open Production to search by order, product, customer or operator. Choose a stage or an assignee. Open the row, expand production follow-up, assign the operator and set a preparation date. Keep team notes private. Save, then use Return to work list to restore your filters. The preparation date is an internal deadline.
+The overview shows overdue work first, then work due today and urgent jobs. Select a number to open its records. An order may need artwork review. Open Production to search by order, product, customer or operator. Choose a stage or an assignee. Open the row, expand production follow-up, assign the operator and set a preparation date. Keep team notes private. Save, then use Return to work list to restore your filters. The preparation date is an internal deadline.
 
 ## Publish the homepage
 
@@ -24,12 +24,24 @@ Color and turnaround lists describe choices that share a price. Use separate pri
 
 Changing a paper price affects every calculated product using it on the next quote. Bundle prices stay fixed. The bulk percentage tool changes the whole paper list. Download the Excel workbook first. Price history shows who changed a section and the previous and new paper prices. Confirmed orders keep their original prices.
 
-## Open checkout
+## Open customer requests and checkout
+
+Customer intake in the prelaunch build opens only when all of these are true: the owner account exists, the forced first password change is finished (owner ready), and the owner turns on "فتح استقبال طلبات عروض الأسعار" (quote requests) in Settings. Only the owner can change that toggle. Until then quote links and checkout stay hidden and the server refuses new requests. An owner account created before the bootstrap flow counts as ready without a new password change.
+
+Direct prices and cart checkout additionally need "اعتماد الأسعار بعد المراجعة" (prices verified) in Settings. The owner can turn this on in the prelaunch build after checking prices; turning it off pauses direct pricing again. Manual transfer stays off in prelaunch.
 
 1. In Shipping, set the correct fees and enable only the governorates you serve. The initial Cairo entry is disabled.
-2. In Settings, add WhatsApp with country code 20 and digits only, contact details, the banner and page text. Review minimum prices, shipping terms, artwork instructions and rounding.
-3. Cash on delivery is available by default. Enable manual transfer only after entering the correct instructions. The customer sees the reviewed total before attaching a receipt. Confirm the money arrived before approving the transfer.
-4. Test an order in a private test environment. Mark prices verified only when you are ready to accept orders. Turn verification off to pause new production orders.
+2. In Settings or Storefront, check the WhatsApp number: country code 20 and digits only (for example 201515775759). It defaults to the shop order number and is shown to customers for order confirmation. Review minimum prices, shipping terms, artwork instructions and rounding.
+3. There is no online payment and no cash on delivery in the customer flow. The customer reviews the server total, confirms the order on the site (it is saved with an order number and tracking code), then taps "إرسال الطلب على واتساب" to send the order summary to customer service, who confirms it there.
+4. Test an order in a private test environment before marking prices verified.
+
+## Paper and finishing master data
+
+Under Production and pricing, Papers or Finishing, the owner can press "استيراد أنواع الورق والتشطيب" to add the 130 Print Calc paper types and 18 finishing operations. The import only adds missing rows; it never overwrites a price you filled in, deletes rows, attaches papers to products or activates anything, and pressing it again changes nothing. A fresh empty shop already starts with this master data.
+
+Seeded prices are 0 (unpriced). An active product cannot use a paper or finishing operation priced 0, so fill prices before activating products that use them. Paper size starts at the Print Calc default 70x100 for every paper: verify the real size, and fill gsm where it is blank and sheets per ream where the paper is sold by ream. The papers editor shows the derived price per sheet and per 1000 sheets. To enter a price per 1000 sheets, choose purchase unit "رزمة" (ream), set sheets per ream to 1000, and enter the per-1000 price as the unit price.
+
+Excel import still replaces the whole selected section, so do not use it to add master data on a live shop; use the import button instead.
 
 ## Process an order
 
@@ -41,7 +53,7 @@ For a mixed request you can include a breakdown. Enter the selling amount for ea
 
 Open the quotation queue from the overview. Search by reference, customer or phone and filter by status. Check all items and open each attachment from its own line. Confirm feasibility, delivery cost and timing with production. Enter the full delivered amount in EGP and write the scope, delivery arrangement and validity terms before publishing. Published offers are visible in tracking. Tell the customer to check their reference. The WhatsApp link opens a draft. Staff must send it themselves.
 
-An accepted offer is a request to follow up. Confirm payment and execution with the buyer separately. Only a saved order belongs in sales and production. A rejected or superseded proposal needs a new request. Keep the original for reference.
+An accepted offer is a request to follow up. Confirm execution with the buyer on WhatsApp. Only a saved order belongs in sales and production. A rejected or superseded proposal needs a new request. Keep the original for reference.
 
 To convert an eligible offer, open the accepted quote and choose the review action. Match the buyer's address, select the agreed delivery zone and review each product in the original order. Check dimensions, paper, sides, finishing, amounts and customer notes. Upload the final design for each item. Quote attachments are references. Review the server total and confirm the terms with the buyer. Hand over the private tracking code once. If the response is interrupted, verify the saved record before any retry. Look for the linked order in the original quotation. For custom items, packs, incomplete addresses or changed terms, arrange a fresh review with the customer.
 
@@ -59,15 +71,15 @@ Removing the first cart item or replacing the artwork on a surviving item does n
 2. Upload one PDF, PNG or JPG proof covering every line. Tell the customer to open `/track` with their order number and private tracking code. Sending a proof makes it available there. It does not send a message.
 3. The customer downloads the proof and approves it or requests changes. If they ask for changes, read the message and publish a new proof. Only the latest version can be approved.
 4. Start production after approval and any required payment verification. Starting production clears the earlier specification check. For a multi-item job, record the current stage of each item and mark each finished when complete. Verify quality and quantity, save and mark ready. Record shipping and delivery separately. Cancellation is available before production. Select job ticket, quotation or commercial invoice before printing. Tax e-invoicing needs a separate integration.
-5. Customers can repeat an order from tracking. This adds the same files and current prices to their cart. They confirm delivery and payment again.
+5. Customers can repeat an order from tracking. This adds the same files and current prices to their cart. They confirm delivery again and send the new order on WhatsApp.
 
-For a counter sale, open Quick Order, add each design and its options, enter delivery details, review the total and confirm. Give the buyer the private tracking code shown once. Counter sales use cash on delivery. To resume a stopped upload, choose the same file in the same browser. The limit is 20 MiB per file.
+For a counter sale, open Quick Order, add each design and its options, enter delivery details, review the total and confirm. Give the buyer the private tracking code shown once. Counter sales are confirmed on WhatsApp like customer orders. To resume a stopped upload, choose the same file in the same browser. The limit is 20 MiB per file.
 
 ## Staff and records
 
 New backup downloads include a checksum. The offline checker in `DEPLOY.md` checks the shop records and attachment references. Keep a separate copy of the private files and account data. The backup checker never changes the shop.
 
-Give each employee a separate account. Sales handles orders. Accounting handles receipts and reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
+Give each employee a separate account. Sales handles orders. Accounting handles reports. Custom permission selections replace the role defaults. An empty selection uses the defaults. Owners have full access. Disable an account to stop access. Check the activity log after changes.
 
 Excel import replaces the selected section. Use a freshly exported workbook, keep the header names, avoid formulas, and inspect the filename and preview before applying. Wait for validation before selecting another workbook. A change of file requires a new preview. A JSON backup contains private order data. Store it securely. Back up Supabase Auth and file storage separately.
 

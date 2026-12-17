@@ -10,9 +10,9 @@ All business calculations live in `src/lib`. `/api/v1` is the versioned transpor
 | PATCH `/api/v1/admin/quotations` | Staff with orders permission publish a pending version using the number, current version, positive EGP total and terms. The same permission grants the queue and attached file access. |
 | POST `/api/v1/history` | Return the most recent 20 guest orders and 20 quotations in this browser session. Includes only reference, date and status. |
 | POST `/api/v1/quote` | `LineInput` returns a server quote and option labels. This request never creates a guest session. |
-| PUT `/api/v1/uploads` | Multipart file parts with hash, name, purpose, size and zero-based index. Submit the part count as index to assemble and verify. Proof files require orders permission. |
+| PUT `/api/v1/uploads` | Multipart file parts with an upload-attempt UUID, hash, name, purpose, size and zero-based index. Submit the part count as index to assemble and verify. Parts are isolated by attempt and purpose; proof files require orders permission at both route and storage boundary. |
 | POST `/api/v1/setup` | One-time owner setup using a private setup token, username, password and recovery email. |
-| PATCH `/api/v1/tracking` | Private order credentials and action `download`, `revise`, `approve` or `reorder`. Proof decisions require the current proof ID. |
+| PATCH `/api/v1/tracking` | Private order credentials and action `download`, `revise`, `approve` or `reorder`. Reorder requires a stable UUID `reorderKey`; retry the same operation with that key from the same browser session after an uncertain response. Proof decisions require the current proof ID. |
 | POST `/api/v1/admin/orders` | Sales desk checkout with orders permission. |
 | POST `/api/v1/admin/orders/recover` | Read the original reviewed submission with current orders permission, matching seller ID digest, browser session, customer, total, review and bound files. Returns an `order` containing `id`, `number`, `total`, `existing` or null. Conflict requires reconciliation. No tracking code, new writes to the order, pricing, payments or uploads. |
 | POST `/api/v1/paymob` | Starts a single hosted checkout for an owned, unpaid Paymob order when enabled. |
@@ -47,7 +47,7 @@ The storefront keeps a local `mt_checkout` marker containing only the original c
 
 State uses private Postgres JSONB with revision-based optimistic concurrency; one RPC atomically saves orders, upload ownership links and audit. Staff roles are validated server-side on each request. RLS has no browser allow policies and service_role is server-only. This deliberately uses an API boundary instead of exposing tables to the browser. It is not a normalized high-volume order database: document growth and five retry contention limit require load testing and later table separation.
 
-Object Storage upload occurs before metadata commit, so a failure can leave an orphan object. Creating Auth users and updating the staff registry are also separate operations; reconcile partial failures before retrying. Backups export state, not Auth credentials or stored file bytes. These limitations need operational handling before launch.
+Upload metadata is reserved in the revision-checked shop document before writing private bytes. A failed or uncertain object write leaves a retryable upload record; the same file can verify or repair its exact path. Completion auditing follows byte verification. Creating Auth users and updating the staff registry are also separate operations; reconcile partial failures before retrying. Backups export state, not Auth credentials or stored file bytes. These limitations need operational handling before launch.
 
 Reference parity uses unchanged shared `pricing.js`, `pricing-rules.js` and `decimal.js` under `src/lib/vendor`, compared against `reference/shared`. The supplied Pro HTML and BUILD-NOTES identify these as the authoritative shared server implementation. Unverified fictional fixtures are not a price list approved for real orders.
 

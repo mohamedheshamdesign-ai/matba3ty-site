@@ -1,10 +1,12 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { audit, isDemo, mutate, supabase, type Upload } from "./storage";
-import { HttpError } from "./security";
+import { audit, canAcceptRequests, isDemo, mutate, readState, requireCustomerRequests, supabase, type State, type Upload } from "./storage";
+import { currentStaff, digest, HttpError } from "./security";
+import type { Staff } from "./schema";
 import { isPrelaunch } from "./prelaunch";
+import { isSafeUploadPath } from "./upload-path";
 
 export function validateFile(
   name: string,
@@ -50,51 +52,266 @@ export async function storeUpload(
   file: File,
   purpose: Upload["purpose"],
   sessionHash: string,
+  proofActor?: Staff,
 ) {
+  const initialState = await readState();
+  if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(initialState))
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+  if (purpose === "proof") {
+    if (!proofActor) throw new HttpError(403, "راجع صلاحية الحساب.");
+    currentStaff(initialState.staff, proofActor, "orders", initialState.authChanges);
+  }
   if (file.size > 20 * 1024 * 1024)
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   const bytes = Buffer.from(await file.arrayBuffer());
   const mime = validateFile(file.name, bytes, purpose);
+  const contentHash = createHash("sha256").update(bytes).digest("hex");
+  const name = file.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 120);
+  const sameFile = (saved: Upload) => saved.sessionHash === sessionHash &&
+    saved.purpose === purpose && saved.contentHash === contentHash && saved.name === name && saved.size === bytes.length &&
+    !saved.orderId && !saved.quotationId;
+  const legacyCandidate = (saved: Upload) => saved.sessionHash === sessionHash && saved.purpose === purpose &&
+    saved.contentHash === undefined && saved.name === name && saved.size === bytes.length &&
+    !saved.orderId && !saved.quotationId;
+  async function finalize(upload: Upload) {
+    const authorize = (state: State) => {
+      if (isPrelaunch() && purpose !== "proof") {
+        try { requireCustomerRequests(state); }
+        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+      }
+      if (purpose === "proof") currentStaff(state.staff, proofActor!, "orders", state.authChanges);
+    };
+    const isRecorded = (state: State) => state.uploads.some(item => item.id === upload.id &&
+      item.path === upload.path && item.sessionHash === sessionHash && item.purpose === purpose &&
+      item.size === bytes.length && item.contentHash === upload.contentHash) &&
+      state.audit.some(item => item.action === "file.uploaded" && item.details === upload.id);
+    try {
+      await mutate(state => {
+        authorize(state);
+        const saved = state.uploads.find(item => item.id === upload.id && item.path === upload.path &&
+          item.sessionHash === sessionHash && item.purpose === purpose && item.size === bytes.length &&
+          item.contentHash === upload.contentHash);
+        if (!saved) throw new HttpError(503, "ملف الرفع المحفوظ يحتاج إلى مراجعة.");
+        if (!state.audit.some(item => item.action === "file.uploaded" && item.details === upload.id))
+          audit(state, purpose === "proof" ? proofActor!.name : "guest", "file.uploaded", upload.id);
+      });
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      const current = await readStateAfterUncertainWrite();
+      if (!current) throw new HttpError(503, "تعذّر تأكيد اكتمال رفع الملف. أعد نفس الملف للمحاولة.");
+      authorize(current);
+      if (!isRecorded(current)) throw new HttpError(503, "تعذّر تأكيد اكتمال رفع الملف. أعد نفس الملف للمحاولة.");
+    }
+  }
+  async function reuse(upload: Upload) {
+    if (!(await verifyOrRepair(upload, bytes, contentHash))) return false;
+    await finalize(upload);
+    return { id: upload.id, name: upload.name, size: upload.size };
+  }
+  const previous = initialState.uploads.find(sameFile);
+  if (previous) {
+    const result = await reuse(previous);
+    if (result) return result;
+  }
+  for (const legacy of initialState.uploads.filter(legacyCandidate)) {
+    const result = await reuse(legacy);
+    if (result) return result;
+  }
   const id = randomUUID();
   const location = `${sessionHash}/${id}`;
-  if (isDemo()) {
-    await mkdir(path.join(process.cwd(), ".data", sessionHash), {
-      recursive: true,
-    });
-    await writeFile(path.join(process.cwd(), ".data", location), bytes, {
-      mode: 0o600,
-    });
-  } else {
-    const { error } = await supabase()
-      .storage.from("private-designs")
-      .upload(location, bytes, {
-        contentType: "application/octet-stream",
-        upsert: false,
-      });
-    if (error) throw new HttpError(503, "راجع البيانات وحاول تاني.");
-  }
   const record: Upload = {
     ...(isPrelaunch() && { prelaunch: true as const }),
     id,
     sessionHash,
-    name: file.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 120),
+    name,
     size: bytes.length,
+    contentHash,
     mime,
     purpose,
     path: location,
     createdAt: new Date().toISOString(),
   };
-  await mutate((state) => {
-    state.uploads.push(record);
-    audit(state, "guest", "file.uploaded", id);
-  });
+  let savedId: string;
+  try {
+    savedId = await mutate((state) => {
+      if (isPrelaunch() && purpose !== "proof") {
+        try { requireCustomerRequests(state); }
+        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+      }
+      if (purpose === "proof") currentStaff(state.staff, proofActor!, "orders", state.authChanges);
+      const existing = state.uploads.find(sameFile);
+      if (existing) return existing.id;
+      state.uploads.push(record);
+      return id;
+    });
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    const current = await readStateAfterUncertainWrite();
+    if (!current)
+      throw new HttpError(503, "تعذّر التحقق من حفظ محاولة الرفع. أعد نفس الملف لاحقاً.");
+    const committed = current.uploads.find(upload => upload.id === id && upload.path === location) ?? current.uploads.find(sameFile);
+    if (!committed) throw error;
+    savedId = committed.id;
+  }
+  const current = await readState();
+  const reserved = current.uploads.find(upload => upload.id === savedId && upload.sessionHash === sessionHash &&
+    upload.purpose === purpose && !upload.orderId && !upload.quotationId);
+  if (!reserved) throw new HttpError(503, "تعذّر تأكيد حجز الملف. أعد نفس الملف لاحقاً.");
+  if (isPrelaunch() && purpose !== "proof") {
+    try { requireCustomerRequests(current); }
+    catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+  }
+  if (purpose === "proof") currentStaff(current.staff, proofActor!, "orders", current.authChanges);
+  if (savedId !== id) {
+    const result = await reuse(reserved);
+    if (result) return result;
+    throw new HttpError(503, "تعذّر تأكيد الملف المحفوظ. أعد نفس الملف لاحقاً.");
+  }
+  try {
+    if (isDemo()) {
+      await mkdir(path.dirname(path.join(process.cwd(), ".data", location)), { recursive: true });
+      await writeFile(path.join(process.cwd(), ".data", location), bytes, { mode: 0o600 });
+    } else {
+      const { error } = await supabase().storage.from("private-designs").upload(location, bytes, {
+        contentType: "application/octet-stream", upsert: false,
+      });
+      if (error && !(await storedUploadIsIntact(record, contentHash)))
+        throw new Error("Storage did not confirm the reserved object.");
+    }
+  } catch {
+    // The reserved metadata makes an uncertain object write safe to inspect and retry.
+    throw new HttpError(503, "تعذّر تأكيد رفع الملف. أعد نفس الملف للمحاولة.");
+  }
+  if (!(await storedUploadIsIntact(record, contentHash)))
+    throw new HttpError(503, "الملف محفوظ للمراجعة. أعد نفس الملف للمحاولة.");
+  await finalize(record);
   return { id, name: record.name, size: record.size };
 }
+
+async function verifyOrRepair(upload: Upload, bytes: Buffer, expectedHash: string) {
+  if (upload.contentHash && upload.contentHash !== expectedHash) return false;
+  if (!isSafeUploadPath(upload) || upload.path !== `${upload.sessionHash}/${upload.id}`) return false;
+  let saved: Buffer | null = null;
+  try {
+    if (isDemo()) saved = await readFile(path.join(process.cwd(), ".data", upload.path));
+    else {
+      const result = await supabase().storage.from("private-designs").download(upload.path);
+      if (!result.error && result.data) saved = Buffer.from(await result.data.arrayBuffer());
+    }
+  } catch { saved = null; }
+  if (saved && createHash("sha256").update(saved).digest("hex") === expectedHash) return true;
+  if (upload.contentHash !== expectedHash) return false;
+  try {
+    if (isDemo()) {
+      const target = path.join(process.cwd(), ".data", upload.path);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, bytes, { mode: 0o600 });
+      return true;
+    }
+    const result = await supabase().storage.from("private-designs").upload(upload.path, bytes, {
+      contentType: "application/octet-stream", upsert: true,
+    });
+    return !result.error;
+  } catch { return false; }
+}
+
+async function readStateAfterUncertainWrite(): Promise<State | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await readState(); }
+    catch { /* A later bounded read may resolve a lost acknowledgement. */ }
+  }
+  return null;
+}
+
+async function removeStored(location: string) {
+  if (isDemo()) {
+    try { await unlink(path.join(process.cwd(), ".data", location)); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new HttpError(503, "تعذّر إكمال تنظيف الملف مؤقتاً.");
+    }
+    return;
+  }
+  let removed = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { error } = await supabase().storage.from("private-designs").remove([location]);
+      if (!error) { removed = true; break; }
+    } catch { /* Retry the same unique path; removal is idempotent. */ }
+  }
+  if (!removed) throw new HttpError(503, "تعذّر تأكيد تنظيف الملف. اتركه للمراجعة قبل المحاولة تاني.");
+}
+
+export async function removeStoredUpload(upload: Upload) {
+  if (!isSafeUploadPath(upload) || upload.path !== `${upload.sessionHash}/${upload.id}`)
+    throw new HttpError(503, "تعذّر تأكيد تنظيف الملف. اتركه للمراجعة قبل المحاولة تاني.");
+  await removeStored(upload.path);
+}
+
+export async function copyStoredUploadObject(source: Upload, destination: Upload): Promise<Upload> {
+  if (!isSafeUploadPath(source) || source.path !== `${source.sessionHash}/${source.id}` ||
+      !isSafeUploadPath(destination) || destination.path !== `${destination.sessionHash}/${destination.id}` ||
+      source.path === destination.path || source.purpose !== "design" || destination.purpose !== "design" ||
+      !source.contentHash || !/^[a-f0-9]{64}$/.test(source.contentHash) ||
+      destination.contentHash !== source.contentHash || destination.size !== source.size)
+    throw new HttpError(409, "تعذّر تجهيز ملف إعادة الطلب.");
+  let bytes: Buffer;
+  try {
+    if (isDemo()) bytes = await readFile(path.join(process.cwd(), ".data", source.path));
+    else {
+      const result = await supabase().storage.from("private-designs").download(source.path);
+      if (result.error || !result.data) throw new Error("source missing");
+      bytes = Buffer.from(await result.data.arrayBuffer());
+    }
+  } catch { throw new HttpError(503, "تعذّر قراءة ملف الطلب لإعادة استخدامه."); }
+  const contentHash = createHash("sha256").update(bytes).digest("hex");
+  if (bytes.length !== source.size || source.contentHash !== contentHash)
+    throw new HttpError(503, "ملف الطلب يحتاج إلى مراجعة قبل إعادة استخدامه.");
+  const readStoredObject = async (location: string): Promise<Buffer | null> => {
+    try {
+      if (isDemo()) return await readFile(path.join(process.cwd(), ".data", location));
+      const result = await supabase().storage.from("private-designs").download(location);
+      return !result.error && result.data ? Buffer.from(await result.data.arrayBuffer()) : null;
+    } catch { return null; }
+  };
+  const matches = (saved: Buffer | null) => !!saved && saved.length === bytes.length &&
+    createHash("sha256").update(saved).digest("hex") === contentHash;
+  const existing = await readStoredObject(destination.path);
+  if (existing && matches(existing)) return { ...destination, size: bytes.length, contentHash };
+  if (existing) await removeStored(destination.path);
+  try {
+    if (isDemo()) {
+      await mkdir(path.dirname(path.join(process.cwd(), ".data", destination.path)), { recursive: true });
+      await writeFile(path.join(process.cwd(), ".data", destination.path), bytes, { mode: 0o600, flag: "wx" });
+    } else {
+      const result = await supabase().storage.from("private-designs").upload(destination.path, bytes, {
+        contentType: "application/octet-stream", upsert: false,
+      });
+      if (result.error && !matches(await readStoredObject(destination.path)))
+        throw new Error("copy remains unresolved");
+    }
+    if (!matches(await readStoredObject(destination.path))) throw new Error("copy integrity is unresolved");
+  } catch {
+    // The caller persists a pending operation and upload record before writing this path.
+    // Keep ambiguous bytes discoverable so the same operation can safely resume.
+    throw new HttpError(503, "تعذّر تأكيد نسخ ملف إعادة الطلب.");
+  }
+  return { ...destination, size: bytes.length, contentHash };
+}
+
 export async function download(file: Upload) {
-  if (isDemo())
-    return {
-      bytes: await readFile(path.join(process.cwd(), ".data", file.path)),
-    };
+  if (!file.sessionHash || !isSafeUploadPath(file) || file.path !== `${file.sessionHash}/${file.id}`)
+    throw new HttpError(404, "الملف غير متاح.");
+  if (!file.contentHash || !/^[a-f0-9]{64}$/.test(file.contentHash) ||
+      !Number.isSafeInteger(file.size) || file.size < 1)
+    throw new HttpError(404, "الملف غير متاح.");
+  if (isDemo()) {
+    const bytes = await readFile(path.join(process.cwd(), ".data", file.path));
+    if (bytes.length !== file.size || createHash("sha256").update(bytes).digest("hex") !== file.contentHash)
+      throw new HttpError(503, "تعذّر التحقق من سلامة الملف.");
+    return { bytes };
+  }
+  if (!(await storedUploadIsIntact(file, file.contentHash)))
+    throw new HttpError(503, "تعذّر التحقق من سلامة الملف.");
   const { data, error } = await supabase()
     .storage.from("private-designs")
     .createSignedUrl(file.path, 60, { download: file.name });
@@ -102,15 +319,46 @@ export async function download(file: Upload) {
   return { url: data.signedUrl };
 }
 
+export async function storedUploadIsIntact(upload: Upload, expectedHash: string) {
+  if (upload.contentHash !== expectedHash || !isSafeUploadPath(upload) || upload.path !== `${upload.sessionHash}/${upload.id}`) return false;
+  try {
+    let bytes: Buffer;
+    if (isDemo()) bytes = await readFile(path.join(process.cwd(), ".data", upload.path));
+    else {
+      const result = await supabase().storage.from("private-designs").download(upload.path);
+      if (result.error || !result.data) return false;
+      bytes = Buffer.from(await result.data.arrayBuffer());
+    }
+    return createHash("sha256").update(bytes).digest("hex") === expectedHash && bytes.length === upload.size;
+  } catch { return false; }
+}
+
 export const chunkSize = 1024 * 1024;
 export async function savePart(
   identity: string,
+  attemptId: string,
   hash: string,
   index: number,
   file: File,
+  purpose: Upload["purpose"],
+  proofActor?: Staff,
 ) {
-  const location = `${identity}/parts/${hash}/${index}`;
+  const state = await readState();
+  if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(state))
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+  if (purpose === "proof") {
+    if (!proofActor || identity !== digest(proofActor.id)) throw new HttpError(403, "راجع صلاحية الحساب.");
+    currentStaff(state.staff, proofActor, "orders", state.authChanges);
+  }
+  const location = `${identity}/parts/${attemptId}/${purpose}/${hash}/${index}`;
   const bytes = Buffer.from(await file.arrayBuffer());
+  const current = await readState();
+  if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(current))
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
+  if (purpose === "proof") {
+    if (!proofActor || identity !== digest(proofActor.id)) throw new HttpError(403, "راجع صلاحية الحساب.");
+    currentStaff(current.staff, proofActor, "orders", current.authChanges);
+  }
   if (isDemo()) {
     const target = path.join(process.cwd(), ".data", location);
     await mkdir(path.dirname(target), { recursive: true });
@@ -127,13 +375,17 @@ export async function savePart(
 }
 export async function assemble(
   identity: string,
+  attemptId: string,
   hash: string,
   size: number,
   name: string,
+  purpose: Upload["purpose"],
 ) {
+  if (isPrelaunch() && purpose !== "proof" && !canAcceptRequests(await readState()))
+    throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً.");
   const parts: Uint8Array<ArrayBuffer>[] = [];
   for (let i = 0; i < Math.ceil(size / chunkSize); i++) {
-    const location = `${identity}/parts/${hash}/${i}`;
+    const location = `${identity}/parts/${attemptId}/${purpose}/${hash}/${i}`;
     const part = isDemo()
       ? await readFile(path.join(process.cwd(), ".data", location)).catch(
           () => null,
@@ -153,4 +405,26 @@ export async function assemble(
   )
     throw new HttpError(409, "اختار نفس الملف من جديد.");
   return new File(parts, name);
+}
+
+export async function discardParts(identity: string, attemptId: string, purpose: Upload["purpose"], hash: string, size: number) {
+  const locations = Array.from({ length: Math.ceil(size / chunkSize) }, (_, index) =>
+    `${identity}/parts/${attemptId}/${purpose}/${hash}/${index}`);
+  if (isDemo()) {
+    await Promise.all(locations.map(async location => {
+      try { await unlink(path.join(process.cwd(), ".data", location)); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+          throw new HttpError(503, "تعذّر تنظيف أجزاء الملف. أعد المحاولة لاحقاً.");
+      }
+    }));
+    return;
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { error } = await supabase().storage.from("private-designs").remove(locations);
+      if (!error) return;
+    } catch { /* Retry the same deterministic part paths. */ }
+  }
+  throw new HttpError(503, "تعذّر تأكيد تنظيف أجزاء الملف. أعد المحاولة لاحقاً.");
 }

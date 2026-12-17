@@ -11,9 +11,10 @@ import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
 import { validHostedMode } from "./deployment-policy";
 import { importedConfig } from "./catalog-import";
+import { cleanProductionState, isEmptyProductionBaseline } from "./production-initialization";
 import type { Quotation } from "./quotations";
 import { configSchema } from "./schema";
-import type { ShopConfig, Staff, OrderStatus } from "./schema";
+import type { ShopConfig, Staff, OrderStatus, LineInput } from "./schema";
 import type { priceLine } from "./pricing";
 
 export type PricedLine = ReturnType<typeof priceLine>;
@@ -36,7 +37,7 @@ export interface Order {
   shippingName: string;
   discount: string;
   total: string;
-  payment: "cod" | "transfer" | "paymob";
+  payment: "whatsapp" | "cod" | "transfer" | "paymob";
   providerOrder?: number;
   transactionId?: number;
   paymentStarted?: boolean;
@@ -61,6 +62,7 @@ export interface Upload {
   sessionHash: string;
   name: string;
   size: number;
+  contentHash?: string;
   mime: string;
   purpose: "design" | "receipt" | "proof";
   path: string;
@@ -75,8 +77,32 @@ export interface Audit {
   action: string;
   details: string;
 }
+export type ReorderItem = LineInput & {
+  key: string;
+  name: string;
+  options: string;
+  fileName: string;
+  price: string;
+};
+export interface ReorderOperation {
+  keyHash: string;
+  requestHash: string;
+  sessionHash: string;
+  orderId: string;
+  sourceUploadIds: string[];
+  uploadIds: string[];
+  copies: Upload[];
+  items: ReorderItem[];
+  phase: "copying" | "complete";
+  createdAt: string;
+}
+export type OwnerBootstrapState =
+  | { id: string; project: string; startedAt: string; credentialVersion: string; username: string; emailHash: string; phase: "reserved" }
+  | { id: string; project: string; startedAt: string; credentialVersion: string; username: string; phase: "completed"; userId: string };
 export interface State {
   authChanges?: import("./auth-policy").AuthChange[];
+  ownerBootstrap?: OwnerBootstrapState;
+  ownerReady?: boolean;
   stagingProject?: string;
   homeDraft?: import("./home-content").HomeContent;
   previousHome?: import("./home-content").HomeContent;
@@ -86,6 +112,7 @@ export interface State {
   staff: Staff[];
   orders: Order[];
   uploads: Upload[];
+  reorderOperations?: ReorderOperation[];
   audit: Audit[];
   priceHistory: {
     id: string;
@@ -97,6 +124,20 @@ export interface State {
 }
 export const isDemo = () =>
   !isStaging() && !isPrelaunch() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+export function canAcceptRequests(state: Pick<State, "staff" | "ownerBootstrap" | "ownerReady" | "config">) {
+  if (!isPrelaunch()) return true;
+  const owners = state.staff.filter(person => person.role === "owner" && person.active);
+  if (!state.config.settings.quoteRequestsEnabled) return false;
+  // Legacy owner (created before the bootstrap flow, so no bootstrap record
+  // and no ownerReady flag) counts as ready once an active owner exists.
+  if (!state.ownerBootstrap) return owners.length > 0;
+  if (state.ownerReady !== true) return false;
+  const bootstrap = state.ownerBootstrap;
+  return bootstrap?.phase === "completed" && owners.some(person => person.id === bootstrap.userId);
+}
+export function requireCustomerRequests(state: Pick<State, "staff" | "ownerBootstrap" | "config" | "ownerReady">) {
+  if (!canAcceptRequests(state)) throw new Error("Customer requests are unavailable until owner setup is complete.");
+}
 export function supabase() {
   if (!validHostedMode(isStaging(), isPrelaunch())) throw new Error("Invalid hosted deployment mode");
   const preview = isStaging() ? stagingConfig() : isPrelaunch() ? prelaunchConfig() : undefined;
@@ -166,19 +207,13 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (error || !data) throw new Error("راجع البيانات وحاول تاني.");
   if (data.value.stagingProject !== (isStaging() ? stagingConfig().project : isPrelaunch() ? prelaunchConfig().project : undefined))
     throw new Error("Shop environment mismatch");
-  withSamples(data.value.config);
+  if (isStaging()) withSamples(data.value.config);
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {
-  const state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
-  if (
-    !state.config.products?.length ||
-    !state.config.categories?.length ||
-    !state.config.shipping?.length ||
-    !state.config.settings
-  ) {
-    state.config = importedConfig();
-  }
+  let state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
+  if (isPrelaunch() && isEmptyProductionBaseline(state))
+    state = { ...state, ...cleanProductionState() };
   state.config = configSchema.parse(state.config);
   return state;
 }
@@ -199,8 +234,19 @@ export function mutate<T>(
   const commit = async () => {
       for (let attempt = 0; attempt < 5; attempt++) {
         const current = await loadVersioned();
+        if (isPrelaunch() && isEmptyProductionBaseline(current.value))
+          current.value = { ...current.value, ...cleanProductionState() };
         current.value.config = configSchema.parse(current.value.config);
         const result = await operation(current.value);
+        // Cap append-only history inside the single state document.
+        current.value.priceHistory = current.value.priceHistory.slice(-50);
+        current.value.audit = current.value.audit.slice(-500);
+        if (current.value.reorderOperations) {
+          const completed = current.value.reorderOperations.filter(op => op.phase === "complete");
+          const keep = new Set(completed.slice(-100));
+          current.value.reorderOperations = current.value.reorderOperations.filter(
+            op => op.phase !== "complete" || keep.has(op));
+        }
         if (isDemo()) {
           await mkdir(path.dirname(dataPath), { recursive: true });
           const temporary = `${dataPath}.${randomUUID()}.tmp`;

@@ -116,10 +116,16 @@ export function QuoteRequest({
   return (
     <StoreFrame catalog={catalog}>
       <div className="brief stack">
-        {result ? (
+        {!catalog.requestsOpen ? (
+          <section className="panel stack" role="status">
+            <h1 className="page-title">استقبال الطلبات متوقف مؤقتاً</h1>
+            <p>المتجر يجهز لاستقبال طلبات الطباعة. تقدر تتصفح المنتجات وترجع لاحقاً.</p>
+            <Link className="button" href="/">العودة للمطبوعات</Link>
+          </section>
+        ) : result ? (
           <section className="panel stack" role="status">
             <h1 className="page-title">استلمنا طلب التسعير</h1>
-            {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. إرسال الطلب أو تسجيل الموافقة المبدئية لا يبدأ الطباعة أو الدفع أو الشحن.</p>}
+            {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومفيش دفع أونلاين.</p>}
             <QuoteSummary quote={result} />
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
@@ -153,7 +159,7 @@ export function QuoteRequest({
               </h1>
               <p className="muted">
                 احكي لنا عايز تطبع إيه. هنراجع الخامات والكمية والتسليم قبل
-                تحديد السعر. مفيش دفع أو التزام بالطباعة دلوقتي.
+                تحديد السعر. مفيش دفع أونلاين أو التزام بالطباعة دلوقتي.
               </p>
             </div>
             <form className="stack" onSubmit={submit}>
@@ -398,10 +404,12 @@ export function QuoteRequest({
                       />
                     </label>
                     <label>
-                      عنوان التسليم بالتفصيل (اختياري)
+                      عنوان التسليم بالتفصيل
                       <small>اكتب المحافظة والمنطقة والشارع ورقم المبنى عشان نقدر نراجع التوصيل لو وافقت على العرض. اكتب الموعد المفضل في الملاحظات، وهنأكد إمكانية التنفيذ معاك.</small>
                       <input
                         name="destination"
+                        required
+                        minLength={10}
                         maxLength={200}
                         value={contact.destination}
                         onChange={(e) =>

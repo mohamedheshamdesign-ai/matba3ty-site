@@ -1,8 +1,8 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { createRequire } from "node:module";
-import { type LineInput, type ShopConfig, lineSchema } from "./schema";
-import { isDemo } from "./storage";
+import { DEFAULT_WHATSAPP, type LineInput, type ShopConfig, lineSchema } from "./schema";
+import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
@@ -90,6 +90,13 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     throw new Error("راجع البيانات وحاول تاني.");
   const size = config.sizes.find((item) => item.id === line.sizeId)!;
   const paper = config.papers.find((item) => item.id === line.paperId)!;
+  if (Number(paper.pricePerUnit) <= 0)
+    throw new Error("سعر الورق ده لسه ما اتحددش. اطلب عرض سعر أو اختار ورق تاني.");
+  if (config.finishing.some((item) => line.finishingIds.includes(item.id) && Number(item.price) <= 0))
+    throw new Error("سعر التشطيب ده لسه ما اتحددش. اطلب عرض سعر.");
+  if (!paper.sizeCm || (paper.unit === "ream" && !paper.sheetsPerReam) ||
+      (paper.unit === "kg" && !paper.gsm))
+    throw new Error("مواصفات الورق ده ناقصة (المقاس أو عدد الشيتات أو الجرام). اطلب عرض سعر.");
   const machine = config.machines.find(
     (item) => item.id === product.machineId,
   )!;
@@ -145,17 +152,23 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     input: line,
   };
 }
-export function publicQuote(config: ShopConfig, line: LineInput) {
+export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = !isPrelaunch()) {
+  if (isPrelaunch() && !requestsOpen)
+    throw new Error("استقبال الطلبات متوقف مؤقتاً.");
+  if (isPrelaunch() && !config.settings.pricesVerified)
+    throw new Error("التسعير المباشر متوقف لحين مراجعة الأسعار.");
   const { productName, options, quantity, price, unitPrice } = priceLine(
     config,
     line,
   );
   return { productName, options, quantity, price, unitPrice, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
 }
-function publicHome({settings:{home},products,categories}:ShopConfig) {
+function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean) {
   if(!home)return;
   const available=products.filter(p=>p.active||p.inquiries);
+  const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
   const safe=(link:string)=>{
+    if (!requestsOpen && quotePath(link)) return "/#products";
     if(link.startsWith("/products/")&&!available.some(p=>link===`/products/${p.slug}`))return "/#products";
     if(link.startsWith("/?")&&!categories.some(c=>link===`/?category=${c.id}#products`))return "/#products";
     return link;
@@ -166,12 +179,15 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
     email:home.email,address:home.address,whatsapp:home.whatsapp,
     headline:visible("hero")?home.headline:"",description:visible("hero")?home.description:"",
     englishHeading:visible("hero")?home.englishHeading:"",heroImage:visible("hero")?home.heroImage:"",
-    button:visible("hero")?home.button:"",link:visible("hero")?safe(home.link):"",
-    secondary:visible("hero")?home.secondary:"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
-    announce:home.announce,announcement:home.announce?home.announcement:"",announcementEn:home.announce?home.announcementEn:"",
-    announcementLink:home.announce?safe(home.announcementLink):"",
-    promoTitle:visible("promo")?home.promoTitle:"",promoText:visible("promo")?home.promoText:"",
-    promoImage:visible("promo")?home.promoImage:"",promoLink:visible("promo")?safe(home.promoLink):"",
+    button:visible("hero")?(!requestsOpen&&quotePath(home.link)?"تصفح المطبوعات":home.button):"",link:visible("hero")?safe(home.link):"",
+    secondary:visible("hero")?(!requestsOpen&&quotePath(home.secondaryLink)?"":home.secondary):"",secondaryLink:visible("hero")?safe(home.secondaryLink):"",
+    announce:home.announce,
+    announcement:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"استقبال الطلبات متوقف مؤقتاً. تصفح المنتجات متاح.":home.announcement):"",
+    announcementEn:home.announce?(!requestsOpen&&quotePath(home.announcementLink)?"Print requests are paused. Product browsing remains available.":home.announcementEn):"",
+    announcementLink:home.announce&&!(!requestsOpen&&quotePath(home.announcementLink))?safe(home.announcementLink):"",
+    promoTitle:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"تصفح المطبوعات":home.promoTitle):"",
+    promoText:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات.":home.promoText):"",
+    promoImage:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"":home.promoImage):"",promoLink:visible("promo")?safe(home.promoLink):"",
     featuredTitle:visible("featured")?home.featuredTitle:"",count:home.count,
     featured:visible("featured")?home.featured.filter(id=>available.some(p=>p.id===id)).slice(0,home.count):[],
     categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id)):[],
@@ -179,23 +195,30 @@ function publicHome({settings:{home},products,categories}:ShopConfig) {
     faqTitle:visible("faq")?home.faqTitle:"",faq:visible("faq")?home.faq:[],
   };
 }
-export function publicCatalog(config: ShopConfig) {
-  const home=publicHome(config);
+export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch()) {
+  const home=publicHome(config, requestsOpen);
   const restricted = isStaging() || isPrelaunch();
-  if (home && restricted) Object.assign(home, { whatsapp: "", email: "", social: "" });
+  const directPricesOpen = !isPrelaunch() || (requestsOpen && config.settings.pricesVerified);
+  const customerInquiries = config.products.filter(product =>
+    (!product.active && product.inquiries) || (isPrelaunch() && !directPricesOpen && product.active));
+  if (home && restricted) Object.assign(home, { email: "", social: "" });
+  if (home && !home.whatsapp) home.whatsapp = config.settings.whatsapp || DEFAULT_WHATSAPP;
+  const visibleProducts = config.products.filter(product => product.active && directPricesOpen);
   const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
     staging: isStaging(),
     prelaunch: isPrelaunch(),
-    checkoutOpen: isDemo() || restricted || config.settings.pricesVerified,
-    inquiries: config.products.filter(p => !p.active && p.inquiries).map(
+    requestsOpen,
+      checkoutOpen: requestsOpen && (isDemo() || isStaging() || config.settings.pricesVerified) &&
+        (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
+     inquiries: customerInquiries.map(
       ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
         ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
     ),
     categories: config.categories,
-    products: config.products
-      .filter((product) => product.active)
+     products: config.products
+       .filter((product) => product.active && directPricesOpen)
       .map(
         ({
           gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
@@ -239,9 +262,14 @@ export function publicCatalog(config: ShopConfig) {
           quantities,
         }),
       ),
-    papers: config.papers.map(({ id, name, gsm }) => ({ id, name, gsm })),
-    sizes: config.sizes.map(({ id, name, width, height }) => ({ id, name, width, height })),
-    finishing: config.finishing.map(({ id, name }) => ({ id, name })),
+    // Only master rows referenced by visible (direct-priced) products are
+    // public; unattached dashboard master data stays private.
+    papers: config.papers.filter(paper => visibleProducts.some(p => p.paperIds.includes(paper.id)))
+      .map(({ id, name, gsm }) => ({ id, name, gsm })),
+    sizes: config.sizes.filter(size => visibleProducts.some(p => p.sizeIds.includes(size.id)))
+      .map(({ id, name, width, height }) => ({ id, name, width, height })),
+    finishing: config.finishing.filter(item => visibleProducts.some(p => p.finishingIds.includes(item.id)))
+      .map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
     settings: {
       home,
@@ -254,14 +282,17 @@ export function publicCatalog(config: ShopConfig) {
       banner:config.settings.banner,
        email:restricted ? "" : config.settings.email,
       address:config.settings.address,
-       whatsapp:restricted ? "" : config.settings.whatsapp,
+       whatsapp: config.settings.whatsapp || DEFAULT_WHATSAPP,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
-      minimumOrder:config.settings.minimumOrder,
+       ...(!isPrelaunch() && { minimumOrder: config.settings.minimumOrder }),
       transferInstructions: transferEnabled
         ? config.settings.transferInstructions
         : "",
     },
   };
+}
+export function publicCatalogForState(state: State) {
+  return publicCatalog(state.config, canAcceptRequests(state));
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;

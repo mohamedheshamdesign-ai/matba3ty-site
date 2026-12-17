@@ -5,8 +5,8 @@ import type { State } from "../src/lib/storage";
 
 const fixture = vi.hoisted(() => ({
   jar: new Map<string, string>(), user: {} as { id: string; email: string; app_metadata: Record<string, unknown> },
-  state: {} as State, password: "", reads: 0, updates: 0, issued: 0, failUpdate: false,
-  onSignIn: undefined as (() => Promise<void>) | undefined,
+  state: {} as State, password: "", reads: 0, updates: 0, issued: 0, failUpdate: false, mutationCalls: 0, failMutationAt: 0,
+  onSignIn: undefined as (() => Promise<void>) | undefined, steps: [] as string[],
   onUpdate: undefined as (() => Promise<void>) | undefined, insideMutation: false, signOutError: false,
 }));
 function token() {
@@ -20,12 +20,13 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("../src/lib/storage", () => ({
   isDemo: () => false,
-  readState: async () => { fixture.reads++; return structuredClone(fixture.state); },
-  mutate: async (operation: (state: State) => unknown) => { const state = structuredClone(fixture.state); fixture.insideMutation = true; try { const value = operation(state); fixture.state = state; return value; } finally { fixture.insideMutation = false; } },
+ readState: async () => { fixture.reads++; return structuredClone(fixture.state); },
+ mutate: async (operation: (state: State) => unknown) => { const state = structuredClone(fixture.state); fixture.insideMutation = true; try { let value: unknown; try { value = operation(state); } catch (error) { fixture.steps.push(`mutate-error:${String(error)}`); throw error; } fixture.state = state; fixture.steps.push(`mutate:${state.authChanges?.[0]?.phase ?? "released"}`); fixture.mutationCalls++; if (fixture.mutationCalls === fixture.failMutationAt) throw Error("Fictional persisted mutation response lost"); return value; } finally { fixture.insideMutation = false; } },
+ audit: (state: State, actor: string, action: string, details: string) => state.audit.push({ id: randomUUID(), date: new Date().toISOString(), actor, action, details }),
   supabase: () => ({
     rpc: async () => ({ data: true, error: null }),
     auth: {
-      getUser: async () => ({ data: { user: structuredClone(fixture.user) }, error: null }),
+       getUser: async () => { fixture.steps.push(`getUser:${fixture.user.app_metadata.credential_version}`); return { data: { user: structuredClone(fixture.user) }, error: null }; },
       signInWithPassword: async ({ password }: { password: string }) => {
         if (password !== fixture.password) return { data: { session: null, user: null }, error: { message: "fictional denied" } };
         await fixture.onSignIn?.();
@@ -33,7 +34,8 @@ vi.mock("../src/lib/storage", () => ({
       },
       admin: {
         getUserById: async () => ({ data: { user: structuredClone(fixture.user) }, error: null }),
-        updateUserById: async (_id: string, value: { password: string; app_metadata: Record<string, unknown> }) => {
+         updateUserById: async (_id: string, value: { password: string; app_metadata: Record<string, unknown> }) => {
+          fixture.steps.push("update");
           expect(fixture.insideMutation).toBe(false);
           fixture.updates++;
           await fixture.onUpdate?.();
@@ -41,7 +43,7 @@ vi.mock("../src/lib/storage", () => ({
           if (fixture.failUpdate) throw Error("Fictional response lost after commit");
           return { data: { user: structuredClone(fixture.user) }, error: null };
         },
-        signOut: async () => ({ error: fixture.signOutError ? { message: "Fictional revocation failure" } : null }),
+         signOut: async () => { fixture.steps.push("signOut"); return { error: fixture.signOutError ? { message: "Fictional revocation failure" } : null }; },
       },
     },
   }),
@@ -54,7 +56,7 @@ const origin = "https://fictional.example.invalid";
 const request = (path: string, body: unknown) => new Request(origin + path, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });
 beforeEach(() => {
   vi.stubEnv("SITE_URL", origin); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", randomBytes(32).toString("hex"));
-  fixture.jar.clear(); fixture.reads = 0; fixture.updates = 0; fixture.issued = 0; fixture.failUpdate = false;
+  fixture.jar.clear(); fixture.reads = 0; fixture.updates = 0; fixture.issued = 0; fixture.failUpdate = false; fixture.mutationCalls = 0; fixture.failMutationAt = 0; fixture.steps = [];
   fixture.onSignIn = undefined; fixture.onUpdate = undefined;
   fixture.signOutError = false; fixture.insideMutation = false;
   fixture.password = "fictional-initial-only";
@@ -106,6 +108,44 @@ test("lost update response keeps a durable hold and refuses password replay", as
   expect(fixture.jar.size).toBe(0);
   expect((await change(request("/api/v1/auth/password", payload))).status).not.toBe(200);
   expect(fixture.updates).toBe(1);
+});
+test("failed global session revocation is retried while the password operation remains held", async () => {
+  await signIn();
+  fixture.signOutError = true;
+  const response = await change(request("/api/v1/auth/password", { currentPassword: fixture.password, newPassword: "fictional-replacement-123" }));
+  expect(response.status).toBe(503);
+  expect(fixture.steps.filter(step => step === "signOut")).toHaveLength(2);
+  expect(fixture.state.authChanges).toHaveLength(1);
+  expect(fixture.state.authChanges![0].phase).toBe("updating");
+  expect(fixture.jar.size).toBe(0);
+  expect(fixture.updates).toBe(1);
+});
+test.each([1, 2])("lost acknowledgement after password state write %i safely releases the exact lock before any Auth update", async failAt => {
+  await signIn(); fixture.failMutationAt = failAt;
+  const response = await change(request("/api/v1/auth/password", { currentPassword: fixture.password, newPassword: "fictional-replacement-123" }));
+  expect(response.status).toBe(503);
+  expect(fixture.updates).toBe(0);
+  expect(fixture.state.authChanges ?? []).toEqual([]);
+  expect(fixture.jar.get("mt_access")).toBeDefined();
+});
+test.each(["phase", "startedAt"] as const)("password cleanup preserves a same-ID lock whose %s changed", async changedField => {
+  await signIn();
+  let changedStartedAt = "";
+  fixture.onSignIn = async () => {
+    const pending = fixture.state.authChanges![0];
+    changedStartedAt = new Date(Date.now() + 1000).toISOString();
+    fixture.state.authChanges = [{
+      ...pending,
+      ...(changedField === "phase" ? { phase: "updating" as const } : { startedAt: changedStartedAt }),
+    }];
+  };
+  const response = await change(request("/api/v1/auth/password", { currentPassword: fixture.password, newPassword: "fictional-replacement-123" }));
+  expect(response.status).toBe(503);
+  expect(fixture.updates).toBe(0);
+  expect(fixture.state.authChanges).toHaveLength(1);
+  expect(fixture.state.authChanges![0].id).toBeDefined();
+  if (changedField === "phase") expect(fixture.state.authChanges![0].phase).toBe("updating");
+  else expect(fixture.state.authChanges![0].startedAt).toBe(changedStartedAt);
 });
 test("failed global revocation is reported after unconditional local logout", async () => {
   await signIn(); fixture.signOutError = true;

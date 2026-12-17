@@ -1,11 +1,11 @@
 import { StoreFrame } from "@/components/store";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
-  const catalog = publicCatalog((await readState()).config);
+  const catalog = publicCatalogForState(await readState());
   return (
     <StoreFrame catalog={catalog}>
       <article className="reading panel">
@@ -27,10 +27,10 @@ export default async function Policies() {
             </li>
           ))}
         </ul>
-        <h2>الدفع</h2>
+        <h2>تأكيد الطلب</h2>
         <p>
-          متاح الدفع عند الاستلام. التحويل اليدوي بيظهر بس لما الإدارة تفعّله.
-          رفع الإيصال مش تأكيد وصول التحويل؛ الإدارة بتراجعه.
+          مفيش دفع أونلاين. بعد تأكيد الطلب على الموقع، ابعته لخدمة العملاء
+          على واتساب من زرار الإرسال اللي هيظهر لك، وهيتم تأكيد الطلب معاك هناك.
         </p>
         <h2>تعديل أو إلغاء</h2>
         <p>

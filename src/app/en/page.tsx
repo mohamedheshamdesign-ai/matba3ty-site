@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { StoreFrame } from "@/components/store";
 import { readState } from "@/lib/storage";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 import {translated} from '@/lib/discoverability';
-export const metadata = pageInfo('/en','Print ordering in Egypt','Choose a print product, request a custom quote and prepare artwork for proof approval. Prices are in Egyptian pounds.',true);
+export const metadata = pageInfo('/en','Print catalog in Egypt','Browse original catalog labels and an artwork guide. Availability and specifications are confirmed with the shop team.',true);
 export default async function EnglishGuide() {
-  const catalog = publicCatalog((await readState()).config);
+  const catalog = publicCatalogForState(await readState());
   return (
     <StoreFrame catalog={catalog}>
       <article lang="en" dir="ltr" className="panel reading stack">
@@ -16,7 +16,8 @@ export default async function EnglishGuide() {
         {catalog.demo && (
           <p className="notice">Demo store. Use fictional details only.</p>
         )}
-        <p>
+        {!catalog.requestsOpen && <p className="notice" role="status">Print requests are temporarily paused. You can browse the products and check existing requests in tracking.</p>}
+        {catalog.requestsOpen && <><p>
           Browse by product or search in English. The product controls and
           checkout are in Arabic. All amounts are in Egyptian pounds.
         </p>
@@ -31,33 +32,33 @@ export default async function EnglishGuide() {
             Business cards
           </Link>
         </div>
+        </>}
         {[...catalog.products,...catalog.inquiries].filter(translated).map(item=><Link key={item.id} href={`/en/products/${item.slug}`} className="text-link">{item.englishName}</Link>)}
-        <h2>Choose a route</h2>
-        <p>
+        {catalog.requestsOpen && <><h2>Choose a route</h2><p>
           For a priced product, select size, paper, sides and quantity. Review
           delivery and the {catalog.prelaunch ? "estimated total before sending a request for owner review" : "final total before confirming"}. For custom work, send
           your brief with quantity, optional dimensions in millimetres and a
           mobile number. You can include multiple items. Accepting a quote lets
-          the team follow up about production and payment.
+          the team follow up about production on WhatsApp. There is no online payment.
         </p>
         <Link className="text-link" href="/quote">
           Request a quote
         </Link>
-        <h2>Prepare your artwork</h2>
-        <Link className="text-link" href="/en/guide">Compare paper, finishes and artwork sizes</Link>
-        <p>
+        </>}
+        {catalog.requestsOpen ? <><h2>Prepare your artwork</h2>
+        <Link className="text-link" href="/en/guide">Compare paper, finishes and artwork sizes</Link><p>
           Use one PDF for both sides. Confirm the bleed and safe area for your job.
           Embed fonts. Check the proof before
           {catalog.prelaunch ? "requesting changes. Production approval is unavailable during pre-launch" : "approving production"}. Uploads support PDF, AI, PSD, PNG and JPG up to
           20 MiB each.
-        </p>
-        <h2>After submitting</h2>
+        </p></> : <section className="stack" aria-labelledby="artwork-paused"><h2 id="artwork-paused">Artwork preparation</h2><p>File uploads are paused. Product dimensions, bleed, colour settings and accepted formats have not been confirmed. Keep your working file and check this guide after requests reopen.</p><Link className="text-link" href="/en/guide">Read the artwork guide</Link></section>}
+        <h2>{catalog.requestsOpen ? "After submitting" : "Track an existing request"}</h2>
         <p>
-          Save the reference and private code. Use them on a different device to
-          check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Requests require owner confirmation and start no production, payment or shipping" : "repeat an order at today’s price"}.
+          {catalog.requestsOpen ? <>Save the reference and private code. Use them on a different device to
+          check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Orders are confirmed with customer service on WhatsApp; there is no online payment" : "repeat an order at today’s price"}.</> : "Use the tracking page to review requests you have already submitted. New print requests are temporarily paused."}
         </p>
         <Link className="text-link" href="/track">
-          Track orders and quotes
+          Track existing requests
         </Link>
         {catalog.settings.home?.faq.map((item,i)=>item.questionEn && item.answerEn && <section key={i}><h2>{item.questionEn}</h2><p>{item.answerEn}</p></section>)}
       </article>

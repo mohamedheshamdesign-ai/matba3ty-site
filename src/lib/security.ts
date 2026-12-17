@@ -150,6 +150,12 @@ export function currentStaff(records:Staff[], actor:Staff, permission?:Permissio
 }
 export async function guardOrigin(request: Request) {
   const origin = request.headers.get("origin");
+  if (isStaging()) {
+    const expected = stagingConfig().origin;
+    if (!origin || origin !== expected || new URL(request.url).origin !== expected)
+      throw new HttpError(403, "راجع البيانات وحاول تاني.");
+    return;
+  }
   if (isPrelaunch()) {
     const config = prelaunchConfig();
     const destination = new URL(request.url).origin;

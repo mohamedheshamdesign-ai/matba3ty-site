@@ -54,7 +54,7 @@ export function importedConfig() {
       description:
         "اختار مواصفات المطبوعات وارفع ملفك. هتراجع النسخة النهائية قبل الطباعة.",
       banner: "",
-      whatsapp: "",
+      whatsapp: "201515775759",
       email: "",
       address: "",
       transferEnabled: false,

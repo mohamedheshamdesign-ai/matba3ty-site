@@ -782,6 +782,7 @@ test("manual transfer requires a receipt and finance verification; Excel preview
           action,
           proofId,
           feedback: "Fake test revision",
+          ...(action === "reorder" && { reorderKey: randomUUID() }),
         },
       });
     const firstProof = await sendProof();

@@ -4,7 +4,10 @@ import { isPrelaunch } from './prelaunch';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
 
-export const site = new URL(process.env.SITE_URL || 'http://127.0.0.1:3000');
+const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
+  /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
+  ? `https://${process.env.VERCEL_URL}` : undefined;
+export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http://127.0.0.1:3000');
 export const previewOnly = isStaging() || isPrelaunch() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 

@@ -20,7 +20,7 @@ export async function exportWorkbook(config: ShopConfig, includeSettings = true)
       sheet.addRow(
         keys.map((key) => {
           const value = (record as Record<string, unknown>)[key];
-          return typeof value === "object" ? JSON.stringify(value) : value;
+          return value === null ? "" : typeof value === "object" ? JSON.stringify(value) : value;
         }),
       );
     sheet.getRow(1).font = { bold: true };
@@ -112,7 +112,7 @@ export async function importWorkbook(
       )
         value = String(value);
       if (key === "gallery" && value === null) return;
-      record[key] = value === null ? "" : value;
+      record[key] = value === null || value === "" && ["gsm", "sheetsPerReam"].includes(key) ? (["gsm", "sheetsPerReam"].includes(key) ? null : "") : value;
     });
     records.push(record);
   });

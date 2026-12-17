@@ -25,6 +25,8 @@ import {
 import { StagingPaymentSimulator } from "./staging-controls";
 import { StagingMessage } from "./staging-message";
 import { ArtworkCheck } from "./artwork-check";
+import { appendUniqueByKey } from "@/lib/cart-items";
+import { whatsappOrderUrl } from "@/lib/whatsapp-order";
 
 interface Totals {
   reviewId: string;
@@ -32,7 +34,6 @@ interface Totals {
   subtotal: string;
   shipping: string;
   shippingName: string;
-  transferInstructions?: string;
   shippingId: string;
   discount: string;
   total: string;
@@ -56,41 +57,7 @@ function checkoutIdentity(items: CartItem[]) {
 }
 // One client-side navigation only. Never put the private tracking code in a URL.
 let trackingHandoff = "";
-function PayButton({ number, token }: { number: string; token?: string }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  if (error)
-    return (
-      <p role="alert" className="error">
-        {error} راجع حالة الدفع في تتبّع الطلب قبل أي محاولة تانية.
-      </p>
-    );
-  return (
-    <button
-      className="button"
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        try {
-          const result = await api<{ url: string }>("paymob", { number, token });
-          if (!result?.url) throw new UnconfirmedResponse();
-          window.location.href = result.url;
-        } catch (e) {
-          setError((e as Error).message || "تعذّر تأكيد بدء الدفع.");
-        }
-      }}
-    >
-      الدفع عبر باي موب
-    </button>
-  );
-}
-export function Checkout({
-  catalog,
-  paymob,
-}: {
-  catalog: PublicCatalog;
-  paymob: boolean;
-}) {
+export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [cartWarning, setCartWarning] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -101,11 +68,8 @@ export function Checkout({
     address: "",
   });
   const [shippingId, setShipping] = useState(catalog.shipping[0]?.id || "");
-  const [payment, setPayment] = useState("cod");
-  const [receiptId, setReceipt] = useState<string>();
-  const [receiptUploaded, setReceiptUploaded] = useState(false);
+  const [payment, setPayment] = useState("whatsapp");
   const reviewVersion = useRef(0);
-  const [progress, setProgress] = useState(0);
   const [discountCode, setDiscount] = useState("");
   const [totals, setTotals] = useState<Totals>();
   const [error, setError] = useState("");
@@ -299,28 +263,9 @@ export function Checkout({
       customer,
       shippingId,
       payment,
-      receiptId: payment === "transfer" ? receiptId : undefined,
       discountCode,
       idempotencyKey,
     };
-  }
-  async function receipt(file?: File) {
-    if (!file) return;
-    const version = reviewVersion.current;
-    setBusy(true);
-    try {
-      setError("");
-      setProgress(0);
-      const result = await uploadFile(file, "receipt", setProgress);
-      if (reviewVersion.current === version) {
-        setReceipt(result.id);
-        setReceiptUploaded(true);
-      }
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
   }
   async function confirmed(result: Confirmation, originalItems: CartItem[]) {
     const submitted = new Map(originalItems.map((item) => [item.key, item]));
@@ -413,7 +358,7 @@ export function Checkout({
         }
       }
     } catch (error) {
-      setError(receiptId ? `${(error as Error).message} لو حوّلت المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.` : (error as Error).message);
+      setError((error as Error).message);
       setTotals(undefined);
     } finally {
       setBusy(false);
@@ -427,7 +372,7 @@ export function Checkout({
             <Check />
           </span>
           <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>طلبك وصلنا!</h1>
-          <p>{isPrelaunch() ? "تم حفظ طلبك للمراجعة. الطلب بانتظار تأكيد صاحب المطبعة، ولم يبدأ التنفيذ أو الدفع أو الشحن." : "هنراجع التصميم والمواصفات قبل الطباعة."}</p>
+          <p>تم حفظ طلبك. أكّد الطلب مع خدمة العملاء على واتساب عشان نبدأ مراجعة التصميم والمواصفات. مفيش دفع أونلاين.</p>
           <strong dir="ltr">{confirmation.number}</strong>
           {storageWarning && <p className="notice" role="status">{storageWarning}</p>}
           {changedDuringConfirmation && (
@@ -437,8 +382,15 @@ export function Checkout({
             </p>
           )}
           <p className="price">{isPrelaunch() && <small>الإجمالي التقديري </small>}{egp(confirmation.total)}</p>
-          {payment === "paymob" && paymob && !isStaging() && !isPrelaunch() && confirmation.token && (
-            <PayButton {...confirmation} />
+          {totals && catalog.settings.whatsapp && (
+            <a className="button" target="_blank" rel="noreferrer" href={whatsappOrderUrl(catalog.settings.whatsapp, {
+              number: confirmation.number,
+              lines: totals.lines.map((line, index) => ({ ...line, quantity: items[index]?.quantity ?? 1 })),
+              subtotal: totals.subtotal, shipping: totals.shipping, shippingName: totals.shippingName,
+              discount: totals.discount, total: confirmation.total, customer,
+            })}>
+              إرسال الطلب على واتساب
+            </a>
           )}
           {isStaging() && (
             <StagingPaymentSimulator
@@ -467,7 +419,7 @@ export function Checkout({
       <StoreFrame catalog={catalog}>
         <form className="panel stack order-summary recovery" onSubmit={recover}>
           <h1 className="page-title" tabIndex={-1} ref={transitionHeading}>التأكيد لسه ما وصلش</h1>
-          <p role="alert">{notFound ? "لسه مفيش تأكيد مسجّل. تحقّق تاني أو راجع التتبّع قبل إعادة الإرسال أو الدفع." : lookupError || "بنتحقّق من الطلب الأصلي…"}</p>
+          <p role="alert">{notFound ? "لسه مفيش تأكيد مسجّل. تحقّق تاني أو راجع التتبّع قبل إعادة الإرسال." : lookupError || "بنتحقّق من الطلب الأصلي…"}</p>
           {JSON.stringify(items) !== JSON.stringify(pending.items) && (
             <p className="notice">السلة اتغيّرت في صفحة تانية. هنراجع الطلب الأصلي بس، من غير التعديلات الجديدة.</p>
           )}
@@ -478,13 +430,13 @@ export function Checkout({
           ))}
           <div className="row between"><span>الإجمالي وقت الإرسال</span><bdi>{egp(pending.submission.expectedTotal)}</bdi></div>
           <button className="button" type="submit" disabled={busy}>تحقّق من استلام الطلب</button>
-          <small>التحقّق مش هيعمل طلب جديد أو يخصم أي مبلغ. سيب الصفحة مفتوحة لحد ما تتأكد.</small>
+          <small>التحقّق مش هيعمل طلب جديد. سيب الصفحة مفتوحة لحد ما تتأكد.</small>
           <Link className="text-link" href="/track" target="_blank" rel="noopener">راجع آخر طلباتك في صفحة جديدة</Link>
           {notFound && <button className="button secondary" type="button" disabled={busy} onClick={() => {
             setPreviousSubmission(pending);
             invalidate();
             setPending(undefined);
-            setError("راجع الطلبات السابقة قبل ما تأكّد أو تدفع تاني.");
+            setError("راجع الطلبات السابقة قبل ما تأكّد تاني.");
           }}>ارجع لمراجعة السلة</button>}
         </form>
       </StoreFrame>
@@ -492,11 +444,10 @@ export function Checkout({
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
-      {isPrelaunch() && <p className="notice">راجع المواصفات والتقدير قبل إرسال الطلب للمراجعة. السعر والخامات وإمكانية التوصيل وتكلفته تحتاج تأكيد صاحب المطبعة. لا يُطلب منك دفع الآن.</p>}
+      {isPrelaunch() && !catalog.requestsOpen && <p className="notice">استقبال طلبات الطباعة متوقف مؤقتاً. يمكنك تصفح المنتجات ومراجعة الطلبات السابقة.</p>}
       {isStaging() && (
         <p className="notice">
-          مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم، ومفيش
-          دفع أو تحصيل حقيقي في البيئة التجريبية.
+          مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم.
         </p>
       )}
       {previousSubmission && <button type="button" className="text-link" disabled={busy} onClick={() => {
@@ -523,12 +474,10 @@ export function Checkout({
       ) : !catalog.checkoutOpen || !catalog.shipping.length ? (
         <div className="panel stack">
           <p>
-            الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك
-            للتسعير.
+            {catalog.requestsOpen ? "الطلب المباشر متوقف مؤقتًا. احتفظنا بالسلة. تقدر تبعت مواصفاتك للتسعير." : "استقبال الطلبات متوقف مؤقتاً. السلة محفوظة على هذا الجهاز. تقدر تكمّل تصفح المنتجات أو تتابع طلباتك السابقة."}
           </p>
-          <Link className="button" href="/quote">
-            طلب عرض سعر
-          </Link>
+          {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
+            : <Link className="button secondary" href="/#products">تصفح المنتجات</Link>}
         </div>
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">
@@ -566,7 +515,7 @@ export function Checkout({
                           <select
                             aria-label={`كمية ${item.name}، البند ${index + 1}`}
                             disabled={
-                              !!replacement || (payment === "transfer" && !!totals)
+                              !!replacement
                             }
                             value={item.quantity}
                             onChange={(event) =>
@@ -592,7 +541,7 @@ export function Checkout({
                       <small className="muted">
                         <bdi>{item.fileName}</bdi>
                       </small>
-                      {!hasConflicts && !previousSubmission && !(payment==='transfer' && totals) && (
+                      {!hasConflicts && !previousSubmission && (
                         replacement?.target.key===item.key ? <div className="cart-replace" role="group" ref={replacementPanel} tabIndex={-1} aria-label={`تغيير التصميم للبند ${index+1}`}>
                           <p>التصميم الجديد للبند {index+1} · <bdi>{replacement.file.name}</bdi></p>
                           <small>ارفع تصميم البند ده بس. راجع المقاس{item.sides===2?' واجمع الوش والضهر في ملف واحد':''}. الكمية والمواصفات هتفضل زي ما هي.</small>
@@ -652,12 +601,12 @@ export function Checkout({
                 {totals
                   ? "راجع المبالغ المحدثة قبل تأكيد الطلب."
                   : "هنراجع الأسعار الحالية قبل التأكيد."}{" "}
-                الحد الأدنى للمطبوعات {egp(catalog.settings.minimumOrder)}
+                {catalog.settings.minimumOrder !== undefined && <>الحد الأدنى للمطبوعات {egp(catalog.settings.minimumOrder)}</>}
               </small>
               <Link className="text-link" href="/#products">
                 إضافة مطبوعات تانية
               </Link>
-              <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>
+              {catalog.requestsOpen && <Link className="text-link" href="/quote">محتاج مواصفات مختلفة؟ اطلب عرض سعر منفصل</Link>}
             </section>
             <section className="panel stack">
               <h2 id="delivery" tabIndex={-1}>نوصل لك فين؟</h2>
@@ -736,77 +685,8 @@ export function Checkout({
               </label>
             </section>
             <section className="panel stack">
-              <h2>{isPrelaunch() ? "طلب للمراجعة بدون دفع" : "طريقة الدفع"}</h2>
-              {receiptUploaded && <p className="notice" role="status">احتفظنا بإيصال التحويل. لو غيّرت بيانات الطلب أو المبلغ، تواصل مع المطبعة لمراجعة الإيصال قبل أي تحويل جديد.</p>}
-              {paymob && !isStaging() && !isPrelaunch() && (
-                <label>
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={payment === "paymob"}
-                    onChange={() => {
-                      setPayment("paymob");
-                      invalidate();
-                    }}
-                  />{" "}
-                  دفع إلكتروني عبر باي موب
-                </label>
-              )}
-              <label>
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={payment === "cod"}
-                  onChange={() => {
-                    setPayment("cod");
-                    invalidate();
-                  }}
-                />{" "}
-                  {isPrelaunch() ? "لا يوجد دفع الآن — بانتظار تأكيد صاحب المطبعة" : <>الدفع عند الاستلام{isStaging() ? " — اختبار فقط" : ""}</>}
-              </label>
-              {catalog.settings.transferEnabled && (
-                <>
-                  <label>
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={payment === "transfer"}
-                      onChange={() => {
-                        setPayment("transfer");
-                        invalidate();
-                      }}
-                    />{" "}
-                    تحويل يدوي
-                  </label>
-                  {payment === "transfer" && totals && (
-                    <>
-                      <p className="notice whitespace">
-                        <strong>{egp(totals.total)}</strong>
-                        <br />
-                        {totals.transferInstructions}
-                      </p>
-                      <small>لو حوّلت المبلغ ومحتاج تغيّر التصميم، تواصل مع المطبعة قبل أي تعديل أو تحويل جديد.</small>
-                      {!receiptId && <button type="button" className="text-link" onClick={invalidate}>لسه ما حوّلتش، ارجع لتعديل البنود</button>}
-                      <label className="field">
-                        إيصال التحويل
-                        <input
-                          type="file"
-                          accept=".pdf,.png,.jpg,.jpeg"
-                          disabled={busy}
-                          onChange={(event) => {
-                            receipt(event.target.files?.[0]);
-                            event.target.value = "";
-                          }}
-                        />
-                        {busy && !receiptId && (
-                          <progress value={progress} max={100} />
-                        )}
-                        {receiptId && <small>تم رفع الإيصال</small>}
-                      </label>
-                    </>
-                  )}
-                </>
-              )}
+              <h2>تأكيد الطلب على واتساب</h2>
+              <p>مفيش دفع أونلاين. بعد ما تراجع الإجمالي وتأكّد الطلب، هيظهر لك زرار إرسال الطلب على واتساب، وخدمة العملاء هتأكد معاك الطلب هناك.</p>
             </section>
           </fieldset>
           <aside id="review-total" tabIndex={-1} className="panel stack order-summary">
@@ -857,16 +737,12 @@ export function Checkout({
                 </Link>
               </p>
             )}
-            {totals && payment === "transfer" && !receiptId && (
-              <p role="status">ارفع إيصال التحويل بعد مراجعة المبلغ.</p>
-            )}
             {replacement && <p role="status">أكّد تغيير التصميم أو اختار الاحتفاظ بالأصلي قبل مراجعة الإجمالي.</p>}
             <button
               disabled={
                 hasConflicts ||
                 !!replacement ||
-                busy ||
-                Boolean(totals && payment === "transfer" && !receiptId)
+                busy
               }
               className="button"
               type="submit"
@@ -882,7 +758,7 @@ export function Checkout({
               <Link className="text-link" href="/policies">
                 سياسة الطلبات
               </Link>
-              {isPrelaunch() ? ". الطلب يحتاج تأكيد صاحب المطبعة. التنفيذ والدفع والشحن متوقفون خلال الإطلاق الأولي." : ". مش بنبدأ الطباعة غير بعد مراجعة الملف."}
+              {". تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومش بنبدأ الطباعة غير بعد مراجعة الملف."}
             </small>
           </aside>
         </form>
@@ -993,18 +869,35 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       if (action === "reorder") {
         const cart = cartSnapshot();
         if (!cart) throw new Error("تعذّر قراءة السلة المحفوظة. راجع السلة الأول.");
-        if (cart.length + order.lines.length > 20)
+        const storageKey = `mt_reorder_${order.number}`;
+        let saved: string | null;
+        try {
+          saved = localStorage.getItem(storageKey);
+          if (saved && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved))
+            throw new Error("تعذّر استعادة محاولة إعادة الطلب. راجع السلة قبل المتابعة.");
+        } catch (cause) {
+          if (cause instanceof Error && cause.message.includes("تعذّر استعادة")) throw cause;
+          throw new Error("تعذّر استعادة محاولة إعادة الطلب. راجع السلة قبل المتابعة.");
+        }
+        if (!saved && cart.length + order.lines.length > 20)
           throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+        const reorderKey = saved || crypto.randomUUID();
+        if (!saved) {
+          try { localStorage.setItem(storageKey, reorderKey); }
+          catch { throw new Error("تعذّر حفظ محاولة إعادة الطلب. أعد المحاولة بعد تفعيل التخزين المحلي."); }
+        }
         const { items } = await api<{ items: CartItem[] }>(
           "tracking",
-          data,
+          { ...data, reorderKey },
           "PATCH",
         );
         await updateCart(current => {
-          if (current.length + items.length > 20)
+          const next = appendUniqueByKey(current, items);
+          if (next.length > 20)
             throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
-          return [...current, ...items];
+          return next;
         });
+        localStorage.removeItem(storageKey);
         router.push("/cart");
       } else if (action === "download") {
         const response = await fetch("/api/v1/tracking", {
@@ -1171,13 +1064,15 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               </p>
             ))}
             <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: {egp(order.total)}</strong>
-            <p className="muted">{isPrelaunch() ? "طلب محفوظ للمراجعة. التنفيذ والدفع والشحن متوقفون خلال الإطلاق الأولي." : nextStep[order.status]}</p>
+            <p className="muted">{nextStep[order.status]}</p>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.
               </p>
             )}
-            {order.payment !== "cod" && (
+            {order.payment === "whatsapp" ? (
+              <p>تأكيد الطلب بيتم مع خدمة العملاء على واتساب. مفيش دفع أونلاين.</p>
+            ) : order.payment !== "cod" && (
               <p>
                 {isStaging()
                   ? "وسيلة الدفع دي للاختبار فقط، ومش بتثبت تحصيل مبلغ حقيقي."
@@ -1202,15 +1097,6 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 }
               />
             )}
-            {order.payment === "paymob" &&
-              !isStaging() &&
-              !isPrelaunch() &&
-              !order.paymentVerified &&
-              !order.paymentReversed &&
-              !order.paymentStarted &&
-              order.status !== "cancelled" && (
-                <PayButton number={order.number} token={token} />
-              )}
             {order.status === "design_review" &&
               (!order.proof ? (
                 <p>هنعرض نسخة للمراجعة هنا قبل الطباعة.</p>
@@ -1253,13 +1139,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   </button>
                 </>
               ))}
-            <button
+            {catalog.requestsOpen && <button
               disabled={busy}
               className="button secondary"
               onClick={() => respond("reorder")}
             >
               {isPrelaunch() ? "أضف نفس الملفات للسلة لمراجعة تقدير جديد" : "أعد الطلب بنفس الملفات بالسعر الحالي"}
-            </button>
+            </button>}
           </section>
         )}
         <section className="stack" id="quotes">
@@ -1335,8 +1221,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               {quote.status === "offered" && (
                 <>
                   <p>
-                    الموافقة بتبلغ الفريق بقرارك. هنأكد معاك التنفيذ والدفع بشكل
-                    منفصل.
+                    الموافقة بتبلغ الفريق بقرارك. هنأكد معاك التنفيذ على واتساب.
                   </p>
                   <div className="row">
                     <button
@@ -1357,7 +1242,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 </>
               )}
               {quote.status === "accepted" && (
-                <p>وصلت موافقتك للفريق. التنفيذ والدفع في انتظار التأكيد.</p>
+                <p>وصلت موافقتك للفريق. تأكيد التنفيذ بيتم مع خدمة العملاء على واتساب.</p>
               )}
               {quote.status === "accepted" && quote.orderNumber && authorizedQuote?.number === quote.number && <button className="button secondary" disabled={busy} onClick={async () => {
                 // Bind the capability to this authorized result, never to later form edits.
@@ -1384,9 +1269,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : null}
             </article>
           )}
-          <Link href="/quote" className="text-link">
+          {catalog.requestsOpen && <Link href="/quote" className="text-link">
             طلب عرض سعر جديد
-          </Link>
+          </Link>}
         </section>
       </div>
     </StoreFrame>
@@ -1396,10 +1281,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
 const nextStep: Record<OrderStatus, string> = {
   new: "استلمنا الطلب. الخطوة الجاية مراجعة التصميم.",
   design_review: "راجع المعاينة هنا لما تكون جاهزة.",
-  approved: "النسخة معتمدة. التنفيذ بعد تأكيد أي دفعة مطلوبة.",
+  approved: "النسخة معتمدة. هنأكد معاك التنفيذ على واتساب.",
   production: "الطباعة بدأت. تابع الحالة هنا لحد ما تجهز.",
   ready: "الطباعة جاهزة وفي انتظار الشحن.",
   shipped: "الطلب خرج للتوصيل.",
   delivered: "تم التسليم. تقدر تعيد الطلب بالأسعار الحالية.",
-  cancelled: "الطلب اتلغى. لو دفعت تواصل مع المطبعة لمراجعة المبلغ.",
+  cancelled: "الطلب اتلغى. لو محتاج مساعدة تواصل مع خدمة العملاء على واتساب.",
 };

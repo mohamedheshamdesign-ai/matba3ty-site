@@ -12,7 +12,7 @@ const answers = [
     'Matte or gloss lamination?','Matte reduces glare. Gloss reflects more light. Check the finishes listed for your product and ask about folding or writing before choosing a film.'],
   ['أختار مقاس وكمية الفلاير إزاي؟','اطبع تجربة بالحجم الفعلي. لو العنوان ورقم التواصل مش واضحين، قلّل الكلام أو كبّر المقاس. احسب عدد نقاط التوزيع × النسخ لكل نقطة. مثلًا ٥ أماكن × ٥٠ نسخة = ٢٥٠ فلاير. قارن بالكميات المتاحة.',
     'How big a flyer and how many copies?','Print a sample at actual size. If the headline or phone number is hard to read, cut copy or increase the size. Five locations taking 50 copies each need 250 flyers. Compare your count with the listed runs.'],
-  ['إمتى أطلب عرض سعر؟','لو محتاج مقاس خاص أو تغليف، ابعت الاستخدام والكمية والأبعاد بعد التجميع. للعلب وضّح وزن المحتوى وطريقة الغلق. الفريق يراجع الخامة والتكلفة وموعد التسليم. قبول العرض لوحده ما بيسجّلش طلب ولا بيبدأ دفع.',
+  ['إمتى أطلب عرض سعر؟','لو محتاج مقاس خاص أو تغليف، ابعت الاستخدام والكمية والأبعاد بعد التجميع. للعلب وضّح وزن المحتوى وطريقة الغلق. الفريق يراجع الخامة والتكلفة وموعد التسليم. قبول العرض لوحده ما بيسجّلش طلب؛ تأكيد الطلب بيتم مع خدمة العملاء على واتساب ومفيش دفع أونلاين.',
     'When should I ask for a quote?','For custom sizes or packaging, send the intended use, quantity and assembled dimensions. For boxes, add the contents’ weight and closure. Staff check materials, cost and timing. Accepting a quote alone creates no order or charge.'],
   ['إزاي أعرف التكلفة؟','للمنتجات المُسعّرة، اختار الخامة والمقاس والأوجه والكمية أو الباقة. راجع إجمالي المطبوعات والشحن وأي خصم قبل التأكيد. لو عندك موعد ثابت، اتأكد من ميعاد التسليم مع الفريق الأول.',
     'How much will my print run cost?','Select the listed stock, size, sides and quantity or a pack. Review the current print total, delivery and any discount in EGP before confirming. Check a fixed deadline with the team first.'],
@@ -27,6 +27,34 @@ const artwork = [
   ['ينفع أكرّر الطلب؟','افتح التتبّع واختار الطلب السابق. لو متاح تكراره، راجع الملف والمواصفات والسعر الحالي وتكلفة الشحن. اعتمد نسخة الطباعة الجديدة حتى لو التصميم ما اتغيّرش.',
     'Can I reorder?','Open the previous job in tracking. If repeat ordering is available, check the file, specifications, current price and shipping. Approve the new proof even when the artwork is unchanged.'],
 ] as const;
+const pausedCatalogAr = [
+  'لا توجد خامات معروضة حالياً. اسأل المطبعة عن عينة قبل الاختيار.',
+  'وزن الخامات غير معروض حالياً لهذه المنتجات.',
+  'لا توجد خيارات تشطيب معروضة حالياً.',
+  'مقاسات المنتجات والكميات المتاحة غير معروضة حالياً.',
+  'استقبال طلبات عروض الأسعار متوقف مؤقتاً. تصفّح المطبوعات ويمكنك العودة لاحقاً.',
+  'الأسعار والشحن والحد الأدنى للطلب غير معروضة حالياً.',
+];
+const pausedCatalogEn = [
+  'No stock is currently listed. Ask the print shop to confirm a sample before choosing.',
+  'Material weight is not currently listed for these products.',
+  'No finishing options are currently listed.',
+  'Product sizes and available quantities are not currently listed.',
+  'New quote requests are paused. Browse the catalog and check back later.',
+  'Prices, shipping and order minimums are not currently listed.',
+];
+const pausedArtworkAr = [
+  'استقبال رفع الملفات متوقف حالياً. لا ترفع ملفاً إلى أن تتأكد من تفاصيل المنتج.',
+  'المقاس والزيادة الآمنة وإعداد اللون تتحدد بعد تأكيد المنتج. احتفظ بملفك الأصلي.',
+  'يمكنك مراجعة المعاينات الموجودة للطلبات السابقة من صفحة التتبّع.',
+  'إعادة الطلب تنشئ طلب طباعة جديداً؛ استقبال الطلبات الجديدة متوقف مؤقتاً.',
+];
+const pausedArtworkEn = [
+  'File uploads are currently paused. Keep your original file until the product details are confirmed.',
+  'Dimensions, bleed and colour settings depend on the confirmed product. Keep your original working file.',
+  'You can review existing proofs for previous requests in tracking.',
+  'A reorder creates a new print request. New requests are temporarily paused.',
+];
 
 export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean}) {
   const index=en?2:0;
@@ -41,12 +69,15 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
           {[answers,artwork].map((group,i)=><section key={i}>
             <h2 id={i?'artwork':'choose'} tabIndex={-1}>{i?(en?'Before printing':'قبل الطباعة'):(en?'Stock and quantities':'الخامة والكمية')}</h2>
             {i===1 && !en && catalog.settings.artworkNote && <p className="notice whitespace">{catalog.settings.artworkNote}</p>}
-            {group.map(row=><section key={row[2]}><h3>{row[index]}</h3><p>{row[index+1]}</p></section>)}
-            {i===0?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<Link className="text-link" href="/track">{en?'Review a proof or reorder in Arabic':'راجع المعاينة أو كرّر طلبك'}</Link>}
+              {group.map((row, rowIndex)=>{
+                const paused = i===0 ? (en?pausedCatalogEn:pausedCatalogAr) : (en?pausedArtworkEn:pausedArtworkAr);
+                return <section key={row[2]}><h3>{row[index]}</h3><p>{catalog.requestsOpen?row[index+1]:paused[rowIndex]}</p></section>;
+              })}
+             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'New print requests are paused. Product browsing remains available.':'استقبال طلبات الطباعة متوقف مؤقتاً. تصفح المنتجات متاح.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
           </section>)}
           <p className="muted">{en?'See the bleed and trim diagram for an example, with different card sizes':'مثال لحدود القص وزيادة الخلفية بمقاسات كروت مختلفة'} · <a className="text-link" lang="en" href="https://www.moo.com/us/business-cards/original" rel="noreferrer">MOO — Design guidelines</a></p>
         </div>
-        <aside className="stack">{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
+         <aside className="stack">{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
           <Artwork image={p.image} kind={p.artwork} eager={p===samples[0]} alt={en?'':p.imageAlt}/><strong>{en?`${p.englishName || (p.id.includes('cards')?'Business cards':'Flyers')}${translated(p)?'':' (Arabic)'}`:p.name}</strong>
         </Link>)}<Link className="text-link" href="/#products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
       </div>

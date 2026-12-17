@@ -1,0 +1,45 @@
+// Builds the customer WhatsApp confirmation message for a saved order.
+// Pure helper so it can be unit tested with fake data.
+export interface WhatsAppOrderLine {
+  productName: string;
+  options: string;
+  quantity: number;
+  price: string;
+}
+export interface WhatsAppOrderDetails {
+  number: string;
+  lines: WhatsAppOrderLine[];
+  subtotal: string;
+  shipping: string;
+  shippingName: string;
+  discount?: string;
+  total: string;
+  customer: { name: string; phone: string; address: string };
+}
+const egp = (value: string) => `${value} جنيه`;
+export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
+  const lines = order.lines.map((line, index) =>
+    `${index + 1}. ${line.productName} — ${line.options} — الكمية ${line.quantity} — ${egp(line.price)}`);
+  const parts = [
+    "أهلاً مطبعتي، عايز أكد الطلب ده:",
+    `رقم الطلب: ${order.number}`,
+    "",
+    ...lines,
+    "",
+    `المطبوعات: ${egp(order.subtotal)}`,
+  ];
+  if (order.discount && Number(order.discount) > 0)
+    parts.push(`الخصم: ${egp(order.discount)}`);
+  parts.push(
+    `الشحن (${order.shippingName}): ${egp(order.shipping)}`,
+    `الإجمالي: ${egp(order.total)}`,
+    "",
+    `الاسم: ${order.customer.name}`,
+    `الموبايل: ${order.customer.phone}`,
+    `العنوان: ${order.shippingName} — ${order.customer.address}`,
+  );
+  return parts.join("\n");
+}
+export function whatsappOrderUrl(whatsapp: string, order: WhatsAppOrderDetails): string {
+  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppOrderMessage(order))}`;
+}

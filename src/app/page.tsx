@@ -1,10 +1,10 @@
 import { Home } from "@/components/store";
 import { readState } from "@/lib/storage";
-import { publicCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
 import { cache } from "react";
 import type { Metadata } from "next";
 import {pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
-const getCatalog = cache(async () => publicCatalog((await readState()).config));
+const getCatalog = cache(async () => publicCatalogForState(await readState()));
 type Props = { searchParams: Promise<{ category?: string; q?: string }> };
 export async function generateMetadata({
   searchParams,

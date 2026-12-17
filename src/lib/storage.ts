@@ -166,6 +166,7 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (error || !data) throw new Error("راجع البيانات وحاول تاني.");
   if (data.value.stagingProject !== (isStaging() ? stagingConfig().project : isPrelaunch() ? prelaunchConfig().project : undefined))
     throw new Error("Shop environment mismatch");
+  withSamples(data.value.config);
   return { value: data.value as State, revision: data.revision as number };
 }
 export async function readState() {

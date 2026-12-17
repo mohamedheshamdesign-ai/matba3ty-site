@@ -4,7 +4,7 @@ An Arabic print storefront and staff dashboard for Egypt. The application lives 
 
 The earlier local package `release/matba3ty-source-1bf125c.zip` predates the ordering and quotation changes in `docs/product/transformation-audit.md`. Use the current workspace for those changes. A full Git checkout also contains the older root app, which takes precedence over `src/app`.
 
-For a local preview with fictional data, use Node 24 and PowerShell in this folder.
+For a local preview with fictional data, use Node 24 and PowerShell in this folder. The demo flag is required: it keeps local data and credentials out of hosted modes.
 
 ```powershell
 npm.cmd ci
@@ -12,6 +12,8 @@ $env:MATBA3TY_DEMO = "true"
 $env:SITE_URL = "http://127.0.0.1:3000"
 npm.cmd run dev
 ```
+
+For a local production-build check, keep the same demo variables and run `npm.cmd run build`. A plain production build without an explicit demo or hosted deployment mode is rejected by design.
 
 Open `http://127.0.0.1:3000` and `/admin`. Use fake details only. Demo login accepts test credentials and the development server binds to loopback. Never expose this mode publicly. Local orders, screenshots and uploads are under `.data`. If Turbopack stops on Windows, run `npm.cmd run dev -- --webpack` with the same demo settings.
 

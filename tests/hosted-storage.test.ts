@@ -34,13 +34,18 @@ it("preserves the hosted owner's chosen catalog without adding sample listings",
   expect(value.config.products).toHaveLength(1);
 });
 
-it("an empty hosted catalog requires initialization and never silently restores sample products", async () => {
+it("an empty hosted catalog is filled with the safe inquiry catalog, never priced samples", async () => {
   const value = state();
   value.config.products = [];
   const { storage, rpc } = await hosted(value);
-  await expect(storage.readState()).rejects.toThrow();
-  await expect(storage.mutate(() => undefined)).rejects.toThrow();
-  expect(value.config.products).toEqual([]);
+  const read = await storage.readState();
+  // Missing products come from the clean production defaults: inactive,
+  // inquiry-only, unpriced. Stored settings and sections are preserved,
+  // intake stays closed without an owner, and reading writes nothing.
+  expect(read.config.products.length).toBeGreaterThan(0);
+  expect(read.config.products.every(product => !product.active && product.inquiries)).toBe(true);
+  expect(read.config.settings.shopName).toBe(value.config.settings.shopName);
+  expect(() => storage.requireCustomerRequests(read)).toThrow("Customer requests are unavailable");
   expect(rpc).not.toHaveBeenCalled();
 });
 
@@ -68,11 +73,34 @@ it("serves the exact empty production placeholder from the source catalog withou
   expect(rpc).not.toHaveBeenCalled();
 });
 
-it("corrupt configuration fails consistently instead of showing a replacement shop", async () => {
+it("a missing settings section is filled from safe defaults, preserving the stored catalog", async () => {
   const value = state();
   const corrupt = { ...value, config: { ...value.config, settings: undefined } };
   const { storage, rpc } = await hosted(corrupt);
-  await expect(storage.readState()).rejects.toThrow();
-  await expect(storage.mutate(() => { throw new Error("Must not execute"); })).rejects.not.toThrow("Must not execute");
+  const read = await storage.readState();
+  expect(read.config.products).toEqual(value.config.products);
+  expect(read.config.settings.whatsapp).toBe("201515775759");
+  expect(read.config.settings.quoteRequestsEnabled).toBe(false);
+  expect(read.config.settings.pricesVerified).toBe(false);
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("serves a baseline carrying extra empty keys from the source catalog without writing", async () => {
+  const value = {
+    stagingProject: "lzsholmnnqjuloakzzjb",
+    config: {
+      categories: [], finishing: [], machines: [], papers: [], products: [], sizes: [],
+      shipping: [], discounts: [], settings: {},
+    },
+    staff: [], orders: [], uploads: [], audit: [], priceHistory: [],
+    quotations: [], media: [], ownerReady: false,
+  };
+  const { storage, rpc } = await hosted(value);
+  const read = await storage.readState();
+  expect(read.config.products).toHaveLength(25);
+  expect(read.config.products.every(product => !product.active && product.inquiries)).toBe(true);
+  expect(read.config.settings.whatsapp).toBe("201515775759");
+  expect(read.orders).toEqual([]);
+  expect(() => storage.requireCustomerRequests(read)).toThrow("Customer requests are unavailable");
   expect(rpc).not.toHaveBeenCalled();
 });

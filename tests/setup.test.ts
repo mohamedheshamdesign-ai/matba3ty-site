@@ -169,12 +169,20 @@ it("preserves existing operating history and unrelated fields when adding an own
   expect(saved.staff).toHaveLength(1);
 });
 
-it("rejects a populated placeholder rather than replacing its records", async () => {
+it("initializes a placeholder with retained fields without replacing its records", async () => {
+  // An unknown retained field denies the empty-baseline shortcut, but the
+  // partial config is normalized over safe defaults and the field survives.
   const value = { ...emptyBaseline(), config: { ...emptyBaseline().config }, secretShopField: "fictional retained value" };
   const db = backend({ value, revision: 2 });
-  await expect(initialize(db.client, credentials(), productionProject, { initializeEmptyProduction: true })).rejects.toThrow(setupRecoveryMessage);
-  expect(db.authCalls()).toBe(0);
-  expect(db.row()?.value.secretShopField).toBe("fictional retained value");
+  await initialize(db.client, credentials(), productionProject, { initializeEmptyProduction: true });
+  const saved = db.row()!.value as {
+    secretShopField: string;
+    config: { products: unknown[] };
+    staff: Array<{ role: string }>;
+  };
+  expect(saved.secretShopField).toBe("fictional retained value");
+  expect(saved.config.products.length).toBeGreaterThan(0);
+  expect(saved.staff.filter(person => person.role === "owner")).toHaveLength(1);
 });
 
 it("does not reserve the shop or create a second owner when Auth already has an unmarked identity", async () => {
@@ -319,4 +327,49 @@ it("clears a reserved password lock only when Auth still has the original creden
   expect(saved.authChanges).toEqual([]);
   expect(saved.ownerReady).toBe(false);
   expect(db.updateUserById).not.toHaveBeenCalled();
+});
+
+it("offers owner setup for a baseline with extra empty keys and initializes it", async () => {
+  const value = {
+    ...emptyBaseline(),
+    quotations: [], media: [], authChanges: [], ownerReady: false,
+    config: {
+      categories: [], finishing: [], machines: [], papers: [], products: [], sizes: [],
+      shipping: [], discounts: [], settings: {},
+    },
+  };
+  const db = backend({ value, revision: 3 });
+  const { needsSetup } = await import("../src/lib/setup");
+  await expect(needsSetup(db.client)).resolves.toBe("new");
+  await initialize(db.client, credentials(), productionProject, { initializeEmptyProduction: true });
+  const saved = db.row()!.value as {
+    config: { products: unknown[]; settings: { whatsapp: string; quoteRequestsEnabled: boolean } };
+    staff: Array<{ role: string }>; orders: unknown[];
+  };
+  expect(saved.config.products).toHaveLength(25);
+  expect(saved.config.settings.whatsapp).toBe("201515775759");
+  expect(saved.config.settings.quoteRequestsEnabled).toBe(false);
+  expect(saved.staff.filter(person => person.role === "owner")).toHaveLength(1);
+  expect(saved.orders).toEqual([]);
+});
+
+it("offers owner setup for a partial config with real settings, preserving them", async () => {
+  const value = {
+    stagingProject: productionProject,
+    config: {
+      categories: [], finishing: [], machines: [], papers: [], products: [], sizes: [],
+      settings: { shopName: "مطبعة تجريبية", whatsapp: "201515775759" },
+    },
+    staff: [], orders: [], uploads: [], audit: [], priceHistory: [], quotations: [],
+  };
+  const db = backend({ value, revision: 4 });
+  const { needsSetup } = await import("../src/lib/setup");
+  await expect(needsSetup(db.client)).resolves.toBe("new");
+  await initialize(db.client, credentials(), productionProject, { initializeEmptyProduction: true });
+  const saved = db.row()!.value as {
+    config: { products: unknown[]; settings: { shopName: string; whatsapp: string } };
+  };
+  expect(saved.config.settings.shopName).toBe("مطبعة تجريبية");
+  expect(saved.config.settings.whatsapp).toBe("201515775759");
+  expect(saved.config.products.length).toBeGreaterThan(0);
 });

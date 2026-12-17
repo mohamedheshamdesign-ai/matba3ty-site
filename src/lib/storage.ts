@@ -11,9 +11,10 @@ import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
 import { validHostedMode } from "./deployment-policy";
 import { importedConfig } from "./catalog-import";
-import { cleanProductionState, isEmptyProductionBaseline } from "./production-initialization";
+import {
+  cleanProductionState, isEmptyProductionBaseline, normalizeStoredConfig,
+} from "./production-initialization";
 import type { Quotation } from "./quotations";
-import { configSchema } from "./schema";
 import type { ShopConfig, Staff, OrderStatus, LineInput } from "./schema";
 import type { priceLine } from "./pricing";
 
@@ -149,6 +150,8 @@ export function supabase() {
   });
 }
 function withSamples(config: ShopConfig) {
+  if (!Array.isArray(config?.products) || !Array.isArray(config?.categories))
+    return config;
   if (
     config.products.some((p) => p.id === "printing-stickers") ||
     config.categories.some((c) => c.id === "office-printing-stationary")
@@ -210,12 +213,23 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (isStaging()) withSamples(data.value.config);
   return { value: data.value as State, revision: data.revision as number };
 }
+// A stored shape from an older writer must never take the shop down:
+// fill missing collections and merge the config over safe defaults while
+// preserving every real record (orders, staff, prices, settings).
+function normalizeState(state: State): State {
+  for (const key of ["staff", "orders", "uploads", "audit", "priceHistory"] as const)
+    if (!Array.isArray(state[key])) state[key] = [];
+  if (state.quotations !== undefined && !Array.isArray(state.quotations))
+    state.quotations = [];
+  state.config = normalizeStoredConfig(state.config);
+  return state;
+}
+
 export async function readState() {
   let state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
   if (isPrelaunch() && isEmptyProductionBaseline(state))
     state = { ...state, ...cleanProductionState() };
-  state.config = configSchema.parse(state.config);
-  return state;
+  return normalizeState(state);
 }
 // The local demo serves media and admin routes from separate module instances.
 // Share the lock, never the decoded data. A read must close its file before
@@ -236,7 +250,7 @@ export function mutate<T>(
         const current = await loadVersioned();
         if (isPrelaunch() && isEmptyProductionBaseline(current.value))
           current.value = { ...current.value, ...cleanProductionState() };
-        current.value.config = configSchema.parse(current.value.config);
+        normalizeState(current.value);
         const result = await operation(current.value);
         // Cap append-only history inside the single state document.
         current.value.priceHistory = current.value.priceHistory.slice(-50);

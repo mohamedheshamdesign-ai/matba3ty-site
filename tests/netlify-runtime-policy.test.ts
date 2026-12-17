@@ -6,7 +6,7 @@ function inventory(changes: Record<string, string> = {}) {
   return Object.entries({
     NEXT_PUBLIC_MATBA3TY_PRELAUNCH: "true", NEXT_PUBLIC_MATBA3TY_STAGING: "false",
     MATBA3TY_STAGING_GATE: "false", SITE_URL: "https://www.matba3ty.store",
-    PRELAUNCH_PROJECT_REF: "hqaifsdftuchvtqsjyzf", PRELAUNCH_SERVICE_ROLE_KEY: secret,
+    PRELAUNCH_PROJECT_REF: "lzsholmnnqjuloakzzjb", PRELAUNCH_SERVICE_ROLE_KEY: secret,
     ...changes,
   }).map(([key, value]) => ({ key, scopes: ["functions"], values: [{ context: "production", value }] }));
 }
@@ -18,10 +18,15 @@ test("empty provider inventory catches the incident despite successful TOML buil
   expect(result.issues).toContainEqual({ key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "missing" });
 });
 
-test("configured runtime never certifies the existing shared backend for release", () => {
+test("configured runtime alone never certifies backend isolation or release", () => {
   expect(validateProductionRuntime(inventory())).toEqual({
     configured: true, issues: [], isolationVerified: false, releaseReady: false,
   });
+});
+
+test("production inventory rejects the protected preview project", () => {
+  expect(validateProductionRuntime(inventory({ PRELAUNCH_PROJECT_REF: "hqaifsdftuchvtqsjyzf" })).issues)
+    .toContainEqual({ key: "PRELAUNCH_PROJECT_REF", code: "invalid-value" });
 });
 
 test.each([

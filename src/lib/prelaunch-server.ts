@@ -7,7 +7,7 @@ export function prelaunchConfig() {
   const key = process.env.PRELAUNCH_SERVICE_ROLE_KEY ?? "";
   const reviewOrigin = process.env.PRELAUNCH_REVIEW_ORIGIN;
   if (!isPrelaunch() || origin !== "https://www.matba3ty.store" ||
-      project !== "hqaifsdftuchvtqsjyzf" || key.length < 32 ||
+      project !== "lzsholmnnqjuloakzzjb" || key.length < 32 ||
       process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true" ||
       process.env.MATBA3TY_DEMO || process.env.STAGING_PROJECT_REF ||
       process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD ||

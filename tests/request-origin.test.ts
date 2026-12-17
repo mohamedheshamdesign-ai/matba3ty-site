@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
   vi.stubEnv("SITE_URL", canonical);
-  vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
+  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");
   vi.stubEnv("PRELAUNCH_SERVICE_ROLE_KEY", "fictional-service-key-for-origin-tests");
   vi.stubEnv("PRELAUNCH_REVIEW_ORIGIN", undefined);
 });

@@ -18,20 +18,34 @@ function configured() {
   const state = stagingFixtures(actor).state;
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
   vi.stubEnv("SITE_URL", "https://www.matba3ty.store");
-  vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
+  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");
   vi.stubEnv("PRELAUNCH_SERVICE_ROLE_KEY", randomUUID());
   return state;
 }
 
 test("public pre-launch uses only its identified persistent backend and rejects mixed modes", () => {
   configured();
-  expect(prelaunchConfig()).toMatchObject({ origin: "https://www.matba3ty.store", project: "hqaifsdftuchvtqsjyzf" });
+  expect(prelaunchConfig()).toMatchObject({ origin: "https://www.matba3ty.store", project: "lzsholmnnqjuloakzzjb" });
   vi.stubEnv("PRELAUNCH_PROJECT_REF", "b".repeat(20));
   expect(prelaunchConfig).toThrow();
   vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
+  expect(prelaunchConfig).toThrow();
+  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
   expect(prelaunchConfig).toThrow();
   expect(stagingConfig).toThrow();
+});
+
+test("private staging rejects the production project before creating a client", () => {
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");
+  vi.stubEnv("SITE_URL", "https://preview--fictional.netlify.app");
+  vi.stubEnv("STAGING_PROJECT_REF", "lzsholmnnqjuloakzzjb");
+  vi.stubEnv("STAGING_PASSWORD", "fictional-preview-password-for-local-tests");
+  vi.stubEnv("STAGING_SERVICE_ROLE_KEY", "fictional-preview-service-key-for-local-tests");
+  expect(stagingConfig).toThrow("Invalid private staging configuration");
+  vi.stubEnv("STAGING_PROJECT_REF", "hqaifsdftuchvtqsjyzf");
+  expect(stagingConfig().project).toBe("hqaifsdftuchvtqsjyzf");
 });
 
 test("estimates retain catalog and prices but cannot expose payment instructions", () => {

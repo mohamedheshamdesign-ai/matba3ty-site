@@ -1,0 +1,220 @@
+warning: in the working copy of 'docs/operations/production-runtime-plan.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/netlify-runtime-policy.cjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/owner-access.ps1', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/prelaunch-server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/staging-server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/netlify-runtime-policy.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/prelaunch.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/request-origin.test.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/docs/operations/production-runtime-plan.json b/docs/operations/production-runtime-plan.json[m
+[1mindex c212710..b1b6590 100644[m
+[1m--- a/docs/operations/production-runtime-plan.json[m
+[1m+++ b/docs/operations/production-runtime-plan.json[m
+[36m@@ -1,5 +1,5 @@[m
+ {[m
+[31m-  "status": "preparation-only-do-not-apply",[m
+[32m+[m[32m  "status": "isolated-production-candidate-awaiting-independent-review",[m
+   "releaseReady": false,[m
+   "siteId": "d06f35ca-fbd6-483e-adbf-0ab8d107fe96",[m
+   "production": {[m
+[36m@@ -13,9 +13,14 @@[m
+     },[m
+     "serverOnlyRequiredNames": ["PRELAUNCH_PROJECT_REF", "PRELAUNCH_SERVICE_ROLE_KEY"],[m
+     "serverOnlyScope": "functions",[m
+[31m-    "targetProjectRef": null,[m
+[31m-    "targetVerified": false,[m
+[31m-    "sourcePinChangeRequired": true[m
+[32m+[m[32m    "targetProjectRef": "lzsholmnnqjuloakzzjb",[m
+[32m+[m[32m    "targetVerified": true,[m
+[32m+[m[32m    "schemaApplied": true,[m
+[32m+[m[32m    "shopInitialized": false,[m
+[32m+[m[32m    "sourcePinChangeRequired": false,[m
+[32m+[m[32m    "sourcePinDeployed": false,[m
+[32m+[m[32m    "credentialContext": "production",[m
+[32m+[m[32m    "credentialScopes": ["functions"][m
+   },[m
+   "preview": {[m
+     "deployContexts": ["deploy-preview", "branch-deploy"],[m
+[36m@@ -41,5 +46,10 @@[m
+     "dispatchAllowed": false,[m
+     "automaticCustomerMessagesAllowed": false,[m
+     "noindexRequired": true[m
+[31m-  }[m
+[32m+[m[32m  },[m
+[32m+[m[32m  "remainingGates": [[m
+[32m+[m[32m    "Independent review service is unavailable: free usage limit reached; no paid fallback authorized",[m
+[32m+[m[32m    "Clean source-based shop and production Auth owner provisioning with encrypted recovery baseline",[m
+[32m+[m[32m    "Scoped runtime application, exact-source deployment and actual-domain acceptance"[m
+[32m+[m[32m  ][m
+ }[m
+[1mdiff --git a/scripts/netlify-runtime-policy.cjs b/scripts/netlify-runtime-policy.cjs[m
+[1mindex f3137b4..7781eff 100644[m
+[1m--- a/scripts/netlify-runtime-policy.cjs[m
+[1m+++ b/scripts/netlify-runtime-policy.cjs[m
+[36m@@ -4,7 +4,7 @@[m [mconst required = {[m
+   NEXT_PUBLIC_MATBA3TY_STAGING: value => value === 'false',[m
+   MATBA3TY_STAGING_GATE: value => value === 'false',[m
+   SITE_URL: value => value.replace(/\/$/, '') === 'https://www.matba3ty.store',[m
+[31m-  PRELAUNCH_PROJECT_REF: value => value === 'hqaifsdftuchvtqsjyzf',[m
+[32m+[m[32m  PRELAUNCH_PROJECT_REF: value => value === 'lzsholmnnqjuloakzzjb',[m
+   PRELAUNCH_SERVICE_ROLE_KEY: value => value.length >= 32,[m
+ };[m
+ const forbidden = ['STAGING_PROJECT_REF', 'STAGING_SERVICE_ROLE_KEY', 'STAGING_PASSWORD',[m
+[36m@@ -12,8 +12,8 @@[m [mconst forbidden = ['STAGING_PROJECT_REF', 'STAGING_SERVICE_ROLE_KEY', 'STAGING_P[m
+   'MATBA3TY_DEMO', 'OWNER_SETUP_TOKEN'];[m
+ [m
+ /**[m
+[31m- * Checks production configuration only. The existing pinned project is shared[m
+[31m- * with preview: this check cannot certify backend isolation or release readiness.[m
+[32m+[m[32m * Checks production configuration only. Inventory alone cannot certify the[m
+[32m+[m[32m * credential's project ownership, backend isolation or hosted release readiness.[m
+  * @param {unknown} records Raw site getEnvVars response.[m
+  * @param {unknown} sharedRecords Raw account getEnvVars response.[m
+  */[m
+[1mdiff --git a/scripts/owner-access.ps1 b/scripts/owner-access.ps1[m
+[1mindex ea47373..b9e8c1b 100644[m
+[1m--- a/scripts/owner-access.ps1[m
+[1m+++ b/scripts/owner-access.ps1[m
+[36m@@ -1,6 +1,6 @@[m
+ param([switch]$CheckOnly)[m
+ $ErrorActionPreference = 'Stop'[m
+[31m-$secretPath = Join-Path $PSScriptRoot '..\.data\owner-access\initial-admin.dpapi'[m
+[32m+[m[32m$secretPath = Join-Path $PSScriptRoot '..\.data\owner-access\production-admin.dpapi'[m
+ $encrypted = Get-Content -LiteralPath $secretPath -Raw | ConvertTo-SecureString[m
+ $credential = New-Object System.Management.Automation.PSCredential('admin', $encrypted)[m
+ Add-Type -AssemblyName System.Windows.Forms[m
+[36m@@ -10,7 +10,7 @@[m [m$window.ClientSize = New-Object Drawing.Size(470,230)[m
+ $window.StartPosition = 'CenterScreen'[m
+ $note = New-Object Windows.Forms.Label[m
+ $note.SetBounds(16,16,438,60)[m
+[31m-$note.Text = 'Username: admin. Change the initial password on first login. This opens the verified hosted review administration while the public-domain switch is pending. Keep this Windows account private and close this window when finished.'[m
+[32m+[m[32m$note.Text = 'Username: admin. Change the initial password on first login. This opens Matba3ty production administration. Keep this Windows account private and close this window when finished. This initial credential stops working after you change it.'[m
+ $box = New-Object Windows.Forms.TextBox[m
+ $box.SetBounds(16,90,345,27)[m
+ $box.ReadOnly = $true[m
+[36m@@ -23,8 +23,8 @@[m [m$toggle.Add_CheckedChanged({ $box.UseSystemPasswordChar = !$toggle.Checked })[m
+ $window.Add_Deactivate({ $toggle.Checked = $false })[m
+ $open = New-Object Windows.Forms.Button[m
+ $open.SetBounds(16,145,438,42)[m
+[31m-$open.Text = 'Open verified administration'[m
+[31m-$open.Add_Click({ Start-Process -FilePath 'https://prelaunch-review--matba3ty-demo-f1562b86.netlify.app/admin' })[m
+[32m+[m[32m$open.Text = 'Open Matba3ty administration'[m
+[32m+[m[32m$open.Add_Click({ Start-Process -FilePath 'https://www.matba3ty.store/admin' })[m
+ $window.Controls.AddRange(@($note,$box,$toggle,$open))[m
+ if ($CheckOnly) {[m
+   if (!$box.UseSystemPasswordChar -or $box.Text.Length -lt 8) { throw 'Private handoff unavailable' }[m
+[1mdiff --git a/src/lib/prelaunch-server.ts b/src/lib/prelaunch-server.ts[m
+[1mindex a9e5ed0..03afaf6 100644[m
+[1m--- a/src/lib/prelaunch-server.ts[m
+[1m+++ b/src/lib/prelaunch-server.ts[m
+[36m@@ -7,7 +7,7 @@[m [mexport function prelaunchConfig() {[m
+   const key = process.env.PRELAUNCH_SERVICE_ROLE_KEY ?? "";[m
+   const reviewOrigin = process.env.PRELAUNCH_REVIEW_ORIGIN;[m
+   if (!isPrelaunch() || origin !== "https://www.matba3ty.store" ||[m
+[31m-      project !== "hqaifsdftuchvtqsjyzf" || key.length < 32 ||[m
+[32m+[m[32m      project !== "lzsholmnnqjuloakzzjb" || key.length < 32 ||[m
+       process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true" ||[m
+       process.env.MATBA3TY_DEMO || process.env.STAGING_PROJECT_REF ||[m
+       process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD ||[m
+[1mdiff --git a/src/lib/staging-server.ts b/src/lib/staging-server.ts[m
+[1mindex 00d9441..454f9e7 100644[m
+[1m--- a/src/lib/staging-server.ts[m
+[1m+++ b/src/lib/staging-server.ts[m
+[36m@@ -16,7 +16,8 @@[m [mexport function stagingConfig() {[m
+   const password = process.env.STAGING_PASSWORD ?? "";[m
+   const key = process.env.STAGING_SERVICE_ROLE_KEY ?? "";[m
+   if (!isStaging() || process.env.NEXT_PUBLIC_MATBA3TY_PRELAUNCH === "true" || !/^https:\/\/preview--[a-z0-9-]+\.netlify\.app$/.test(origin) ||[m
+[31m-      !/^[a-z0-9]{20}$/.test(project) || !/^[a-zA-Z0-9_-]{32,128}$/.test(password) ||[m
+[32m+[m[32m      !/^[a-z0-9]{20}$/.test(project) || project === "lzsholmnnqjuloakzzjb" ||[m
+[32m+[m[32m      !/^[a-zA-Z0-9_-]{32,128}$/.test(password) ||[m
+       key.length < 32 || key === password || process.env.MATBA3TY_DEMO ||[m
+       process.env.SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY ||[m
+       process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.OWNER_SETUP_TOKEN ||[m
+[1mdiff --git a/tests/netlify-runtime-policy.test.ts b/tests/netlify-runtime-policy.test.ts[m
+[1mindex 4a00ac6..c68a042 100644[m
+[1m--- a/tests/netlify-runtime-policy.test.ts[m
+[1m+++ b/tests/netlify-runtime-policy.test.ts[m
+[36m@@ -6,7 +6,7 @@[m [mfunction inventory(changes: Record<string, string> = {}) {[m
+   return Object.entries({[m
+     NEXT_PUBLIC_MATBA3TY_PRELAUNCH: "true", NEXT_PUBLIC_MATBA3TY_STAGING: "false",[m
+     MATBA3TY_STAGING_GATE: "false", SITE_URL: "https://www.matba3ty.store",[m
+[31m-    PRELAUNCH_PROJECT_REF: "hqaifsdftuchvtqsjyzf", PRELAUNCH_SERVICE_ROLE_KEY: secret,[m
+[32m+[m[32m    PRELAUNCH_PROJECT_REF: "lzsholmnnqjuloakzzjb", PRELAUNCH_SERVICE_ROLE_KEY: secret,[m
+     ...changes,[m
+   }).map(([key, value]) => ({ key, scopes: ["functions"], values: [{ context: "production", value }] }));[m
+ }[m
+[36m@@ -18,12 +18,17 @@[m [mtest("empty provider inventory catches the incident despite successful TOML buil[m
+   expect(result.issues).toContainEqual({ key: "PRELAUNCH_SERVICE_ROLE_KEY", code: "missing" });[m
+ });[m
+ [m
+[31m-test("configured runtime never certifies the existing shared backend for release", () => {[m
+[32m+[m[32mtest("configured runtime alone never certifies backend isolation or release", () => {[m
+   expect(validateProductionRuntime(inventory())).toEqual({[m
+     configured: true, issues: [], isolationVerified: false, releaseReady: false,[m
+   });[m
+ });[m
+ [m
+[32m+[m[32mtest("production inventory rejects the protected preview project", () => {[m
+[32m+[m[32m  expect(validateProductionRuntime(inventory({ PRELAUNCH_PROJECT_REF: "hqaifsdftuchvtqsjyzf" })).issues)[m
+[32m+[m[32m    .toContainEqual({ key: "PRELAUNCH_PROJECT_REF", code: "invalid-value" });[m
+[32m+[m[32m});[m
+[32m+[m
+ test.each([[m
+   "NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "NEXT_PUBLIC_MATBA3TY_STAGING", "MATBA3TY_STAGING_GATE",[m
+   "SITE_URL", "PRELAUNCH_PROJECT_REF", "PRELAUNCH_SERVICE_ROLE_KEY",[m
+[1mdiff --git a/tests/prelaunch.test.ts b/tests/prelaunch.test.ts[m
+[1mindex 1c8d2a6..530cf4e 100644[m
+[1m--- a/tests/prelaunch.test.ts[m
+[1m+++ b/tests/prelaunch.test.ts[m
+[36m@@ -18,22 +18,36 @@[m [mfunction configured() {[m
+   const state = stagingFixtures(actor).state;[m
+   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");[m
+   vi.stubEnv("SITE_URL", "https://www.matba3ty.store");[m
+[31m-  vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");[m
+[32m+[m[32m  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");[m
+   vi.stubEnv("PRELAUNCH_SERVICE_ROLE_KEY", randomUUID());[m
+   return state;[m
+ }[m
+ [m
+ test("public pre-launch uses only its identified persistent backend and rejects mixed modes", () => {[m
+   configured();[m
+[31m-  expect(prelaunchConfig()).toMatchObject({ origin: "https://www.matba3ty.store", project: "hqaifsdftuchvtqsjyzf" });[m
+[32m+[m[32m  expect(prelaunchConfig()).toMatchObject({ origin: "https://www.matba3ty.store", project: "lzsholmnnqjuloakzzjb" });[m
+   vi.stubEnv("PRELAUNCH_PROJECT_REF", "b".repeat(20));[m
+   expect(prelaunchConfig).toThrow();[m
+   vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");[m
+[32m+[m[32m  expect(prelaunchConfig).toThrow();[m
+[32m+[m[32m  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");[m
+   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");[m
+   expect(prelaunchConfig).toThrow();[m
+   expect(stagingConfig).toThrow();[m
+ });[m
+ [m
+[32m+[m[32mtest("private staging rejects the production project before creating a client", () => {[m
+[32m+[m[32m  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");[m
+[32m+[m[32m  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "true");[m
+[32m+[m[32m  vi.stubEnv("SITE_URL", "https://preview--fictional.netlify.app");[m
+[32m+[m[32m  vi.stubEnv("STAGING_PROJECT_REF", "lzsholmnnqjuloakzzjb");[m
+[32m+[m[32m  vi.stubEnv("STAGING_PASSWORD", "fictional-preview-password-for-local-tests");[m
+[32m+[m[32m  vi.stubEnv("STAGING_SERVICE_ROLE_KEY", "fictional-preview-service-key-for-local-tests");[m
+[32m+[m[32m  expect(stagingConfig).toThrow("Invalid private staging configuration");[m
+[32m+[m[32m  vi.stubEnv("STAGING_PROJECT_REF", "hqaifsdftuchvtqsjyzf");[m
+[32m+[m[32m  expect(stagingConfig().project).toBe("hqaifsdftuchvtqsjyzf");[m
+[32m+[m[32m});[m
+[32m+[m
+ test("estimates retain catalog and prices but cannot expose payment instructions", () => {[m
+   const state = configured();[m
+   state.config.settings.pricesVerified = true;[m
+[1mdiff --git a/tests/request-origin.test.ts b/tests/request-origin.test.ts[m
+[1mindex 7539923..3be8fb1 100644[m
+[1m--- a/tests/request-origin.test.ts[m
+[1m+++ b/tests/request-origin.test.ts[m
+[36m@@ -13,7 +13,7 @@[m [mbeforeEach(() => {[m
+   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");[m
+   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");[m
+   vi.stubEnv("SITE_URL", canonical);[m
+[31m-  vi.stubEnv("PRELAUNCH_PROJECT_REF", "hqaifsdftuchvtqsjyzf");[m
+[32m+[m[32m  vi.stubEnv("PRELAUNCH_PROJECT_REF", "lzsholmnnqjuloakzzjb");[m
+   vi.stubEnv("PRELAUNCH_SERVICE_ROLE_KEY", "fictional-service-key-for-origin-tests");[m
+   vi.stubEnv("PRELAUNCH_REVIEW_ORIGIN", undefined);[m
+ });[m

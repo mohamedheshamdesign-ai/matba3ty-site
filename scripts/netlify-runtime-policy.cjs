@@ -4,7 +4,7 @@ const required = {
   NEXT_PUBLIC_MATBA3TY_STAGING: value => value === 'false',
   MATBA3TY_STAGING_GATE: value => value === 'false',
   SITE_URL: value => value.replace(/\/$/, '') === 'https://www.matba3ty.store',
-  PRELAUNCH_PROJECT_REF: value => value === 'hqaifsdftuchvtqsjyzf',
+  PRELAUNCH_PROJECT_REF: value => value === 'lzsholmnnqjuloakzzjb',
   PRELAUNCH_SERVICE_ROLE_KEY: value => value.length >= 32,
 };
 const forbidden = ['STAGING_PROJECT_REF', 'STAGING_SERVICE_ROLE_KEY', 'STAGING_PASSWORD',
@@ -12,8 +12,8 @@ const forbidden = ['STAGING_PROJECT_REF', 'STAGING_SERVICE_ROLE_KEY', 'STAGING_P
   'MATBA3TY_DEMO', 'OWNER_SETUP_TOKEN'];
 
 /**
- * Checks production configuration only. The existing pinned project is shared
- * with preview: this check cannot certify backend isolation or release readiness.
+ * Checks production configuration only. Inventory alone cannot certify the
+ * credential's project ownership, backend isolation or hosted release readiness.
  * @param {unknown} records Raw site getEnvVars response.
  * @param {unknown} sharedRecords Raw account getEnvVars response.
  */

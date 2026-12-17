@@ -1,5 +1,5 @@
 {
-  "status": "preparation-only-do-not-apply",
+  "status": "isolated-production-candidate-awaiting-independent-review",
   "releaseReady": false,
   "siteId": "d06f35ca-fbd6-483e-adbf-0ab8d107fe96",
   "production": {
@@ -13,9 +13,14 @@
     },
     "serverOnlyRequiredNames": ["PRELAUNCH_PROJECT_REF", "PRELAUNCH_SERVICE_ROLE_KEY"],
     "serverOnlyScope": "functions",
-    "targetProjectRef": null,
-    "targetVerified": false,
-    "sourcePinChangeRequired": true
+    "targetProjectRef": "lzsholmnnqjuloakzzjb",
+    "targetVerified": true,
+    "schemaApplied": true,
+    "shopInitialized": false,
+    "sourcePinChangeRequired": false,
+    "sourcePinDeployed": false,
+    "credentialContext": "production",
+    "credentialScopes": ["functions"]
   },
   "preview": {
     "deployContexts": ["deploy-preview", "branch-deploy"],
@@ -41,5 +46,10 @@
     "dispatchAllowed": false,
     "automaticCustomerMessagesAllowed": false,
     "noindexRequired": true
-  }
+  },
+  "remainingGates": [
+    "Independent review service is unavailable: free usage limit reached; no paid fallback authorized",
+    "Clean source-based shop and production Auth owner provisioning with encrypted recovery baseline",
+    "Scoped runtime application, exact-source deployment and actual-domain acceptance"
+  ]
 }

@@ -12,7 +12,7 @@ export function prelaunchConfig() {
       process.env.MATBA3TY_DEMO || process.env.STAGING_PROJECT_REF ||
       process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD ||
       process.env.SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.OWNER_SETUP_TOKEN ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
       process.env.PAYMOB_VERIFIED === "true" ||
       (reviewOrigin !== undefined && reviewOrigin !== "https://prelaunch-review--matba3ty-demo-f1562b86.netlify.app")) {
     throw new Error("Invalid public pre-launch configuration");

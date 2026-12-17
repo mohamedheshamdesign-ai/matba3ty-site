@@ -171,6 +171,14 @@ async function loadVersioned(): Promise<{ value: State; revision: number }> {
 }
 export async function readState() {
   const state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
+  if (
+    !state.config.products?.length ||
+    !state.config.categories?.length ||
+    !state.config.shipping?.length ||
+    !state.config.settings
+  ) {
+    state.config = importedConfig();
+  }
   state.config = configSchema.parse(state.config);
   return state;
 }

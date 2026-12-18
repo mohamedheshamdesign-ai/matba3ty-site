@@ -97,7 +97,8 @@ describe("gallery", () => {
       expect(gallery[1].id).toBe(`${gallery[0].id}-detail`);
       expect(gallery[2].id).toBe(`${gallery[0].id}-size`);
       expect(gallery.every((image) => image.alt.trim())).toBe(true);
-      expect(product.imageAlt).toContain("خلفية كحلي");
+      expect(product.imageAlt).toContain("من مطبعتي");
+      expect(gallery[2].alt).toContain("خلفية كحلي");
     }
     const entries = sitemapEntries(config, "https://example.com");
     const cards = entries.find((e) => e.url.endsWith("/products/business-cards"))!;

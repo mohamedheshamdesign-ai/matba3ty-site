@@ -10,6 +10,7 @@ import { cache } from "react";
 import { description } from "@/lib/discovery";
 import {productData,productInfo,translated} from '@/lib/discoverability';
 import {categoryPath} from '@/lib/categories';
+import {ProductDetailsSection} from "@/components/product-details";
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
@@ -74,6 +75,7 @@ export default async function ProductPage({
         </p>}
       </section>
     </div>
+    <ProductDetailsSection product={inquiry}/>
   </StoreFrame>;
   }
   if (!product) {

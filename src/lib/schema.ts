@@ -90,7 +90,24 @@ export const pricingSchema = z.discriminatedUnion("method", [
     marginPct: z.number().min(0).max(95),
   }),
 ]);
+// Rich per-product detail content shown below the order area. Every field
+// is owner-editable/deletable in the dashboard; an empty field hides its
+// section. Specs rows are derived live from the assigned choice groups, so
+// they can never drift from what the customer can actually pick; `specs`
+// is only an optional owner note shown under them.
+export const productDetailsSchema = z.object({
+  about: z.string().trim().max(2000).default(""),
+  specs: z.string().trim().max(1000).default(""),
+  included: z.string().trim().max(1000).default(""),
+  designRequirements: z.string().trim().max(1500).default(""),
+  faqs: z.array(z.object({
+    question: z.string().trim().min(1).max(200),
+    answer: z.string().trim().min(1).max(800),
+  })).max(10).default([]),
+});
+export type ProductDetails = z.infer<typeof productDetailsSchema>;
 export const productSchema = z.object({
+  details: productDetailsSchema.optional(),
   gallery: z.array(id).max(5).optional(),
   englishName: z.string().trim().max(120).optional(),
   shortDescription: z.string().trim().max(250).optional(),
@@ -247,6 +264,9 @@ export const configSchema = z
     // Set once the additional 12 products have been seeded; owner
     // deletions of any of them are respected afterwards.
     additionalProductsInitialized: z.boolean().default(false),
+    // Set once the per-product detail content has been seeded; afterwards
+    // owner edits and deletions of those sections are respected as-is.
+    productDetailsInitialized: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

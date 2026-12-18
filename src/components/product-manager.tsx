@@ -342,6 +342,7 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
         errors.set(3, "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
       else if (field === "seoTitle" || field === "seoDescription")
         errors.set(5, "راجع طول عنوان ووصف محركات البحث.");
+      else if (field === "details") errors.set(0, "راجع تفاصيل صفحة المنتج: كل سؤال شائع محتاج سؤال وإجابة، أو احذفه.");
       else if (field === "name") errors.set(0, "اكتب اسم المنتج بالعربي.");
       else errors.set(0, "راجع بيانات المنتج. الكود والرابط يقبلوا حروف إنجليزية صغيرة وأرقام وشرطات فقط.");
     }
@@ -377,6 +378,64 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
 }
 
 type ProductFields = { product: Product; update: (values: Partial<Product>) => void };
+/** Rich per-product detail sections shown below the order area. Every
+ * field is optional: clearing a field (or deleting every FAQ) hides that
+ * section on the storefront. Specs rows themselves come from the
+ * customer choices in step 4, so they never drift from the real options;
+ * the specs note here is only extra owner text under them. */
+function ProductDetailsEditor({ product, update }: ProductFields) {
+  const details = product.details ?? {
+    about: "", specs: "", included: "", designRequirements: "", faqs: [],
+  };
+  const set = (values: Partial<typeof details>) =>
+    update({ details: { ...details, ...values } });
+  const fields = [
+    ["about", "عن المنتج (إيه هو ولمين)", 2000, 4],
+    ["specs", "ملحوظة مواصفات إضافية (اختياري)", 1000, 2],
+    ["included", "إيه اللي هيوصل العميل", 1000, 2],
+    ["designRequirements", "متطلبات التصميم والملف", 1500, 3],
+  ] as const;
+  return (
+    <details data-section="product-details">
+      <summary>تفاصيل صفحة المنتج (عن المنتج، المواصفات، الأسئلة الشائعة)</summary>
+      <div className="pm-stack">
+        <small>الأقسام دي بتظهر تحت منطقة الطلب في صفحة المنتج. سيب أي خانة فاضية عشان القسم يختفي. صفوف المواصفات نفسها بتتاخد تلقائيًا من اختيارات العميل في خطوة «اختيارات العميل».</small>
+        {fields.map(([key, label, max, rows]) => (
+          <label className="field" key={key}>{label}
+            <textarea name={`details-${key}`} rows={rows} maxLength={max}
+              value={details[key]} onChange={(e) => set({ [key]: e.target.value })} />
+          </label>
+        ))}
+        <strong>أسئلة شائعة خاصة بالمنتج</strong>
+        {details.faqs.map((faq, index) => (
+          <div className="pm-stack" key={index}>
+            <label className="field">السؤال {index + 1}
+              <input name={`details-faq-q-${index}`} maxLength={200} value={faq.question}
+                onChange={(e) => set({ faqs: details.faqs.map((item, i) =>
+                  i === index ? { ...item, question: e.target.value } : item) })} />
+            </label>
+            <label className="field">الإجابة
+              <textarea name={`details-faq-a-${index}`} rows={2} maxLength={800} value={faq.answer}
+                onChange={(e) => set({ faqs: details.faqs.map((item, i) =>
+                  i === index ? { ...item, answer: e.target.value } : item) })} />
+            </label>
+            <button type="button" className="text-link"
+              onClick={() => set({ faqs: details.faqs.filter((_, i) => i !== index) })}>
+              حذف السؤال ده
+            </button>
+          </div>
+        ))}
+        {details.faqs.length < 10 && (
+          <button type="button" className="button secondary"
+            onClick={() => set({ faqs: [...details.faqs, { question: "", answer: "" }] })}>
+            إضافة سؤال شائع
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
 
 function PricingFields({ product, update, switchMethod }: ProductFields & { switchMethod: () => void }) {
   const { pricing, packs } = product;
@@ -612,6 +671,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <label className="field">وصف المنتج
               <textarea name="description" rows={4} maxLength={1500} value={product.description} onChange={(e) => update({ description: e.target.value })} />
             </label>
+            <ProductDetailsEditor product={product} update={update} />
             <details data-section="identifiers">
               <summary>رابط المنتج والكود الداخلي</summary>
               <div className="pm-pair">

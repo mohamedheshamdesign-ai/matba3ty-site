@@ -69,9 +69,11 @@ export function productData(product:Listing,copy:string,english=false,category?:
     ...(!english&&category?[{'@type':'ListItem',position:2,name:category.name,item:new URL(categoryPath(category.id),site).href}]:[]),
     {'@type':'ListItem',position:!english&&category?3:2,name,item:url},
   ];
+  const faqs=!english?product.details?.faqs?.filter(f=>f.question?.trim()&&f.answer?.trim()):undefined;
   return structured({'@context':'https://schema.org','@graph':[
     {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
+    ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
   ]});
 }
 

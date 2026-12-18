@@ -1,0 +1,92 @@
+import { resolvedChoices } from "./options";
+import type { ProductDetails } from "@/lib/schema";
+
+type DetailedProduct = {
+  name: string;
+  details?: ProductDetails;
+  customerChoices?: unknown;
+};
+
+/**
+ * Rich per-product detail sections below the order area: about, specs
+ * (derived live from the assigned choice groups so they always match the
+ * real options, plus an optional owner note), what's included, design
+ * requirements, and FAQs. Empty owner fields hide their section.
+ */
+export function ProductDetailsSection({ product }: { product: DetailedProduct }) {
+  const details = product.details;
+  const groups = resolvedChoices(product);
+  const about = details?.about?.trim();
+  const specsNote = details?.specs?.trim();
+  const included = details?.included?.trim();
+  const design = details?.designRequirements?.trim();
+  const faqs = (details?.faqs ?? []).filter(
+    (faq) => faq.question.trim() && faq.answer.trim(),
+  );
+  if (!about && !groups.length && !specsNote && !included && !design && !faqs.length)
+    return null;
+  return (
+    <section className="product-details" aria-label={`تفاصيل ${product.name}`}>
+      {about && (
+        <div className="product-details-block">
+          <h2>عن {product.name}</h2>
+          {about.split(/\n+/).map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      )}
+      {(groups.length > 0 || specsNote) && (
+        <div className="product-details-block">
+          <h2>المواصفات والاختيارات</h2>
+          {groups.length > 0 && (
+            <dl className="product-specs">
+              {groups.map((group) => (
+                <div key={group.groupId}>
+                  <dt>{group.name}</dt>
+                  <dd>
+                    {group.values
+                      .map((value) =>
+                        value.hint ? `${value.label} (${value.hint})` : value.label,
+                      )
+                      .join("، ")}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {specsNote &&
+            specsNote.split(/\n+/).map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+        </div>
+      )}
+      {included && (
+        <div className="product-details-block">
+          <h2>إيه اللي هيوصلك</h2>
+          {included.split(/\n+/).map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      )}
+      {design && (
+        <div className="product-details-block">
+          <h2>متطلبات التصميم والملف</h2>
+          {design.split(/\n+/).map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      )}
+      {faqs.length > 0 && (
+        <div className="product-details-block">
+          <h2>أسئلة شائعة عن {product.name}</h2>
+          {faqs.map((faq, index) => (
+            <details key={index} className="product-faq">
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

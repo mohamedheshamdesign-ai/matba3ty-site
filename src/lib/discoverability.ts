@@ -3,6 +3,7 @@ import { isStaging } from './staging';
 import { isPrelaunch } from './prelaunch';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
+import { productImage } from './product-image';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -49,6 +50,8 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
   return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en}:undefined},
     openGraph:{...base.openGraph,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
       images:product.image?[{url:productPhoto(product.image),alt:english ? product.englishName : product.imageAlt || product.name}]:undefined},
+    twitter:{...base.twitter,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
+      images:product.image?[productPhoto(product.image)]:base.twitter?.images},
   };
 }
 
@@ -66,4 +69,25 @@ export function productData(product:Listing,copy:string,english=false) {
       {'@type':'ListItem',position:2,name,item:url},
     ]},
   ]});
+}
+
+/** Sitemap entries with product cover/gallery images (image sitemap), so
+ * search engines can index the product photos alongside the pages. Quote
+ * products are included through the same availability rule as publicPaths;
+ * hidden drafts never appear. */
+export function sitemapEntries(config:ShopConfig, base:string|URL) {
+  const products=config.products.filter(p=>p.active || p.inquiries);
+  const imagesByRoute=new Map<string,string[]>();
+  for (const product of products) {
+    const images=[productImage(product.id, product.image), ...(product.gallery ?? [])]
+      .filter(Boolean)
+      .map(id=>new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`, base).href);
+    if (!images.length) continue;
+    imagesByRoute.set(`/products/${product.slug}`, images);
+    if (translated(product)) imagesByRoute.set(`/en/products/${product.slug}`, images);
+  }
+  return publicPaths(config).map(route=>{
+    const images=imagesByRoute.get(route);
+    return {url:new URL(route,base).href, ...(images ? {images} : {})};
+  });
 }

@@ -21,7 +21,7 @@ test("forced password gate keeps privileged data closed, validates locally and r
   await form.locator("[name=currentPassword]").fill("fictional-start");
   await form.locator("[name=newPassword]").fill("short");
   await form.locator("[name=confirmPassword]").fill("different");
-  await form.getByRole("button").click();
+  await form.getByRole("button", { name: "حفظ كلمة المرور الجديدة" }).click();
   await expect(form.locator("[name=newPassword]")).toBeFocused();
   expect(changes).toBe(0);
   // Capture native empty controls; keep fixture credentials out of image assets.
@@ -35,7 +35,7 @@ test("forced password gate keeps privileged data closed, validates locally and r
   await form.locator("[name=currentPassword]").fill("fictional-start");
   await form.locator("[name=newPassword]").fill(" fictional-replacement-123 ");
   await form.locator("[name=confirmPassword]").fill(" fictional-replacement-123 ");
-  await form.getByRole("button").click();
+  await form.getByRole("button", { name: "حفظ كلمة المرور الجديدة" }).click();
   await expect(page.locator("main.login h1")).toContainText("أهلًا");
   await expect(page.locator("main.login [role=status]")).toContainText("اتغيّرت");
   expect(changes).toBe(1);
@@ -52,7 +52,7 @@ test("uncertain password update is never replayed and reload shows server recove
   await form.locator("[name=currentPassword]").fill("fictional-start");
   await form.locator("[name=newPassword]").fill("fictional-replacement-123");
   await form.locator("[name=confirmPassword]").fill("fictional-replacement-123");
-  await form.getByRole("button").click();
+  await form.getByRole("button", { name: "حفظ كلمة المرور الجديدة" }).click();
   await expect(page.locator("main.login [role=alert]")).toContainText("ما تبعتش الطلب تاني");
   await expect(form).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("password-uncertain.png"), fullPage: true });

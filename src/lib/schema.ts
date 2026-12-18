@@ -43,6 +43,46 @@ export const finishingSchema = z.object({
   setupCost: money,
   minCharge: money,
 });
+// Customer-choice layer: plain-language options the customer picks, mapped
+// behind the scenes to dashboard master data. A blank priceDelta means the
+// choice is not priced yet and any line using it needs a quote; "0" is a
+// priced choice that adds nothing. Blank paperId / empty finishingIds mean
+// the choice carries no technical mapping yet (the owner maps it later).
+export const choiceValueSchema = z.object({
+  id,
+  label: title,
+  hint: z.string().trim().max(200).default(""),
+  priceDelta: z.union([money, z.literal("")]).default(""),
+  paperId: z.union([id, z.literal("")]).optional().default(""),
+  finishingIds: z.array(id).max(10).default([]),
+  sides: z.union([z.literal(1), z.literal(2)]).optional(),
+  quantity: z.number().int().positive().max(100000).optional(),
+});
+export const choiceGroupSchema = z.object({
+  id,
+  name: title,
+  description: z.string().trim().max(300).default(""),
+  active: z.boolean().default(true),
+  defaultValueId: z.union([id, z.literal("")]).default(""),
+  values: z.array(choiceValueSchema).min(1).max(50),
+});
+export const customerChoiceAssignmentSchema = z.object({
+  groupId: id,
+  defaultValueId: z.union([id, z.literal("")]).optional(),
+  valueOverrides: z
+    .array(
+      z.object({
+        valueId: id,
+        enabled: z.boolean().default(true),
+        label: title.optional(),
+        hint: z.string().trim().max(200).optional(),
+        priceDelta: z.union([money, z.literal("")]).optional(),
+      }),
+    )
+    .max(50)
+    .default([]),
+});
+export const selectedChoiceSchema = z.object({ groupId: id, valueId: id });
 export const pricingSchema = z.discriminatedUnion("method", [
   z.object({ method: z.literal("markup"), markupPct: percent }),
   z.object({
@@ -63,6 +103,28 @@ export const productSchema = z.object({
   seoTitleEn: z.string().trim().max(120).optional(),
   seoDescriptionEn: z.string().trim().max(300).optional(),
   inquiries: z.boolean().default(false),
+  // "quote" products are browsable with their choices but never carry a
+  // direct price; "detailed" products price from packs or the calculator.
+  saleMode: z.enum(["quote", "detailed"]).default("detailed"),
+  customerChoices: z.array(customerChoiceAssignmentSchema).max(12).default([]),
+  // Set once the default choice assignments have been seeded (or the owner
+  // saved the product), so a later empty assignment list is respected as a
+  // deliberate removal instead of being re-seeded.
+  customerChoicesInitialized: z.boolean().default(false),
+  // Detailed-price matrix: which assigned choice groups form the priced
+  // combinations (e.g. sides x quantity), and the owner's price per
+  // combination. Blank price = not priced yet, never an invented total.
+  priceMatrixGroupIds: z.array(id).max(6).default([]),
+  combinationPrices: z
+    .array(
+      z.object({
+        selections: z.array(selectedChoiceSchema).min(1).max(6),
+        price: z.union([money, z.literal("")]).default(""),
+        cost: z.union([money, z.literal("")]).default(""),
+      }),
+    )
+    .max(500)
+    .default([]),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),
@@ -161,6 +223,12 @@ export const configSchema = z
     machines: z.array(machineSchema),
     finishing: z.array(finishingSchema),
     products: z.array(productSchema).min(1),
+    choiceGroups: z.array(choiceGroupSchema).max(100).default([]),
+    choiceLibraryInitialized: z.boolean().default(false),
+    // Set once the default catalog (competitor quote products + per-product
+    // choice assignments) has been seeded into a stored config; afterwards
+    // owner deletions/toggles are respected and nothing is re-added.
+    defaultCatalogInitialized: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,
@@ -173,6 +241,7 @@ export const configSchema = z
       config.machines,
       config.finishing,
       config.products,
+      config.choiceGroups,
       config.shipping,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
@@ -188,9 +257,87 @@ export const configSchema = z
       config.discounts.length
     )
       ctx.addIssue({ code: "custom", message: "Duplicate discount codes" });
+    // Customer-choice library: unique value IDs per group, defaults and
+    // technical mappings must point at real records. A blank priceDelta is
+    // allowed on purpose (honest quote state), so it never blocks a save.
+    for (const group of config.choiceGroups) {
+      if (
+        new Set(group.values.map((value) => value.id)).size !==
+          group.values.length ||
+        (group.defaultValueId &&
+          !group.values.some((value) => value.id === group.defaultValueId)) ||
+        group.values.some(
+          (value) =>
+            (value.paperId &&
+              !config.papers.some((paper) => paper.id === value.paperId)) ||
+            new Set(value.finishingIds).size !== value.finishingIds.length ||
+            value.finishingIds.some(
+              (finishingId) =>
+                !config.finishing.some((item) => item.id === finishingId),
+            ),
+        )
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: `Broken customer choices: ${group.id}`,
+        });
+    }
     for (const product of config.products) {
       if (
+        new Set(product.customerChoices.map((a) => a.groupId)).size !==
+          product.customerChoices.length ||
+        product.customerChoices.some((assignment) => {
+          const group = config.choiceGroups.find(
+            (item) => item.id === assignment.groupId,
+          );
+          return (
+            !group ||
+            (assignment.defaultValueId &&
+              !group.values.some(
+                (value) => value.id === assignment.defaultValueId,
+              )) ||
+            new Set(assignment.valueOverrides.map((o) => o.valueId)).size !==
+              assignment.valueOverrides.length ||
+            assignment.valueOverrides.some(
+              (override) =>
+                !group.values.some((value) => value.id === override.valueId),
+            )
+          );
+        })
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: `Broken customer choice assignments: ${product.id}`,
+        });
+      if (
+        new Set(product.priceMatrixGroupIds).size !== product.priceMatrixGroupIds.length ||
+        product.priceMatrixGroupIds.some(
+          (groupId) => !product.customerChoices.some((a) => a.groupId === groupId),
+        ) ||
+        new Set(
+          product.combinationPrices.map((entry) =>
+            entry.selections.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|"),
+          ),
+        ).size !== product.combinationPrices.length ||
+        product.combinationPrices.some((entry) => {
+          const groups = entry.selections.map((sel) => sel.groupId).sort().join("|");
+          const matrix = [...product.priceMatrixGroupIds].sort().join("|");
+          return (
+            groups !== matrix ||
+            entry.selections.some((sel) => {
+              const group = config.choiceGroups.find((item) => item.id === sel.groupId);
+              return !group || !group.values.some((value) => value.id === sel.valueId);
+            })
+          );
+        })
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: `Broken combination prices: ${product.id}`,
+        });
+      if (
         product.listed &&
+        !(product.combinationPrices.length && product.combinationPrices.every((entry) => Number(entry.price) > 0)) &&
         ((product.active && !product.packs.length) ||
           new Set(product.packs.map((p) => p.id)).size !==
             product.packs.length ||
@@ -222,6 +369,7 @@ export const configSchema = z
       if (
         !config.categories.some((item) => item.id === product.categoryId) ||
         (product.active && !product.listed &&
+          !(product.combinationPrices.length && product.combinationPrices.every((entry) => Number(entry.price) > 0)) &&
           (!product.sizeIds.length ||
             !product.paperIds.length ||
             !config.machines.some((item) => item.id === product.machineId))) ||
@@ -253,9 +401,12 @@ export const lineSchema = z.object({
   sides: z.union([z.literal(1), z.literal(2)]),
   finishingIds: z.array(id).max(10),
   quantity: z.number().int().positive().max(100000),
+  selectedChoices: z.array(selectedChoiceSchema).max(12).default([]),
   uploadId: z.uuid().optional(),
 });
-export type LineInput = z.infer<typeof lineSchema>;
+// Input type: selectedChoices may be omitted by callers that predate the
+// customer-choice layer; parsing always fills it with [].
+export type LineInput = z.input<typeof lineSchema>;
 export const checkoutSchema = z.object({
   sourceQuote: z.object({number:z.string().regex(/^Q-[A-F0-9]{12}$/), version:z.int().positive()}).optional(),
   lines: z.array(lineSchema).min(1).max(20),

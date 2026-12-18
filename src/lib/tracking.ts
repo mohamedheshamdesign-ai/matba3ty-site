@@ -142,6 +142,7 @@ export function reorderItems(
     let quote;
     try { quote = publicQuote(state.config, line, canAcceptRequests(state)); }
     catch { throw new HttpError(409, "المواصفات اتغيرت. اختارها من جديد من صفحة المنتج."); }
+    if (!quote.price) throw new HttpError(409, "السعر محتاج تأكيد. اطلب عرض سعر من صفحة المنتج.");
     return {
       ...line,
       uploadId: copy.id,

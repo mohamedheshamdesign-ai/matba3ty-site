@@ -97,6 +97,9 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   const [changedDuringConfirmation, setChangedDuringConfirmation] =
     useState(false);
   const hasConflicts = items.some((item) => item.confirmedIn);
+  // A line whose price is confirmed on WhatsApp must never check out as a
+  // zero/confirmed total; route it to a quote request instead.
+  const hasQuotePriced = items.some((item) => item.priceState === "quote");
   const [pending, setPending] = useState<{
     submission: ReturnType<typeof payload> & { expectedTotal: string };
     items: CartItem[];
@@ -225,25 +228,32 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
     setRepricing(item.key);
     setQuantityError(undefined);
     try {
-      const { price, options } = await api<Pick<CartItem, "price" | "options">>(
-        "quote",
-        {
-          productId: item.productId,
-          sizeId: item.sizeId,
-          paperId: item.paperId,
-          sides: item.sides,
-          finishingIds: item.finishingIds,
-          ink: item.ink,
-          turnaround: item.turnaround,
-          quantity,
-        },
-      );
+      const result = await api<{
+        price: string | null;
+        options: string;
+        priceState?: "quote" | "confirmed";
+      }>("quote", {
+        productId: item.productId,
+        sizeId: item.sizeId,
+        paperId: item.paperId,
+        sides: item.sides,
+        finishingIds: item.finishingIds,
+        ink: item.ink,
+        turnaround: item.turnaround,
+        selectedChoices: item.selectedChoices,
+        quantity,
+      });
+      if (result.price === null || result.priceState === "quote")
+        throw new Error("السعر يُأكد على واتساب");
+      const { price, options } = result;
       await editCart(current => current.map(line => line.key === item.key
         ? { ...line, quantity, price, options } : line), version);
-    } catch {
+    } catch (error) {
       setQuantityError({
         key: item.key,
-        message: "تعذّر تحديث السعر. راجع الكمية وحاول تاني.",
+        message: (error as Error).message === "السعر يُأكد على واتساب"
+          ? "الاختيارات دي سعرها يُأكد على واتساب. اطلب عرض سعر بدل تعديل الكمية هنا."
+          : "تعذّر تحديث السعر. راجع الكمية وحاول تاني.",
       });
     } finally {
       setBusy(false);
@@ -265,8 +275,10 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           quantity,
           uploadId,
           artworkNote,
+          selectedChoices,
         }) => ({
           artworkNote,
+          selectedChoices,
           productId,
           packId,
           ink,
@@ -428,6 +440,18 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           {confirmation.token && (
             <p className="order-ref"><span>رمز التتبّع:</span> <code className="token" dir="ltr">{confirmation.token}</code> <CopyButton value={confirmation.token} label="نسخ رمز التتبّع" /></p>
           )}
+          <p className="muted">
+            احفظ رقم الطلب ده عشان تتابع طلبك، أو{" "}
+            <a
+              className="text-link"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://wa.me/?text=${encodeURIComponent(`رقم طلب مطبعتي: ${confirmation.number}`)}`}
+            >
+              ابعته لنفسك على واتساب
+            </a>
+            .
+          </p>
           <Link className="button secondary" href="/track" onNavigate={() => { trackingHandoff = confirmation.number; }}>
             تابع طلبك <ArrowUpLeft />
           </Link>
@@ -599,7 +623,9 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
                     </div>
                     <div>
                       <strong aria-live="polite">
-                        {egp(totals?.lines[index]?.price ?? item.price)}
+                        {item.priceState === "quote"
+                          ? "السعر يُأكد على واتساب"
+                          : egp(totals?.lines[index]?.price ?? item.price)}
                       </strong>
                       <button
                         type="button"
@@ -767,9 +793,16 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
             )}
             {replacement && <p role="status">أكّد تغيير التصميم أو اختار الاحتفاظ بالأصلي قبل مراجعة الإجمالي.</p>}
             <small className="muted">{totals ? "خطوة ٢ من ٢ — ده تأكيد الطلب، وبعده هتبعته على واتساب." : "خطوة ١ من ٢ — لسه ما أكّدتش الطلب."}</small>
+            {hasQuotePriced && (
+              <p className="notice" role="alert">
+                فيه بند سعره يُأكد على واتساب، فمش هيتأكد هنا بسعر صفر.{" "}
+                {catalog.requestsOpen && <Link className="text-link" href="/quote">اطلب عرض سعر بالمواصفات دي</Link>}
+              </p>
+            )}
             <button
               disabled={
                 hasConflicts ||
+                hasQuotePriced ||
                 !!replacement ||
                 busy
               }
@@ -841,6 +874,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [qToken, setQToken] = useState("");
   const [authorizedQuote, setAuthorizedQuote] = useState<{ number: string; token: string }>();
   const [qError, setQError] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [showQuoteToken, setShowQuoteToken] = useState(false);
   async function reviewQuote(
     decision?: "accepted" | "declined",
     reference = qNumber,
@@ -976,62 +1011,72 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+  async function lookupOrder(reference = number, code = token) {
+    setBusy(true);
+    setError("");
+    setOrder(undefined);
+    setQuoteAccess(undefined);
+    try {
+      showOrder(await api<Tracked>("tracking", { number: reference, token: code }));
+    } catch (error) {
+      setError((error as Error).message);
+      setOrder(undefined);
+      // The usual fix is the private code from another device: reveal it.
+      if (!code) setShowToken(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const shopWhatsApp = (text: string) =>
+    catalog.settings.whatsapp
+      ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(text)}`
+      : undefined;
   return (
     <StoreFrame catalog={catalog}>
       <div className="tracking-wrap stack">
         <div>
           <div className="eyebrow">معاك خطوة بخطوة</div>
           <h1 className="page-title">طلبك وصل لفين؟</h1>
-          <a className="text-link" href="#quotes">
-            متابعة عروض الأسعار
-          </a>
           <p className="muted">
-            اكتب رقم الطلب ورمز التتبّع اللي ظهر لك بعد التأكيد.
+            اكتب رقم الطلب اللي وصلك بعد التأكيد، وهنقولك هو فين دلوقتي.
           </p>
+          <a className="text-link" href="#quotes">
+            عندك عرض سعر؟ تابعه من هنا
+          </a>
         </div>
         {!!history?.orders.length && (
-          <details>
-            <summary>آخر الطلبات على المتصفح ده</summary>
-            {history.orders.map((o) => (
-              <button
-                className="history-row"
-                key={o.number}
-                disabled={busy}
-                onClick={() => {
-                  setError("");
-                  setNumber(o.number);
-                  setToken("");
-                   setOrder(undefined);
-                   setQuoteAccess(undefined);
-                  setFeedback("");
-                  setReviewed("");
-                }}
-              >
-                <bdi>{o.number}</bdi> ·{" "}
-                {statusLabels[latestStatuses[o.number] ?? o.status]}
-              </button>
-            ))}
-          </details>
+          <section className="stack" aria-label="آخر طلباتك">
+            <h2>آخر طلباتك على الجهاز ده</h2>
+            <div className="recent-orders">
+              {history.orders.map((o) => (
+                <button
+                  className="recent-order-card"
+                  key={o.number}
+                  disabled={busy}
+                  onClick={() => {
+                    setNumber(o.number);
+                    setToken("");
+                    setFeedback("");
+                    setReviewed("");
+                    void lookupOrder(o.number, "");
+                  }}
+                >
+                  <strong dir="ltr">{o.number}</strong>
+                  <span>{plainStatus[latestStatuses[o.number] ?? o.status]}</span>
+                  <small>تابع الطلب ده ↖</small>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
         <form
           className="panel stack"
-          onSubmit={async (event) => {
+          onSubmit={(event) => {
             event.preventDefault();
-            setBusy(true);
-            setError("");
-            setOrder(undefined);
-            setQuoteAccess(undefined);
-            try {
-              showOrder(await api<Tracked>("tracking", { number, token }));
-            } catch (error) {
-              setError((error as Error).message);
-              setOrder(undefined);
-            } finally {
-              setBusy(false);
-            }
+            void lookupOrder();
           }}
         >
-          <label className="field">
+          <label className="field track-number-field">
             رقم الطلب
             <input
               required
@@ -1043,51 +1088,124 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               autoComplete="off"
               onChange={(event) => {
                 setOrder(undefined);
-                setNumber(event.target.value.trim().toUpperCase());
+                setNumber(event.target.value.replace(/\s+/g, "").toUpperCase());
                 setFeedback("");
                 setReviewed("");
               }}
             />
           </label>
-          <label className="field">
-            رمز التتبّع
-            <input
-              dir="ltr"
-              value={token}
-              disabled={busy}
-              type="password"
-              autoComplete="off"
-              maxLength={64}
-              onChange={(event) => {
-                setOrder(undefined);
-                setToken(event.target.value.trim());
-              }}
-            />
-            <small>تقدر تسيبه فاضي لو بتتابع من نفس المتصفح.</small>
-          </label>
+          {showToken ? (
+            <label className="field">
+              رمز التتبّع
+              <input
+                dir="ltr"
+                value={token}
+                disabled={busy}
+                type="password"
+                autoComplete="off"
+                maxLength={64}
+                onChange={(event) => {
+                  setOrder(undefined);
+                  setToken(event.target.value.trim());
+                }}
+              />
+              <small>
+                الرمز ظهر لك في صفحة تأكيد الطلب، وهو وسيلة حماية لطلبك لما
+                تتابع من موبايل أو جهاز تاني. من نفس الجهاز تقدر تسيبه فاضي.
+              </small>
+            </label>
+          ) : (
+            <button
+              type="button"
+              className="text-link track-token-toggle"
+              onClick={() => setShowToken(true)}
+            >
+              بتتابع من موبايل أو جهاز تاني؟ اكتب رمز التتبّع
+            </button>
+          )}
           <button disabled={busy} className="button">
             {busy ? "جاري البحث…" : "تتبّع الطلب"}
           </button>
           {error && (
-            <p className="error" role="alert">
-              {error}
+            <div className="stack">
+              <p className="error" role="alert">
+                {error}
+              </p>
+              <p className="muted">
+                اتأكد من رقم الطلب زي ما وصلك بالظبط، أو جرّب رمز التتبّع لو
+                بتتابع من جهاز تاني.
+              </p>
+            </div>
+          )}
+          {shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.") && (
+            <p className="muted">
+              مش لاقي رقم الطلب؟{" "}
+              <a
+                className="text-link"
+                target="_blank"
+                rel="noreferrer"
+                href={shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.")}
+              >
+                كلمنا واتساب برقم موبايلك وهنوصلك بطلبك
+              </a>
             </p>
           )}
         </form>
         {order && (
           <section className="panel stack" aria-live="polite">
-            <div className="row between">
-              <strong dir="ltr">{order.number}</strong>
-              <span className="badge">{statusLabels[order.status]}</span>
+            <div className="track-status-head">
+              <h2 className="track-status-sentence">{plainStatus[order.status]}</h2>
+              <p className="muted">{nextStep[order.status]}</p>
+              <p className="order-ref">
+                <span>رقم الطلب:</span> <strong dir="ltr">{order.number}</strong>{" "}
+                <CopyButton value={order.number} label="نسخ رقم الطلب" />
+              </p>
+              {token && (
+                <p className="order-ref">
+                  <span>رمز التتبّع:</span> <code className="token" dir="ltr">{token}</code>{" "}
+                  <CopyButton value={token} label="نسخ رمز التتبّع" />
+                </p>
+              )}
+              {shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`) && (
+                <a
+                  className="button secondary"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`)}
+                >
+                  اسأل عن طلبك على واتساب
+                </a>
+              )}
             </div>
-            <ol className="timeline">
-              {order.history.map((entry, index) => (
-                <li key={index}>
-                  <b>{statusLabels[entry.status]}</b>
-                  <small>{new Date(entry.date).toLocaleString("ar-EG")}</small>
-                </li>
-              ))}
-            </ol>
+            {order.status === "cancelled" ? (
+              <p className="notice" role="status">
+                الطلب اتلغى — لو ده مش مقصود كلمنا واتساب وهنراجع معاك.
+              </p>
+            ) : (
+              <ol className="track-timeline" aria-label="مراحل الطلب">
+                {trackStages.map((stage, index) => {
+                  const current = stageIndex(order.status);
+                  const entry = order.history.find((item) =>
+                    stage.statuses.includes(item.status),
+                  );
+                  const state = index < current ? "done" : index === current ? "current" : "todo";
+                  return (
+                    <li key={stage.label} className={`track-stage ${state}`} aria-current={state === "current" ? "step" : undefined}>
+                      <span className="track-stage-dot" aria-hidden="true">{state === "done" ? "✓" : index + 1}</span>
+                      <span className="track-stage-body">
+                        <b>{stage.label}</b>
+                        {state === "current" && stage.currentLabel?.[order.status] && (
+                          <small>{stage.currentLabel[order.status]}</small>
+                        )}
+                        {entry && (
+                          <small>{new Date(entry.date).toLocaleString("ar-EG")}</small>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
             {order.lines.map((line, index) => (
               <p key={index}>
                 {line.productName} — {line.options} · الكمية {line.quantity} ·{" "}
@@ -1095,7 +1213,6 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               </p>
             ))}
             <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: {egp(order.total)}</strong>
-            <p className="muted">{nextStep[order.status]}</p>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.
@@ -1180,8 +1297,9 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </button>}
           </section>
         )}
-        <section className="stack" id="quotes">
-          <h2>عروض الأسعار</h2>
+        <section className="stack track-quotes" id="quotes">
+          <h2>عندك عرض سعر؟ تابعه من هنا</h2>
+          <p className="muted">ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>
           {!!history?.quotes.length && (
             <div>
               {history.quotes.map((q) => (
@@ -1224,22 +1342,33 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 }}
               />
             </label>
-            <label>
-              رمز العرض (لو من جهاز تاني)
-              <input
-                name="quoteToken"
-                type="password"
-                autoComplete="off"
-                dir="ltr"
-                maxLength={64}
-                disabled={busy}
-                value={qToken}
-                onChange={(e) => {
-                  setQToken(e.target.value.trim());
-                  setQuote(undefined);
-                }}
-              />
-            </label>
+            {showQuoteToken ? (
+              <label>
+                رمز العرض
+                <input
+                  name="quoteToken"
+                  type="password"
+                  autoComplete="off"
+                  dir="ltr"
+                  maxLength={64}
+                  disabled={busy}
+                  value={qToken}
+                  onChange={(e) => {
+                    setQToken(e.target.value.trim());
+                    setQuote(undefined);
+                  }}
+                />
+                <small>الرمز ظهر لك بعد إرسال طلب التسعير، وبيحمي عرضك لما تفتحه من جهاز تاني.</small>
+              </label>
+            ) : (
+              <button
+                type="button"
+                className="text-link track-token-toggle"
+                onClick={() => setShowQuoteToken(true)}
+              >
+                بتتابع من جهاز تاني؟ اكتب رمز العرض
+              </button>
+            )}
             <button className="button" disabled={busy}>
               {busy ? "جاري البحث…" : "راجع عرض السعر"}
             </button>
@@ -1312,6 +1441,44 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       </div>
     </StoreFrame>
   );
+}
+
+const plainStatus: Record<OrderStatus, string> = {
+  new: "استلمنا طلبك",
+  design_review: "بنراجع تصميمك",
+  approved: "اعتمدت المعاينة وهنبدأ التنفيذ",
+  production: "طلبك في الطباعة دلوقتي",
+  ready: "طلبك جاهز وهيخرج للتوصيل",
+  shipped: "طلبك خرج للتوصيل",
+  delivered: "طلبك اتسلّم",
+  cancelled: "الطلب اتلغى",
+};
+const trackStages: {
+  label: string;
+  statuses: OrderStatus[];
+  currentLabel?: Partial<Record<OrderStatus, string>>;
+}[] = [
+  { label: "استلمنا طلبك", statuses: ["new"] },
+  {
+    label: "مراجعة التصميم والمعاينة",
+    statuses: ["design_review"],
+    currentLabel: { design_review: "المعاينة هتظهر هنا لمراجعتك قبل الطباعة" },
+  },
+  { label: "اعتماد المعاينة", statuses: ["approved"] },
+  { label: "الطباعة", statuses: ["production"] },
+  {
+    label: "التوصيل",
+    statuses: ["ready", "shipped", "delivered"],
+    currentLabel: {
+      ready: "جاهز وهيخرج للتوصيل",
+      shipped: "خرج للتوصيل",
+      delivered: "تم التسليم",
+    },
+  },
+];
+function stageIndex(status: OrderStatus): number {
+  const index = trackStages.findIndex((stage) => stage.statuses.includes(status));
+  return index < 0 ? 0 : index;
 }
 
 const nextStep: Record<OrderStatus, string> = {

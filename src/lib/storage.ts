@@ -225,11 +225,55 @@ function normalizeState(state: State): State {
   return state;
 }
 
-export async function readState() {
+// Short in-process read cache: every public page and API read used to pull
+// the whole shop_state row from Supabase. Reads within a few seconds reuse
+// one normalized snapshot (cloned per caller so nobody can mutate the cached
+// copy), concurrent reads share one load, and any mutate invalidates it.
+// The cache is keyed by deployment identity and never shared across
+// staging/prelaunch/production; the local demo file is never cached because
+// tests and tools may rewrite it outside this process.
+const READ_CACHE_MS = 5_000;
+let readCache: { identity: string; expiresAt: number; value: State } | null = null;
+let readInFlight: { identity: string; promise: Promise<State> } | null = null;
+function stateIdentity(): string | null {
+  if (isDemo()) return null;
+  if (isStaging()) return `staging:${stagingConfig().project}`;
+  if (isPrelaunch()) return `prelaunch:${prelaunchConfig().project}`;
+  return "production";
+}
+export function invalidateStateCache() {
+  readCache = null;
+  readInFlight = null;
+}
+async function loadStateFresh(): Promise<State> {
   let state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
   if (isPrelaunch() && isEmptyProductionBaseline(state))
     state = { ...state, ...cleanProductionState() };
   return normalizeState(state);
+}
+export async function readState(): Promise<State> {
+  const identity = stateIdentity();
+  if (!identity) return loadStateFresh();
+  const now = Date.now();
+  if (readCache?.identity === identity && readCache.expiresAt > now)
+    return structuredClone(readCache.value);
+  if (readInFlight?.identity === identity)
+    return structuredClone(await readInFlight.promise);
+  const promise = loadStateFresh();
+  readInFlight = { identity, promise };
+  try {
+    const value = await promise;
+    // A mutate may have invalidated while this load was in flight; only
+    // repopulate when this load is still the current one.
+    if (readInFlight?.promise === promise) {
+      readCache = { identity, expiresAt: Date.now() + READ_CACHE_MS, value };
+      readInFlight = null;
+    }
+    return structuredClone(value);
+  } catch (error) {
+    if (readInFlight?.promise === promise) readInFlight = null;
+    throw error;
+  }
 }
 // The local demo serves media and admin routes from separate module instances.
 // Share the lock, never the decoded data. A read must close its file before
@@ -246,6 +290,7 @@ export function mutate<T>(
   operation: (state: State) => T | Promise<T>,
 ): Promise<T> {
   const commit = async () => {
+    try {
       for (let attempt = 0; attempt < 5; attempt++) {
         const current = await loadVersioned();
         if (isPrelaunch() && isEmptyProductionBaseline(current.value))
@@ -298,6 +343,12 @@ export function mutate<T>(
         if (data === true) return result;
       }
       throw new Error("راجع البيانات وحاول تاني.");
+    } finally {
+      // Success or failure, the next read must see post-mutation truth.
+      // Mutations always load fresh above (never the read cache), so the
+      // compare-and-swap revision can never be a stale cached one.
+      invalidateStateCache();
+    }
   };
   if (isDemo()) return withDemoSnapshot(commit);
   const next = pending.catch(() => undefined).then(commit);

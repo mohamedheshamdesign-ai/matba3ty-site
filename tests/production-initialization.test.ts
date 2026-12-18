@@ -33,13 +33,18 @@ it("accepts only the pinned isolated production bootstrap target", () => {
 it("builds only the source catalog with disabled prices, payments and operational records", () => {
   const state = cleanProductionState();
   expect(state.stagingProject).toBe(productionProject);
-  expect(state.config.products).toHaveLength(25);
+  expect(state.config.products).toHaveLength(34);
   expect(state.config.categories).toEqual([expect.objectContaining({ id: "original-catalog" })]);
   expect(state.config.products.every(product => product.categoryId === "original-catalog" && product.otherCategories.length === 0)).toBe(true);
-  expect(state.config.products.every(product => product.description.includes("التوافر والمواصفات غير مؤكدة"))).toBe(true);
+  // The 25 original products keep the unconfirmed-availability note; the 9
+  // competitor quote products carry their own honest quote descriptions.
+  expect(state.config.products.slice(0, 25).every(product => product.description.includes("التوافر والمواصفات غير مؤكدة"))).toBe(true);
+  expect(state.config.products.slice(25).filter(product => product.saleMode === "quote").every(product => product.description.includes("يُأكد على واتساب"))).toBe(true);
+  expect(state.config.products.find(product => product.id === "business-cards")?.saleMode).toBe("detailed");
+  expect(state.config.products.find(product => product.id === "printing-banners")?.saleMode).toBe("quote");
   expect(state.config.discounts).toEqual([]);
   expect(state.config.products.filter(product => product.active)).toHaveLength(0);
-  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(25);
+  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(34);
   expect(state.config.products.every(product => product.packs.length === 0 && product.quantities.length === 1 &&
     product.quantities[0] === 1 && product.sides.length === 1 && product.sides[0] === 1 &&
     product.pricing.method === "markup" && product.pricing.markupPct === 0 &&
@@ -126,7 +131,7 @@ it("denies the baseline whenever real data exists", () => {
 it("normalizes the six-key baseline config into the safe clean catalog", () => {
   const config = normalizeStoredConfig(emptyBaseline().config);
   expect(configSchema.safeParse(config).success).toBe(true);
-  expect(config.products).toHaveLength(25);
+  expect(config.products).toHaveLength(34);
   expect(config.products.every(product => !product.active && product.inquiries)).toBe(true);
   expect(config.papers).toHaveLength(130);
   expect(config.finishing).toHaveLength(18);
@@ -146,7 +151,11 @@ it("fills missing sections without discarding real stored data", () => {
     // papers, sizes, machines, finishing, shipping, discounts, settings missing
   });
   expect(configSchema.safeParse(config).success).toBe(true);
-  expect(config.products.map(product => product.id)).toEqual(["fictional-real"]);
+  // The owner's product is preserved first; the one-time default catalog
+  // seeding then adds the nine competitor quote products after it.
+  expect(config.products[0].id).toBe("fictional-real");
+  expect(config.products).toHaveLength(10);
+  expect(config.products.slice(1).every(product => !product.active && product.packs.length === 0 && product.combinationPrices.every(entry => entry.price === ""))).toBe(true);
   expect(config.shipping.length).toBeGreaterThan(0);
   expect(config.settings.whatsapp).toBe("201515775759");
 });

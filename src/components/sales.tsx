@@ -5,7 +5,11 @@ import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { orderView } from "@/lib/admin";
 import type { LineInput } from "@/lib/schema";
-import { firstLine as initial, Options } from "./options";
+import { firstLine, Options } from "./options";
+
+// Staff quick orders price from the technical specs below, not from the
+// customer-facing choice layer (whose unpriced values mean quote-on-WhatsApp).
+const initial = (product: Parameters<typeof firstLine>[0]) => firstLine(product, false);
 import { statusLabels } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StagingPaymentSimulator } from "./staging-controls";
@@ -338,7 +342,7 @@ export function QuickOrder({
             </button>
           ))}
         </div>
-        <Options line={line} product={product} change={setLine} />
+        <Options line={line} product={product} change={setLine} includeCustomerChoices={false} />
         {!product.listed && (
           <>
             <label className="field">

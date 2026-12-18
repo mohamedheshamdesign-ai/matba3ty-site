@@ -10,6 +10,7 @@ import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
 import { MediaPicker } from "./media-picker";
 import { productImage } from "@/lib/product-image";
+import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
 import "../app/product-manager.css";
 
 type Product = ShopConfig["products"][number];
@@ -26,13 +27,18 @@ type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown" };
 
 const modes = {
   draft: { label: "مسودة", hint: "مخفي من المتجر. تقدر تعدّله وتنشره بعدين.", icon: FilePenLine },
-  inquiry: { label: "طلب عرض سعر", hint: "العميل يرسل المواصفات للفريق من غير شراء مباشر.", icon: MessageSquare },
-  instant: { label: "سعر فوري", hint: "العميل يختار المواصفات ويحصل على السعر من المتجر.", icon: Calculator },
+  inquiry: { label: "طلب عرض سعر", hint: "شغل خاص: العميل يبعت المواصفات والسعر يتأكد معاه على واتساب.", icon: MessageSquare },
+  detailed: { label: "سعر مفصل", hint: "منتج قياسي ظاهر باختياراته وأسعار تركيباته، لسه مش مفتوح للطلب.", icon: Calculator },
+  instant: { label: "بيع فوري", hint: "العميل يختار التركيبة ويشوف سعرها ويطلب على طول.", icon: Calculator },
 };
-const steps = ["الهوية", "الصور", "المواصفات", "التسعير", "النشر", "المراجعة"];
+const steps = ["الهوية", "الصور", "المواصفات", "اختيارات العميل", "التسعير", "النشر", "المراجعة"];
 
 function mode(product: Product) {
-  return product.active ? "instant" : product.inquiries ? "inquiry" : "draft";
+  // A quote-mode product is browsable as a quote request even if the legacy
+  // inquiries flag was never set, so it never reads as a hidden draft.
+  if (product.active) return "instant";
+  if (!product.inquiries) return "draft";
+  return product.saleMode === "quote" ? "inquiry" : "detailed";
 }
 
 function newProduct(config: ShopConfig): Product {
@@ -41,6 +47,7 @@ function newProduct(config: ShopConfig): Product {
     id, slug: id, name: "", description: "", image: "", gallery: [],
     categoryId: config.categories[0].id, otherCategories: [],
     color: "#fafbfe", artwork: "cards", active: false, inquiries: false,
+    saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
     colors: [], turnaround: [], packs: [],
     listed: !config.sizes.length || !config.papers.length || !config.machines.length,
     machineId: config.machines[0]?.id || "", sizeIds: [], paperIds: [], finishingIds: [],
@@ -145,12 +152,16 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   function duplicate(product: Product) {
     const suffix = crypto.randomUUID().slice(0, 8);
     const copy = {
-      ...product, active: false, inquiries: false, id: `product-${suffix}`,
+      // Choices and their per-product overrides copy over; the copy starts
+      // as a hidden draft, so saleMode returns to detailed until published.
+      ...product, active: false, inquiries: false,
+      customerChoices: structuredClone(product.customerChoices),
+      customerChoicesInitialized: true, id: `product-${suffix}`,
       image: productImage(product.id, product.image),
       slug: `${product.slug.slice(0, 56)}-copy-${suffix}`,
       name: `نسخة من ${product.name}`.slice(0, 120),
     };
-    void save([...config.products, copy], `اتحفظت «${copy.name}» كمسودة بكود ورابط جديدين.`);
+    void save([...config.products, copy], `اتحفظت «${copy.name}» كمسودة بكود ورابط جديدين، وبنفس اختيارات العميل.`);
   }
 
   function archive(product: Product) {
@@ -236,7 +247,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                     <small>{categories.get(p.categoryId)} · <bdi dir="ltr">{p.id}</bdi></small>
                     {featured.includes(p.id) && <small><Star size={15} aria-hidden /> مختار للرئيسية</small>}
                   </div>
-                  <div className="pm-state"><Status product={p} /><small>{p.listed ? "باقات" : "حسب المواصفات"}</small></div>
+                  <div className="pm-state"><Status product={p} /><small>{p.saleMode === "quote" ? "طلب عرض سعر" : p.listed ? "سعر مفصل · باقات" : "سعر مفصل · حسب المواصفات"} · اختيارات العميل: {p.customerChoices.length}</small></div>
                   <div className="pm-row pm-actions">
                     <button type="button" className="button secondary" aria-label={`تعديل ${p.name}`} data-action="edit" onClick={() => open(p)}>
                       <Pencil size={16} aria-hidden />تعديل
@@ -324,26 +335,43 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
       else if (["quantities", "sides", "colors", "turnaround"].includes(field))
         errors.set(2, "حدّد الأوجه وكميات صحيحة من ١ إلى ١٠٠٠٠٠، وكل اختيار في حدود ١٢٠ حرف.");
       else if (field === "packs")
-        errors.set(3, `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
+        errors.set(4, `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
       else if (["pricing", "priceBreaks", "overheadPct"].includes(field))
-        errors.set(3, "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
+        errors.set(4, "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
+      else if (field === "customerChoices" || field === "saleMode")
+        errors.set(3, "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
       else if (field === "seoTitle" || field === "seoDescription")
-        errors.set(4, "راجع طول عنوان ووصف محركات البحث.");
+        errors.set(5, "راجع طول عنوان ووصف محركات البحث.");
       else if (field === "name") errors.set(0, "اكتب اسم المنتج بالعربي.");
       else errors.set(0, "راجع بيانات المنتج. الكود والرابط يقبلوا حروف إنجليزية صغيرة وأرقام وشرطات فقط.");
     }
   }
   if (config.products.some((item) => item.id !== original?.id && (p.id === item.id || p.slug === item.slug)))
     errors.set(0, "الكود أو الرابط مستخدم لمنتج تاني. اختار قيمة مختلفة.");
-  if (p.active && !p.listed && (!p.sizeIds.length || !p.paperIds.length || !config.machines.some((machine) => machine.id === p.machineId)))
+  const matrixPriced = p.combinationPrices.length > 0 && p.combinationPrices.every((entry) => Number(entry.price) > 0);
+  if (p.active && !p.listed && !matrixPriced && (!p.sizeIds.length || !p.paperIds.length || !config.machines.some((machine) => machine.id === p.machineId)))
     errors.set(2, "اختار مقاس وورق وماكينة لحساب التكلفة، أو استخدم الباقات.");
-  if (p.listed) {
+  if (p.listed && !matrixPriced) {
     if ((p.active && !p.packs.length) || p.packs.some((pack) => !pack.name.trim() || Number(pack.price) <= 0))
-      errors.set(3, "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
+      errors.set(4, "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
     else if (new Set(p.packs.map((pack) => pack.id)).size !== p.packs.length)
-      errors.set(3, "استخدم كود مختلف لكل باقة.");
+      errors.set(4, "استخدم كود مختلف لكل باقة.");
     else if (p.active && p.packs.some((pack) => !pack.cost))
-      errors.set(3, "اكتب تكلفة كل باقة قبل البيع الفوري أو اختار طلب عرض سعر في خطوة النشر.");
+      errors.set(4, "اكتب تكلفة كل باقة قبل البيع الفوري أو اختار طلب عرض سعر في خطوة اختيارات العميل.");
+  }
+  for (const assignment of p.customerChoices) {
+    const group = config.choiceGroups.find((item) => item.id === assignment.groupId);
+    if (!group) {
+      errors.set(3, "فيه مجموعة اختيارات مربوطة بالمنتج مش موجودة في المكتبة. شيلها من خطوة اختيارات العميل.");
+      break;
+    }
+    const disabled = new Set(
+      assignment.valueOverrides.filter((o) => o.enabled === false).map((o) => o.valueId),
+    );
+    if (group.values.every((value) => disabled.has(value.id))) {
+      errors.set(3, `كل اختيارات «${group.name}» موقوفة على المنتج ده. فعّل اختيار واحد على الأقل أو شيل المجموعة.`);
+      break;
+    }
   }
   return errors;
 }
@@ -437,6 +465,15 @@ function ProductReview({ product, config }: { product: Product; config: ShopConf
       {product.description && <p>{product.description}</p>}
       <Status product={product} />
       <p>{modes[mode(product)].hint}</p>
+      <p><strong>{product.saleMode === "quote" ? "طلب عرض سعر" : "سعر مفصل"}</strong>
+        {product.saleMode === "quote"
+          ? " — العميل يختار والسعر النهائي يُأكد على واتساب."
+          : " — السعر بيتحسب من الباقات أو المواصفات وإضافات الاختيارات المسعّرة."}</p>
+      {product.customerChoices.length ? (
+        <ul className="pm-choice-summary">
+          {productChoiceSummary(config, product).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
+        </ul>
+      ) : <p>مفيش اختيارات عميل مربوطة بالمنتج ده.</p>}
       {product.active && !config.settings.pricesVerified && <p className="notice">الشراء خارج بيئة التجربة محتاج اعتماد أسعار المتجر.</p>}
       <dl className="pm-facts">
         {product.listed ? product.packs.map((pack, index) => (
@@ -490,9 +527,10 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   function submit() {
     if (!reviewing || errors.size || stale || busy) return;
     if (original && archiving && !confirmArchive(original)) return;
+    const saved = { ...product, customerChoicesInitialized: true };
     const products = original
-      ? config.products.map((p) => p.id === original.id ? { ...product, id: original.id } : p)
-      : [...config.products, product];
+      ? config.products.map((p) => p.id === original.id ? { ...saved, id: original.id } : p)
+      : [...config.products, saved];
     void save(products, `اتحفظ «${product.name}» بحالة «${modes[mode(product)].label}».`);
   }
 
@@ -540,7 +578,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </div>
             <dl className="pm-facts">
               <div><dt>الصور</dt><dd>{images.length || "صورة بديلة"}</dd></div>
-              <div><dt>التسعير</dt><dd>{product.listed ? `باقات (${product.packs.length})` : "حسب المواصفات"}</dd></div>
+              <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.listed ? `سعر مفصل · باقات (${product.packs.length})` : "سعر مفصل · حسب المواصفات"}</dd></div>
+              <div><dt>اختيارات العميل</dt><dd>{product.customerChoices.length} مجموعة</dd></div>
               {!product.listed && <div><dt>المقاسات / الورق</dt><dd><bdi>{product.sizeIds.length} / {product.paperIds.length}</bdi></dd></div>}
             </dl>
           </div>
@@ -662,17 +701,22 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </div>
             <small>اكتب كل اختيار في سطر. سيب الخانة فاضية لو مفيش اختيارات للعميل.</small>
           </>}
-          {step === 3 && <PricingFields product={product} update={update} switchMethod={() => {
+          {step === 3 && <ProductChoicesEditor config={config} product={product} update={update} />}
+          {step === 4 && <PricingFields product={product} update={update} switchMethod={() => {
             setAlternatePricing(product.pricing);
             update({ pricing: alternatePricing });
           }} />}
-          {step === 4 && <>
+          {step === 5 && <>
             <fieldset className="pm-modes">
               <legend>إزاي يظهر المنتج في المتجر؟</legend>
               {Object.entries(modes).map(([key, { label, hint }]) => (
                 <label key={key}>
                   <input type="radio" name="mode" value={key} checked={mode(product) === key}
-                    onChange={() => update({ active: key === "instant", inquiries: key === "inquiry" })} />
+                    onChange={() => update({
+                      active: key === "instant",
+                      inquiries: key === "inquiry" || key === "detailed",
+                      saleMode: key === "inquiry" ? "quote" : "detailed",
+                    })} />
                   <span><strong>{label}</strong><small>{hint}</small></span>
                 </label>
               ))}

@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
-import { QuickOrder, PrintOrder } from "./sales";
-import { Editor } from "./admin-editor";
-import { HomeEditor } from "./home-editor";
-import { ProductManager } from "./product-manager";
-import { JobEditor } from "./job-editor";
-import { QuoteDesk } from "./quote-desk";
+import dynamic from "next/dynamic";
+// Heavy editors load on first use of their tab instead of with the whole
+// admin bundle, so opening the dashboard stays light.
+const editorLoading = () => <p role="status">جاري فتح القسم…</p>;
+const QuickOrder = dynamic(() => import("./sales").then((m) => m.QuickOrder), { loading: editorLoading });
+const PrintOrder = dynamic(() => import("./sales").then((m) => m.PrintOrder), { loading: editorLoading });
+const Editor = dynamic(() => import("./admin-editor").then((m) => m.Editor), { loading: editorLoading });
+const HomeEditor = dynamic(() => import("./home-editor").then((m) => m.HomeEditor), { loading: editorLoading });
+const ProductManager = dynamic(() => import("./product-manager").then((m) => m.ProductManager), { loading: editorLoading });
+const JobEditor = dynamic(() => import("./job-editor").then((m) => m.JobEditor), { loading: editorLoading });
+const QuoteDesk = dynamic(() => import("./quote-desk").then((m) => m.QuoteDesk), { loading: editorLoading });
+const ChoiceLibraryEditor = dynamic(() => import("./customer-choices-editor").then((m) => m.ChoiceLibraryEditor), { loading: editorLoading });
 import { firstLine, Options } from "./options";
 import Image from "next/image";
 import {
@@ -41,7 +47,7 @@ async function staffDataScope(person: Staff): Promise<string> {
   return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 export type EditorGuard = {
-  section: "products" | "storefront";
+  section: "products" | "storefront" | "choiceGroups";
   version: string;
   changed: () => boolean;
 };
@@ -55,6 +61,7 @@ const sectionNames = {
   finishing: "التشطيب",
   categories: "التصنيفات",
   products: "المنتجات",
+  choiceGroups: "اختيارات العميل",
   shipping: "الشحن",
   discounts: "الخصومات",
   settings: "الرئيسية والتواصل",
@@ -141,7 +148,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const [editorReset, setEditorReset] = useState(0);
 
   useEffect(() => {
-    if (tab !== "products" && tab !== "storefront") return;
+    if (tab !== "products" && tab !== "storefront" && tab !== "choiceGroups") return;
     function beforeUnload(event: BeforeUnloadEvent) {
       if (!editorGuard.current?.changed()) return;
       event.preventDefault();
@@ -219,21 +226,23 @@ export function Admin({ demo }: { demo: boolean }) {
     setAccess(next);
   }, [setAccess]);
 
-  const checkAuth = useCallback(async () => {
+  const checkAuth = useCallback(async (silent = false) => {
     const lifetime = lifecycle.current;
     if (!lifetime || lifetime.signal.aborted) return false;
     const version = ++authVersion.current;
-    authorizedScope.current = "";
+    // A silent background recheck keeps the current scope (and screen)
+    // until the server answers; only its verdict can lock the dashboard.
+    if (!silent) authorizedScope.current = "";
     authController.current?.abort();
     const controller = new AbortController();
     const cancel = () => controller.abort();
     lifetime.signal.addEventListener("abort", cancel, { once: true });
     authController.current = controller;
-    if (document.activeElement instanceof HTMLElement &&
+    if (!silent && document.activeElement instanceof HTMLElement &&
         document.activeElement.closest(".admin-shell"))
       restoreFocus.current = document.activeElement;
-    setAuthError("");
-    if (gateState.current !== "password") setAccess("checking");
+    if (!silent) setAuthError("");
+    if (!silent && gateState.current !== "password") setAccess("checking");
     const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch("/api/v1/auth", {
@@ -435,20 +444,32 @@ export function Admin({ demo }: { demo: boolean }) {
     if (document.visibilityState !== "visible" || authController.current ||
         passwordPending.current || logoutPending.current ||
         gateState.current === "login" || gateState.current === "recovery") return;
-    if (hasData.current) await checkAuth();
+    if (hasData.current && gateState.current === "ready") {
+      // Verify on every return (an account change in another tab must be
+      // caught immediately), but silently behind the current screen so a
+      // same-account return does not blank or repaint the dashboard.
+      await checkAuth(true);
+    }
+    else if (hasData.current) await checkAuth();
     else await refresh().catch(() => setError("تعذّر فتح لوحة الإدارة. حاول التحقق تاني."));
   });
   const hideBackgroundAccess = useEffectEvent(() => {
     if (!hasData.current) return;
     // A status reply captured before backgrounding cannot authorize the next
-    // foreground session, whose cookies may belong to another account.
+    // foreground session, whose cookies may belong to another account, so
+    // any in-flight check is discarded. A ready dashboard itself stays
+    // mounted (no blank "checking" repaint on return); the silent
+    // recheck on return is what catches an account change, and it
+    // locks immediately on a scope mismatch.
     ++authVersion.current;
     authController.current?.abort();
     authController.current = null;
-    if (document.activeElement instanceof HTMLElement &&
-        document.activeElement.closest(".admin-shell")) restoreFocus.current = document.activeElement;
-    authorizedScope.current = "";
-    setAccess("checking");
+    if (gateState.current !== "ready") {
+      if (document.activeElement instanceof HTMLElement &&
+          document.activeElement.closest(".admin-shell")) restoreFocus.current = document.activeElement;
+      authorizedScope.current = "";
+      setAccess("checking");
+    }
   });
   useEffect(() => {
     const focus = () => { void recheckAccess(); };
@@ -680,7 +701,7 @@ export function Admin({ demo }: { demo: boolean }) {
         }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
           {([
             ["شغل اليوم",["overview","pos","quotations","orders","production","customers"]],
-            ["المتجر",["products","storefront","categories"]],
+            ["المتجر",["products","choiceGroups","storefront","categories"]],
             ["الإنتاج والتسعير",["papers","sizes","machines","finishing","shipping","discounts","simulator","history"]],
             ["الإدارة",["reports","settings","staff","audit"]],
           ] as [string,Tab[]][]).map(([label,keys],index)=>{
@@ -766,7 +787,8 @@ export function Admin({ demo }: { demo: boolean }) {
         }}>رجوع لقائمة العمل</button>}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab !== "products" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
+        {tab === "choiceGroups" && can("catalog") && config && <ChoiceLibraryEditor key={editorReset} config={config} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab !== "products" && tab !== "choiceGroups" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
           <ResourceEditor
             key={`${tab}-${data.version}`}
             section={tab as Section}
@@ -1200,7 +1222,7 @@ function Simulator({ config }: { config: ShopConfig }) {
   const calculation = useRef(0);
   const [productId, setProduct] = useState(config.products[0].id);
   const product = config.products.find((item) => item.id === productId)!;
-  const [extras, setExtras] = useState(() => firstLine(product));
+  const [extras, setExtras] = useState(() => firstLine(product, false));
   const [quantity, setQuantity] = useState(product.quantities[0]);
   const [paperId, setPaper] = useState(product.paperIds[0]);
   const [sizeId, setSize] = useState(product.sizeIds[0]);
@@ -1251,7 +1273,7 @@ function Simulator({ config }: { config: ShopConfig }) {
               (item) => item.id === event.target.value,
             )!;
             setProduct(next.id);
-            setExtras(firstLine(next));
+            setExtras(firstLine(next, false));
             setPaper(next.paperIds[0]);
             setSize(next.sizeIds[0]);
             setSides(next.sides[0]);
@@ -1267,7 +1289,7 @@ function Simulator({ config }: { config: ShopConfig }) {
           ))}
         </select>
       </label>
-      <Options product={product} line={extras} change={setExtras} />
+      <Options product={product} line={extras} change={setExtras} includeCustomerChoices={false} />
       {!product.listed && (
         <>
           <div className="editor-grid">

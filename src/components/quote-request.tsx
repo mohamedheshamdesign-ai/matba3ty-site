@@ -9,7 +9,11 @@ import type { PublicCatalog } from "@/lib/pricing";
 import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame } from "./store";
 import { CopyButton } from "./checkout";
-import { type Quote, QuoteSummary, quoteMessage } from "./quote-summary";
+import { type Quote, QuoteSummary } from "./quote-summary";
+import {
+  CustomerChoices, resolvedChoices, defaultSelections, normalizeSelections,
+  choiceLabels, deriveLineFields, type SelectedChoice,
+} from "./options";
 
 type Attachment = { id: string; name: string };
 function blank(id: string, product = "") {
@@ -21,6 +25,7 @@ function blank(id: string, product = "") {
     height: "",
     notes: "",
     files: [] as Attachment[],
+    selectedChoices: [] as SelectedChoice[],
   };
 }
 type Item = ReturnType<typeof blank>;
@@ -34,9 +39,16 @@ export function QuoteRequest({
   initial: string;
   fields?: QuoteFields;
 }) {
-  const [items, setItems] = useState(() => [
-    { ...blank("first", initial), ...fields },
-  ]);
+  const [items, setItems] = useState(() => {
+    const first = { ...blank("first", initial), ...fields };
+    if (!first.selectedChoices.length && initial) {
+      const product = [...catalog.products, ...catalog.inquiries]
+        .find((item) => item.id === initial);
+      const groups = resolvedChoices(product);
+      if (groups.length) first.selectedChoices = defaultSelections(groups);
+    }
+    return [first];
+  });
   const [carried, setCarried] = useState(!!fields);
   const overLimit = items.some((item) => item.notes.length > 1000);
   const [busy, setBusy] = useState("");
@@ -100,6 +112,10 @@ export function QuoteRequest({
         ...contact,
         items: items.map((i) => ({
           ...i,
+          selectedChoices: normalizeSelections(
+            resolvedChoices(products.find((p) => p.id === i.product)),
+            i.selectedChoices,
+          ),
           quantity: Number(i.quantity),
           width: i.width ? Number(i.width) : undefined,
           height: i.height ? Number(i.height) : undefined,
@@ -129,6 +145,12 @@ export function QuoteRequest({
             <h1 className="page-title">استلمنا طلب التسعير</h1>
             {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومفيش دفع أونلاين.</p>}
             <QuoteSummary quote={result} />
+            {result.items.map((item, index) => {
+              const summary = (item as { choicesSummary?: string }).choicesSummary;
+              return summary ? (
+                <p key={index}><span className="muted">اختياراتك: </span>{summary}</p>
+              ) : null;
+            })}
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
               {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}
@@ -142,7 +164,14 @@ export function QuoteRequest({
                 className="button"
                 target="_blank"
                 rel="noreferrer"
-                href={quoteMessage(result, catalog.settings.whatsapp)}
+                href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent([
+                  `طلب عرض سعر ${result.number}`,
+                  ...result.items.map((item) => {
+                    const summary = (item as { choicesSummary?: string }).choicesSummary;
+                    return `${item.title} × ${item.quantity}${summary ? ` — ${summary}` : ""}`;
+                  }),
+                  "برجاء مراجعة المواصفات والتسليم وتأكيد السعر",
+                ].join("\n"))}`}
               >
                 كمّل على واتساب بملخص المواصفات
               </a>
@@ -180,6 +209,15 @@ export function QuoteRequest({
                           مم
                         </p>
                       )}
+                      {(() => {
+                        const labels = choiceLabels(
+                          resolvedChoices(products.find((p) => p.id === i.product)),
+                          i.selectedChoices,
+                        );
+                        return labels.length ? (
+                          <p><span className="muted">اختياراتك: </span>{labels.join(" · ")}</p>
+                        ) : null;
+                      })()}
                       {i.notes && <p><span className="muted">المواصفات: </span>{i.notes}</p>}
                       {i.files.map((f) => (
                         <div dir="auto" key={f.id}>
@@ -234,19 +272,31 @@ export function QuoteRequest({
                             value={i.product}
                             onChange={(e) => {
                               const product = e.target.value;
+                              const groups = resolvedChoices(
+                                products.find((p) => p.id === product),
+                              );
+                              const selectedChoices = defaultSelections(groups);
+                              const derived = deriveLineFields(groups, selectedChoices);
+                              const patch: Partial<Item> = {
+                                product,
+                                selectedChoices,
+                                ...(derived.quantity && {
+                                  quantity: String(derived.quantity),
+                                }),
+                              };
                               if (carried && i.id === "first" && fields) {
                                 setCarried(false);
                                 const sameSize =
                                   i.width === fields.width &&
                                   i.height === fields.height;
                                 change(i.id, {
-                                  product,
+                                  ...patch,
                                   ...(sameSize && { width: "", height: "" }),
                                   ...(i.notes === fields.notes && {
                                     notes: "",
                                   }),
                                 });
-                              } else change(i.id, { product });
+                              } else change(i.id, patch);
                             }}
                           >
                             <option value="">طلب مخصص أو محتاج مساعدة</option>
@@ -273,6 +323,35 @@ export function QuoteRequest({
                           />
                         </label>
                       </div>
+                      {(() => {
+                        const groups = resolvedChoices(
+                          products.find((p) => p.id === i.product),
+                        );
+                        if (!groups.length) return null;
+                        return (
+                          <>
+                            <p className="muted">اختياراتك للمنتج ده — تقدر تغيّرها قبل الإرسال:</p>
+                            <CustomerChoices
+                              groups={groups}
+                              selected={i.selectedChoices}
+                              onChange={(selectedChoices) => {
+                                const oldSummary = choiceLabels(groups, i.selectedChoices).join(" · ");
+                                const newSummary = choiceLabels(groups, selectedChoices).join(" · ");
+                                const derived = deriveLineFields(groups, selectedChoices);
+                                change(i.id, {
+                                  selectedChoices,
+                                  ...(derived.quantity && {
+                                    quantity: String(derived.quantity),
+                                  }),
+                                  ...(oldSummary && i.notes.startsWith(oldSummary) && {
+                                    notes: newSummary + i.notes.slice(oldSummary.length),
+                                  }),
+                                });
+                              }}
+                            />
+                          </>
+                        );
+                      })()}
                       <details open={i.width || i.height ? true : undefined}>
                         <summary>مقاس خاص بالمليمتر (اختياري)</summary>
                         <div className="grid two">

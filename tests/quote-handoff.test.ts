@@ -69,5 +69,6 @@ it("keeps the pack description without assuming the number of pieces", () => {
     width: "",
     height: "",
     notes: "Fictional pack",
+    selectedChoices: [],
   });
 });

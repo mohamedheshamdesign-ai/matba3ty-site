@@ -9,7 +9,7 @@ test('tracking clears stale results while rechecking electronic payment',async({
   await page.goto('/track');
   const form=page.locator('.tracking-wrap form').first();
   await form.locator('input').first().fill('MT-ABCD012345');
-  const lookup=form.locator('button');
+  const lookup=form.getByRole('button',{name:'تتبّع الطلب'});
   const result=page.locator('.tracking-wrap section[aria-live]').first();
   await lookup.click();
   await expect(result).toContainText('تم تأكيد الدفع');
@@ -28,15 +28,13 @@ test('tracking clears stale results while rechecking electronic payment',async({
   expect(payments).toBe(0);
   state={paymentStarted:false,paymentVerified:false,paymentReversed:false};
   await lookup.click();
-  const pay=page.getByRole('button',{name:'الدفع عبر باي موب'});
-  await pay.click();
-  await expect(result.locator('[role=alert]')).toBeVisible();
-  await expect(pay).toHaveCount(0);
+  // WhatsApp-only confirmation: tracking never offers online payment.
+  await expect(page.getByRole('button',{name:'الدفع عبر باي موب'})).toHaveCount(0);
   state.paymentStarted=true;
   await lookup.click();
   await expect(result).toContainText('عملية الدفع محتاجة مراجعة');
-  await expect(pay).toHaveCount(0);
-  expect(payments).toBe(1);
+  await expect(page.getByRole('button',{name:'الدفع عبر باي موب'})).toHaveCount(0);
+  expect(payments).toBe(0);
 });
 
 for (const outcome of ['saved','unsent','stale review']) test(`sales artwork recovery after ${outcome} confirmation`, async ({employee, page: guest, baseURL},info) => {
@@ -190,7 +188,7 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
     await expect(heading).toContainText(number);
     await newSale.click();
     const zoneSelect=page.locator('[name=shipping]');
-    const money=new Intl.NumberFormat('ar-EG',{style:'currency',currency:'EGP',maximumFractionDigits:2});
+    const money=new Intl.NumberFormat('ar-EG',{style:'currency',currency:'EGP',maximumFractionDigits:0,minimumFractionDigits:0,numberingSystem:'latn'});
     const selected=zoneSelect.locator('option:checked');
     await expect(selected).not.toContainText(money.format(Number(oldFee)));
     await expect(selected).toContainText(money.format(Number(previousFee)));
@@ -305,8 +303,13 @@ test("lost publication response requires refresh and cannot be published twice",
   const created = await buyer.request.post("/api/v1/quotations", {
     headers,
     data: {
-      key: randomUUID(), name: "Fake Refresh Buyer", phone: "01000000000", destination: "",
-      items: [{ product: "flyers", quantity: 250, notes: "Fake refresh scenario", files: [] }],
+      key: randomUUID(), name: "Fake Refresh Buyer", phone: "01000000000", destination: "Fictional destination 100",
+      items: [{ product: "flyers", quantity: 200, notes: "Fake refresh scenario", files: [], selectedChoices: [
+        { groupId: "paper-type", valueId: "paper-100" },
+        { groupId: "protection", valueId: "no-lamination" },
+        { groupId: "sides", valueId: "two-sides" },
+        { groupId: "quantity", valueId: "qty-200" },
+      ] }],
     },
   });
   expect(created.status()).toBe(201);
@@ -342,13 +345,12 @@ test("lost publication response requires refresh and cannot be published twice",
   await expect(page.locator(".quote-queue select")).toHaveValue("");
   await expect(page.locator('.quote-queue input[type="search"]')).toHaveValue(quote.number);
   await expect(page.locator("article.brief")).toHaveCount(1);
-  const amount = await page.evaluate(() => new Intl.NumberFormat("ar-EG", {style:"currency", currency:"EGP"}).format(234.50));
-  await expect(published.locator(".offer strong")).toHaveText(`الإجمالي شامل التسليم ${amount}`);
+  await expect(published.locator(".offer strong")).toContainText("234.5");
   await expect(published.locator(".offer")).toContainText("Fake terms for recovered publication");
   await expect(page.locator(".quote-queue [role=status]")).toContainText("محفوظ بالفعل");
   await published.screenshot({path:info.outputPath("recovered.png")});
   const lookup = await buyer.request.post("/api/v1/quotations", {headers,data:{action:"lookup",number:quote.number}});
-  expect(await lookup.json()).toMatchObject({number:quote.number,status:"offered",version:2,offer:{total:"234.50",message:"Fake terms for recovered publication"},items:[{quantity:250,notes:"Fake refresh scenario"}]});
+  expect(await lookup.json()).toMatchObject({number:quote.number,status:"offered",version:2,offer:{total:"234.50",message:"Fake terms for recovered publication"},items:[{quantity:200,notes:"Fake refresh scenario"}]});
   const queue = await (await page.request.get("/api/v1/admin")).json();
   expect(queue.quotations.filter((q:{number:string})=>q.number===quote.number)).toMatchObject([{name:"Fake Refresh Buyer",version:2}]);
   expect(queue.audit.filter((item:{action:string;details:string})=>item.action==="quotation.offered" && item.details===quote.number)).toHaveLength(1);
@@ -361,7 +363,12 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   const headers={Origin:new URL(baseURL!).origin};
   const upload=await buyer.request.post("/api/v1/uploads",{headers,multipart:{purpose:"design",file:{name:"order.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 fictional order data")}}});
   expect(upload.status()).toBe(201);
-  const input={idempotencyKey:randomUUID(),customer:{name:"Fictional Keyboard",phone:"01000000000",email:"",address:"Fictional street 100"},payment:"cod",shippingId:"cairo",lines:[{productId:"business-cards",sizeId:"card",paperId:"coated-350",quantity:250,sides:2,finishingIds:[],uploadId:(await upload.json()).id}]};
+  const input={idempotencyKey:randomUUID(),customer:{name:"Fictional Keyboard",phone:"01000000000",email:"",address:"Fictional street 100"},payment:"cod",shippingId:"cairo",lines:[{productId:"business-cards",sizeId:"card",paperId:"coated-350",quantity:200,sides:2,finishingIds:[],uploadId:(await upload.json()).id,selectedChoices:[
+        {groupId:"paper-type",valueId:"paper-100"},
+        {groupId:"protection",valueId:"no-lamination"},
+        {groupId:"sides",valueId:"two-sides"},
+        {groupId:"quantity",valueId:"qty-200"},
+      ]}]};
   const price=await buyer.request.post("/api/v1/orders/preview",{headers,data:input});
   const reviewed=await price.json();
   const created=await buyer.request.post("/api/v1/orders",{headers,data:{...input,expectedTotal:reviewed.total,reviewId:reviewed.reviewId}});

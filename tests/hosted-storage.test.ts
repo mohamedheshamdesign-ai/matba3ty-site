@@ -30,8 +30,18 @@ it("preserves the hosted owner's chosen catalog without adding sample listings",
   const value = state();
   value.config.products = value.config.products.slice(0, 1);
   const { storage } = await hosted(value);
-  expect((await storage.readState()).config.products).toEqual(value.config.products);
-  expect(value.config.products).toHaveLength(1);
+  const read = await storage.readState();
+  // The owner's chosen product is preserved exactly (plus its seeded choice
+  // assignments); the one-time default catalog adds only the nine
+  // competitor quote products, never priced sample listings.
+  expect(read.config.products[0]).toMatchObject({
+    id: "business-cards",
+    name: "كروت شخصية",
+    active: true,
+  });
+  expect(read.config.products).toHaveLength(10);
+  expect(read.config.products.slice(1).every(product =>
+    !product.active && product.packs.length === 0 && product.combinationPrices.every(entry => entry.price === ""))).toBe(true);
 });
 
 it("an empty hosted catalog is filled with the safe inquiry catalog, never priced samples", async () => {
@@ -57,9 +67,9 @@ it("serves the exact empty production placeholder from the source catalog withou
   };
   const { storage, rpc } = await hosted(value);
   const state = await storage.readState();
-  expect(state.config.products).toHaveLength(25);
+  expect(state.config.products).toHaveLength(34);
   expect(state.config.products.filter(product => product.active)).toHaveLength(0);
-  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(25);
+  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(34);
   expect(state.config.papers).toHaveLength(130);
   expect(state.config.finishing).toHaveLength(18);
   expect(state.config.shipping.filter(option => option.enabled)).toEqual([]);
@@ -78,7 +88,11 @@ it("a missing settings section is filled from safe defaults, preserving the stor
   const corrupt = { ...value, config: { ...value.config, settings: undefined } };
   const { storage, rpc } = await hosted(corrupt);
   const read = await storage.readState();
-  expect(read.config.products).toEqual(value.config.products);
+  // Stored products are preserved in place; default seeding appends the
+  // competitor quote products after them.
+  expect(read.config.products.slice(0, value.config.products.length)
+    .map(product => product.id)).toEqual(value.config.products.map(product => product.id));
+  expect(read.config.products).toHaveLength(value.config.products.length + 9);
   expect(read.config.settings.whatsapp).toBe("201515775759");
   expect(read.config.settings.quoteRequestsEnabled).toBe(false);
   expect(read.config.settings.pricesVerified).toBe(false);
@@ -97,7 +111,7 @@ it("serves a baseline carrying extra empty keys from the source catalog without 
   };
   const { storage, rpc } = await hosted(value);
   const read = await storage.readState();
-  expect(read.config.products).toHaveLength(25);
+  expect(read.config.products).toHaveLength(34);
   expect(read.config.products.every(product => !product.active && product.inquiries)).toBe(true);
   expect(read.config.settings.whatsapp).toBe("201515775759");
   expect(read.orders).toEqual([]);

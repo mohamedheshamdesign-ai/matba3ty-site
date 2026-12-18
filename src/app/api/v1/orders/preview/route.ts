@@ -18,7 +18,9 @@ export async function POST(request: Request) {
         throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
       throw error;
     }
-    const actor = input?.sourceQuote ? await staff('orders') : undefined;
+    const actor = input?.sourceQuote
+      ? await staff('orders')
+      : await staff('orders').catch(() => undefined);
     const state = await readState();
     if (actor) currentStaff(state.staff, actor, 'orders', state.authChanges);
     if (isPrelaunch() && !actor && !canAcceptRequests(state))
@@ -30,6 +32,7 @@ export async function POST(request: Request) {
       input,
       identity,
       input?.reviewBeforeTransfer === true,
+      !!actor,
     );
     if (actor) conversionSource(state, priced);
     return json({

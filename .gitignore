@@ -14,3 +14,8 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 reference/server/runtime/cloudflared.exe
+
+# Generated at build from assets/product-images/*.webp.b64
+public/shop/*-egypt-*.webp
+public/shop/*-detail.webp
+public/shop/*-size.webp

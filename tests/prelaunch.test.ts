@@ -91,14 +91,15 @@ test("Vercel private staging binds its runtime password gate to its own deployme
   expect(stagingConfig).toThrow("Invalid private staging configuration");
 });
 
-test("prelaunch hides direct estimates until requests are enabled and prices are verified", () => {
+test("prelaunch shows prices while intake stays gated until owner setup completes", () => {
   const state = configured();
   const line = state.orders[0].lines[0].input;
   const pausedCatalog = publicCatalogForState(state);
   expect(pausedCatalog.products).toHaveLength(0);
   expect(pausedCatalog.inquiries).toHaveLength(25);
   expect(pausedCatalog).toMatchObject({ requestsOpen: false, checkoutOpen: false });
-  expect(() => publicQuote(state.config, line, false)).toThrow();
+  // Price display is live from launch; only intake/checkout stay gated.
+  expect(publicQuote(state.config, line, false)).toMatchObject({ estimate: true, currency: "EGP" });
   expect(() => calculateOrder(state, { lines: state.orders[0].lines.map(item => item.input), customer: state.orders[0].customer,
     shippingId: state.config.shipping[0].id, payment: "cod", idempotencyKey: randomUUID(), discountCode: "" }, state.orders[0].sessionHash)).toThrow();
 

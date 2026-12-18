@@ -19,8 +19,10 @@ if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_
 }
 
 const config: NextConfig = {
-  // The private draft serves its own compressed photography behind the access gate.
-  ...(staging || prelaunch ? { images: { unoptimized: true } } : {}),
+  // Only the private staging draft serves unoptimized photography behind
+  // its access gate; the public site uses the image optimizer so every
+  // product photo ships responsive sizes automatically.
+  ...(staging ? { images: { unoptimized: true } } : {}),
   poweredByHeader: false,
   devIndicators: false,
   // Keep the canonical and share tags in the initial head. A fast navigation
@@ -63,7 +65,7 @@ const config: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          ...(staging || prelaunch ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }] : []),
+          ...(staging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }] : []),
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Frame-Options", value: "DENY" },

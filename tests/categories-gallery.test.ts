@@ -94,11 +94,12 @@ describe("gallery", () => {
       const gallery = productGallery(product);
       expect(gallery.map((image) => image.kind), product.id)
         .toEqual(["main", "detail", "size"]);
-      expect(gallery[1].id).toBe(`${gallery[0].id}-detail`);
-      expect(gallery[2].id).toBe(`${gallery[0].id}-size`);
+      expect(gallery[0].id).toMatch(/-egypt-main$/);
+      expect(gallery[1].id).toBe(gallery[0].id.replace(/-main$/, "-detail"));
+      expect(gallery[2].id).toBe(gallery[0].id.replace(/-main$/, "-size"));
       expect(gallery.every((image) => image.alt.trim())).toBe(true);
       expect(product.imageAlt).toContain("من مطبعتي");
-      expect(gallery[2].alt).toContain("خلفية كحلي");
+      expect(gallery[2].alt).toContain("دليل مقاس");
     }
     const entries = sitemapEntries(config, "https://example.com");
     const cards = entries.find((e) => e.url.endsWith("/products/business-cards"))!;
@@ -115,13 +116,19 @@ describe("gallery", () => {
 });
 
 describe("additional products and starting price", () => {
-  it("adds the 12 products unpriced with sensible modes and choices", () => {
+  it("adds the 12 products with seeded launch prices and sensible modes", () => {
     const config = cleanProductionState().config;
     expect(additionalProductSeeds).toHaveLength(12);
     for (const seed of additionalProductSeeds) {
       const product = config.products.find((p) => p.id === seed.id)!;
       expect(product.packs).toEqual([]);
-      expect(product.combinationPrices).toEqual([]);
+      if (product.saleMode === "detailed") {
+        expect(product.combinationPrices.length).toBeGreaterThan(0);
+        expect(product.combinationPrices.every((e) => e.price && e.seeded)).toBe(true);
+      } else {
+        expect(Number(product.startingPrice)).toBeGreaterThan(0);
+        expect(product.seededPrice).toBe(true);
+      }
       expect(product.customerChoices.length).toBeGreaterThan(0);
       expect(product.description.trim()).not.toBe("");
     }
@@ -141,7 +148,7 @@ describe("additional products and starting price", () => {
       packs: [],
     } as never;
     expect(startingPrice(priced)).toBe(450);
-    const quote = { saleMode: "quote", combinationPrices: [{ price: "10" }], packs: [] } as never;
-    expect(startingPrice(quote)).toBeNull();
+    const quote = { saleMode: "quote", combinationPrices: [{ price: "10" }], packs: [], startingPrice: "1250" } as never;
+    expect(startingPrice(quote)).toBe(1250);
   });
 });

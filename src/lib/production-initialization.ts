@@ -10,7 +10,12 @@ import { demoConfig } from "./seed";
 import {
   defaultCategories, defaultCategoryIdByProduct, placeholderCategoryIds,
 } from "./categories";
-import { derivedGalleryImages } from "./product-image";
+import { bundledGalleries, derivedGalleryImages, isBundledImage } from "./product-image";
+import {
+  seededAutoPricing, seededChoiceDeltas, seededCombinationPrices,
+  seededQuantities, seededStartingPrices,
+} from "./launch-prices";
+import { defaultAutoPricing } from "./schema";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
 import type { State } from "./storage";
@@ -370,6 +375,11 @@ function competitorProduct(seed: CompetitorProductSeed, categoryId: string): Pro
     customerChoicesInitialized: false,
     priceMatrixGroupIds: [],
     combinationPrices: [],
+    pricingMode: "fixed",
+    autoPricing: defaultAutoPricing(),
+    startingPrice: "",
+    startingPriceUnit: "",
+    seededPrice: false,
     listed: false,
     packs: [],
     sizeIds: [],
@@ -744,7 +754,7 @@ export function applyCategoryAndGallerySeeding(config: ShopConfig): ShopConfig {
         .filter((groupId) => groupIds.has(groupId))
         .map((groupId) => ({ groupId, valueOverrides: [] }));
       product.customerChoicesInitialized = true;
-      product.gallery = derivedGalleryImages(seed.id);
+      product.gallery = derivedGalleryImages(bundledGalleries[seed.id]?.main ?? seed.id);
       const assigned = new Set(product.customerChoices.map((a) => a.groupId));
       product.priceMatrixGroupIds = ["sides", "quantity"].filter((groupId) =>
         assigned.has(groupId));
@@ -835,6 +845,120 @@ export function applyProductDetailsSeeding(config: ShopConfig): ShopConfig {
   return seeded;
 }
 
+
+/**
+ * One-time launch seeding (owner-directed 2026-12-18): prices for every
+ * product + v4 photography. Detailed products get the seeded combination
+ * table (sides x 100/200/500/1000) marked seeded; quote products get a
+ * seeded "يبدأ من" starting price. Choices outside the matrix (paper /
+ * cellophane) get flat seeded additions so a price always displays, and
+ * a two-sides value that does not apply to the product is disabled.
+ * Gated by launchPricesSeeded / productImagesV4Seeded: once set, owner
+ * edits, deletions and re-pricing are respected exactly, and re-seeding
+ * never overwrites an owner price. A product that already carries any
+ * owner-entered combination price is left completely alone.
+ */
+export function applyLaunchSeeding(config: ShopConfig): ShopConfig {
+  if (config.launchPricesSeeded && config.productImagesV4Seeded) return config;
+  const seeded = structuredClone(config);
+  const groupById = new Map(seeded.choiceGroups.map((group) => [group.id, group]));
+
+  if (!seeded.productImagesV4Seeded) {
+    for (const product of seeded.products) {
+      const gallery = bundledGalleries[product.id];
+      if (!gallery) continue;
+      // Upgrade only bundled/empty imagery; an owner upload stays.
+      if (!product.image || isBundledImage(product.image)) {
+        product.image = gallery.main;
+        const storedGallery = product.gallery ?? [];
+        if (!storedGallery.length || storedGallery.every((image) => isBundledImage(image)))
+          product.gallery = [gallery.detail, gallery.size];
+        if (!product.imageAlt?.trim() || product.imageAlt.trim() === product.name.trim() ||
+            product.imageAlt.includes("من مطبعتي") || legacyImageAlts.has(product.imageAlt.trim()))
+          product.imageAlt = gallery.alt;
+      }
+    }
+    seeded.productImagesV4Seeded = true;
+  }
+
+  if (!seeded.launchPricesSeeded) {
+    for (const product of seeded.products) {
+      const autoSeed = seededAutoPricing[product.id];
+      if (autoSeed) {
+        product.autoPricing = {
+          ...defaultAutoPricing(),
+          ...autoSeed,
+          paperId: autoSeed.paperId && seeded.papers.some((paper) => paper.id === autoSeed.paperId)
+            ? autoSeed.paperId : "",
+        };
+      }
+      const starting = seededStartingPrices[product.id];
+      if (starting && product.saleMode === "quote" && !product.startingPrice) {
+        product.startingPrice = String(starting.price);
+        if (!product.startingPriceUnit) product.startingPriceUnit = starting.unit;
+        product.seededPrice = true;
+      }
+      const table = seededCombinationPrices[product.id];
+      if (!table || product.saleMode !== "detailed") continue;
+      if (product.combinationPrices.some((entry) => entry.price && !entry.seeded)) continue;
+      // Matrix = sides x quantity where assigned; otherwise quantity only.
+      const assigned = new Set(product.customerChoices.map((a) => a.groupId));
+      const matrix = ["sides", "quantity"].filter((groupId) => assigned.has(groupId));
+      if (!matrix.includes("quantity")) continue;
+      product.priceMatrixGroupIds = matrix;
+      const entries: Product["combinationPrices"] = [];
+      seededQuantities.forEach((quantity, index) => {
+        const quantitySelection = { groupId: "quantity", valueId: `qty-${quantity}` };
+        if (matrix.includes("sides")) {
+          entries.push({
+            selections: [{ groupId: "sides", valueId: "one-side" }, quantitySelection],
+            price: String(table.oneSide[index]), cost: "", seeded: true,
+          });
+          if (table.twoSides)
+            entries.push({
+              selections: [{ groupId: "sides", valueId: "two-sides" }, quantitySelection],
+              price: String(table.twoSides[index]), cost: "", seeded: true,
+            });
+        } else {
+          entries.push({
+            selections: [quantitySelection],
+            price: String(table.oneSide[index]), cost: "", seeded: true,
+          });
+        }
+      });
+      // Keep only combinations whose values exist in the library.
+      product.combinationPrices = entries.filter((entry) =>
+        entry.selections.every((sel) =>
+          groupById.get(sel.groupId)?.values.some((value) => value.id === sel.valueId)));
+      if (!product.combinationPrices.length) continue;
+      product.seededPrice = true;
+      // Two sides does not apply to this product: hide that value.
+      if (matrix.includes("sides") && !table.twoSides) {
+        const assignment = product.customerChoices.find((a) => a.groupId === "sides");
+        if (assignment && !assignment.valueOverrides.some((o) => o.valueId === "two-sides"))
+          assignment.valueOverrides.push({ valueId: "two-sides", enabled: false });
+        if (assignment?.defaultValueId === "two-sides") assignment.defaultValueId = "one-side";
+      }
+      // Flat seeded additions for paper / cellophane choices, only where
+      // the owner has not priced the value themselves.
+      for (const assignment of product.customerChoices) {
+        const deltas = seededChoiceDeltas[assignment.groupId];
+        if (!deltas) continue;
+        for (const [valueId, priceDelta] of Object.entries(deltas)) {
+          const existing = assignment.valueOverrides.find((o) => o.valueId === valueId);
+          if (existing) {
+            if (existing.priceDelta === undefined) existing.priceDelta = priceDelta;
+          } else {
+            assignment.valueOverrides.push({ valueId, enabled: true, priceDelta });
+          }
+        }
+      }
+    }
+    seeded.launchPricesSeeded = true;
+  }
+  return seeded;
+}
+
 export function cleanProductionState(): State {
   // Preserve source product identities and copy, but never publish demo-era
   // pricing inputs, materials, machinery, finishing, shipping or minimums.
@@ -842,7 +966,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -902,6 +1026,8 @@ export function cleanProductionState(): State {
     productGalleryInitialized: false,
     additionalProductsInitialized: false,
     productDetailsInitialized: false,
+    launchPricesSeeded: false,
+    productImagesV4Seeded: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -923,13 +1049,19 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  }))));
+  })))));
   if (config.products.length !== 46 || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
       config.categories.length !== defaultCategories.length ||
       config.products.some(product =>
         product.categoryId !== defaultCategoryIdByProduct[product.id] ||
-        product.gallery?.length !== 2) || config.products.some(product => product.active || !product.inquiries ||
+        product.gallery?.length !== 2 ||
+        product.image !== bundledGalleries[product.id]?.main) ||
+      !config.launchPricesSeeded || !config.productImagesV4Seeded ||
+      config.products.some(product => product.saleMode === "detailed"
+        ? !product.combinationPrices.length ||
+          product.combinationPrices.some(entry => !entry.price || !entry.seeded)
+        : !product.startingPrice) || config.products.some(product => product.active || !product.inquiries ||
       product.packs.length || product.quantities.length !== 1 || product.quantities[0] !== 1 ||
       product.sides.length !== 1 || product.sides[0] !== 1 || product.pricing.method !== "markup" ||
       product.pricing.markupPct !== 0 ||
@@ -938,13 +1070,13 @@ export function cleanProductionState(): State {
         const product = config.products.find(item => item.id === seed.id);
         return !product || product.saleMode !== (defaultSaleModeByProduct[seed.id] ?? "quote") ||
           product.active || !product.inquiries || product.listed || product.packs.length ||
-          product.image !== seed.id || !product.customerChoices.length;
+          product.image !== bundledGalleries[seed.id]?.main || !product.customerChoices.length;
       }) ||
       competitorProductSeeds.some(seed => {
         const product = config.products.find(item => item.id === seed.id);
         return !product || product.saleMode !== (defaultSaleModeByProduct[seed.id] ?? "quote") || product.active ||
           !product.inquiries || product.listed || product.packs.length ||
-          product.image !== seed.id || !product.customerChoices.length;
+          product.image !== bundledGalleries[seed.id]?.main || !product.customerChoices.length;
       }) ||
       config.products.some(product => !product.customerChoicesInitialized) ||
       !config.productDetailsInitialized ||
@@ -1251,6 +1383,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productGalleryInitialized: stored.productGalleryInitialized === true,
     additionalProductsInitialized: stored.additionalProductsInitialized === true,
     productDetailsInitialized: stored.productDetailsInitialized === true,
+    launchPricesSeeded: stored.launchPricesSeeded === true,
+    productImagesV4Seeded: stored.productImagesV4Seeded === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1259,7 +1393,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   if (parsed.success) {
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)));
+    const seeded = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))));
     const reseeded = configSchema.safeParse(seeded);
     return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
   }
@@ -1292,6 +1426,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productGalleryInitialized: stored.productGalleryInitialized === true,
     additionalProductsInitialized: stored.additionalProductsInitialized === true,
     productDetailsInitialized: stored.productDetailsInitialized === true,
+    launchPricesSeeded: stored.launchPricesSeeded === true,
+    productImagesV4Seeded: stored.productImagesV4Seeded === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1362,7 +1498,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)));
+  const seededRepaired = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

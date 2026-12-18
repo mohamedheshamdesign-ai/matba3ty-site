@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
 import { isStaging } from './staging';
-import { isPrelaunch } from './prelaunch';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
-import { productImage, productGallery } from './product-image';
+import { imagePath, productImage, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
   ? `https://${process.env.VERCEL_URL}` : undefined;
 export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http://127.0.0.1:3000');
-export const previewOnly = isStaging() || isPrelaunch() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
+// SEO is live from launch (owner-directed 2026-12-18) even while order
+// intake is still gated by the owner-account chain: only the private
+// staging preview, a demo build, or a non-HTTPS origin stays noindex.
+export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
@@ -57,7 +59,7 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
 }
 
 function productPhoto(id:string) {
-  return new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`,site).href;
+  return new URL(imagePath(id),site).href;
 }
 
 export function productData(product:Listing,copy:string,english=false,category?:{id:string;name:string}) {
@@ -71,7 +73,12 @@ export function productData(product:Listing,copy:string,english=false,category?:
   ];
   const faqs=!english?product.details?.faqs?.filter(f=>f.question?.trim()&&f.answer?.trim()):undefined;
   return structured({'@context':'https://schema.org','@graph':[
-    {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined},
+    {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined,
+      brand:{'@type':'Brand',name:'مطبعتي',alternateName:'Matba3ty'},
+      ...(product.startingPrice && Number(product.startingPrice)>0
+        ? {offers:{'@type':'Offer',priceCurrency:'EGP',price:Number(product.startingPrice),url,availability:'https://schema.org/InStock'}}
+        : (()=>{const prices=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
+            return prices.length?{offers:{'@type':'AggregateOffer',priceCurrency:'EGP',lowPrice:Math.min(...prices),highPrice:Math.max(...prices),offerCount:prices.length,url}}:{};})())},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
     ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
   ]});
@@ -86,7 +93,7 @@ export function sitemapEntries(config:ShopConfig, base:string|URL) {
   const imagesByRoute=new Map<string,string[]>();
   for (const product of products) {
     const images=[...new Set([productImage(product.id, product.image), ...(product.gallery ?? [])].filter(Boolean))]
-      .map(id=>new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`, base).href);
+      .map(id=>new URL(imagePath(id), base).href);
     if (!images.length) continue;
     imagesByRoute.set(`/products/${product.slug}`, images);
     if (translated(product)) imagesByRoute.set(`/en/products/${product.slug}`, images);

@@ -5,11 +5,11 @@ import {
   FilePenLine, MessageSquare, Pencil, Plus, Star,
 } from "lucide-react";
 import { api, UnconfirmedResponse } from "@/lib/client";
-import { productSchema, type ShopConfig } from "@/lib/schema";
+import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
 import { MediaPicker } from "./media-picker";
-import { productImage } from "@/lib/product-image";
+import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
 import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
 import "../app/product-manager.css";
 
@@ -48,6 +48,7 @@ function newProduct(config: ShopConfig): Product {
     categoryId: config.categories[0].id, otherCategories: [],
     color: "#fafbfe", artwork: "cards", active: false, inquiries: false,
     saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
+    pricingMode: "fixed", autoPricing: defaultAutoPricing(), startingPrice: "", startingPriceUnit: "", seededPrice: false,
     colors: [], turnaround: [], packs: [],
     listed: !config.sizes.length || !config.papers.length || !config.machines.length,
     machineId: config.machines[0]?.id || "", sizeIds: [], paperIds: [], finishingIds: [],
@@ -59,12 +60,12 @@ function newProduct(config: ShopConfig): Product {
 function Photo({ product, image = productImage(product.id, product.image), large = false }: {
   product: Product; image?: string; large?: boolean;
 }) {
-  const uploaded = image.startsWith("media-");
+  const uploaded = !isBundledImage(image);
   return (
     <span className={large ? "pm-photo pm-large" : "pm-photo"} style={{ backgroundColor: product.color }}>
       {image ? <Image
         fill alt="" unoptimized={uploaded} sizes={large ? "(max-width: 700px) 90vw, 320px" : "64px"}
-        src={uploaded ? `/api/v1/media/${image}` : `/shop/${image}.webp`}
+        src={imagePath(image)}
       /> : <small className="missing-photo">بدون صورة</small>}
     </span>
   );
@@ -689,6 +690,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
           {step === 1 && <>
             <p>أول صورة هي الغلاف. أضف لحد ٥ صور إضافية توضّح الورق والمقاس والتشطيب.</p>
             <MediaPicker scope="catalog" values={images}
+              seoSlug={product.slug} seoName={product.name}
+              onUpload={({ alt, index }) => { if (index === 0 && alt && !product.imageAlt) update({ imageAlt: alt }); }}
               onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt:image===product.image?product.imageAlt:'' })} />
             <label className="field">وصف صورة الغلاف للقارئ الصوتي
               <input name="imageAlt" value={product.imageAlt || ''} maxLength={170} onChange={e=>update({imageAlt:e.target.value})}/>

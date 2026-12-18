@@ -41,7 +41,8 @@ it("preserves the hosted owner's chosen catalog without adding sample listings",
   });
   expect(read.config.products).toHaveLength(10);
   expect(read.config.products.slice(1).every(product =>
-    !product.active && product.packs.length === 0 && product.combinationPrices.every(entry => entry.price === ""))).toBe(true);
+    !product.active && product.packs.length === 0 &&
+    product.combinationPrices.every(entry => entry.seeded))).toBe(true);
 });
 
 it("an empty hosted catalog is filled with the safe inquiry catalog, never priced samples", async () => {

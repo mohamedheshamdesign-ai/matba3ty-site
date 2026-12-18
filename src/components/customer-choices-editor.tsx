@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api, UnconfirmedResponse } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
+import { autoPriceExampleLines, calculateAutoPrice } from "@/lib/auto-pricing";
 import type { EditorGuard } from "./admin";
 import "../app/product-manager.css";
 
@@ -206,7 +207,7 @@ export function ProductChoicesEditor({
   return (
     <div className="pm-stack cc-editor">
       <fieldset className="pm-modes">
-        <legend>طريقة بيع المنتج</legend>
+        <legend>العميل يشوف سعر ولا يطلب عرض سعر؟</legend>
         <label>
           <input
             type="radio"
@@ -220,8 +221,8 @@ export function ProductChoicesEditor({
           <span>
             <strong><MessageSquare aria-hidden size={17} /> طلب عرض سعر</strong>
             <small>
-              العميل يختار من الاختيارات دي ويبعت طلبه، والسعر النهائي يُأكد على
-              واتساب. مفيش سعر مباشر للمنتج ده.
+              شغل خاص أو مقاسات مفتوحة: العميل يشوف «يبدأ من» ويبعت طلبه،
+              والسعر النهائي يُأكد على واتساب.
             </small>
           </span>
         </label>
@@ -234,10 +235,10 @@ export function ProductChoicesEditor({
             onChange={() => update({ saleMode: "detailed", inquiries: product.active ? product.inquiries : true })}
           />
           <span>
-            <strong><Calculator aria-hidden size={17} /> سعر مفصل</strong>
+            <strong><Calculator aria-hidden size={17} /> سعر ظاهر للعميل</strong>
             <small>
-              منتج قياسي: العميل يختار الاختيارات والكمية ويشوف سعر كل
-              تركيبة من جدول الأسعار تحت. مفيش طلب عرض سعر على المنتج ده.
+              منتج قياسي: العميل يختار الاختيارات والكمية ويشوف السعر النهائي
+              على طول، أوتوماتيك أو من جدول تركيبات ثابتة.
             </small>
           </span>
         </label>
@@ -482,7 +483,8 @@ export function ProductChoicesEditor({
         </p>
       )}
 
-      {product.saleMode === "detailed" && !!product.customerChoices.length && (
+      <PricingModeEditor config={config} product={product} update={update} />
+      {product.saleMode === "detailed" && product.pricingMode === "fixed" && !!product.customerChoices.length && (
         <CombinationPriceEditor config={config} product={product} update={update} />
       )}
 
@@ -500,6 +502,206 @@ export function ProductChoicesEditor({
   );
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Pricing mode: (أ) تسعير أوتوماتيك — Print Calc engine with a live worked
+// example, or (ب) سعر خاص/تركيبات ثابتة — the fixed combination table.
+// Quote products get a "يبدأ من" starting price instead.
+// ---------------------------------------------------------------------------
+
+export function PricingModeEditor({
+  config,
+  product,
+  update,
+}: {
+  config: ShopConfig;
+  product: Product;
+  update: (values: Partial<Product>) => void;
+}) {
+  const [exampleQty, setExampleQty] = useState(500);
+  const [exampleSides, setExampleSides] = useState<1 | 2>(2);
+  const auto = product.autoPricing;
+  const paper = config.papers.find((item) => item.id === auto.paperId);
+  const finishing = config.finishing.filter((item) => auto.finishingIds.includes(item.id));
+  const result = calculateAutoPrice(auto, { quantity: exampleQty, sides: exampleSides, paper, finishing });
+  const patchAuto = (values: Partial<Product["autoPricing"]>) =>
+    update({ autoPricing: { ...auto, ...values }, seededPrice: false });
+  const numberField = (
+    label: string,
+    value: number,
+    onChange: (value: number) => void,
+    hint?: string,
+  ) => (
+    <label className="field">
+      {label}
+      <input dir="ltr" inputMode="decimal" value={value}
+        onChange={(event) => onChange(Number(event.target.value) || 0)} />
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+  const moneyField = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    hint?: string,
+  ) => (
+    <label className="field">
+      {label}
+      <input dir="ltr" inputMode="decimal" value={value}
+        onChange={(event) => onChange(event.target.value)} />
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+
+  if (product.saleMode === "quote") {
+    return (
+      <div className="cc-card pm-stack" aria-label="سعر يبدأ من">
+        <h4>سعر «يبدأ من» اللي العميل يشوفه{product.seededPrice && " — أسعار مبدئية للمراجعة"}</h4>
+        <small>
+          العميل يشوف السعر ده كبداية، والسعر النهائي يُأكد على واتساب حسب
+          المواصفات. سيبه فاضي لو مش عايز تعرض أي سعر.
+        </small>
+        <div className="pm-pair">
+          {moneyField("يبدأ من (جنيه)", product.startingPrice, (value) =>
+            update({ startingPrice: value, seededPrice: false }))}
+          <label className="field">
+            الوحدة (زي: للمتر / للقطعة)
+            <input value={product.startingPriceUnit} maxLength={60}
+              onChange={(event) => update({ startingPriceUnit: event.target.value, seededPrice: false })} />
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pm-stack">
+      <fieldset className="pm-modes">
+        <legend>طريقة تسعير المنتج{product.seededPrice && " — الأسعار الحالية مبدئية للمراجعة"}</legend>
+        <label>
+          <input type="radio" name="pricingMode" value="auto"
+            checked={product.pricingMode === "auto"}
+            onChange={() => update({ pricingMode: "auto" })} />
+          <span>
+            <strong>(أ) تسعير أوتوماتيك</strong>
+            <small>
+              السعر بيتحسب لوحده زي Print Calc: تقسيم على الفرخ + ورق +
+              طباعة + تشطيب + هالك + ربح. عدّل المدخلات وشوف المثال تحت.
+            </small>
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="pricingMode" value="fixed"
+            checked={product.pricingMode === "fixed"}
+            onChange={() => update({ pricingMode: "fixed" })} />
+          <span>
+            <strong>(ب) سعر خاص / تركيبات ثابتة</strong>
+            <small>
+              إنت تكتب سعر كل تركيبة بنفسك في الجدول تحت، والسعر ده هو
+              اللي العميل يشوفه بالظبط.
+            </small>
+          </span>
+        </label>
+      </fieldset>
+
+      {product.pricingMode === "auto" && (
+        <div className="cc-card pm-stack" aria-label="مدخلات التسعير الأوتوماتيك">
+          <h4>مدخلات الحساب الأوتوماتيك</h4>
+          <div className="pm-pair">
+            {numberField("عرض المنتج (مم)", auto.itemW, (v) => patchAuto({ itemW: v }))}
+            {numberField("طول المنتج (مم)", auto.itemH, (v) => patchAuto({ itemH: v }))}
+            {numberField("عرض الفرخ (مم)", auto.sheetW, (v) => patchAuto({ sheetW: v }))}
+            {numberField("طول الفرخ (مم)", auto.sheetH, (v) => patchAuto({ sheetH: v }))}
+          </div>
+          <label className="field">
+            الورق من بيانات الورق
+            <select value={auto.paperId} onChange={(event) => patchAuto({ paperId: event.target.value })}>
+              <option value="">من غير ربط — استخدم سعر الفرخ تحت</option>
+              {config.papers.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}{Number(item.pricePerUnit) > 0 ? ` — ${item.pricePerUnit} جنيه` : " — لسه ما اتسعّرش"}
+                </option>
+              ))}
+            </select>
+            <small>لو الورق متسعّر في بيانات الورق، سعره هو اللي يتحسب. غير كده بيتحسب سعر الفرخ المكتوب هنا.</small>
+          </label>
+          <div className="pm-pair">
+            {moneyField("سعر فرخ الورق (جنيه)", auto.paperSheetPrice, (v) => patchAuto({ paperSheetPrice: v }))}
+            {moneyField("سعر نقرة الطباعة للفرخ للوش (جنيه)", auto.clickCost, (v) => patchAuto({ clickCost: v }))}
+            {moneyField("تجهيز الطباعة (جنيه)", auto.setupCost, (v) => patchAuto({ setupCost: v }))}
+            {moneyField("تشطيب لكل فرخ (جنيه)", auto.finishingPerSheet, (v) => patchAuto({ finishingPerSheet: v }),
+              "بيتستخدم لو عمليات التشطيب المربوطة لسه ما اتسعّرتش.")}
+            {numberField("أفرخ تجهيز (هالك ثابت)", auto.setupSheets, (v) => patchAuto({ setupSheets: Math.max(0, Math.floor(v)) }))}
+            {numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
+            {numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
+            {numberField("مصاريف عامة ٪", auto.overheadPct, (v) => patchAuto({ overheadPct: v }))}
+            {numberField("نسبة الربح ٪", auto.markupPct, (v) => patchAuto({ markupPct: v }))}
+            {moneyField("حد أدنى لسعر الشغلانة (جنيه)", auto.minPrice, (v) => patchAuto({ minPrice: v }))}
+          </div>
+          <label className="field">
+            عمليات تشطيب مربوطة من بيانات التشطيب
+            <select multiple value={auto.finishingIds}
+              onChange={(event) => patchAuto({
+                finishingIds: [...event.target.selectedOptions].map((option) => option.value),
+              })}>
+              {config.finishing.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}{Number(item.price) > 0 ? ` — ${item.price} جنيه` : " — لسه ما اتسعّرش"}
+                </option>
+              ))}
+            </select>
+            <small>اختار بCtrl. لو العملية متسعّرة في بيانات التشطيب تكلفتها بتتحسب منها.</small>
+          </label>
+          <div className="pm-pair">
+            <label className="field">
+              التقريب التجاري
+              <select value={auto.roundingStep}
+                onChange={(event) => patchAuto({ roundingStep: Number(event.target.value) as Product["autoPricing"]["roundingStep"] })}>
+                {[1, 5, 10, 25, 50, 100].map((step) => (
+                  <option key={step} value={step}>لأقرب {step} جنيه</option>
+                ))}
+              </select>
+            </label>
+            <label className="cc-check">
+              <input type="checkbox" checked={auto.taxEnabled}
+                onChange={(event) => patchAuto({ taxEnabled: event.target.checked })} />
+              ضريبة قيمة مضافة 14٪ (مقفولة افتراضيًا)
+            </label>
+          </div>
+
+          <div className="pm-stack" aria-label="مثال حساب حي">
+            <h4>مثال حساب حي — السعر اتكوّن إزاي؟</h4>
+            <div className="pm-pair">
+              <label className="field">
+                كمية المثال
+                <select value={exampleQty} onChange={(event) => setExampleQty(Number(event.target.value))}>
+                  {[100, 200, 500, 1000].map((qty) => <option key={qty} value={qty}>{qty}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                طباعة المثال
+                <select value={exampleSides} onChange={(event) => setExampleSides(Number(event.target.value) as 1 | 2)}>
+                  <option value={1}>وش واحد</option>
+                  <option value={2}>وش وضهر</option>
+                </select>
+              </label>
+            </div>
+            {result.missing.length ? (
+              <p role="alert" className="error">{result.missing.join(" ")}</p>
+            ) : (
+              <ol>
+                {autoPriceExampleLines(auto, { quantity: exampleQty, sides: exampleSides, paperName: paper?.name }, result)
+                  .map((line, index) => <li key={index}>{line}</li>)}
+              </ol>
+            )}
+            <small>العميل يشوف السعر النهائي بس؛ التفاصيل دي ليك إنت في الداشبورد.</small>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Combination price matrix (detailed-price products)
@@ -582,6 +784,7 @@ export function CombinationPriceEditor({
           selections: combo.selections,
           price: entry?.price ?? "",
           cost: entry?.cost ?? "",
+          seeded: entry?.seeded ?? false,
         };
       }),
     });
@@ -589,8 +792,9 @@ export function CombinationPriceEditor({
   function setEntry(combo: (typeof combos)[number], field: "price" | "cost", value: string) {
     const next = new Map(existing);
     const key = combinationKey(combo.selections);
-    const entry = next.get(key) ?? { selections: combo.selections, price: "", cost: "" };
-    next.set(key, { ...entry, selections: combo.selections, [field]: value });
+    const entry = next.get(key) ?? { selections: combo.selections, price: "", cost: "", seeded: false };
+    // Editing a seeded launch price marks it reviewed.
+    next.set(key, { ...entry, selections: combo.selections, [field]: value, seeded: false });
     writeEntries(next);
   }
   function toggleDimension(groupId: string, checked: boolean) {
@@ -617,6 +821,7 @@ export function CombinationPriceEditor({
           selections: row.selections,
           price: entry?.price ?? "",
           cost: entry?.cost ?? "",
+          seeded: entry?.seeded ?? false,
         };
       }),
     });
@@ -624,7 +829,7 @@ export function CombinationPriceEditor({
 
   return (
     <div className="cc-card pm-stack" aria-label="أسعار التركيبات">
-      <h4>سعر كل تركيبة ({filled}/{combos.length} متسعّرة)</h4>
+      <h4>سعر كل تركيبة ({filled}/{combos.length} متسعّرة){product.seededPrice && " — أسعار مبدئية للمراجعة"}</h4>
       <small>
         اختار المجموعات اللي بتكوّن التركيبة المسعّرة، زي «وش / وش وضهر» و
         «الكمية»، واكتب سعر كل تركيبة بالجنيه. الخانة الفاضية معناها التركيبة
@@ -677,6 +882,7 @@ export function CombinationPriceEditor({
                       selections: combo.selections,
                       price: bulk.trim(),
                       cost: entry?.cost ?? "",
+                      seeded: false,
                     });
                 }
                 writeEntries(next);

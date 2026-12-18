@@ -155,7 +155,7 @@ it("fills missing sections without discarding real stored data", () => {
   // seeding then adds the nine competitor quote products after it.
   expect(config.products[0].id).toBe("fictional-real");
   expect(config.products).toHaveLength(22);
-  expect(config.products.slice(1).every(product => !product.active && product.packs.length === 0 && product.combinationPrices.every(entry => entry.price === ""))).toBe(true);
+  expect(config.products.slice(1).every(product => !product.active && product.packs.length === 0 && product.combinationPrices.every(entry => entry.seeded))).toBe(true);
   expect(config.shipping.length).toBeGreaterThan(0);
   expect(config.settings.whatsapp).toBe("201515775759");
 });

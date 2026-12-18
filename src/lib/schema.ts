@@ -95,6 +95,37 @@ export const pricingSchema = z.discriminatedUnion("method", [
 // section. Specs rows are derived live from the assigned choice groups, so
 // they can never drift from what the customer can actually pick; `specs`
 // is only an optional owner note shown under them.
+// Automatic pricing (Print Calc logic): the owner picks the technical
+// inputs once and the engine prices every sides x quantity combination
+// (sheet division/ups, paper, printing, finishing, waste, overhead,
+// markup, optional 14% tax OFF by default, commercial rounding).
+// paperSheetPrice / finishingPerSheet are editable fallbacks used only
+// while the linked master paper/finishing rows are still unpriced.
+export const autoPricingSchema = z.object({
+  itemW: z.number().positive().max(5000).default(90),
+  itemH: z.number().positive().max(5000).default(50),
+  sheetW: z.number().positive().max(5000).default(320),
+  sheetH: z.number().positive().max(5000).default(450),
+  bleed: z.number().min(0).max(50).default(3),
+  gap: z.number().min(0).max(50).default(2),
+  gripper: z.number().min(0).max(100).default(10),
+  paperId: z.union([id, z.literal("")]).default(""),
+  paperSheetPrice: money.default("12"),
+  finishingIds: z.array(id).max(10).default([]),
+  finishingPerSheet: money.default("0"),
+  clickCost: money.default("2"),
+  setupCost: money.default("50"),
+  setupSheets: z.number().int().min(0).max(10000).default(5),
+  runWastePct: z.number().min(0).max(100).default(2),
+  finishingWastePct: z.number().min(0).max(100).default(1),
+  overheadPct: percent.default(10),
+  markupPct: percent.default(40),
+  taxEnabled: z.boolean().default(false),
+  minPrice: money.default("100"),
+  roundingStep: z.union([z.literal(1), z.literal(5), z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).default(10),
+});
+export type AutoPricing = z.infer<typeof autoPricingSchema>;
+export const defaultAutoPricing = (): AutoPricing => autoPricingSchema.parse({});
 export const productDetailsSchema = z.object({
   about: z.string().trim().max(2000).default(""),
   specs: z.string().trim().max(1000).default(""),
@@ -138,10 +169,21 @@ export const productSchema = z.object({
         selections: z.array(selectedChoiceSchema).min(1).max(6),
         price: z.union([money, z.literal("")]).default(""),
         cost: z.union([money, z.literal("")]).default(""),
+        seeded: z.boolean().default(false),
       }),
     )
     .max(500)
     .default([]),
+  // Two clear pricing modes per product: "fixed" = سعر خاص/تركيبات ثابتة
+  // (combination table below), "auto" = تسعير أوتوماتيك (Print Calc engine).
+  pricingMode: z.enum(["auto", "fixed"]).default("fixed"),
+  autoPricing: autoPricingSchema.default(() => defaultAutoPricing()),
+  // Quote-mode "يبدأ من" display price (seeded at launch, owner-editable).
+  startingPrice: z.union([money, z.literal("")]).default(""),
+  startingPriceUnit: z.string().trim().max(60).default(""),
+  // True while the displayed price is a seeded launch price awaiting the
+  // owner's review (dashboard badge: أسعار مبدئية للمراجعة).
+  seededPrice: z.boolean().default(false),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),
@@ -267,6 +309,11 @@ export const configSchema = z
     // Set once the per-product detail content has been seeded; afterwards
     // owner edits and deletions of those sections are respected as-is.
     productDetailsInitialized: z.boolean().default(false),
+    // Set once the launch round has seeded prices for every product and
+    // the v4 product photography; afterwards owner edits are respected
+    // and re-seeding never overwrites them.
+    launchPricesSeeded: z.boolean().default(false),
+    productImagesV4Seeded: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,
@@ -418,6 +465,11 @@ export const configSchema = z
           (value) => !config.sizes.some((item) => item.id === value),
         ) ||
         product.finishingIds.some(
+          (value) => !config.finishing.some((item) => item.id === value),
+        ) ||
+        (product.autoPricing.paperId &&
+          !config.papers.some((item) => item.id === product.autoPricing.paperId)) ||
+        product.autoPricing.finishingIds.some(
           (value) => !config.finishing.some((item) => item.id === value),
         )
       )

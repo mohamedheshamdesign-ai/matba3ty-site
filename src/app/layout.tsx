@@ -21,7 +21,8 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: "/shop/logo-dark.svg", type: "image/svg+xml" }, { url: "/shop/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/shop/icon-180.png" },
   title: { default: "مطبعتي | اطبع كل حاجة من مكان واحد", template: "%s | مطبعتي" },
   description:
-    "مطبوعات تليق بشغلك. كروت شخصية وفلايرات وتغليف، بمقاسات وخامات تختارها بنفسك.",
+    "مطبعتي Matba3ty — مطبعة أونلاين في مصر. كروت شخصية وفلايرات واستيكرز وتغليف وبانرات بأسعار واضحة، واطلب على واتساب. اطبع كل حاجة من مكان واحد.",
+  alternates: { canonical: "/", languages: { "ar-EG": "/", "en-EG": "/en", "x-default": "/" } },
   openGraph: {
     siteName: "مطبعتي Matba3ty",
     locale: "ar_EG",

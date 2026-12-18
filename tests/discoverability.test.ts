@@ -16,11 +16,11 @@ it('keeps the sitemap limited to available content with complete translations',(
   product.inquiries=true;
   const paths=publicPaths(shop);
   expect(paths).toContain(`/en${ar}`);
-  expect(paths).toContain(`/?category=${product.categoryId}`);
+  expect(paths).toContain(`/categories/${product.categoryId}`);
   expect(new Set(paths).size).toBe(paths.length);
   expect(paths.join(' ')).not.toMatch(/\/admin|\/cart|\/track|\/api|\?q=|\/quote\?/);
   product.inquiries=false;
-  expect(publicPaths(shop).join(' ')).not.toMatch(/\/products\/|category=/);
+  expect(publicPaths(shop).join(' ')).not.toMatch(/\/products\/|\/categories\//);
 });
 
 it('uses reciprocal product URLs and escapes markup without asserting a price',()=>{

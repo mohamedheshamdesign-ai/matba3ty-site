@@ -975,6 +975,7 @@ function ResourceEditor({
         sheetsPerReam: null,
       },
       sizes: { id: "", name: "", width: 0, height: 0 },
+      categories: { id: "", name: "", description: "", visible: true, sortOrder: 999, seoTitle: "", seoDescription: "" },
       machines: {
         id: "",
         name: "",
@@ -988,6 +989,7 @@ function ResourceEditor({
       },
     };
     const template =
+      (section === "categories" ? templates.categories : undefined) ||
       records?.[0] ||
       templates[section] ||
       (section === "finishing"
@@ -1073,6 +1075,30 @@ function ResourceEditor({
               ))}
             </select>
           </label>
+        )}
+        {section === "categories" && records && !!record && (
+          <div className="row">
+            <button type="button" className="button secondary" disabled={selected === 0}
+              onClick={() => {
+                const next = [...records];
+                [next[selected - 1], next[selected]] = [next[selected], next[selected - 1]];
+                next.forEach((item, index) => { item.sortOrder = (index + 1) * 10; });
+                setValue(next); setSelected(selected - 1);
+              }}>نقل لأعلى</button>
+            <button type="button" className="button secondary" disabled={selected >= records.length - 1}
+              onClick={() => {
+                const next = [...records];
+                [next[selected + 1], next[selected]] = [next[selected], next[selected + 1]];
+                next.forEach((item, index) => { item.sortOrder = (index + 1) * 10; });
+                setValue(next); setSelected(selected + 1);
+              }}>نقل لأسفل</button>
+            <button type="button" className="button secondary"
+              onClick={() => setValue(records.map((item, index) =>
+                index === selected ? { ...item, visible: item.visible === false } : item))}>
+              {(record as Record<string, unknown>).visible === false ? "إظهار للعملاء" : "إخفاء عن العملاء"}
+            </button>
+            <small>التصنيف المخفي بيختفي من المتجر وصفحة التصنيف، ومنتجاته تفضل موجودة. احفظ بعد التعديل.</small>
+          </div>
         )}
         {record ? (
           <form

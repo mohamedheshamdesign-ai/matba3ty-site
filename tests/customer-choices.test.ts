@@ -122,6 +122,8 @@ describe("seed library", () => {
       "نوع الورق",
       "الحماية",
       "وش / وش وضهر",
+      "المقاس",
+      "الكمية",
       "الكمية",
     ]);
     expect(groups[0].values.map((v) => v.label)).toEqual([
@@ -137,7 +139,9 @@ describe("seed library", () => {
       ["سيلوفان لامع", ""],
     ]);
     expect(groups[2].values.map((v) => v.sides)).toEqual([1, 2]);
-    expect(groups[3].values.map((v) => v.quantity)).toEqual([100, 200, 500, 1000]);
+    expect(groups[3].values.map((v) => v.label)).toContain("85 × 200 سم");
+    expect(groups[4].values.map((v) => v.quantity)).toEqual([1, 2, 5, 10]);
+    expect(groups[5].values.map((v) => v.quantity)).toEqual([100, 200, 500, 1000]);
 
     const clean = cleanProductionState().config;
     // Same groups/labels/deltas, with exact-match master mappings filled in.

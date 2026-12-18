@@ -142,8 +142,12 @@ export function choiceLabels(
 
 function deltaText(value: CustomerChoiceValue): string {
   const delta = deltaOf(value);
-  if (delta === null) return "السعر يُأكد على واتساب";
-  if (delta === 0) return "مشمول في السعر";
+  // Unpriced choices carry no per-value price claim either; the honest
+  // unpriced state is shown once at product level, not on every value.
+  if (delta === null) return "";
+  // A zero delta is not a price claim while the product itself is still
+  // unpriced, so it shows no label at all.
+  if (delta === 0) return "";
   const amount = Math.abs(delta).toLocaleString("ar-EG-u-nu-latn", {
     maximumFractionDigits: 2,
   });
@@ -200,9 +204,11 @@ export function CustomerChoices({
                     )}
                   </span>
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
-                  <small className={`choice-delta${deltaOf(value) === null ? " unpriced" : ""}`}>
-                    {deltaText(value)}
-                  </small>
+                  {deltaText(value) && (
+                    <small className={`choice-delta${deltaOf(value) === null ? " unpriced" : ""}`}>
+                      {deltaText(value)}
+                    </small>
+                  )}
                 </label>
               ))}
             </div>

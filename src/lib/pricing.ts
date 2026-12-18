@@ -6,6 +6,7 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
+import { visibleCategories } from "./categories";
 import {
   resolveCustomerChoices,
   resolveSelectedChoices,
@@ -414,6 +415,7 @@ function publicHome({settings:{home},products,categories}:ShopConfig, requestsOp
     if (!requestsOpen && quotePath(link)) return "/#products";
     if(link.startsWith("/products/")&&!available.some(p=>link===`/products/${p.slug}`))return "/#products";
     if(link.startsWith("/?")&&!categories.some(c=>link===`/?category=${c.id}#products`))return "/#products";
+    if(link.startsWith("/categories/")&&!categories.some(c=>c.visible!==false&&link===`/categories/${c.id}`))return "/#products";
     return link;
   };
   const visible=(key:typeof home.order[number])=>!home.hidden.includes(key);
@@ -433,7 +435,7 @@ function publicHome({settings:{home},products,categories}:ShopConfig, requestsOp
     promoImage:visible("promo")?(!requestsOpen&&quotePath(home.promoLink)?"":home.promoImage):"",promoLink:visible("promo")?safe(home.promoLink):"",
     featuredTitle:visible("featured")?home.featuredTitle:"",count:home.count,
     featured:visible("featured")?home.featured.filter(id=>available.some(p=>p.id===id)).slice(0,home.count):[],
-    categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id)):[],
+    categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id&&c.visible!==false)):[],
     stepsTitle:visible("steps")?home.stepsTitle:"",steps:visible("steps")?home.steps:[],
     faqTitle:visible("faq")?home.faqTitle:"",faq:visible("faq")?home.faq:[],
   };
@@ -481,7 +483,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
       return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), priceMatrixGroupIds: product.priceMatrixGroupIds, combinationPrices: product.combinationPrices.map((entry) => ({ selections: entry.selections, price: directPricesOpen && saleMode === "detailed" ? entry.price : "" })) };
     }),
-    categories: config.categories,
+    categories: visibleCategories(config.categories),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {

@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./schema";
 import { currentStaff, digest, HttpError } from "./security";
 import { audit, mutate, type State } from "./storage";
+import { bundledProductImages } from "./product-image";
 
 export type StoreMedia = {
   id: string;
@@ -12,43 +13,11 @@ export type StoreMedia = {
 const maxWebpBytes = 200 * 1024;
 const maxRegistryBytes = 4 * 1024 * 1024;
 
-// Only these public/shop/*.webp basenames are shared between scopes.
-const bundled = new Set([
-  "appointment-cards",
-  "bag-design",
-  "catalogue-design",
-  "certificates-printing",
-  "custom-boxes-design",
-  "educational-notes-printing",
-  "facebook-design",
-  "instagram-design",
-  "logo-design",
-  "notebook-covers-printing",
-  "print-design",
-  "printing-banners",
-  "printing-boxes",
-  "printing-brochures",
-  "printing-calendars",
-  "printing-invitations",
-  "printing-menus",
-  "printing-notebooks",
-  "printing-paper-bags",
-  "printing-posters",
-  "printing-roll-up",
-  "printing-business-cards",
-  "printing-canvas",
-  "printing-flex",
-  "printing-flyers",
-  "printing-letterheads",
-  "printing-prescriptions",
-  "printing-presentation-folders",
-  "printing-seethrough",
-  "printing-stickers",
-  "printing-vinyl",
-  "rubber-stamps",
-  "thank-you-cards",
-  "visual-identity",
-]);
+// Only these public/shop/*.webp basenames are shared between scopes:
+// every bundled main image plus its derived detail/size gallery images.
+const bundled = new Set(
+  [...bundledProductImages].flatMap((base) => [base, `${base}-detail`, `${base}-size`]),
+);
 
 export function checkImages(
   state: State,

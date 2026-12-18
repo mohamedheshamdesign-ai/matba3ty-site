@@ -1,0 +1,252 @@
+import type { ShopConfig } from "./schema";
+
+export type Category = ShopConfig["categories"][number];
+
+/** The shop's customer-facing categories, in display order. Every product
+ * belongs to exactly one of them; the owner can add, rename, reorder or
+ * hide categories in the dashboard afterwards. */
+export const defaultCategories: Category[] = [
+  {
+    id: "cards",
+    name: "كروت وبطاقات",
+    description: "كروت شخصية وكروت شكر ومواعيد ودعوات تليق بشغلك ومناسباتك.",
+    visible: true,
+    sortOrder: 10,
+    seoTitle: "كروت وبطاقات مطبوعة",
+    seoDescription:
+      "اطبع كروت شخصية وكروت شكر ومواعيد ودعوات من مطبعتي، واختار الورق والحماية والكمية بنفسك.",
+  },
+  {
+    id: "flyers-brochures",
+    name: "فلايرات وبروشورات",
+    description: "فلايرات وبروشورات وبوسترات ومنيو لتوصيل عروضك وخدماتك بوضوح.",
+    visible: true,
+    sortOrder: 20,
+    seoTitle: "فلايرات وبروشورات وبوسترات مطبوعة",
+    seoDescription:
+      "اطبع فلايرات وبروشورات وبوسترات ومنيو من مطبعتي باختيارات بسيطة للورق والحماية والكمية.",
+  },
+  {
+    id: "paper-notebooks",
+    name: "أوراق ومذكرات",
+    description: "ليترهيد وروشتات وشهادات ومذكرات ونوت بوك وفولدرات لشغل المكتب والدراسة.",
+    visible: true,
+    sortOrder: 30,
+    seoTitle: "أوراق رسمية ومذكرات ونوت بوك مطبوعة",
+    seoDescription:
+      "اطبع ليترهيد وروشتات وشهادات ومذكرات ونوت بوك وفولدرات من مطبعتي باختيارات واضحة.",
+  },
+  {
+    id: "stickers-vinyl",
+    name: "استيكرات وملصقات",
+    description: "استيكرات وملصقات وفينيل وسي ثرو للمنتجات والواجهات والتغليف.",
+    visible: true,
+    sortOrder: 40,
+    seoTitle: "استيكرات وملصقات وفينيل مطبوع",
+    seoDescription:
+      "اطبع استيكرات وملصقات وفينيل وسي ثرو من مطبعتي، والسعر النهائي يُأكد حسب المقاس والخامة.",
+  },
+  {
+    id: "packaging",
+    name: "تغليف وأكياس وعلب",
+    description: "أكياس ورقية وعلب مطبوعة باسم ولوجو محلك لتغليف وتسليم يليق بعلامتك.",
+    visible: true,
+    sortOrder: 50,
+    seoTitle: "أكياس ورقية وعلب مطبوعة",
+    seoDescription:
+      "اطبع أكياس ورقية وعلب تغليف مطبوعة من مطبعتي، والسعر النهائي يُأكد على واتساب حسب المقاس.",
+  },
+  {
+    id: "large-format",
+    name: "دعاية ومقاسات كبيرة",
+    description: "رول أب وبانر وفيليكس وكانفاس للمعارض والمحلات والفعاليات.",
+    visible: true,
+    sortOrder: 60,
+    seoTitle: "رول أب وبانر ودعاية بمقاسات كبيرة",
+    seoDescription:
+      "اطبع رول أب وبانر وفيليكس وكانفاس من مطبعتي، والسعر النهائي يُأكد حسب المقاس والخامة.",
+  },
+  {
+    id: "promotional",
+    name: "منتجات ترويجية وهدايا",
+    description: "لانيارد وحقائب قماش وماوس باد وأساور فعاليات ويونيفورم باسم علامتك.",
+    visible: true,
+    sortOrder: 65,
+    seoTitle: "منتجات ترويجية وهدايا مطبوعة",
+    seoDescription:
+      "اطبع لانيارد وحقائب قماش وماوس باد وأساور فعاليات ويونيفورم من مطبعتي باختيارات بسيطة.",
+  },
+  {
+    id: "design-services",
+    name: "خدمات تصميم",
+    description: "تصميم لوجو وهوية بصرية ومطبوعات وتغليف وسوشيال ميديا على ذوق علامتك.",
+    visible: true,
+    sortOrder: 70,
+    seoTitle: "خدمات تصميم لوجو وهوية بصرية ومطبوعات",
+    seoDescription:
+      "اطلب تصميم لوجو أو هوية بصرية أو مطبوعات أو تغليف أو سوشيال ميديا من مطبعتي.",
+  },
+];
+
+/** The one category each known product belongs to. Covers the whole
+ * 46-product catalog exactly once; unknown owner products are never moved. */
+export const defaultCategoryIdByProduct: Record<string, string> = {
+  // كروت وبطاقات
+  "business-cards": "cards",
+  "printing-business-cards": "cards",
+  "thank-you": "cards",
+  "thank-you-cards": "cards",
+  appointment: "cards",
+  "appointment-cards": "cards",
+  "printing-invitations": "cards",
+  // فلايرات وبروشورات
+  flyers: "flyers-brochures",
+  "printing-flyers": "flyers-brochures",
+  "printing-brochures": "flyers-brochures",
+  "printing-posters": "flyers-brochures",
+  "printing-menus": "flyers-brochures",
+  // أوراق ومذكرات
+  "printing-letterheads": "paper-notebooks",
+  "printing-prescriptions": "paper-notebooks",
+  "certificates-printing": "paper-notebooks",
+  "notebook-covers-printing": "paper-notebooks",
+  "educational-notes-printing": "paper-notebooks",
+  "printing-notebooks": "paper-notebooks",
+  "printing-calendars": "paper-notebooks",
+  "printing-presentation-folders": "paper-notebooks",
+  "rubber-stamps": "paper-notebooks",
+  // استيكرات وملصقات
+  "printing-stickers": "stickers-vinyl",
+  "printing-vinyl": "stickers-vinyl",
+  "printing-seethrough": "stickers-vinyl",
+  // تغليف وأكياس وعلب
+  "printing-paper-bags": "packaging",
+  "printing-boxes": "packaging",
+  // دعاية ومقاسات كبيرة
+  "printing-roll-up": "large-format",
+  "printing-banners": "large-format",
+  "printing-flex": "large-format",
+  "printing-canvas": "large-format",
+  // خدمات تصميم
+  "logo-design": "design-services",
+  "print-design": "design-services",
+  "custom-boxes-design": "design-services",
+  "visual-identity": "design-services",
+  "facebook-design": "design-services",
+  "instagram-design": "design-services",
+  "catalogue-design": "design-services",
+  "bag-design": "design-services",
+  // Added 2026-12-18 (Wise-inspired breadth; owner can delete any he
+  // does not offer).
+  "printing-envelopes": "paper-notebooks",
+  "invoice-books": "paper-notebooks",
+  "id-cards": "cards",
+  "printing-lanyards": "promotional",
+  "tote-bags": "promotional",
+  "mouse-pads": "promotional",
+  "event-wristbands": "promotional",
+  uniforms: "promotional",
+  "x-banner": "large-format",
+  "light-box": "large-format",
+  "pop-up-stand": "large-format",
+  "pizza-boxes": "packaging",
+};
+
+/** Sector/use groupings for the homepage (hybrid with the canonical
+ * product-type categories above). A product may appear in more than one
+ * sector section; its single canonical category still drives breadcrumbs,
+ * category pages and SEO, and the catalog grid never duplicates it. */
+export interface Sector {
+  id: string;
+  name: string;
+  description: string;
+  productIds: string[];
+}
+
+export const sectors: Sector[] = [
+  {
+    id: "companies",
+    name: "للشركات والمكاتب",
+    description: "كل مطبوعات شغلك اليومي من مكان واحد.",
+    productIds: [
+      "business-cards", "printing-letterheads", "printing-presentation-folders",
+      "printing-envelopes", "invoice-books", "id-cards",
+      "printing-notebooks", "printing-calendars", "rubber-stamps",
+      "printing-brochures", "certificates-printing",
+      "educational-notes-printing", "notebook-covers-printing",
+    ],
+  },
+  {
+    id: "restaurants",
+    name: "للمطاعم والكافيهات",
+    description: "منيو وتغليف وتسليم يليق بمحلك.",
+    productIds: [
+      "printing-menus", "pizza-boxes", "printing-paper-bags",
+      "printing-boxes", "flyers", "printing-stickers", "thank-you",
+    ],
+  },
+  {
+    id: "medical",
+    name: "طباعة طبية",
+    description: "روشتات وكروت مواعيد وأوراق رسمية للعيادات.",
+    productIds: [
+      "printing-prescriptions", "appointment", "printing-letterheads",
+      "rubber-stamps", "id-cards",
+    ],
+  },
+  {
+    id: "promotional-sector",
+    name: "منتجات ترويجية وهدايا",
+    description: "منتجات باسم علامتك تتوزع وتفضل مع العميل.",
+    productIds: [
+      "printing-lanyards", "tote-bags", "mouse-pads",
+      "event-wristbands", "uniforms", "printing-notebooks",
+      "printing-calendars", "printing-stickers", "printing-invitations",
+    ],
+  },
+  {
+    id: "exhibitions",
+    name: "دعاية ومعارض",
+    description: "حضور واضح في المعارض والمحلات والفعاليات.",
+    productIds: [
+      "printing-roll-up", "x-banner", "pop-up-stand", "printing-banners",
+      "printing-flex", "light-box", "printing-canvas", "printing-posters",
+      "printing-vinyl", "printing-seethrough",
+    ],
+  },
+  {
+    id: "design-sector",
+    name: "خدمات تصميم وتسويق رقمي",
+    description: "لوجو وهوية ومطبوعات وسوشيال ميديا على ذوق علامتك.",
+    productIds: [
+      "logo-design", "visual-identity", "print-design",
+      "custom-boxes-design", "bag-design", "catalogue-design",
+      "facebook-design", "instagram-design",
+    ],
+  },
+];
+
+/** Placeholder categories from before the category system existed. Products
+ * still sitting in one of these are moved to their real category once;
+ * a category the owner chose deliberately is never overridden. */
+export const placeholderCategoryIds = new Set([
+  "original-catalog",
+  "business",
+  "marketing",
+]);
+
+export function sortedCategories(categories: Category[]): Category[] {
+  return [...categories].sort(
+    (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
+  );
+}
+
+export function visibleCategories(categories: Category[]): Category[] {
+  return sortedCategories(categories).filter(
+    (category) => category.visible !== false,
+  );
+}
+
+export function categoryPath(categoryId: string): string {
+  return `/categories/${categoryId}`;
+}

@@ -210,7 +210,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   const products = useMemo(() => printIndex(catalog), [catalog]);
   const destinations = useMemo(() => new Map<string, string>([
     ...pages.map(([path, label]) => [path, label] as const),
-    ...catalog.categories.map((c) => [`/?category=${c.id}#products`, `تصنيف · ${c.name}`] as const),
+    ...catalog.categories.map((c) => [`/categories/${c.id}`, `تصنيف · ${c.name}`] as const),
     ...products.map((p) => [`/products/${p.slug}`, `منتج · ${p.name}`] as const),
   ]), [catalog.categories, products]);
   const linkOptions = useMemo(() => Array.from(destinations, ([path, text]) => (

@@ -3,7 +3,8 @@ import { isStaging } from './staging';
 import { isPrelaunch } from './prelaunch';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
-import { productImage } from './product-image';
+import { productImage, productGallery } from './product-image';
+import { categoryPath, visibleCategories } from './categories';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -32,9 +33,9 @@ export function translated(product:{englishName?:string;englishDescription?:stri
 
 export function publicPaths(config:ShopConfig) {
   const products=config.products.filter(p=>p.active || p.inquiries);
-  const categories=config.categories.filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
+  const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   return ['/', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
-    ...categories.map(c=>`/?category=${c.id}`),
+    ...categories.map(c=>categoryPath(c.id)),
     ...products.map(p=>`/products/${p.slug}`),
     ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
   ];
@@ -59,15 +60,18 @@ function productPhoto(id:string) {
   return new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`,site).href;
 }
 
-export function productData(product:Listing,copy:string,english=false) {
+export function productData(product:Listing,copy:string,english=false,category?:{id:string;name:string}) {
   const name=english?product.englishName:product.name;
   const url=new URL(`${english?'/en':''}/products/${product.slug}`,site).href;
+  const images=productGallery(product).map(image=>productPhoto(image.id));
+  const crumbs=[
+    {'@type':'ListItem',position:1,name:english?'Print ordering':'المطبوعات',item:new URL(english?'/en':'/',site).href},
+    ...(!english&&category?[{'@type':'ListItem',position:2,name:category.name,item:new URL(categoryPath(category.id),site).href}]:[]),
+    {'@type':'ListItem',position:!english&&category?3:2,name,item:url},
+  ];
   return structured({'@context':'https://schema.org','@graph':[
-    {'@type':'Product',name,description:copy||undefined,url,image:product.image?productPhoto(product.image):undefined},
-    {'@type':'BreadcrumbList',itemListElement:[
-      {'@type':'ListItem',position:1,name:english?'Print ordering':'المطبوعات',item:new URL(english?'/en':'/',site).href},
-      {'@type':'ListItem',position:2,name,item:url},
-    ]},
+    {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined},
+    {'@type':'BreadcrumbList',itemListElement:crumbs},
   ]});
 }
 
@@ -79,8 +83,7 @@ export function sitemapEntries(config:ShopConfig, base:string|URL) {
   const products=config.products.filter(p=>p.active || p.inquiries);
   const imagesByRoute=new Map<string,string[]>();
   for (const product of products) {
-    const images=[productImage(product.id, product.image), ...(product.gallery ?? [])]
-      .filter(Boolean)
+    const images=[...new Set([productImage(product.id, product.image), ...(product.gallery ?? [])].filter(Boolean))]
       .map(id=>new URL(id.startsWith('media-') ? `/api/v1/media/${id}` : `/shop/${id}.webp`, base).href);
     if (!images.length) continue;
     imagesByRoute.set(`/products/${product.slug}`, images);

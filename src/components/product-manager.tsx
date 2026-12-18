@@ -597,7 +597,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </div>
             <label className="field">التصنيف الرئيسي
               <select name="categoryId" value={product.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
-                {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
               </select>
             </label>
             <details>

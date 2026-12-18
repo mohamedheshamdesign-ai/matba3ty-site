@@ -1,27 +1,12 @@
 import { configSchema, type ShopConfig } from "./schema";
 import { defaultChoiceGroups } from "./customer-choices";
+import { defaultCategories } from "./categories";
 
 export const demoConfig: ShopConfig = configSchema.parse({
-  categories: [
-    {
-      id: "business",
-      name: "هويات وأعمال",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
-    },
-    {
-      id: "marketing",
-      name: "تسويق ودعاية",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
-    },
-    {
-      id: "packaging",
-      name: "تغليف وهدايا",
-      description:
-        "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
-    },
-  ],
+  categories: defaultCategories,
+  categorySystemInitialized: true,
+  productGalleryInitialized: true,
+  additionalProductsInitialized: true,
   papers: [
     {
       id: "coated-350",
@@ -91,7 +76,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       slug: "business-cards",
       name: "كروت شخصية",
       description: "عرّف الناس بشغلك وسيب لهم بيانات التواصل بعد كل مقابلة.",
-      categoryId: "business",
+      categoryId: "cards",
       color: "#eacbde",
       artwork: "cards",
       active: true,
@@ -110,7 +95,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       slug: "flyers",
       name: "فلايرات وبروشور",
       description: "ورقة إعلانية لتوزيع العروض والتعريف بخدماتك في المعارض.",
-      categoryId: "marketing",
+      categoryId: "flyers-brochures",
       color: "#b9d9df",
       artwork: "flyers",
       active: true,
@@ -129,7 +114,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       slug: "thank-you",
       name: "كروت شكر",
       description: "رسالة قصيرة مع كل شحنة أو هدية لعملائك.",
-      categoryId: "packaging",
+      categoryId: "cards",
       color: "#e2dcba",
       artwork: "packaging",
       active: true,
@@ -148,7 +133,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
       slug: "appointment",
       name: "كروت مواعيد",
       description: "ذكّر زوار العيادة أو المكتب بميعاد الزيارة الجاية.",
-      categoryId: "business",
+      categoryId: "cards",
       color: "#ccd0e7",
       artwork: "stationery",
       active: true,

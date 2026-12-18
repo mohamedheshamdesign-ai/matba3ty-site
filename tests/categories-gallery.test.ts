@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import {
+  additionalProductSeeds,
+  cleanProductionState,
+  normalizeStoredConfig,
+  placeholderDescription,
+} from "../src/lib/production-initialization";
+import {
+  defaultCategories,
+  defaultCategoryIdByProduct,
+  sectors,
+} from "../src/lib/categories";
+import { productGallery } from "../src/lib/product-image";
+import { publicCatalog } from "../src/lib/pricing";
+import { sitemapEntries } from "../src/lib/discoverability";
+import { startingPrice } from "../src/components/store";
+
+describe("categories", () => {
+  it("covers all 46 products exactly once with sensible counts", () => {
+    const config = cleanProductionState().config;
+    expect(config.products).toHaveLength(46);
+    expect(config.categories.map((c) => c.id)).toEqual(
+      defaultCategories.map((c) => c.id),
+    );
+    const counts = new Map<string, number>();
+    for (const product of config.products) {
+      expect(product.categoryId).toBe(defaultCategoryIdByProduct[product.id]);
+      expect(product.otherCategories).toEqual([]);
+      counts.set(product.categoryId, (counts.get(product.categoryId) ?? 0) + 1);
+    }
+    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(46);
+    expect(Object.fromEntries(counts)).toEqual({
+      cards: 5,
+      "flyers-brochures": 4,
+      "paper-notebooks": 11,
+      "stickers-vinyl": 3,
+      packaging: 3,
+      "large-format": 7,
+      promotional: 5,
+      "design-services": 8,
+    });
+  });
+
+  it("keeps every product reachable from a sector section", () => {
+    const config = cleanProductionState().config;
+    const inSectors = new Set(sectors.flatMap((sector) => sector.productIds));
+    for (const product of config.products)
+      expect(inSectors.has(product.id), product.id).toBe(true);
+  });
+
+  it("migrates a stored original-catalog config and respects owner edits after", () => {
+    const legacy = structuredClone(cleanProductionState().config) as unknown as Record<string, unknown>;
+    // Simulate the pre-category stored shape.
+    legacy.categories = [{ id: "original-catalog", name: "القائمة الأصلية", description: "" }];
+    legacy.categorySystemInitialized = false;
+    legacy.productGalleryInitialized = false;
+    legacy.additionalProductsInitialized = false;
+    legacy.products = (legacy.products as Record<string, unknown>[])
+      .filter((p) => !additionalProductSeeds.some((seed) => seed.id === p.id))
+      .map((p) => ({ ...p, categoryId: "original-catalog", gallery: [], description: placeholderDescription }));
+    const migrated = normalizeStoredConfig(legacy);
+    expect(migrated.products).toHaveLength(46);
+    expect(migrated.categories.some((c) => c.id === "original-catalog")).toBe(false);
+    expect(migrated.products.every((p) => p.categoryId === defaultCategoryIdByProduct[p.id])).toBe(true);
+    expect(migrated.products.every((p) => p.description.trim() && p.description !== placeholderDescription)).toBe(true);
+    const rollUp = migrated.products.find((p) => p.id === "printing-roll-up")!;
+    expect(rollUp.customerChoices.map((a) => a.groupId)).toEqual(["roll-up-size", "quantity-small"]);
+    expect(migrated.choiceGroups.some((g) => g.id === "roll-up-size")).toBe(true);
+
+    // Owner edits after seeding are respected: hidden category, moved
+    // product, cleared gallery and a deleted additional product stay.
+    const edited = structuredClone(migrated);
+    edited.categories[0].visible = false;
+    edited.products[0].categoryId = "packaging";
+    edited.products[0].gallery = [];
+    edited.products = edited.products.filter((p) => p.id !== "uniforms");
+    const again = normalizeStoredConfig(edited);
+    expect(again.categories[0].visible).toBe(false);
+    expect(again.products[0].categoryId).toBe("packaging");
+    expect(again.products[0].gallery).toEqual([]);
+    expect(again.products.some((p) => p.id === "uniforms")).toBe(false);
+    // Hidden categories leave the public catalog and sitemap paths.
+    const catalog = publicCatalog(again);
+    expect(catalog.categories.some((c) => c.id === again.categories[0].id)).toBe(false);
+    expect(sitemapEntries(again, "https://example.com").map((e) => e.url))
+      .not.toContain(`https://example.com/categories/${again.categories[0].id}`);
+  });
+});
+
+describe("gallery", () => {
+  it("seeds main + detail + size for every product with Arabic alt text", () => {
+    const config = cleanProductionState().config;
+    for (const product of config.products) {
+      const gallery = productGallery(product);
+      expect(gallery.map((image) => image.kind), product.id)
+        .toEqual(["main", "detail", "size"]);
+      expect(gallery[1].id).toBe(`${gallery[0].id}-detail`);
+      expect(gallery[2].id).toBe(`${gallery[0].id}-size`);
+      expect(gallery.every((image) => image.alt.trim())).toBe(true);
+      expect(product.imageAlt).toContain("خلفية كحلي");
+    }
+    const entries = sitemapEntries(config, "https://example.com");
+    const cards = entries.find((e) => e.url.endsWith("/products/business-cards"))!;
+    expect(cards.images).toHaveLength(3);
+    expect(entries.some((e) => e.url.endsWith("/categories/cards"))).toBe(true);
+  });
+
+  it("degrades to the main image only", () => {
+    expect(productGallery({ id: "x", name: "منتج", image: "media-1", gallery: [] }))
+      .toHaveLength(1);
+    expect(productGallery({ id: "x", name: "منتج", image: "", gallery: [] }))
+      .toEqual([]);
+  });
+});
+
+describe("additional products and starting price", () => {
+  it("adds the 12 products unpriced with sensible modes and choices", () => {
+    const config = cleanProductionState().config;
+    expect(additionalProductSeeds).toHaveLength(12);
+    for (const seed of additionalProductSeeds) {
+      const product = config.products.find((p) => p.id === seed.id)!;
+      expect(product.packs).toEqual([]);
+      expect(product.combinationPrices).toEqual([]);
+      expect(product.customerChoices.length).toBeGreaterThan(0);
+      expect(product.description.trim()).not.toBe("");
+    }
+    const mode = (id: string) => config.products.find((p) => p.id === id)!.saleMode;
+    expect(mode("printing-lanyards")).toBe("detailed");
+    expect(mode("printing-envelopes")).toBe("detailed");
+    expect(mode("tote-bags")).toBe("quote");
+    expect(mode("uniforms")).toBe("quote");
+  });
+
+  it("shows the lowest priced combination only once prices exist", () => {
+    const base = { saleMode: "detailed", combinationPrices: [], packs: [] } as never;
+    expect(startingPrice(base)).toBeNull();
+    const priced = {
+      saleMode: "detailed",
+      combinationPrices: [{ price: "900" }, { price: "" }, { price: "450" }],
+      packs: [],
+    } as never;
+    expect(startingPrice(priced)).toBe(450);
+    const quote = { saleMode: "quote", combinationPrices: [{ price: "10" }], packs: [] } as never;
+    expect(startingPrice(quote)).toBeNull();
+  });
+});

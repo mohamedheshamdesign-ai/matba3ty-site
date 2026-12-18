@@ -35,6 +35,8 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { lineSchema } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
+import { categoryPath, sectors } from "@/lib/categories";
+import { productGallery } from "@/lib/product-image";
 
 export type CartItem = ChoiceLine & {
   key: string;
@@ -104,6 +106,84 @@ const ctaLabel = (item: { instant: boolean }, requestsOpen: boolean) =>
 function productPath(item: SearchItems[number], query: string) {
   const quantity = instantOf(item) && searchQuantity(query, item);
   return `/products/${item.slug}${quantity ? `?qty=${quantity}` : ""}`;
+}
+
+/** Lowest priced combination (or pack) for a detailed-price product.
+ * Null until the owner enters and approves prices: cards then keep the
+ * honest "لسه بيتظبط" state instead of an invented starting price. */
+export function startingPrice(item: SearchItems[number]): number | null {
+  if (saleModeOf(item) !== "detailed") return null;
+  const prices = [
+    ...((item as { combinationPrices?: { price: string }[] }).combinationPrices ?? [])
+      .map((entry) => Number(entry.price)),
+    ...((item as { packs?: { price?: string }[] }).packs ?? [])
+      .map((pack) => Number(pack.price)),
+  ].filter((price) => Number.isFinite(price) && price > 0);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+function ProductCard({
+  product, catalog, minimum, query = "", eager = false,
+}: {
+  product: SearchItems[number];
+  catalog: PublicCatalog;
+  minimum?: number;
+  query?: string;
+  eager?: boolean;
+}) {
+  const from = startingPrice(product);
+  return (
+    <Link className="product-card" data-sale-mode={saleModeOf(product)} href={productPath(product, query)}>
+      <div className="product-picture">
+        <Artwork eager={eager} kind={product.artwork} color={product.color}
+          image={product.image} alt={coverAlt(product)} />
+      </div>
+      <h3>{product.name}</h3>
+      <p>
+        {minimum !== undefined && (<>من <bdi>{minimum}</bdi> قطعة · </>)}
+        {product.shortDescription || description(product, catalog)}
+      </p>
+      {saleModeOf(product) === "detailed" && (
+        <p className="starting-price" aria-live="polite">
+          {from !== null
+            ? <>ابتداءً من <bdi>{egp(from)}</bdi></>
+            : "السعر لسه بيتظبط"}
+        </p>
+      )}
+      <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
+        {instantOf(product) ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : saleModeOf(product) === "detailed" ? "سعر مفصل" : "السعر بعد المراجعة"}
+      </span>
+      <span className={instantOf(product) ? "product-cta" : "product-cta manual"}>
+        {instantOf(product) ? (
+          <><Calculator size={17} /> احسب السعر
+            {searchQuantity(query, product) && <> لـ <bdi>{searchQuantity(query, product)}</bdi> قطعة</>}</>
+        ) : (
+          <><ClipboardList size={17} /> {ctaLabel(product, catalog.requestsOpen)}</>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+/** Sticky mobile order bar: live total + the one next step + WhatsApp,
+ * always reachable while choosing options on a phone. */
+function StickyOrderBar({ priceText, href, hrefLabel, whatsapp }: {
+  priceText: string;
+  href: string;
+  hrefLabel: string;
+  whatsapp?: string;
+}) {
+  return (
+    <div className="sticky-order-bar" role="region" aria-label="ملخص الطلب">
+      <strong aria-live="polite">{priceText}</strong>
+      <Link className="button" href={href}>{hrefLabel}</Link>
+      {whatsapp && (
+        <a className="button secondary" href={whatsapp} target="_blank" rel="noreferrer">
+          واتساب
+        </a>
+      )}
+    </div>
+  );
 }
 
 function CatalogSearch({
@@ -347,7 +427,7 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
         </div>
       </div>
       <div className="container copyright">
-        © {new Date().getFullYear()} مطبعتي. كل الحقوق محفوظة.
+        © {new Date().getFullYear()}{" "}مطبعتي.{" "}كل الحقوق محفوظة.
       </div>
     </footer>
   );
@@ -458,7 +538,7 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
     if(section==="categories")return <section key={section} className="container home-band"><h2>{c.categoryTitle}</h2><div className="row">{c.categories.map(id=>{
       const category=catalog.categories.find(x=>x.id===id);
       const product=items.find(p=>p.categoryId===id||p.otherCategories.includes(id));
-      return category&&product?<Link key={id} className="button secondary" href={`/?category=${id}#products`}>{category.name}</Link>:null;
+      return category&&product?<Link key={id} className="button secondary" href={categoryPath(id)}>{category.name}</Link>:null;
     })}</div></section>;
     if(section==="promo")return !catalog.requestsOpen&&isQuotePath(c.promoLink)
       ? <section key={section} className="container home-band home-promo" role="status"><div><h2>استقبال الطلبات متوقف مؤقتًا</h2><p>تقدر تتصفح المنتجات وترجع لنا بعدين.</p><Link className="text-link" href="/#products">تصفح المطبوعات</Link></div></section>
@@ -510,10 +590,12 @@ export function Home({
   catalog,
   category,
   query,
+  categoryPage = false,
 }: {
   catalog: PublicCatalog;
   category?: string;
   query: string;
+  categoryPage?: boolean;
 }) {
   const [mode, setMode] = useState("all");
   const [sort, setSort] = useState("default");
@@ -572,6 +654,43 @@ export function Home({
             </section>
           </div>
         ))}
+        {!filtered && !catalog.settings.home?.hidden.includes("categories") && (
+          <>
+            {!catalog.settings.home && <section className="section container category-nav" aria-label="تصنيفات المطبوعات">
+              <h2>اتصفح حسب التصنيف</h2>
+              <nav className="category-cards">
+                {categories.map((item) => (
+                  <Link key={item.id} href={categoryPath(item.id)} className="category-card">
+                    <strong>{item.name}</strong>
+                    <small>{all.filter((product) => product.categoryId === item.id).length} منتج</small>
+                    {item.description && <span>{item.description}</span>}
+                  </Link>
+                ))}
+              </nav>
+            </section>}
+            {sectors.map((sector) => {
+              const items = sector.productIds.flatMap((id) =>
+                all.filter((product) => product.id === id)).slice(0, 8);
+              if (!items.length) return null;
+              return (
+                <section key={sector.id} className="section container sector-section"
+                  aria-label={sector.name}>
+                  <div className="row between section-heading">
+                    <div>
+                      <h2>{sector.name}</h2>
+                      <p>{sector.description}</p>
+                    </div>
+                  </div>
+                  <div className="product-grid">
+                    {items.map((product) => (
+                      <ProductCard key={product.id} product={product} catalog={catalog} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </>
+        )}
         <section className="section container" id="products">
           <div className="row between section-heading">
             <div>
@@ -588,6 +707,16 @@ export function Home({
                 </h1>
               ) : (
                 catalog.settings.home?.hidden.includes("hero") ? <h1>اطبع كل حاجة من مكان واحد</h1> : <h2>كل المطبوعات</h2>
+              )}
+              {categoryPage && category && (
+                <nav className="breadcrumb" aria-label="مسار التنقل">
+                  <Link href="/">الرئيسية</Link> /{" "}
+                  <Link href="/#products">المطبوعات</Link> /{" "}
+                  {categories.find((c) => c.id === category)?.name}
+                </nav>
+              )}
+              {category && categories.find((c) => c.id === category)?.description && (
+                <p>{categories.find((c) => c.id === category)?.description}</p>
               )}
               <p role="status">
                 {products.length} نتيجة · اختار منتج عشان تشوف التفاصيل
@@ -627,7 +756,7 @@ export function Home({
             {categories.map((item) => (
               <Link
                 key={item.id}
-                href={`/?category=${item.id}#products`}
+                href={categoryPath(item.id)}
                 aria-current={category === item.id ? "page" : undefined}
               >
                 {item.name}
@@ -656,47 +785,9 @@ export function Home({
               </div>
             )}
             {products.map((product, index) => (
-              <Link
-                className="product-card"
-                href={productPath(product, query)}
-                key={product.id}
-              >
-                <div className="product-picture">
-                  <Artwork
-                    eager={filtered && index === 0}
-                    kind={product.artwork}
-                    color={product.color}
-                    image={product.image}
-                    alt={coverAlt(product)}
-                  />
-                </div>
-                <h3>{product.name}</h3>
-                <p>
-                  {minimums.has(product.id) && (
-                    <>من <bdi>{minimums.get(product.id)}</bdi> قطعة · </>
-                  )}
-                  {product.shortDescription || description(product, catalog)}
-                </p>
-                <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
-                  {instantOf(product) ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : saleModeOf(product) === "detailed" ? "سعر مفصل" : "السعر بعد المراجعة"}
-                </span>
-                <span
-                  className={
-                    instantOf(product) ? "product-cta" : "product-cta manual"
-                  }
-                >
-                  {instantOf(product) ? (
-                    <>
-                      <Calculator size={17} /> احسب السعر
-                      {searchQuantity(query,product) && <> لـ <bdi>{searchQuantity(query,product)}</bdi> قطعة</>}
-                    </>
-                  ) : (
-                    <>
-                      <ClipboardList size={17} /> {ctaLabel(product, catalog.requestsOpen)}
-                    </>
-                  )}
-                </span>
-              </Link>
+              <ProductCard key={product.id} product={product} catalog={catalog}
+                minimum={minimums.get(product.id)} query={query}
+                eager={filtered && index === 0} />
             ))}
           </div>
         </section>
@@ -755,12 +846,52 @@ export function StoreFrame({
   );
 }
 export function ProductPhotos({product}:{product:Listing}) {
+  const images=productGallery(product);
   const [active,setActive]=useState(0);
-  const images=[product.image,...(product.gallery??[])].filter(Boolean);
-  const alt = active === 0 ? coverAlt(product) || product.name : product.name;
-  return <><Artwork eager alt={alt} kind={product.artwork} color={product.color} image={images[active]}/>
-    {images[active] && <a className="text-link inspect-sample" href={images[active].startsWith('media-') ? `/api/v1/media/${images[active]}` : `/shop/${images[active]}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>}
-    {images.length>1 && <div className="gallery">{images.map((image,index)=><button type="button" key={index} aria-pressed={index===active} aria-label={`صورة ${index+1}`} onClick={()=>setActive(index)}><Artwork thumbnail image={image} kind={product.artwork}/></button>)}</div>}
+  const [zoomed,setZoomed]=useState(false);
+  const touchX=useRef<number|null>(null);
+  const current=images[Math.min(active,images.length-1)];
+  const move=(step:number)=>{
+    setZoomed(false);
+    setActive((value)=>(value+step+images.length)%images.length);
+  };
+  if(!current) return <Artwork kind={product.artwork} color={product.color} alt={product.name}/>;
+  return <>
+    <div className={`gallery-main${zoomed?" gallery-zoomed":""}`}
+      role="group" aria-label={`صور ${product.name}`}
+      tabIndex={images.length>1?0:undefined}
+      onKeyDown={(event)=>{
+        if(event.key==="ArrowLeft")move(1);
+        if(event.key==="ArrowRight")move(-1);
+      }}
+      onTouchStart={(event)=>{touchX.current=event.touches[0].clientX;}}
+      onTouchEnd={(event)=>{
+        if(touchX.current===null||images.length<2)return;
+        const dx=event.changedTouches[0].clientX-touchX.current;
+        touchX.current=null;
+        if(Math.abs(dx)>40)move(dx<0?1:-1);
+      }}>
+      <Artwork eager alt={current.alt} kind={product.artwork} color={product.color} image={current.id}/>
+      {images.length>1 && <>
+        <button type="button" className="gallery-arrow gallery-prev" aria-label="الصورة اللي قبلها" onClick={()=>move(-1)}>›</button>
+        <button type="button" className="gallery-arrow gallery-next" aria-label="الصورة اللي بعدها" onClick={()=>move(1)}>‹</button>
+        <span className="gallery-counter" aria-live="polite">{active+1} / {images.length} · {current.label}</span>
+      </>}
+    </div>
+    <div className="row gallery-tools">
+      <button type="button" className="text-link" aria-pressed={zoomed}
+        onClick={()=>setZoomed((value)=>!value)}>
+        {zoomed?"تصغير الصورة":"تكبير الصورة"}
+      </button>
+      <a className="text-link inspect-sample" href={current.id.startsWith('media-') ? `/api/v1/media/${current.id}` : `/shop/${current.id}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>
+    </div>
+    {images.length>1 && <div className="gallery">{images.map((image,index)=>
+      <button type="button" key={image.id} aria-pressed={index===active}
+        aria-label={image.label}
+        onClick={()=>{setActive(index);setZoomed(false);}}>
+        <Artwork thumbnail image={image.id} kind={product.artwork}/>
+        <small>{image.label}</small>
+      </button>)}</div>}
   </>;
 }
 
@@ -954,9 +1085,22 @@ export function ProductBuilder({
     !!uploadId && catalog.shipping.length > 0;
   return (
     <StoreFrame catalog={catalog}>
+      <StickyOrderBar
+        priceText={priceOnWhatsApp
+          ? quoteMode ? "السعر يُأكد على واتساب" : "السعر لسه بيتظبط"
+          : displayPrice !== null ? egp(displayPrice) : "جاري الحساب…"}
+        href="#order-form"
+        hrefLabel="كمّل الطلب"
+        whatsapp={escapeWhatsApp}
+      />
       <div className="breadcrumb">
         <Link href="/">الرئيسية</Link> /{" "}
-        <Link href="/#products">المطبوعات</Link> / {product.name}
+        <Link href="/#products">المطبوعات</Link>
+        {catalog.categories.find((c) => c.id === product.categoryId) && (
+          <> / <Link href={categoryPath(product.categoryId)}>
+            {catalog.categories.find((c) => c.id === product.categoryId)?.name}
+          </Link></>
+        )}{" "}/ {product.name}
         {product.englishName && product.englishDescription && <> · <Link lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link></>}
       </div>
       {qtyNotice && <p className="notice" role="status">{qtyNotice}</p>}
@@ -964,7 +1108,7 @@ export function ProductBuilder({
         <div className="product-sample">
           <ProductPhotos product={product}/>
         </div>
-        <div className="stack config-fields">
+        <div className="stack config-fields" id="order-form">
           <div className="config-heading">
             <div className="eyebrow">
               {quoteMode
@@ -1392,10 +1536,6 @@ export function InquiryBuilder({
   const query = new URLSearchParams({ product: product.id, qty: String(choiceQuantity ?? quantity) });
   if (packId) query.set("pack", packId);
   for (const pick of picks) query.append("choice", `${pick.groupId}:${pick.valueId}`);
-  const escapeWhatsApp = whatsappHref(
-    catalog,
-    `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
-  );
   const detailed = saleModeOf(product) === "detailed";
   const matrixIds = new Set(
     ((product as { priceMatrixGroupIds?: string[] }).priceMatrixGroupIds ?? []),
@@ -1423,8 +1563,25 @@ export function InquiryBuilder({
     detailed && combination?.price && Number(combination.price) > 0 && outsideDelta !== null
       ? Number(combination.price) + outsideDelta
       : null;
+  const escapeWhatsApp = whatsappHref(
+    catalog,
+    `أهلًا مطبعتي، عايز ${product.name}` +
+      (choiceLabels(groups, picks).length
+        ? ` (${choiceLabels(groups, picks).join("، ")})`
+        : "") +
+      (combinationPrice !== null ? ` بسعر ${egp(combinationPrice)}` : "") +
+      ".",
+  );
   return (
-    <div className="stack">
+    <div className="stack" id="order-form">
+      <StickyOrderBar
+        priceText={detailed
+          ? combinationPrice !== null ? egp(combinationPrice) : "السعر لسه بيتظبط"
+          : "السعر بعد المراجعة"}
+        href={catalog.requestsOpen && !detailed ? `/quote?${query}` : "#order-form"}
+        hrefLabel={catalog.requestsOpen && !detailed ? "طلب عرض سعر" : "اختار المواصفات"}
+        whatsapp={escapeWhatsApp}
+      />
       {note && <p className="notice" role="status">{note}</p>}
       {detailed && (
         <div className="quote-box job-price" aria-live="polite">

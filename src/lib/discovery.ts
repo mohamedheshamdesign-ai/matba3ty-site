@@ -147,3 +147,73 @@ export function matches(item: Listing, query: string) {
     .split(/\s+/)
     .every((word) => text.includes(word));
 }
+
+// Two customer sale-mode labels only (UX-04): internal instant/detailed/
+// quote states never leak into customer copy or the pricing filter.
+export const saleModeLabel = (item: { saleMode?: string }) =>
+  item.saleMode === "quote" ? "سعر بعد مراجعة التفاصيل" : "سعر جاهز حسب اختيارك";
+
+export function matchesSaleMode(item: { saleMode?: string }, mode: string) {
+  if (mode === "all") return true;
+  if (mode === "detailed") return item.saleMode !== "quote";
+  if (mode === "quote") return item.saleMode === "quote";
+  return true;
+}
+
+type PriceItem = {
+  saleMode?: string;
+  startingPrice?: string;
+  startingPriceUnit?: string;
+  combinationPrices?: { selections?: { groupId: string; valueId: string }[]; price: string }[];
+  packs?: { id: string; name: string; price?: string }[];
+  customerChoices?: { id?: string; groupId?: string; name: string; values: { id: string; label: string; quantity?: number }[] }[];
+};
+
+/** Starting price with its basis (CMP-07/OPS-05/VIS-02): every from-price
+ * states the quantity/unit or smallest selection it belongs to. */
+export function startingPriceInfo(item: PriceItem): { price: number; basis: string } | null {
+  const combos = (item.combinationPrices ?? [])
+    .map((entry) => ({ ...entry, value: Number(entry.price) }))
+    .filter((entry) => Number.isFinite(entry.value) && entry.value > 0)
+    .sort((a, b) => a.value - b.value);
+  const comboBasis = () => {
+    const cheapest = combos[0];
+    if (!cheapest?.selections?.length) return "لأصغر اختيار متاح";
+    const labels: string[] = [];
+    let quantity: number | undefined;
+    for (const sel of cheapest.selections) {
+      const group = (item.customerChoices ?? []).find(
+        (g) => (g.groupId ?? g.id) === sel.groupId,
+      );
+      const value = group?.values.find((v) => v.id === sel.valueId);
+      if (value?.quantity) quantity = value.quantity;
+      else if (sel.groupId === "quantity") {
+        const parsed = Number(sel.valueId.replace(/\D/g, ""));
+        if (parsed > 0) quantity = parsed;
+      }
+      if (value && !value.quantity) labels.push(value.label);
+    }
+    const parts = [
+      ...(quantity ? [`لـ${quantity} قطعة`] : []),
+      ...labels,
+    ];
+    return parts.length ? `لأصغر اختيار: ${parts.join(" · ")}` : "لأصغر اختيار متاح";
+  };
+  const declared = Number(item.startingPrice);
+  if (Number.isFinite(declared) && declared > 0) {
+    return {
+      price: declared,
+      basis: item.startingPriceUnit?.trim() ||
+        (item.saleMode === "quote" ? "للوحدة" : comboBasis()),
+    };
+  }
+  if (item.saleMode === "quote") return null;
+  const packs = (item.packs ?? [])
+    .map((pack) => ({ ...pack, value: Number(pack.price) }))
+    .filter((pack) => Number.isFinite(pack.value) && pack.value > 0)
+    .sort((a, b) => a.value - b.value);
+  if (combos.length && (!packs.length || combos[0].value <= packs[0].value))
+    return { price: combos[0].value, basis: comboBasis() };
+  if (packs.length) return { price: packs[0].value, basis: `للباقة: ${packs[0].name}` };
+  return null;
+}

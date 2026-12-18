@@ -25,6 +25,9 @@ export async function generateMetadata({
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
   };
 }
+// Home stays dynamic: it reads searchParams and build-time prerendering
+// would need hosted-mode credentials (FE-02 ISR applies to category and
+// product pages, which generate on demand).
 export const dynamic = "force-dynamic";
 export default async function HomePage({ searchParams }: Props) {
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);

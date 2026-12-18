@@ -10,11 +10,9 @@
 
 # These settings select the build. Repeat them in the provider's Functions
 # scope for each context: TOML environment settings do not configure runtime.
-[context.production.environment]
-  NEXT_PUBLIC_MATBA3TY_PRELAUNCH = "true"
-  NEXT_PUBLIC_MATBA3TY_STAGING = "false"
-  MATBA3TY_STAGING_GATE = "false"
-  SITE_URL = "https://www.matba3ty.store"
+# BE-02: no Netlify production context. Vercel is the single production
+# source (www.matba3ty.store); Netlify config remains only for the
+# protected staging preview contexts below.
 
 [context.deploy-preview.environment]
   NEXT_PUBLIC_MATBA3TY_PRELAUNCH = "false"

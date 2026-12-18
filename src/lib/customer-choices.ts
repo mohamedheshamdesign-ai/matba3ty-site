@@ -104,7 +104,7 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
     {
       id: "roll-up-size",
       name: "المقاس",
-      description: "مقاسات شائعة للرول أب، وتقدر تعدلها من لوحة التحكم.",
+      description: "مقاسات شائعة للرول أب تناسب المعارض والمحلات.",
       active: true,
       defaultValueId: "rollup-85x200",
       values: [

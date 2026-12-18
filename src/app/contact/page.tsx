@@ -15,14 +15,14 @@ export default async function Contact() {
         <h1 className="page-title">تواصل مع المطبعة</h1>
         {catalog.requestsOpen ? <><p>لو بتسأل عن شغل جديد، ابعت نوع المطبوعات والكمية والمحافظة وأي موعد مهم. تقدر تطلب تسعير لأكتر من منتج حتى لو مش معاك التصميم.</p>
           <Link className="button" href="/quote">اطلب عرض سعر</Link></>
-          : <div className="notice stack" role="status"><p>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات ومتابعة طلباتك السابقة.</p><Link className="button secondary" href="/#products">تصفح المطبوعات</Link></div>}
+          : <p>كلمنا على واتساب بنوع المطبوعات والكمية، وهنأكد السعر والتنفيذ معاك هناك.</p>}
         {address && <p><strong>العنوان: </strong>{address}</p>}
         <StagingMessage channel="whatsapp" />
         <StagingMessage channel="email" />
         {whatsapp && (
           <>
-            <a className="button secondary" href={`https://wa.me/${whatsapp}`}>
-              {catalog.requestsOpen ? "راسلنا على واتساب" : "راسلنا على واتساب بخصوص طلب سابق"}
+            <a className="button" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">
+              راسلنا على واتساب
             </a>
             <p className="muted">رقم واتساب المطبعة: <bdi dir="ltr">+{whatsapp}</bdi></p>
           </>

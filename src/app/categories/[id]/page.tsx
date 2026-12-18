@@ -8,7 +8,13 @@ import { categoryPath } from "@/lib/categories";
 import { pageInfo, previewOnly, structured, site } from "@/lib/discoverability";
 
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
-export const dynamic = "force-dynamic";
+// ISR 60s (FE-02): catalog changes appear within a minute; quote/order
+// APIs always re-price against fresh state.
+export const revalidate = 60;
+export const dynamicParams = true;
+export function generateStaticParams() {
+  return [];
+}
 
 async function categoryFor(id: string) {
   const catalog = await getCatalog();

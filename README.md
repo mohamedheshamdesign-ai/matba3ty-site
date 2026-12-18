@@ -36,3 +36,22 @@ PRELAUNCH_SERVICE_ROLE_KEY=<production Supabase secret>
 Keep `PRELAUNCH_SERVICE_ROLE_KEY` server-only and never add it to Preview, Development, browser-exposed variables, or the repository. The old `netlify/` Edge Function is not used by Vercel; Vercel runs the Next.js application directly. Preview deployments should remain disabled until separate preview credentials are configured.
 
 See [the owner guide](ADMIN-GUIDE.md), [release instructions](DEPLOY.md), [API](docs/API.md), [test report](REPORT.md) and [outstanding decisions](NEEDS.md).
+
+## Production hosting (single source of truth)
+
+Vercel is the only production host for `www.matba3ty.store` (apex redirects
+to www). `netlify.toml` intentionally has **no production context**; it only
+describes the protected staging preview. Do not deploy production from
+Netlify.
+
+Optional measurement/verification environment slots (leave unset until the
+owner provides real IDs; nothing loads and no verification tag renders
+while unset):
+
+```text
+NEXT_PUBLIC_GTM_ID=            # GTM-XXXXXXX
+NEXT_PUBLIC_GA4_ID=            # G-XXXXXXXXXX
+NEXT_PUBLIC_META_PIXEL_ID=     # numeric Meta pixel id
+NEXT_PUBLIC_GSC_VERIFICATION=  # Google Search Console token
+NEXT_PUBLIC_BING_VERIFICATION= # Bing Webmaster Tools token
+```

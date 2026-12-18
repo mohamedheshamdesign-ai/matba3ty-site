@@ -3,6 +3,7 @@ import { AppStatus } from "@/components/app-status";
 import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
 import { previewOnly, site } from '@/lib/discoverability';
+import { Analytics } from "@/components/analytics";
 import "./globals.css";
 import "./counter.css";
 import "./print-counter.css";
@@ -30,6 +31,16 @@ export const metadata: Metadata = {
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "مطبعتي Matba3ty — اطبع كل حاجة من مكان واحد" }],
   },
   twitter: { card: "summary_large_image" },
+  // Search-engine verification slots (SEO-01): absent until the owner
+  // sets the real tokens from Search Console / Bing Webmaster Tools.
+  verification: {
+    ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION
+      ? { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION }
+      : {}),
+    ...(process.env.NEXT_PUBLIC_BING_VERIFICATION
+      ? { other: { "msvalidate.01": process.env.NEXT_PUBLIC_BING_VERIFICATION } }
+      : {}),
+  },
 };
 export default function RootLayout({
   children,
@@ -56,6 +67,7 @@ export default function RootLayout({
       <body className={isStaging() ? "private-preview" : undefined}>
         {isStaging() && <StagingBanner />}
         <AppStatus />
+        <Analytics />
         {children}
       </body>
     </html>

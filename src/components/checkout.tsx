@@ -27,6 +27,7 @@ import { StagingMessage } from "./staging-message";
 import { ArtworkCheck } from "./artwork-check";
 import { appendUniqueByKey } from "@/lib/cart-items";
 import { whatsappOrderUrl } from "@/lib/whatsapp-order";
+import { storedAttributionRef } from "@/lib/attribution";
 
 interface Totals {
   reviewId: string;
@@ -420,6 +421,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               lines: totals.lines.map((line, index) => ({ ...line, quantity: items[index]?.quantity ?? 1 })),
               subtotal: totals.subtotal, shipping: totals.shipping, shippingName: totals.shippingName,
               discount: totals.discount, total: confirmation.total, customer,
+              sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
             })}>
               إرسال الطلب على واتساب
             </a>
@@ -488,7 +490,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
   return (
     <StoreFrame catalog={catalog}>
       <h1 className="page-title">سلة المشتريات</h1>
-      {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات وتراجع طلباتك السابقة.</p>}
+      {!catalog.requestsOpen && <p className="notice" role="status">ابعت طلبك على واتساب وهنأكد السعر والتنفيذ معاك، وتقدر تراجع طلباتك السابقة من صفحة التتبع.</p>}
       {isStaging() && (
         <p className="notice">
           مسار الطلب ده للاختبار فقط. الأسعار والإجمالي من مراجعة الخادم.
@@ -518,7 +520,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
       ) : !catalog.checkoutOpen || !catalog.shipping.length ? (
         <div className="panel stack">
           <p>
-            {catalog.requestsOpen ? "الطلب المباشر متوقف مؤقتًا. سلّتك محفوظة زي ما هي. تقدر تبعت مواصفاتك للتسعير." : "سلّتك محفوظة على جهازك زي ما هي لحد ما الاستقبال يرجع."}
+            {catalog.requestsOpen ? "سلّتك محفوظة زي ما هي. تقدر تبعت مواصفاتك للتسعير." : "سلّتك محفوظة على جهازك زي ما هي، وابعتها على واتساب وهنأكدها معاك."}
           </p>
           {items.map((item) => (
             <div key={item.key} className="row between cart-item">
@@ -526,8 +528,10 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
             </div>
           ))}
           {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
-            : <><Link className="button secondary" href="/#products">تصفح المنتجات</Link>
-              <Link className="text-link" href="/track">تابع طلباتك السابقة</Link></>}
+            : catalog.settings.whatsapp
+              ? <><a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(["أهلًا مطبعتي، عايز أطلب:", ...items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`)].join("\n"))}`} target="_blank" rel="noreferrer">اطلب على واتساب</a>
+                <Link className="text-link" href="/track">تابع طلباتك السابقة</Link></>
+              : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
         </div>
       ) : (
         <form onSubmit={submit} className="grid checkout-grid">

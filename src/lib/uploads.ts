@@ -83,30 +83,64 @@ export async function storeUpload(
     };
     const isRecorded = (state: State) => state.uploads.some(item => item.id === upload.id &&
       item.path === upload.path && item.sessionHash === sessionHash && item.purpose === purpose &&
-      item.size === bytes.length && item.contentHash === upload.contentHash) &&
+      item.size === bytes.length && item.contentHash === upload.contentHash &&
+      !item.orderId && !item.quotationId) &&
       state.audit.some(item => item.action === "file.uploaded" && item.details === upload.id);
     try {
       await mutate(state => {
         authorize(state);
         const saved = state.uploads.find(item => item.id === upload.id && item.path === upload.path &&
           item.sessionHash === sessionHash && item.purpose === purpose && item.size === bytes.length &&
-          item.contentHash === upload.contentHash);
+          item.contentHash === upload.contentHash && !item.orderId && !item.quotationId);
         if (!saved) throw new HttpError(503, "ملف الرفع المحفوظ يحتاج إلى مراجعة.");
         if (!state.audit.some(item => item.action === "file.uploaded" && item.details === upload.id))
           audit(state, purpose === "proof" ? proofActor!.name : "guest", "file.uploaded", upload.id);
       });
     } catch (error) {
-      if (error instanceof HttpError) throw error;
+      if (error instanceof HttpError && error.status !== 409) throw error;
       const current = await readStateAfterUncertainWrite();
       if (!current) throw new HttpError(503, "تعذّر تأكيد اكتمال رفع الملف. أعد نفس الملف للمحاولة.");
       authorize(current);
       if (!isRecorded(current)) throw new HttpError(503, "تعذّر تأكيد اكتمال رفع الملف. أعد نفس الملف للمحاولة.");
     }
   }
+  async function bindLegacyHash(upload: Upload): Promise<Upload> {
+    const authorize = (state: State) => {
+      if (isPrelaunch() && purpose !== "proof") {
+        try { requireCustomerRequests(state); }
+        catch { throw new HttpError(503, "استقبال الطلبات غير متاح مؤقتاً."); }
+      }
+      if (purpose === "proof") currentStaff(state.staff, proofActor!, "orders", state.authChanges);
+    };
+    try {
+      await mutate(state => {
+        authorize(state);
+        const saved = state.uploads.find(item => item.id === upload.id && item.path === upload.path &&
+          item.sessionHash === sessionHash && item.purpose === purpose && item.size === bytes.length &&
+          item.contentHash === undefined && !item.orderId && !item.quotationId);
+        if (!saved) throw new HttpError(409, "ملف الرفع القديم تغيّر أثناء المحاولة.");
+        saved.contentHash = contentHash;
+      });
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      const current = await readStateAfterUncertainWrite();
+      if (!current) throw new HttpError(503, "تعذّر تأكيد سلامة الملف القديم. أعد نفس الملف للمحاولة.");
+      authorize(current);
+      const saved = current.uploads.find(item => item.id === upload.id && item.path === upload.path &&
+        item.sessionHash === sessionHash && item.purpose === purpose && item.size === bytes.length &&
+        item.contentHash === contentHash && !item.orderId && !item.quotationId);
+      if (!saved) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(503, "تعذّر تأكيد سلامة الملف القديم. أعد نفس الملف للمحاولة.");
+      }
+    }
+    return { ...upload, contentHash };
+  }
   async function reuse(upload: Upload) {
     if (!(await verifyOrRepair(upload, bytes, contentHash))) return false;
-    await finalize(upload);
-    return { id: upload.id, name: upload.name, size: upload.size };
+    const verified = upload.contentHash ? upload : await bindLegacyHash(upload);
+    await finalize(verified);
+    return { id: verified.id, name: verified.name, size: verified.size };
   }
   const previous = initialState.uploads.find(sameFile);
   if (previous) {
@@ -199,7 +233,8 @@ async function verifyOrRepair(upload: Upload, bytes: Buffer, expectedHash: strin
       if (!result.error && result.data) saved = Buffer.from(await result.data.arrayBuffer());
     }
   } catch { saved = null; }
-  if (saved && createHash("sha256").update(saved).digest("hex") === expectedHash) return true;
+  if (saved && saved.length === upload.size &&
+      createHash("sha256").update(saved).digest("hex") === expectedHash) return true;
   if (upload.contentHash !== expectedHash) return false;
   try {
     if (isDemo()) {

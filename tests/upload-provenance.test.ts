@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Upload } from "../src/lib/storage";
 import { digest } from "../src/lib/security";
@@ -22,6 +22,8 @@ const fixture = vi.hoisted(() => ({
   uploadResponseLost: false,
   uploadFailsWithoutCommit: false,
   signedUrlCalls: 0,
+  bindConflictAfterCommitCall: -1,
+  attachBeforeMutationCall: -1,
 }));
 vi.mock("../src/lib/storage", async load => ({
   ...await load<typeof import("../src/lib/storage")>(),
@@ -65,9 +67,14 @@ vi.mock("../src/lib/storage", async load => ({
   }) } }),
   mutate: async (operation: (state: unknown) => unknown) => {
     fixture.mutationCalls++;
+    const call = fixture.mutationCalls - 1;
+    if (fixture.attachBeforeMutationCall === call && fixture.uploads[0])
+      fixture.uploads[0].orderId = randomUUID();
     if (fixture.revokeBeforeCommit) fixture.staff[0].active = false;
     if (fixture.mutationFailsBeforeCommit) throw new Error("fictional state write failed before commit");
     const result = operation({ uploads: fixture.uploads, staff: fixture.staff, authChanges: [], audit: fixture.audit });
+    if (fixture.bindConflictAfterCommitCall === call)
+      throw Object.assign(new Error("fictional concurrent hash-binding conflict"), { status: 409 });
     if (fixture.mutationResponseLost || fixture.mutationResponseLostCall === fixture.mutationCalls - 1) {
       fixture.readFailures = Math.max(fixture.readFailures, fixture.readFailuresAfterMutation || 2);
       throw new Error("fictional lost state acknowledgement after commit");
@@ -94,6 +101,8 @@ beforeEach(() => {
   fixture.uploadResponseLost = false;
   fixture.uploadFailsWithoutCommit = false;
   fixture.signedUrlCalls = 0;
+  fixture.bindConflictAfterCommitCall = -1;
+  fixture.attachBeforeMutationCall = -1;
   fixture.revokeBeforeCommit = false;
   fixture.staff = [{ id: randomUUID(), name: "Fictional owner", role: "owner", permissions: [], active: true }];
 });
@@ -192,7 +201,41 @@ test("legacy matching upload without a content hash is reused only after byte ve
   const saved = await storeUpload(file, "proof", ownerDigest, actor());
   expect(saved.id).toBe(id);
   expect(fixture.uploads).toHaveLength(1);
+  expect(fixture.uploads[0].contentHash).toBe(createHash("sha256").update(bytes).digest("hex"));
   expect(fixture.uploadCalls).toBe(0);
+  const result = await download(fixture.uploads[0]);
+  expect("url" in result).toBe(true);
+  expect(fixture.signedUrlCalls).toBe(1);
+});
+
+test("concurrent legacy hash binding accepts the exact committed hash after a lost conflict", async () => {
+  const file = proof();
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const id = randomUUID();
+  const path = `${ownerDigest}/${id}`;
+  fixture.objects.set(path, bytes);
+  fixture.uploads.push({ id, sessionHash: ownerDigest, name: file.name, size: bytes.length,
+    mime: "application/pdf", purpose: "proof", path, createdAt: new Date().toISOString() });
+  fixture.bindConflictAfterCommitCall = 0;
+  const saved = await storeUpload(file, "proof", ownerDigest, actor());
+  expect(saved.id).toBe(id);
+  expect(fixture.uploads[0].contentHash).toBe(createHash("sha256").update(bytes).digest("hex"));
+  expect(fixture.audit.filter(item => item.action === "file.uploaded")).toHaveLength(1);
+});
+
+test("legacy hash binding does not return an upload that becomes attached before finalization", async () => {
+  const file = proof();
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const id = randomUUID();
+  const path = `${ownerDigest}/${id}`;
+  fixture.objects.set(path, bytes);
+  fixture.uploads.push({ id, sessionHash: ownerDigest, name: file.name, size: bytes.length,
+    mime: "application/pdf", purpose: "proof", path, createdAt: new Date().toISOString() });
+  fixture.attachBeforeMutationCall = 1;
+  await expect(storeUpload(file, "proof", ownerDigest, actor())).rejects.toMatchObject({ status: 503 });
+  expect(fixture.uploads[0].contentHash).toBeTruthy();
+  expect(fixture.uploads[0].orderId).toBeTruthy();
+  expect(fixture.audit).toHaveLength(0);
 });
 
 test("lost state acknowledgement is reconciled after bounded transient reads without replaying metadata", async () => {

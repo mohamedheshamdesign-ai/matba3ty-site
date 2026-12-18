@@ -6,6 +6,14 @@ import { egp } from "./client";
 import { audit, requireCustomerRequests, type State } from "./storage";
 import { digest, HttpError, sameHash } from "./security";
 import { isPrelaunch } from "./prelaunch";
+import { selectedChoiceSchema } from "./schema";
+import {
+  resolveCustomerChoices,
+  resolveSelectedChoices,
+  snapshotSelectedChoices,
+  snapshotSummary,
+  type SelectedChoiceSnapshot,
+} from "./customer-choices";
 
 const length = z.number().positive().max(100000).optional();
 const requestSchema = z.object({
@@ -22,6 +30,7 @@ const requestSchema = z.object({
           width: length,
           height: length,
           notes: z.string().trim().max(1000),
+          selectedChoices: z.array(selectedChoiceSchema).max(12).default([]),
           files: z.array(z.uuid()).max(3),
         })
         .refine(
@@ -50,7 +59,13 @@ const responseSchema = z.object({
 export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
   prelaunch?: true;
   draft?: import("./job-management").OfferDraft;
-  items: (z.infer<typeof requestSchema>["items"][number] & { title: string })[];
+  items: (Omit<z.infer<typeof requestSchema>["items"][number], "selectedChoices"> & {
+    // Optional in the type for quotations saved before choices existed.
+    selectedChoices?: { groupId: string; valueId: string }[];
+    title: string;
+    /** Customer labels plus technical mapping, frozen at request time. */
+    choices?: SelectedChoiceSnapshot[];
+  })[];
   number: string;
   createdAt: string;
   sessionHash: string;
@@ -72,13 +87,23 @@ export function customerView(q: Quotation) {
     createdAt: q.createdAt,
     offer: q.offer,
     destination: q.destination,
-    items: q.items.map(({ title, quantity, width, height, notes, files }) => ({
+    items: q.items.map(({ title, quantity, width, height, notes, files, choices }) => ({
       title,
       quantity,
       width,
       height,
       notes,
       fileCount: files.length,
+      // Customer language only; technical mapping stays in the staff view.
+      selectedChoices: (choices ?? []).map(
+        ({ groupId, groupName, valueId, valueLabel }) => ({
+          groupId,
+          groupName,
+          valueId,
+          valueLabel,
+        }),
+      ),
+      choicesSummary: snapshotSummary(choices),
     })),
   };
 }
@@ -94,6 +119,7 @@ export function staffView(q: Quotation) {
       ...item,
       product: q.items[n].product,
       files: q.items[n].files,
+      choices: q.items[n].choices ?? [],
     })),
   };
 }
@@ -116,11 +142,27 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
   catch { throw new HttpError(503, "استقبال طلبات عروض الأسعار غير متاح مؤقتًا."); }
   const items = input.items.map((item) => {
     const product = state.config.products.find(
-      (p) => p.id === item.product && (p.active || p.inquiries),
+      (p) => p.id === item.product && (p.active || p.inquiries || p.saleMode === "quote"),
     );
     if (item.product && !product)
       throw new HttpError(400, "راجع المنتج أو اختار طلب مخصص.");
-    return { ...item, title: product?.name || "طلب مخصص" };
+    if (!product && item.selectedChoices.length)
+      throw new HttpError(400, "راجع اختيارات المنتج وحاول تاني.");
+    let choices: SelectedChoiceSnapshot[] = [];
+    if (product) {
+      try {
+        choices = snapshotSelectedChoices(
+          state.config,
+          resolveSelectedChoices(
+            resolveCustomerChoices(state.config, product),
+            item.selectedChoices,
+          ),
+        );
+      } catch {
+        throw new HttpError(400, "راجع اختيارات المنتج وحاول تاني.");
+      }
+    }
+    return { ...item, title: product?.name || "طلب مخصص", choices };
   });
   const ids = items.flatMap((item) => item.files);
   const uploads = state.uploads.filter(

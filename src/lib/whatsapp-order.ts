@@ -5,6 +5,8 @@ export interface WhatsAppOrderLine {
   options: string;
   quantity: number;
   price: string;
+  /** Staff-facing technical mapping summary; shown once at the very end. */
+  technicalOptions?: string;
 }
 export interface WhatsAppOrderDetails {
   number: string;
@@ -39,6 +41,20 @@ export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
     `الموبايل: ${order.customer.phone}`,
     `العنوان: ${order.shippingName} — ${order.customer.address}`,
   );
+  // Customer choices already lead each line; the technical mapping goes in
+  // one final line so customer service can execute without re-asking.
+  const technical = order.lines
+    .map((line, index) => ({ index, text: line.technicalOptions?.trim() }))
+    .filter((entry) => entry.text);
+  if (technical.length)
+    parts.push(
+      "",
+      `فني: ${technical
+        .map((entry) =>
+          technical.length > 1 ? `${entry.index + 1}) ${entry.text}` : entry.text,
+        )
+        .join(" · ")}`,
+    );
   return parts.join("\n");
 }
 export function whatsappOrderUrl(whatsapp: string, order: WhatsAppOrderDetails): string {

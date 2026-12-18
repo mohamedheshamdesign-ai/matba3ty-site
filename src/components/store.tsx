@@ -5,7 +5,11 @@ import { debugEvent } from "@/lib/staging";
 import Link from "next/link";
 import Image from "next/image";
 import type { HomeContent } from "@/lib/home-content";
-import { firstLine, Options } from "./options";
+import {
+  firstLine, Options, CustomerChoices, resolvedChoices, saleModeOf,
+  selectionDelta, choiceLabels, defaultSelections, normalizeSelections,
+  type ChoiceLine, type SelectedChoice,
+} from "./options";
 import { ArtworkCheck } from "./artwork-check";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -28,17 +32,20 @@ import {
   FileCheck,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
-import { lineSchema, type LineInput } from "@/lib/schema";
+import { lineSchema } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 
-export type CartItem = LineInput & {
+export type CartItem = ChoiceLine & {
   key: string;
   name: string;
   options: string;
   fileName: string;
   confirmedIn?: string;
   price: string;
+  // "quote" lines have no confirmed price and must never check out at zero;
+  // they are routed to a quote request / WhatsApp instead.
+  priceState?: "quote" | "confirmed";
 };
 export function cartSnapshot(): CartItem[] | null {
   try {
@@ -47,7 +54,12 @@ export function cartSnapshot(): CartItem[] | null {
       lineSchema.safeParse(i).success && typeof i.key === "string" && i.key &&
       typeof i.name === "string" && typeof i.options === "string" &&
       typeof i.fileName === "string" && typeof i.price === "string" &&
-      (i.confirmedIn === undefined || typeof i.confirmedIn === "string")
+      (i.confirmedIn === undefined || typeof i.confirmedIn === "string") &&
+      (i.priceState === undefined || i.priceState === "quote" || i.priceState === "confirmed") &&
+      (i.selectedChoices === undefined || (Array.isArray(i.selectedChoices) &&
+        i.selectedChoices.every((c: unknown) => !!c && typeof c === "object" &&
+          typeof (c as SelectedChoice).groupId === "string" &&
+          typeof (c as SelectedChoice).valueId === "string")))
     ) || new Set(items.map(i => i.key)).size !== items.length) return null;
     return items;
   } catch {
@@ -74,8 +86,23 @@ export async function updateCart(change: (current: CartItem[]) => CartItem[]) {
 
 type SearchItems = ReturnType<typeof printIndex>;
 
+// A quote-mode product never shows an instant price, even when direct
+// checkout is open for the rest of the catalog.
+const instantOf = (item: { instant: boolean }) =>
+  item.instant && saleModeOf(item) !== "quote";
+// Detailed-price products never carry a quote-request CTA; quote-request is
+// only for special/custom work.
+const ctaLabel = (item: { instant: boolean }, requestsOpen: boolean) =>
+  instantOf(item)
+    ? "احسب السعر"
+    : saleModeOf(item) === "detailed"
+      ? "اختار وشوف السعر"
+      : requestsOpen
+        ? "اطلب عرض سعر"
+        : "تصفح المنتج";
+
 function productPath(item: SearchItems[number], query: string) {
-  const quantity = item.instant && searchQuantity(query, item);
+  const quantity = instantOf(item) && searchQuantity(query, item);
   return `/products/${item.slug}${quantity ? `?qty=${quantity}` : ""}`;
 }
 
@@ -162,14 +189,13 @@ function CatalogSearch({
             <li key={item.id}>
               <Link
                 href={productPath(item, draft)}
-                prefetch={false}
                 className="flex min-h-11 items-center justify-between gap-2 px-3 py-2 hover:bg-white/10 focus-visible:bg-white/10"
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <bdi className="[overflow-wrap:anywhere]">{item.name}</bdi>
                 <small className="shrink-0">
-                  {item.instant ? "احسب السعر" : catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
-                  {item.instant && searchQuantity(draft,item) && <> · <bdi>{searchQuantity(draft,item)}</bdi> قطعة</>}
+                  {ctaLabel(item, catalog.requestsOpen)}
+                  {instantOf(item) && searchQuantity(draft,item) && <> · <bdi>{searchQuantity(draft,item)}</bdi> قطعة</>}
                 </small>
               </Link>
             </li>
@@ -410,7 +436,7 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
           />
           <span>
             <strong>{sample.name}</strong>
-            <small>{sample.instant ? "احسب السعر" : catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}<ArrowUpLeft size={16} aria-hidden="true" /></small>
+            <small>{ctaLabel(sample, catalog.requestsOpen)}<ArrowUpLeft size={16} aria-hidden="true" /></small>
           </span>
         </Link>
       ))}
@@ -470,7 +496,7 @@ function ProductGuide({ items, requestsOpen }: { items: ReturnType<typeof printI
             <strong>{item.name}</strong>
             <span>{uses[item.id]}</span>
             <b>
-              {item.instant ? "احسب السعر" : requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
+              {ctaLabel(item, requestsOpen)}
               <ChevronLeft size={16} />
             </b>
           </Link>
@@ -500,14 +526,14 @@ export function Home({
       (!category ||
         item.categoryId === category ||
         item.otherCategories.includes(category)) &&
-      (mode === "all" || (mode === "instant") === item.instant),
+      (mode === "all" || (mode === "instant") === instantOf(item)),
   );
   if (sort === "name")
     searchItems.sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const minimums = new Map<string, number>();
   for (const item of searchItems) {
     const minimum = minimumQuantity(item);
-    if (item.instant && minimum !== undefined) minimums.set(item.id, minimum);
+    if (instantOf(item) && minimum !== undefined) minimums.set(item.id, minimum);
   }
   if (sort === "minimum") {
     searchItems.sort(
@@ -651,22 +677,22 @@ export function Home({
                   )}
                   {product.shortDescription || description(product, catalog)}
                 </p>
-                <span className={product.instant ? "product-badge instant" : "product-badge manual"}>
-                  {product.instant ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : "السعر بعد المراجعة"}
+                <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
+                  {instantOf(product) ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : saleModeOf(product) === "detailed" ? "سعر مفصل" : "السعر بعد المراجعة"}
                 </span>
                 <span
                   className={
-                    product.instant ? "product-cta" : "product-cta manual"
+                    instantOf(product) ? "product-cta" : "product-cta manual"
                   }
                 >
-                  {product.instant ? (
+                  {instantOf(product) ? (
                     <>
                       <Calculator size={17} /> احسب السعر
                       {searchQuantity(query,product) && <> لـ <bdi>{searchQuantity(query,product)}</bdi> قطعة</>}
                     </>
                   ) : (
                     <>
-                      <ClipboardList size={17} /> {catalog.requestsOpen ? "اطلب عرض سعر" : "تصفح المنتج"}
+                      <ClipboardList size={17} /> {ctaLabel(product, catalog.requestsOpen)}
                     </>
                   )}
                 </span>
@@ -738,6 +764,32 @@ export function ProductPhotos({product}:{product:Listing}) {
   </>;
 }
 
+type PublicQuote = {
+  price: string | null;
+  unitPrice: string | null;
+  options: string;
+  quantity?: number;
+  priceState?: "quote" | "confirmed";
+};
+
+// Quote handoff carries choice=group:value pairs. quoteLink owns that
+// format; append any missing pairs so selections are never dropped.
+function quoteHrefFor(line: ChoiceLine): string {
+  const href = quoteLink(line);
+  const picks = line.selectedChoices ?? [];
+  if (!picks.length || href.includes("choice=")) return href;
+  const extra = picks
+    .map((pick) => `choice=${encodeURIComponent(`${pick.groupId}:${pick.valueId}`)}`)
+    .join("&");
+  return `${href}${href.includes("?") ? "&" : "?"}${extra}`;
+}
+
+function whatsappHref(catalog: PublicCatalog, text: string): string | undefined {
+  return catalog.settings.whatsapp
+    ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(text)}`
+    : undefined;
+}
+
 export function ProductBuilder({
   catalog,
   product,
@@ -747,15 +799,15 @@ export function ProductBuilder({
   product: PublicCatalog["products"][number];
   quantity?: number;
 }) {
-  const [line, setLine] = useState<LineInput>(() => {
+  const groups = resolvedChoices(product);
+  const hasChoices = groups.length > 0;
+  const quoteMode = saleModeOf(product) === "quote";
+  const [line, setLine] = useState<ChoiceLine>(() => {
     const initial = firstLine(product);
     return quantity ? { ...initial, quantity } : initial;
   });
-  const [quote, setQuote] = useState<{
-    price: string;
-    unitPrice: string;
-    options: string;
-  } | null>(null);
+  const [quote, setQuote] = useState<PublicQuote | null>(null);
+  const [updating, setUpdating] = useState(!quoteMode);
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -765,23 +817,82 @@ export function ProductBuilder({
   const [failedFile, setFailedFile] = useState<File>();
   const [invalidDrop, setInvalidDrop] = useState(false);
   const [priceError, setPriceError] = useState("");
+  const [qtyNotice, setQtyNotice] = useState("");
   const [note, setNote] = useState("");
   const size = catalog.sizes.find((s) => s.id === line.sizeId);
   const paper = catalog.papers.find((p) => p.id === line.paperId);
   const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
-  function change(next: LineInput) {
+
+  // The product page is ISR-cached, so a ?qty= deep link is applied here
+  // after mount instead of forcing the whole page dynamic per request.
+  useEffect(() => {
+    if (quantity !== undefined || product.listed) return;
+    const raw = new URLSearchParams(window.location.search).get("qty");
+    if (!raw) return;
+    const wanted = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    const timer = window.setTimeout(() => {
+      if (product.quantities.includes(wanted)) {
+        setLine((current) =>
+          current.quantity === wanted ? current : { ...current, quantity: wanted },
+        );
+      } else {
+        setQtyNotice("الكمية المطلوبة مش متاحة. راجع الكمية قبل رفع التصميم.");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const delta = selectionDelta(groups, line.selectedChoices);
+  const unpriced = delta === null;
+  const pack = product.packs?.find((item) => item.id === line.packId);
+  const packPrice =
+    pack && "price" in pack && pack.price !== null && pack.price !== undefined && pack.price !== ""
+      ? Number(pack.price)
+      : null;
+  // Instant local total for listed packs: pack price + priced choice deltas,
+  // shown the moment a choice changes while the server confirms behind it.
+  const localPrice =
+    !quoteMode && product.listed && packPrice !== null && Number.isFinite(packPrice) && delta !== null
+      ? packPrice * Math.max(1, line.quantity) + delta
+      : null;
+  const serverPrice =
+    quote && quote.price !== null && quote.priceState !== "quote" ? Number(quote.price) : null;
+  const priceOnWhatsApp =
+    quoteMode || unpriced || quote?.priceState === "quote" || (quote !== null && quote.price === null);
+  const displayPrice = priceOnWhatsApp ? null : localPrice ?? serverPrice;
+  const optionsText = quote?.options || choiceLabels(groups, line.selectedChoices).join(" · ");
+
+  function change(next: ChoiceLine) {
+    // Optimistic calculator update: adjust the last server total by the
+    // priced delta difference immediately, then let the server confirm.
+    const before = selectionDelta(groups, line.selectedChoices);
+    const after = selectionDelta(groups, next.selectedChoices);
+    if (
+      !quoteMode && before !== null && after !== null && after !== before &&
+      quote && quote.price !== null && quote.priceState !== "quote"
+    ) {
+      const adjusted = Number(quote.price) + (after - before);
+      setQuote({
+        ...quote,
+        price: String(adjusted),
+        unitPrice: next.quantity ? String(adjusted / next.quantity) : quote.unitPrice,
+        options: hasChoices ? choiceLabels(groups, next.selectedChoices).join(" · ") : quote.options,
+      });
+    }
     setLine(next);
-    setQuote(null);
     setAdded(false);
     setPriceError("");
+    if (!quoteMode) setUpdating(true);
   }
   function calculate() {
-    setQuote(null);
     setPriceError("");
+    setUpdating(true);
     setRefresh((previous) => previous + 1);
   }
   useEffect(() => {
+    if (quoteMode) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -793,10 +904,14 @@ export function ProductBuilder({
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);
-        if (!controller.signal.aborted) setQuote(result);
+        if (!controller.signal.aborted) {
+          setQuote(result);
+          setUpdating(false);
+        }
       } catch (error) {
         if (!controller.signal.aborted) {
           setQuote(null);
+          setUpdating(false);
           setPriceError(
             error instanceof TypeError
               ? "تعذّر الاتصال. جرّب تاني."
@@ -804,12 +919,12 @@ export function ProductBuilder({
           );
         }
       }
-    }, 350);
+    }, 150);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [line, refresh]);
+  }, [line, refresh, quoteMode]);
   async function upload(file?: File) {
     if (!file || busy) return;
     setInvalidDrop(false);
@@ -830,6 +945,13 @@ export function ProductBuilder({
       setBusy(false);
     }
   }
+  const escapeWhatsApp = whatsappHref(
+    catalog,
+    `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
+  );
+  const canAdd =
+    !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating &&
+    !!uploadId && catalog.shipping.length > 0;
   return (
     <StoreFrame catalog={catalog}>
       <div className="breadcrumb">
@@ -837,6 +959,7 @@ export function ProductBuilder({
         <Link href="/#products">المطبوعات</Link> / {product.name}
         {product.englishName && product.englishDescription && <> · <Link lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link></>}
       </div>
+      {qtyNotice && <p className="notice" role="status">{qtyNotice}</p>}
       <div className="grid two product-detail print-config">
         <div className="product-sample">
           <ProductPhotos product={product}/>
@@ -844,23 +967,39 @@ export function ProductBuilder({
         <div className="stack config-fields">
           <div className="config-heading">
             <div className="eyebrow">
-              {isPrelaunch() ? "سعر تقديري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
+              {quoteMode
+                ? "السعر بعد مراجعة التفاصيل"
+                : isPrelaunch() ? "سعر تقديري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
             </div>
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{description(product, catalog)}</p>
           </div>
           <div className="quote-box job-price">
             <div aria-live="polite" aria-atomic="true">
-              {quote ? (
+              {priceOnWhatsApp ? (
+                <>
+                  <div className="price-row">
+                    <strong>{quoteMode ? "طلب عرض سعر" : "سعر التركيبة لسه بيتظبط"}</strong>
+                    <bdi className="price">{quoteMode ? "يُأكد على واتساب" : "قريبًا"}</bdi>
+                  </div>
+                  {optionsText && <p>{optionsText}</p>}
+                  <p className="muted">
+                    {quoteMode
+                      ? "اختار اللي يناسبك وابعت طلب عرض سعر، وهنأكد السعر والتنفيذ معاك على واتساب."
+                      : "سعر التركيبة دي لسه ما اتعتمدش. اختار تركيبة تانية أو كلمنا واتساب وهنساعدك."}
+                  </p>
+                </>
+              ) : displayPrice !== null ? (
                 <>
                   <div className="price-row">
                     <strong>{isPrelaunch() ? `التقدير · ${line.quantity} قطعة` : product.listed ? "إجمالي الباقة" : `إجمالي ${line.quantity} قطعة`}</strong>
-                    <bdi className="price">{egp(quote.price)}</bdi>
+                    <bdi className="price">{egp(displayPrice)}</bdi>
                   </div>
+                  {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
                   {isPrelaunch() && <p className="muted">سعر تقديري حسب الاختيارات — يحتاج تأكيد صاحب المطبعة.</p>}
-                  <p>{quote.options}</p>
+                  {optionsText && <p>{optionsText}</p>}
                   <p className="muted">
-                    {!product.listed && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
+                    {!product.listed && quote?.unitPrice && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
                     {isPrelaunch() ? "تقدير التوصيل يحتاج تأكيد صاحب المطبعة" : "الشحن بيتحسب عند الطلب"}
                   </p>
                 </>
@@ -868,16 +1007,21 @@ export function ProductBuilder({
                 <p>{priceError || "جاري حساب السعر…"}</p>
               )}
             </div>
-            {priceError && <button className="button secondary" onClick={calculate}>إعادة حساب السعر</button>}
-            {catalog.settings.minimumOrder !== undefined && <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>}
+            {priceError && !priceOnWhatsApp && <button className="button secondary" onClick={calculate}>إعادة حساب السعر</button>}
+            {!quoteMode && catalog.settings.minimumOrder !== undefined && <small>الحد الأدنى لإجمالي المطبوعات في السلة <bdi>{egp(catalog.settings.minimumOrder)}</bdi></small>}
           </div>
-          <details>
-            <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>
-            {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}{isPrelaunch() ? " (تقديري)" : ""}</p>)}
-            <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة اطلب عرض سعر.</p>
-          </details>
+          {!quoteMode && (
+            <details>
+              <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>
+              {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}{isPrelaunch() ? " (تقديري)" : ""}</p>)}
+              <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة كلمنا واتساب.</p>
+            </details>
+          )}
           <Options product={product} line={line} change={change} />
-          {!product.listed && (
+          {/* Assigned customer choices replace the technical selectors:
+              paper/finishing/sides/quantity mapping lives in the dashboard
+              and the line still carries sensible base defaults. */}
+          {!product.listed && !hasChoices && (
             <div className="grid two">
               {(
                 [
@@ -890,7 +1034,7 @@ export function ProductBuilder({
                   ],
                   [
                     "paperId",
-                    "نوع الورق",
+                    "الخامة",
                     catalog.papers.filter((item) =>
                       product.paperIds.includes(item.id),
                     ),
@@ -954,7 +1098,7 @@ export function ProductBuilder({
               </label>
             </div>
           )}
-          {paper && (
+          {paper && !hasChoices && (
             <details className="advice">
               <summary>إزاي أختار الورق والتشطيب؟</summary>
               <p>
@@ -975,230 +1119,395 @@ export function ProductBuilder({
               )}
             </details>
           )}
-          <fieldset
-            className="finish-options"
-            hidden={product.listed || !product.finishingIds.length}
-          >
-            <legend>اللمسة الأخيرة</legend>
-            {catalog.finishing
-              .filter((item) => product.finishingIds.includes(item.id))
-              .map((item) => (
-                <label key={item.id}>
-                  <input
-                    type="checkbox"
-                    checked={line.finishingIds.includes(item.id)}
-                    onChange={(event) =>
-                      change({
-                        ...line,
-                        finishingIds: event.target.checked
-                          ? [...line.finishingIds, item.id]
-                          : line.finishingIds.filter(
-                              (value) => value !== item.id,
-                            ),
-                      })
-                    }
-                  />{" "}
-                  {item.name}
-                </label>
-              ))}
-          </fieldset>
-            <div className="config-total" aria-hidden="true">
-              <span>{isPrelaunch() ? `التقدير الإجمالي · ${line.quantity} قطعة` : product.listed ? "سعر الباقة" : `إجمالي ${line.quantity} قطعة`}</span>
-              <bdi>{quote ? egp(quote.price) : priceError ? "راجع الاختيارات" : "جاري الحساب…"}</bdi>
-            </div>
-            <div className="quote-help">
-              <span>محتاج مقاس مختلف أو لسه معندكش تصميم؟</span>
-              <Link
-                className="text-link"
-                prefetch={false}
-                href={quoteLink(line)}
-              >
-                <ClipboardList size={19} aria-hidden="true" /> اطلب عرض سعر
-                بالمواصفات دي
+          {!product.listed && !hasChoices && product.finishingIds.length > 0 && (
+            <fieldset className="finish-options">
+              <legend>اللمسة الأخيرة</legend>
+              {catalog.finishing
+                .filter((item) => product.finishingIds.includes(item.id))
+                .map((item) => (
+                  <label key={item.id}>
+                    <input
+                      type="checkbox"
+                      checked={line.finishingIds.includes(item.id)}
+                      onChange={(event) =>
+                        change({
+                          ...line,
+                          finishingIds: event.target.checked
+                            ? [...line.finishingIds, item.id]
+                            : line.finishingIds.filter(
+                                (value) => value !== item.id,
+                              ),
+                        })
+                      }
+                    />{" "}
+                    {item.name}
+                  </label>
+                ))}
+            </fieldset>
+          )}
+          <div className="config-total" aria-hidden="true">
+            <span>{quoteMode ? "طلب عرض سعر" : isPrelaunch() ? `التقدير الإجمالي · ${line.quantity} قطعة` : product.listed ? "سعر الباقة" : `إجمالي ${line.quantity} قطعة`}</span>
+            <bdi>{priceOnWhatsApp ? (quoteMode ? "يُأكد على واتساب" : "لسه بيتظبط") : displayPrice !== null ? egp(displayPrice) : priceError ? "راجع الاختيارات" : "جاري الحساب…"}</bdi>
+          </div>
+          {(hasChoices || quoteMode) && (
+            <p className="choice-escape">
+              عايز حاجة مختلفة؟ اكتبها في ملاحظات الطلب
+              {escapeWhatsApp && (
+                <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a></>
+              )}{" "}
+              وهنظبطهالك.
+            </p>
+          )}
+          {quoteMode ? (
+            <>
+              <Link className="button" href={quoteHrefFor(line)}>
+                <ClipboardList size={19} aria-hidden="true" /> طلب عرض سعر
               </Link>
-              {(file || note || busy || failedFile) && (
-                <small>الملف وملاحظات التصميم مش هيتنقلوا لطلب التسعير.</small>
-              )}
-            </div>
-          <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
-          <label
-            className="upload-box"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (busy) return;
-              if (e.dataTransfer.files.length !== 1) {
-                setFailedFile(undefined);
-                setInvalidDrop(true);
-                setError(
-                  "اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد.",
-                );
-              } else void upload(e.dataTransfer.files[0]);
-            }}
-          >
-            {fileName
-              ? "استبدال التصميم"
-              : "ارفع تصميمك عشان تضيف المنتج للسلة"}
-            {size && (
-              <small>
-                مقاس القص{" "}
-                <bdi dir="ltr">
-                  {size.width} × {size.height}
-                </bdi>{" "}
-                مم · سيب ٣ مم زيادة من كل ناحية.{" "}
-                {line.sides === 2 && "اجمع الوجهين في ملف واحد."}
-              </small>
-            )}
-            <input
-              className="picker-input"
-              type="file"
-              accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
-              disabled={busy}
-              onChange={(event) => {
-                upload(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-            <span className="picker-action">
-              {fileName ? "اختار ملف بديل" : "اختار ملف"}
-            </span>
-            {busy && (
-              <progress aria-label="تقدم رفع التصميم" max={100} value={percent}>
-                {percent}%
-              </progress>
-            )}
-            <small>
-              {fileName ? (
-                <>
-                  تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة
-                </>
-              ) : (
-                "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"
-              )}
-            </small>
-          </label>
-          {fileName && file && /\.pdf$/i.test(file.name) && (
-            <ArtworkCheck
-              key={uploadId}
-              file={file}
-              size={size}
-              sides={line.sides}
-            />
-          )}
-          {fileName && !failedFile && !invalidDrop && (
-            <button
-              disabled={busy}
-              className="text-link"
-              onClick={() => {
-                setFile(undefined);
-                setFileName("");
-                setUploadId(undefined);
-              }}
-            >
-              إزالة الملف
-            </button>
-          )}
-          {(failedFile || invalidDrop) && (
-            <div className="stack notice">
-              <p role="alert">
-                {failedFile && (
-                  <>
-                    <bdi>{failedFile.name}</bdi> ·{" "}
-                  </>
-                )}
-                {error}
-              </p>
-              {fileName && (
-                <button
-                  className="button"
-                  onClick={() => {
+              <small className="muted">اختياراتك هتتنقل مع الطلب، والسعر هيتأكد معاك على واتساب قبل التنفيذ.</small>
+            </>
+          ) : (
+            <>
+              <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
+              <label
+                className="upload-box"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  if (e.dataTransfer.files.length !== 1) {
                     setFailedFile(undefined);
-                    setInvalidDrop(false);
-                    setError("");
+                    setInvalidDrop(true);
+                    setError(
+                      "اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد.",
+                    );
+                  } else void upload(e.dataTransfer.files[0]);
+                }}
+              >
+                {fileName
+                  ? "استبدال التصميم"
+                  : "ارفع تصميمك عشان تضيف المنتج للسلة"}
+                {size && !hasChoices && (
+                  <small>
+                    مقاس القص{" "}
+                    <bdi dir="ltr">
+                      {size.width} × {size.height}
+                    </bdi>{" "}
+                    مم · سيب ٣ مم زيادة من كل ناحية.{" "}
+                    {line.sides === 2 && "اجمع الوجهين في ملف واحد."}
+                  </small>
+                )}
+                <input
+                  className="picker-input"
+                  type="file"
+                  accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
+                  disabled={busy}
+                  onChange={(event) => {
+                    upload(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                <span className="picker-action">
+                  {fileName ? "اختار ملف بديل" : "اختار ملف"}
+                </span>
+                {busy && (
+                  <progress aria-label="تقدم رفع التصميم" max={100} value={percent}>
+                    {percent}%
+                  </progress>
+                )}
+                <small>
+                  {fileName ? (
+                    <>
+                      تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة
+                    </>
+                  ) : (
+                    "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"
+                  )}
+                </small>
+              </label>
+              {fileName && file && /\.pdf$/i.test(file.name) && (
+                <ArtworkCheck
+                  key={uploadId}
+                  file={file}
+                  size={size}
+                  sides={line.sides}
+                />
+              )}
+              {fileName && !failedFile && !invalidDrop && (
+                <button
+                  disabled={busy}
+                  className="text-link"
+                  onClick={() => {
+                    setFile(undefined);
+                    setFileName("");
+                    setUploadId(undefined);
                   }}
                 >
-                  استخدم الملف السابق <bdi>{fileName}</bdi>
+                  إزالة الملف
                 </button>
               )}
-              {failedFile && (
+              {(failedFile || invalidDrop) && (
+                <div className="stack notice">
+                  <p role="alert">
+                    {failedFile && (
+                      <>
+                        <bdi>{failedFile.name}</bdi> ·{" "}
+                      </>
+                    )}
+                    {error}
+                  </p>
+                  {fileName && (
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setFailedFile(undefined);
+                        setInvalidDrop(false);
+                        setError("");
+                      }}
+                    >
+                      استخدم الملف السابق <bdi>{fileName}</bdi>
+                    </button>
+                  )}
+                  {failedFile && (
+                    <button
+                      className="button secondary"
+                      onClick={() => upload(failedFile)}
+                    >
+                      إعادة محاولة الرفع
+                    </button>
+                  )}
+                </div>
+              )}
+              <label className="field">
+                ملاحظات على التصميم (اختياري)
+                <textarea
+                  maxLength={500}
+                  rows={2}
+                  disabled={busy}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+              {error && !failedFile && !invalidDrop && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+              {priceOnWhatsApp ? (
+                <>
+                  <button className="button" disabled>
+                    سعر التركيبة لسه بيتظبط
+                  </button>
+                  <small className="muted">
+                    اختار تركيبة تانية أو كلمنا واتساب، والمنتج مش هيتضاف للسلة بسعر صفر.
+                  </small>
+                </>
+              ) : (
                 <button
-                  className="button secondary"
-                  onClick={() => upload(failedFile)}
+                  className="button"
+                  disabled={busy || !!failedFile || invalidDrop || added || !canAdd}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await updateCart(current => {
+                        if (current.length >= 20) throw new RangeError();
+                        return [...current, {
+                          ...line,
+                          selectedChoices: hasChoices
+                            ? normalizeSelections(groups, line.selectedChoices)
+                            : line.selectedChoices,
+                          uploadId, artworkNote: note, key: crypto.randomUUID(),
+                          name: product.name, fileName,
+                          options: quote!.options || optionsText,
+                          price: quote!.price!,
+                          priceState: quote!.priceState ?? "confirmed",
+                        }];
+                      });
+                    } catch (error) {
+                      if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
+                      setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
+                      return;
+                    } finally {
+                      setBusy(false);
+                    }
+                    setError("");
+                    setAdded(true);
+                    debugEvent("add_to_cart");
+                    setFile(undefined);
+                    setNote("");
+                    setUploadId(undefined);
+                    setFileName("");
+                  }}
                 >
-                  إعادة محاولة الرفع
+                  أضف للسلة{" "}
+                  {displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)}{isPrelaunch() ? " (تقديري)" : ""}</span>}{" "}
+                  <ShoppingBag size={19} />
                 </button>
               )}
-            </div>
-          )}
-          <label className="field">
-            ملاحظات على التصميم (اختياري)
-            <textarea
-              maxLength={500}
-              rows={2}
-              disabled={busy}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          {error && !failedFile && !invalidDrop && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <button
-            className="button"
-            disabled={
-              busy ||
-              !!failedFile ||
-              invalidDrop ||
-              added ||
-              !quote ||
-              !uploadId ||
-              !catalog.shipping.length
-            }
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await updateCart(current => {
-                  if (current.length >= 20) throw new RangeError();
-                  return [...current, {
-                    ...line, uploadId, artworkNote: note, key: crypto.randomUUID(),
-                    name: product.name, fileName, options: quote!.options, price: quote!.price,
-                  }];
-                });
-              } catch (error) {
-                if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
-                setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
-                return;
-              } finally {
-                setBusy(false);
-              }
-              setError("");
-              setAdded(true);
-              debugEvent("add_to_cart");
-              setFile(undefined);
-              setNote("");
-              setUploadId(undefined);
-              setFileName("");
-            }}
-          >
-            أضف للسلة{" "}
-            {quote && <span aria-hidden="true"> · {egp(quote.price)}{isPrelaunch() ? " (تقديري)" : ""}</span>}{" "}
-            <ShoppingBag size={19} />
-          </button>
-          {!catalog.shipping.length && (
-            <p className="notice">الشحن متوقف مؤقتًا. تقدر تطلب عرض سعر.</p>
-          )}
-          {added && (
-            <p role="status" className="notice">
-              اتضاف للسلة.{" "}
-              <Link className="text-link" href="/cart">
-                كمّل الطلب ↖
-              </Link>
-            </p>
+              {!catalog.shipping.length && (
+                <p className="notice">الشحن متوقف مؤقتًا دلوقتي.</p>
+              )}
+              {added && (
+                <p role="status" className="notice">
+                  اتضاف للسلة.{" "}
+                  <Link className="text-link" href="/cart">
+                    كمّل الطلب ↖
+                  </Link>
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
     </StoreFrame>
+  );
+}
+
+// Inquiry (quote-mode) product page body: assigned customer choices plus a
+// quantity, carried into /quote as product + choice params. While intake is
+// paused the choices stay browsable but nothing can be submitted.
+export function InquiryBuilder({
+  catalog,
+  product,
+  note,
+}: {
+  catalog: PublicCatalog;
+  product: Listing;
+  note?: string;
+}) {
+  const groups = resolvedChoices(product);
+  const quantities = (product as { quantities?: unknown }).quantities;
+  const quantityOptions = Array.isArray(quantities)
+    ? quantities.filter((value): value is number => typeof value === "number" && value > 0)
+    : [];
+  const packs = (product as { packs?: { id: string; name: string }[] }).packs ?? [];
+  const [selected, setSelected] = useState<SelectedChoice[]>(() => defaultSelections(groups));
+  const [quantity, setQuantity] = useState(quantityOptions[0] ?? 1);
+  const [packId, setPackId] = useState(packs[0]?.id ?? "");
+  const picks = normalizeSelections(groups, selected);
+  // A quantity choice already answers the quantity; a pack contains its own
+  // count and the quote form asks explicitly. Only ask here otherwise.
+  const choiceQuantity = picks
+    .map((pick) => groups.find((g) => g.groupId === pick.groupId)?.values.find((v) => v.id === pick.valueId)?.quantity)
+    .find((value) => value);
+  const query = new URLSearchParams({ product: product.id, qty: String(choiceQuantity ?? quantity) });
+  if (packId) query.set("pack", packId);
+  for (const pick of picks) query.append("choice", `${pick.groupId}:${pick.valueId}`);
+  const escapeWhatsApp = whatsappHref(
+    catalog,
+    `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
+  );
+  const detailed = saleModeOf(product) === "detailed";
+  const matrixIds = new Set(
+    ((product as { priceMatrixGroupIds?: string[] }).priceMatrixGroupIds ?? []),
+  );
+  const combination = (
+    (product as { combinationPrices?: { selections: SelectedChoice[]; price: string }[] })
+      .combinationPrices ?? []
+  ).find(
+    (entry) =>
+      entry.selections
+        .map((sel) => `${sel.groupId}:${sel.valueId}`)
+        .sort()
+        .join("|") ===
+      picks
+        .filter((pick) => matrixIds.has(pick.groupId))
+        .map((pick) => `${pick.groupId}:${pick.valueId}`)
+        .sort()
+        .join("|"),
+  );
+  const outsideDelta = selectionDelta(
+    groups.filter((group) => !matrixIds.has(group.groupId)),
+    picks,
+  );
+  const combinationPrice =
+    detailed && combination?.price && Number(combination.price) > 0 && outsideDelta !== null
+      ? Number(combination.price) + outsideDelta
+      : null;
+  return (
+    <div className="stack">
+      {note && <p className="notice" role="status">{note}</p>}
+      {detailed && (
+        <div className="quote-box job-price" aria-live="polite">
+          <div className="price-row">
+            <strong>سعر مفصل حسب اختيارك</strong>
+            <bdi className="price">
+              {combinationPrice !== null ? egp(combinationPrice) : "لسه بيتظبط"}
+            </bdi>
+          </div>
+          <p className="muted">
+            {combinationPrice !== null
+              ? "ده سعر التركيبة اللي اخترتها. الطلب هيفتح بعد اعتماد الأسعار وتفعيل الاستقبال."
+              : "اختار الاختيارات والكمية، وسعر كل تركيبة هيظهر هنا بعد اعتماد الأسعار."}
+          </p>
+        </div>
+      )}
+      <CustomerChoices groups={groups} selected={selected} onChange={setSelected} />
+      {packs.length > 0 && (
+        <label className="field">
+          اختار الباقة
+          <select value={packId} onChange={(event) => setPackId(event.target.value)}>
+            {packs.map((pack) => (
+              <option key={pack.id} value={pack.id}>{pack.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!choiceQuantity && !packs.length && (
+      <label className="field">
+        الكمية
+        {quantityOptions.length ? (
+          <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}>
+            {quantityOptions.map((value) => (
+              <option key={value} value={value}>{value} قطعة</option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max="100000"
+            value={quantity}
+            onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))}
+          />
+        )}
+      </label>
+      )}
+      {detailed ? (
+        <p className="notice stack" role="status">
+          <span>
+            {catalog.requestsOpen
+              ? "المنتج ده بسعر مفصل حسب التركيبة، والطلب عليه هيفتح بعد اعتماد أسعاره."
+              : "استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح الاختيارات وترجع لما الطلبات تفتح."}
+          </span>
+          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+          {escapeWhatsApp && (
+            <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">
+              عايز مواصفات مختلفة؟ كلمنا واتساب
+            </a>
+          )}
+        </p>
+      ) : catalog.requestsOpen ? (
+        <>
+          <p className="choice-escape">
+            عايز حاجة مختلفة؟ اكتبها في ملاحظات الطلب
+            {escapeWhatsApp && (
+              <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a></>
+            )}{" "}
+            وهنظبطهالك.
+          </p>
+          <Link href={`/quote?${query}`} className="button">
+            <ClipboardList size={19} aria-hidden="true" /> طلب عرض سعر
+          </Link>
+          <small className="muted">اختياراتك والكمية هيتنقلوا مع الطلب، والسعر هيتأكد معاك على واتساب.</small>
+        </>
+      ) : (
+        <p className="notice stack" role="status">
+          <span>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح الاختيارات وترجع لما الطلبات تفتح.</span>
+          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+          <Link className="text-link" href="/track">تابع طلب سابق</Link>
+        </p>
+      )}
+    </div>
   );
 }

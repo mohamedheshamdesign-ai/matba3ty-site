@@ -37,6 +37,7 @@ export function calculateOrder(
   raw: unknown,
   sessionHash: string,
   reviewBeforeTransfer = false,
+  staffTechnical = false,
 ) {
   if (isPrelaunch() && !state.config.settings.pricesVerified)
     throw new HttpError(409, "التسعير المباشر متوقف لحين مراجعة الأسعار.");
@@ -82,7 +83,7 @@ export function calculateOrder(
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
   const lines = input.lines.map((line, index) => {
     try {
-      return priceLine(config, line);
+      return priceLine(config, line, { staffTechnical });
     } catch {
       throw new HttpError(400, `مواصفات المنتج رقم ${index+1} في السلة اتغيرت. اختاره من جديد.`);
     }
@@ -289,7 +290,7 @@ export async function createOrder(
     }
     if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا.");
-    const priced = calculateOrder(state, input, sessionHash);
+    const priced = calculateOrder(state, input, sessionHash, false, !!agent);
     const source = conversionSource(state, priced);
     if (
       !input.expectedTotal ||

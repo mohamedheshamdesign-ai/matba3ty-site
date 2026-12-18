@@ -14,6 +14,7 @@ const maxRegistryBytes = 4 * 1024 * 1024;
 
 // Only these public/shop/*.webp basenames are shared between scopes.
 const bundled = new Set([
+  "appointment-cards",
   "bag-design",
   "catalogue-design",
   "certificates-printing",
@@ -25,6 +26,15 @@ const bundled = new Set([
   "notebook-covers-printing",
   "print-design",
   "printing-banners",
+  "printing-boxes",
+  "printing-brochures",
+  "printing-calendars",
+  "printing-invitations",
+  "printing-menus",
+  "printing-notebooks",
+  "printing-paper-bags",
+  "printing-posters",
+  "printing-roll-up",
   "printing-business-cards",
   "printing-canvas",
   "printing-flex",
@@ -36,6 +46,7 @@ const bundled = new Set([
   "printing-stickers",
   "printing-vinyl",
   "rubber-stamps",
+  "thank-you-cards",
   "visual-identity",
 ]);
 

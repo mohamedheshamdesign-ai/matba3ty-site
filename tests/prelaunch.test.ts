@@ -133,7 +133,7 @@ test("production placeholder stays inquiry-only even if setup flags are changed 
   expect(catalog.requestsOpen).toBe(true);
   expect(catalog.checkoutOpen).toBe(false);
   expect(catalog.products).toHaveLength(0);
-  expect(catalog.inquiries).toHaveLength(25);
+  expect(catalog.inquiries).toHaveLength(34);
   expect(() => publicQuote(state.config, line, true)).toThrow();
   expect(() => calculateOrder(state, {
     lines: [line], customer: fixture.orders[0].customer,

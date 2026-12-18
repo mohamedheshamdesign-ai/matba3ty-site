@@ -6,7 +6,11 @@ import {publicCatalogForState} from '@/lib/pricing';
 import {productData,productInfo,translated} from '@/lib/discoverability';
 import {Artwork,StoreFrame} from '@/components/store';
 
-export const dynamic='force-dynamic';
+// On-demand ISR, same as the Arabic product page: nothing prerenders at
+// build time, pages refresh at most every 60s after first generation.
+export const revalidate=60;
+export const dynamicParams=true;
+export function generateStaticParams(){return [];}
 type Props={params:Promise<{slug:string}>};
 const load=cache(async(slug:string)=>{
   const catalog=publicCatalogForState(await readState());

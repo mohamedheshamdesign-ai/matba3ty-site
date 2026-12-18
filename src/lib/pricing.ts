@@ -6,6 +6,40 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
+import {
+  resolveCustomerChoices,
+  resolveSelectedChoices,
+  selectionSummary,
+  snapshotSelectedChoices,
+  technicalSummary,
+  type ResolvedSelectedChoice,
+  type SelectedChoiceSnapshot,
+} from "./customer-choices";
+
+export type PriceState = "confirmed" | "quote";
+
+/**
+ * A line that cannot carry an honest direct price (quote-mode product, or a
+ * selected choice whose priceDelta is still blank). priceLine throws this so
+ * checkout can never create a zero-price order; publicQuote converts it to a
+ * null-price quote state for display.
+ */
+export class QuotePriceError extends Error {
+  readonly priceState = "quote" as const;
+  constructor(
+    message: string,
+    readonly details: {
+      productName: string;
+      options: string;
+      technicalOptions: string;
+      quantity: number;
+      selectedChoices: SelectedChoiceSnapshot[];
+    },
+  ) {
+    super(message);
+    this.name = "QuotePriceError";
+  }
+}
 
 const requireReference = createRequire(import.meta.url);
 export interface EngineResult {
@@ -34,14 +68,36 @@ const rules = requireReference("./vendor/pricing-rules.js") as {
   };
 };
 
-export function priceLine(config: ShopConfig, input: LineInput) {
+export interface PricedLineResult {
+  productName: string;
+  options: string;
+  /** Optional in the type so orders saved before choices existed still fit;
+   * priceLine always sets these. */
+  technicalOptions?: string;
+  quantity: number;
+  price: string;
+  unitPrice: string;
+  priceState?: PriceState;
+  cost: string;
+  profit: string;
+  selectedChoices?: SelectedChoiceSnapshot[];
+  snapshot: Record<string, unknown>;
+  input: LineInput;
+}
+
+export function priceLine(
+  config: ShopConfig,
+  input: LineInput,
+  pricingOptions: { staffTechnical?: boolean } = {},
+): PricedLineResult {
   const line = lineSchema.parse(input);
   if (new Set(line.finishingIds).size !== line.finishingIds.length)
     throw new Error("راجع البيانات وحاول تاني.");
-  const product = config.products.find(
-    (item) => item.id === line.productId && item.active,
-  );
-  if (!product) throw new Error("المنتج غير متاح.");
+  const product = config.products.find((item) => item.id === line.productId);
+  // Quote-mode products stay browsable/quotable even while inactive; an
+  // inactive detailed product is simply unavailable, as before.
+  if (!product || (!pricingOptions.staffTechnical && !product.active && product.saleMode !== "quote"))
+    throw new Error("المنتج غير متاح.");
   const ink = line.ink ?? product.colors?.[0];
   const turnaround = line.turnaround ?? product.turnaround?.[0];
   if (
@@ -49,57 +105,234 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     (turnaround && !product.turnaround?.includes(turnaround))
   )
     throw new Error("راجع الألوان ووقت التجهيز.");
-  const extras = [ink, turnaround]
-    .filter(Boolean)
-    .map((x) => ` · ${x}`)
-    .join("");
-  if (product.listed) {
-    const pack = product.packs.find((p) => p.id === line.packId);
-    if (
-      !pack?.cost ||
-      line.quantity !== 1 ||
-      line.sides !== 1 ||
-      line.sizeId !== "pack" ||
-      line.paperId !== "pack" ||
-      line.finishingIds.length
+  const extras = [ink, turnaround].filter(Boolean) as string[];
+
+  // Customer choices: exactly one selection per assigned group, and the
+  // technical mapping behind the selection is authoritative over the raw
+  // line fields (mapped paper/finishing may sit outside the product lists,
+  // but must exist in the master data).
+  // Staff quick orders and the pricing simulator work from technical specs
+  // directly; only a customer line must pick one value per assigned group.
+  const resolved = pricingOptions.staffTechnical && !line.selectedChoices?.length
+    ? []
+    : resolveCustomerChoices(config, product);
+  const selected: ResolvedSelectedChoice[] = resolveSelectedChoices(
+    resolved,
+    line.selectedChoices,
+  );
+  const snapshotChoices = snapshotSelectedChoices(config, selected);
+  const summary = selectionSummary(selected);
+  const mappedPaperIds = [
+    ...new Set(selected.map(({ value }) => value.paperId).filter(Boolean)),
+  ];
+  const mappedSides = [
+    ...new Set(selected.map(({ value }) => value.sides).filter(Boolean)),
+  ];
+  const mappedQuantities = [
+    ...new Set(selected.map(({ value }) => value.quantity).filter(Boolean)),
+  ];
+  if (mappedPaperIds.length > 1 || mappedSides.length > 1 || mappedQuantities.length > 1)
+    throw new Error("راجع اختيارات المنتج وحاول تاني.");
+  const mappedPaperId = mappedPaperIds[0];
+  const mappedSidesValue = mappedSides[0] as 1 | 2 | undefined;
+  const mappedQuantity = mappedQuantities[0];
+  if (
+    (mappedPaperId && !config.papers.some((paper) => paper.id === mappedPaperId)) ||
+    selected.some(({ value }) =>
+      value.finishingIds.some(
+        (finishingId) => !config.finishing.some((item) => item.id === finishingId),
+      ),
     )
-      throw new Error("اختار باقة متاحة.");
+  )
+    throw new Error("راجع اختيارات المنتج وحاول تاني.");
+  // A group whose values carry finishing mappings owns the finishing spec:
+  // the selected mapping replaces any raw finishingIds on the line.
+  const finishingChoicePresent = resolved.some((group) =>
+    group.values.some((value) => value.finishingIds.length),
+  );
+  const mappedFinishingIds = [
+    ...new Set(selected.flatMap(({ value }) => value.finishingIds)),
+  ];
+  // priceDelta is an addition on the line total, added once. Any blank delta
+  // means the choice is unpriced: the line needs a quote, never a made-up
+  // total. Its cost is unknown, so a priced delta lands in profit as-is and
+  // the snapshot records it separately for the owner to review.
+  // A blank delta on a technically mapped choice (paper/finishing) is priced
+  // by the calculator from master data; a blank delta with no mapping is an
+  // honest unpriced state. Fixed pack/matrix prices still need priced deltas
+  // for choices outside the pack/matrix.
+  const unpricedChoice =
+    !pricingOptions.staffTechnical &&
+    selected.some(
+      ({ value }) =>
+        value.priceDelta === "" && !value.paperId && !value.finishingIds.length,
+    );
+  const unpricedDelta =
+    !pricingOptions.staffTechnical &&
+    selected.some(({ value }) => value.priceDelta === "");
+  const choiceDelta = selected.reduce(
+    (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
+    new Decimal(0),
+  );
+  const technicalOptions = technicalSummary(snapshotChoices);
+  const quoteError = (options: string, quantity: number, technical = technicalOptions) =>
+    new QuotePriceError("السعر يُأكد على واتساب بعد مراجعة الاختيارات.", {
+      productName: product.name,
+      options,
+      technicalOptions: technical,
+      quantity,
+      selectedChoices: snapshotChoices,
+    });
+
+  if (product.saleMode === "quote" && !pricingOptions.staffTechnical) {
+    const pack = product.packs.find((p) => p.id === line.packId);
+    const options = [summary, pack?.name, ...extras].filter(Boolean).join(" · ");
+    throw quoteError(options || product.name, mappedQuantity ?? line.quantity);
+  }
+
+  if (
+    product.saleMode === "detailed" &&
+    product.priceMatrixGroupIds.length &&
+    product.combinationPrices.length &&
+    selected.length
+  ) {
+    const matrixIds = new Set(product.priceMatrixGroupIds);
+    const wanted = selected
+      .filter(({ group }) => matrixIds.has(group.id))
+      .map(({ group, value }) => `${group.id}:${value.id}`)
+      .sort()
+      .join("|");
+    const entry = product.combinationPrices.find(
+      (item) =>
+        item.selections.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|") ===
+        wanted,
+    );
+    const quantity = mappedQuantity ?? line.quantity;
+    const options = [summary, ...extras].filter(Boolean).join(" · ");
+    const outside = selected.filter(({ group }) => !matrixIds.has(group.id));
+    const outsideUnpriced =
+      !pricingOptions.staffTechnical &&
+      outside.some(({ value }) => value.priceDelta === "");
+    if (!entry || !entry.price || Number(entry.price) <= 0 || outsideUnpriced)
+      throw quoteError(options || product.name, quantity);
+    const outsideDelta = outside.reduce(
+      (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
+      new Decimal(0),
+    );
+    const price = new Decimal(entry.price).plus(outsideDelta);
+    const cost = entry.cost ? new Decimal(entry.cost).plus(outsideDelta) : price;
     return {
       productName: product.name,
-      options: pack.name + extras,
-      quantity: 1,
-      price: pack.price,
-      unitPrice: pack.price,
-      cost: pack.cost,
-      profit: new Decimal(pack.price).minus(pack.cost).toString(),
-      snapshot: { pack: { ...pack }, finalPrice: pack.price } as Record<
-        string,
-        unknown
-      >,
-      input: line,
+      options,
+      technicalOptions,
+      quantity,
+      price: price.toString(),
+      unitPrice: quantity === 1 ? price.toString() : price.div(quantity).toFixed(2),
+      priceState: "confirmed" as PriceState,
+      cost: cost.toString(),
+      profit: price.minus(cost).toString(),
+      selectedChoices: snapshotChoices,
+      snapshot: {
+        combination: { selections: entry.selections, price: entry.price, cost: entry.cost },
+        finalPrice: price.toString(),
+        selectedChoices: snapshotChoices,
+        choicePriceDelta: outsideDelta.toString(),
+      } as Record<string, unknown>,
+      input: {
+        ...line,
+        quantity,
+        ...(mappedPaperId ? { paperId: mappedPaperId } : {}),
+        ...(mappedSidesValue ? { sides: mappedSidesValue } : {}),
+        finishingIds: finishingChoicePresent ? mappedFinishingIds : line.finishingIds,
+      },
     };
   }
+
+  if (product.listed) {
+    const pack = product.packs.find((p) => p.id === line.packId);
+    // With a quantity choice the pack price multiplies by the chosen
+    // quantity; the choice delta is still added once to the line total.
+    const quantity = mappedQuantity ?? 1;
+    if (
+      !pack ||
+      (line.quantity !== 1 && line.quantity !== mappedQuantity) ||
+      line.sizeId !== "pack" ||
+      (line.paperId !== "pack" && line.paperId !== mappedPaperId) ||
+      (line.sides !== 1 && line.sides !== mappedSidesValue) ||
+      (finishingChoicePresent
+        ? line.finishingIds.some((id) => !mappedFinishingIds.includes(id))
+        : line.finishingIds.length > 0)
+    )
+      throw new Error("اختار باقة متاحة.");
+    const options = [summary, pack.name, ...extras].filter(Boolean).join(" · ");
+    if (unpricedDelta) throw quoteError(options, quantity);
+    if (!pack.cost) throw new Error("اختار باقة متاحة.");
+    const price = new Decimal(pack.price).times(quantity).plus(choiceDelta);
+    const cost = new Decimal(pack.cost).times(quantity);
+    return {
+      productName: product.name,
+      options,
+      technicalOptions,
+      quantity,
+      price: price.toString(),
+      unitPrice: quantity === 1 ? price.toString() : price.div(quantity).toFixed(2),
+      priceState: "confirmed" as PriceState,
+      cost: cost.toString(),
+      profit: price.minus(cost).toString(),
+      selectedChoices: snapshotChoices,
+      snapshot: {
+        pack: { ...pack },
+        finalPrice: price.toString(),
+        selectedChoices: snapshotChoices,
+        choicePriceDelta: choiceDelta.toString(),
+      } as Record<string, unknown>,
+      input: { ...line, quantity },
+    };
+  }
+
+  const paperId = mappedPaperId ?? line.paperId;
+  const sides = mappedSidesValue ?? line.sides;
+  const quantity = mappedQuantity ?? line.quantity;
+  const finishingIds = finishingChoicePresent ? mappedFinishingIds : line.finishingIds;
   if (
     line.packId ||
     !product.sizeIds.includes(line.sizeId) ||
-    !product.paperIds.includes(line.paperId) ||
-    !product.sides.includes(line.sides) ||
-    !product.quantities.includes(line.quantity) ||
-    line.finishingIds.some((value) => !product.finishingIds.includes(value))
+    (!mappedPaperId && !product.paperIds.includes(line.paperId)) ||
+    (!mappedSidesValue && !product.sides.includes(line.sides)) ||
+    (!mappedQuantity && !product.quantities.includes(line.quantity)) ||
+    (!finishingChoicePresent &&
+      line.finishingIds.some((value) => !product.finishingIds.includes(value)))
   )
     throw new Error("راجع البيانات وحاول تاني.");
-  const size = config.sizes.find((item) => item.id === line.sizeId)!;
-  const paper = config.papers.find((item) => item.id === line.paperId)!;
+  const size = config.sizes.find((item) => item.id === line.sizeId);
+  const paper = config.papers.find((item) => item.id === paperId);
+  if (!size || !paper) throw new Error("راجع البيانات وحاول تاني.");
+  const finishingNames = config.finishing
+    .filter((item) => finishingIds.includes(item.id))
+    .map((item) => item.name);
+  const baseOptions = `${size.name} · ${paper.name} · ${sides === 2 ? "وش وضهر" : "وش واحد"}${finishingNames
+    .map((name) => ` · ${name}`)
+    .join("")}`;
+  const options = summary
+    ? [summary, ...extras].join(" · ")
+    : [baseOptions, ...extras].join(" · ");
+  const technical = selected.length
+    ? [baseOptions, technicalOptions].filter(Boolean).join(" · ")
+    : "";
+  // An unpriced choice is an honest quote state even when the underlying
+  // master data is not priced yet either; reference validity above is enough.
+  if (unpricedChoice) throw quoteError(options, quantity, technical);
   if (Number(paper.pricePerUnit) <= 0)
     throw new Error("سعر الورق ده لسه ما اتحددش. اطلب عرض سعر أو اختار ورق تاني.");
-  if (config.finishing.some((item) => line.finishingIds.includes(item.id) && Number(item.price) <= 0))
+  if (config.finishing.some((item) => finishingIds.includes(item.id) && Number(item.price) <= 0))
     throw new Error("سعر التشطيب ده لسه ما اتحددش. اطلب عرض سعر.");
   if (!paper.sizeCm || (paper.unit === "ream" && !paper.sheetsPerReam) ||
       (paper.unit === "kg" && !paper.gsm))
     throw new Error("مواصفات الورق ده ناقصة (المقاس أو عدد الشيتات أو الجرام). اطلب عرض سعر.");
   const machine = config.machines.find(
     (item) => item.id === product.machineId,
-  )!;
+  );
+  if (!machine) throw new Error("راجع البيانات وحاول تاني.");
   // The engine imposes on the configured machine sheet. A smaller stock
   // cannot supply that layout, even if a single trimmed piece would fit.
   const [short, long] = paper.sizeCm.split("x").map(cm => Number(cm) * 10).sort((a,b) => a-b);
@@ -107,16 +340,16 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     throw new Error("مقاس الورق لا يناسب شيت الطباعة المحدد. اختار ورق تاني أو اطلب عرض سعر.");
   const spec = {
     method: "digital",
-    qty: line.quantity,
+    qty: quantity,
     itemW: size.width,
     itemH: size.height,
     bleed: 3,
     gap: 2,
-    sides: line.sides,
+    sides,
     paper: { ...paper, itemId: paper.id },
     machine,
     finishing: config.finishing
-      .filter((item) => line.finishingIds.includes(item.id))
+      .filter((item) => finishingIds.includes(item.id))
       .map((item) => ({ ...item, opId: item.id })),
     overheadPct: product.overheadPct,
     pricing: product.pricing,
@@ -133,23 +366,26 @@ export function priceLine(config: ShopConfig, input: LineInput) {
     },
   });
   if (!commercial.ok) throw new Error("راجع البيانات وحاول تاني.");
+  const price = new Decimal(commercial.total).plus(choiceDelta);
   return {
     productName: product.name,
-    options: `${size.name} · ${paper.name} · ${line.sides === 2 ? "وش وضهر" : "وش واحد"}${config.finishing
-      .filter((item) => line.finishingIds.includes(item.id))
-      .map((item) => ` · ${item.name}`)
-      .join("")}${extras}`,
-    quantity: line.quantity,
-    price: String(commercial.total),
-    unitPrice: new Decimal(commercial.total).div(line.quantity).toFixed(2),
+    options,
+    technicalOptions: technical,
+    quantity,
+    price: price.toString(),
+    unitPrice: price.div(quantity).toFixed(2),
+    priceState: "confirmed" as PriceState,
     cost: result.totals.cost,
-    profit: new Decimal(commercial.total).minus(result.totals.cost).toString(),
+    profit: price.minus(result.totals.cost).toString(),
+    selectedChoices: snapshotChoices,
     snapshot: {
       ...result.snapshot,
       commercial,
-      finalPrice: String(commercial.total),
+      finalPrice: price.toString(),
+      selectedChoices: snapshotChoices,
+      choicePriceDelta: choiceDelta.toString(),
     } as Record<string, unknown>,
-    input: line,
+    input: { ...line, paperId, sides, quantity, finishingIds },
   };
 }
 export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = !isPrelaunch()) {
@@ -157,15 +393,22 @@ export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = 
     throw new Error("استقبال الطلبات متوقف مؤقتًا.");
   if (isPrelaunch() && !config.settings.pricesVerified)
     throw new Error("التسعير المباشر متوقف لحين مراجعة الأسعار.");
-  const { productName, options, quantity, price, unitPrice } = priceLine(
-    config,
-    line,
-  );
-  return { productName, options, quantity, price, unitPrice, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
+  try {
+    const { productName, options, technicalOptions, quantity, price, unitPrice, priceState } =
+      priceLine(config, line);
+    return { productName, options, technicalOptions, quantity, price, unitPrice, priceState, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
+  } catch (error) {
+    if (error instanceof QuotePriceError) {
+      const { productName, options, technicalOptions, quantity } = error.details;
+      // Honest quote state: no fabricated total, price confirmed on WhatsApp.
+      return { productName, options, technicalOptions, quantity, price: null, unitPrice: null, priceState: "quote" as PriceState, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
+    }
+    throw error;
+  }
 }
 function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean) {
   if(!home)return;
-  const available=products.filter(p=>p.active||p.inquiries);
+  const available=products.filter(p=>p.active||p.inquiries||p.saleMode==="quote");
   const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
   const safe=(link:string)=>{
     if (!requestsOpen && quotePath(link)) return "/#products";
@@ -200,7 +443,29 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   const restricted = isStaging() || isPrelaunch();
   const directPricesOpen = !isPrelaunch() || (requestsOpen && config.settings.pricesVerified);
   const customerInquiries = config.products.filter(product =>
-    (!product.active && product.inquiries) || (isPrelaunch() && !directPricesOpen && product.active));
+    (!product.active && product.inquiries) ||
+    (isPrelaunch() && !directPricesOpen && product.active) ||
+    // Quote-mode products stay browsable with their choices even when they
+    // are not direct-priced products.
+    (product.saleMode === "quote" && !(product.active && directPricesOpen)));
+  // Resolved customer choices for display: labels, hints, price effect and
+  // the default selection only. Technical mapping IDs (paper/finishing) and
+  // unassigned library groups never leave the server.
+  const publicChoices = (product: ShopConfig["products"][number]) =>
+    resolveCustomerChoices(config, product).map((group) => ({
+      id: group.id,
+      name: group.name,
+      description: group.description,
+      defaultValueId: group.defaultValueId,
+      values: group.values.map((value) => ({
+        id: value.id,
+        label: value.label,
+        hint: value.hint,
+        priceDelta: value.priceDelta,
+        ...(value.sides ? { sides: value.sides } : {}),
+        ...(value.quantity ? { quantity: value.quantity } : {}),
+      })),
+    }));
   if (home && restricted) Object.assign(home, { email: "", social: "" });
   if (home && !home.whatsapp) home.whatsapp = config.settings.whatsapp || DEFAULT_WHATSAPP;
   const visibleProducts = config.products.filter(product => product.active && directPricesOpen);
@@ -212,15 +477,15 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     requestsOpen,
       checkoutOpen: requestsOpen && (isDemo() || isStaging() || config.settings.pricesVerified) &&
         (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
-     inquiries: customerInquiries.map(
-      ({ id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }) =>
-        ({ id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn }),
-    ),
+     inquiries: customerInquiries.map((product) => {
+      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
+      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), priceMatrixGroupIds: product.priceMatrixGroupIds, combinationPrices: product.combinationPrices.map((entry) => ({ selections: entry.selections, price: directPricesOpen && saleMode === "detailed" ? entry.price : "" })) };
+    }),
     categories: config.categories,
      products: config.products
        .filter((product) => product.active && directPricesOpen)
-      .map(
-        ({
+      .map((product) => {
+        const {
           gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
@@ -240,7 +505,9 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           finishingIds,
           sides,
           quantities,
-        }) => ({
+          saleMode,
+        } = product;
+        return {
           gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
@@ -254,14 +521,26 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           colors,
           turnaround,
           listed,
-          packs: packs?.map(({ id, name }) => ({ id, name })),
+          // Pack prices are public only while direct prices are open (this
+          // list only exists then) and never for quote-mode products, so the
+          // storefront can price choices instantly without a server round
+          // trip. Costs stay private.
+          packs: packs?.map(({ id, name, price }) =>
+            saleMode === "quote" ? { id, name } : { id, name, price }),
           sizeIds,
           paperIds,
           finishingIds,
           sides,
           quantities,
-        }),
-      ),
+          saleMode,
+          customerChoices: publicChoices(product),
+          priceMatrixGroupIds: product.priceMatrixGroupIds,
+          combinationPrices: product.combinationPrices.map((entry) => ({
+            selections: entry.selections,
+            price: saleMode === "detailed" ? entry.price : "",
+          })),
+        };
+      }),
     // Only master rows referenced by visible (direct-priced) products are
     // public; unattached dashboard master data stays private.
     papers: config.papers.filter(paper => visibleProducts.some(p => p.paperIds.includes(paper.id)))

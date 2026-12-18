@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const config = (await readState()).config;
     const product = config.products.find((p) => p.id === input.productId);
     if (product) product.active = true;
-    const result = priceLine(config, input);
+    const result = priceLine(config, input, { staffTechnical: true });
     return json({
       price: result.price,
       cost: result.cost,

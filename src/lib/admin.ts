@@ -25,6 +25,7 @@ export const sections = [
   "finishing",
   "categories",
   "products",
+  "choiceGroups",
   "shipping",
   "discounts",
   "settings",
@@ -217,7 +218,94 @@ export async function updateSection(
       )
     )
       throw new HttpError(400, "اكتب تكلفة كل باقة قبل تفعيل المنتج.");
-    const after = configSchema.parse({ ...state.config, [section]: value });
+    // Saving the choice library marks it initialized (an emptied library is
+    // then respected, never re-seeded) and cascades group/value deletions
+    // into product assignments, which the dashboard confirms with the
+    // owner (naming the assigned product count) before saving.
+    let nextConfig: unknown = { ...state.config, [section]: value };
+    if (section === "choiceGroups" && Array.isArray(value)) {
+      const groups = value as { id?: unknown; values?: { id?: unknown }[] }[];
+      const valueIdsByGroup = new Map(groups.map(group => [
+        group.id,
+        new Set((Array.isArray(group.values) ? group.values : [])
+          .map(item => item?.id)),
+      ]));
+      nextConfig = {
+        ...state.config,
+        choiceGroups: value,
+        choiceLibraryInitialized: true,
+        products: state.config.products.map(product => {
+          const customerChoices = product.customerChoices
+            .filter(assignment => valueIdsByGroup.has(assignment.groupId))
+            .map(assignment => {
+              const valueIds = valueIdsByGroup.get(assignment.groupId)!;
+              return {
+                ...assignment,
+                defaultValueId: assignment.defaultValueId &&
+                    valueIds.has(assignment.defaultValueId)
+                  ? assignment.defaultValueId
+                  : undefined,
+                valueOverrides: assignment.valueOverrides.filter(
+                  override => valueIds.has(override.valueId)),
+              };
+            });
+          const assignedIds = new Set(customerChoices.map(a => a.groupId));
+          const priceMatrixGroupIds = product.priceMatrixGroupIds.filter(
+            groupId => assignedIds.has(groupId));
+          const matrixKey = [...priceMatrixGroupIds].sort().join("|");
+          const combinationPrices = product.combinationPrices.filter(entry =>
+            entry.selections.map(sel => sel.groupId).sort().join("|") === matrixKey &&
+            entry.selections.every(sel =>
+              valueIdsByGroup.get(sel.groupId)?.has(sel.valueId)));
+          return JSON.stringify(customerChoices) ===
+              JSON.stringify(product.customerChoices) &&
+              JSON.stringify(priceMatrixGroupIds) ===
+              JSON.stringify(product.priceMatrixGroupIds) &&
+              JSON.stringify(combinationPrices) ===
+              JSON.stringify(product.combinationPrices)
+            ? product
+            : { ...product, customerChoices, priceMatrixGroupIds, combinationPrices, customerChoicesInitialized: true };
+        }),
+      };
+    }
+    if (section === "products" && Array.isArray(value)) {
+      // A dashboard product save is the owner's word on that product's
+      // choices (including an empty list): mark it initialized so default
+      // seeding never re-adds assignments behind their back.
+      nextConfig = {
+        ...state.config,
+        products: (value as Record<string, unknown>[]).map(product => {
+          if (!product || typeof product !== "object") return product;
+          const assignments = Array.isArray(product.customerChoices)
+            ? product.customerChoices as { groupId?: unknown }[]
+            : [];
+          const assignedIds = new Set(assignments.map(a => a?.groupId));
+          const priceMatrixGroupIds = Array.isArray(product.priceMatrixGroupIds)
+            ? (product.priceMatrixGroupIds as unknown[]).filter(
+                groupId => assignedIds.has(groupId))
+            : [];
+          const matrixKey = [...priceMatrixGroupIds].sort().join("|");
+          const valueIdsByGroup = new Map(state.config.choiceGroups.map(group => [
+            group.id, new Set(group.values.map(item => item.id)),
+          ]));
+          const combinationPrices = Array.isArray(product.combinationPrices)
+            ? (product.combinationPrices as { selections?: { groupId: string; valueId: string }[] }[])
+                .filter(entry =>
+                  Array.isArray(entry?.selections) &&
+                  entry.selections.map(sel => sel.groupId).sort().join("|") === matrixKey &&
+                  entry.selections.every(sel =>
+                    valueIdsByGroup.get(sel.groupId)?.has(sel.valueId)))
+            : [];
+          return {
+            ...product,
+            priceMatrixGroupIds,
+            combinationPrices,
+            customerChoicesInitialized: true,
+          };
+        }),
+      };
+    }
+    const after = configSchema.parse(nextConfig);
     if (section === "settings") {
       if (person.role !== "owner") after.settings.quoteRequestsEnabled = before.settings.quoteRequestsEnabled;
       // The owner may verify prices in prelaunch to open direct pricing;

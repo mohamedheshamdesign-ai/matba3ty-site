@@ -1543,3 +1543,240 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Customer choices: large plain-language radio buttons. */
+.customer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.choice-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.choice-group legend {
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.choice-description {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+}
+.choice-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.choice-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 72px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  cursor: pointer;
+  position: relative;
+}
+.choice-option input[type="radio"] {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 14px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.choice-option:hover {
+  border-color: var(--slate);
+}
+.choice-option.selected {
+  border-color: var(--green);
+  background: #fdf0f8;
+  box-shadow: 0 0 0 1px var(--green);
+}
+.choice-option:has(input:focus-visible) {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+.choice-group:disabled .choice-option {
+  opacity: 0.65;
+  cursor: default;
+}
+.choice-label {
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding-inline-end: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.choice-recommended {
+  background: var(--lime);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.choice-hint {
+  color: var(--slate);
+  font-size: 0.88rem;
+}
+.choice-delta {
+  margin-top: auto;
+  font-weight: 700;
+  color: var(--green);
+}
+.choice-delta.unpriced {
+  color: var(--slate);
+  font-weight: 400;
+}
+.choice-escape {
+  margin: 0;
+  color: var(--slate);
+}
+
+/* Tracking: one big question, recent cards, plain status, 5 stages. */
+.track-number-field input {
+  font-size: 1.2rem;
+  padding: 16px;
+  letter-spacing: 0.04em;
+}
+.track-token-toggle {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.recent-orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.recent-order-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+  padding: 18px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  min-height: 44px;
+}
+.recent-order-card:hover,
+.recent-order-card:focus-visible {
+  border-color: var(--green);
+}
+.recent-order-card strong {
+  font-size: 1.1rem;
+}
+.recent-order-card small {
+  color: var(--green);
+  font-weight: 700;
+}
+.track-status-sentence {
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  line-height: 1.35;
+  margin: 0;
+}
+.track-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.track-stage {
+  display: flex;
+  gap: 14px;
+  position: relative;
+  padding-bottom: 22px;
+}
+.track-stage:last-child {
+  padding-bottom: 0;
+}
+.track-stage::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 17px;
+  top: 38px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.track-stage:last-child::before {
+  display: none;
+}
+.track-stage.done::before {
+  background: var(--green);
+}
+.track-stage-dot {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  background: white;
+  color: var(--slate);
+  font-weight: 700;
+  z-index: 1;
+}
+.track-stage.done .track-stage-dot {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+.track-stage.current .track-stage-dot {
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 0 4px #fdf0f8;
+}
+.track-stage-body {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+.track-stage.todo .track-stage-body {
+  color: var(--slate);
+}
+.track-stage-body small {
+  color: var(--slate);
+}
+.track-quotes {
+  margin-top: 24px;
+  padding-top: 28px;
+  border-top: 2px dashed var(--line);
+}
+
+/* Mobile: keep the running total in reach while choosing. */
+@media (max-width: 700px) {
+  .choice-options {
+    grid-template-columns: 1fr 1fr;
+  }
+  .choice-option {
+    padding: 12px;
+  }
+  .print-config .config-total {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--paper);
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 18px rgba(23, 32, 57, 0.12);
+  }
+}
+@media (max-width: 420px) {
+  .choice-options {
+    grid-template-columns: 1fr;
+  }
+}

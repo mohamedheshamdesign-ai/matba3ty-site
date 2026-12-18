@@ -1,4 +1,5 @@
 import { configSchema, type ShopConfig } from "./schema";
+import { defaultChoiceGroups } from "./customer-choices";
 
 export const demoConfig: ShopConfig = configSchema.parse({
   categories: [
@@ -77,6 +78,13 @@ export const demoConfig: ShopConfig = configSchema.parse({
       minCharge: "15",
     },
   ],
+  // Demo-only library: fictional choices are priced (0 = included) so the
+  // demo storefront can complete a detailed-price order end to end.
+  choiceGroups: defaultChoiceGroups().map((group) => ({
+    ...group,
+    values: group.values.map((value) => ({ ...value, priceDelta: "0" })),
+  })),
+  choiceLibraryInitialized: true,
   products: [
     {
       id: "business-cards",

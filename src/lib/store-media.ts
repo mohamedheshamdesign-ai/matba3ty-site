@@ -2,22 +2,25 @@ import "server-only";
 import type { Staff } from "./schema";
 import { currentStaff, digest, HttpError } from "./security";
 import { audit, mutate, type State } from "./storage";
-import { bundledProductImages } from "./product-image";
+import { isBundledImage } from "./product-image";
+import { arabicImageAlt, seoMediaId, type ImageKind } from "./image-seo";
 
 export type StoreMedia = {
   id: string;
   scope: "settings" | "catalog";
   data: string;
+  /** Automatic image SEO, filled at upload: descriptive filename is the
+   * id itself; alt is generated Arabic; width/height describe the stored
+   * WebP so responsive variants can be derived without decoding. */
+  alt?: string;
+  width?: number;
+  height?: number;
 };
 
 const maxWebpBytes = 200 * 1024;
 const maxRegistryBytes = 4 * 1024 * 1024;
 
-// Only these public/shop/*.webp basenames are shared between scopes:
-// every bundled main image plus its derived detail/size gallery images.
-const bundled = new Set(
-  [...bundledProductImages].flatMap((base) => [base, `${base}-detail`, `${base}-size`]),
-);
+// Bundled public/shop/*.webp basenames are shared between scopes.
 
 export function checkImages(
   state: State,
@@ -25,7 +28,7 @@ export function checkImages(
   scope: StoreMedia["scope"],
 ): void {
   for (const id of new Set(ids)) {
-    if (id === "" || bundled.has(id)) continue;
+    if (id === "" || isBundledImage(id)) continue;
     if (readStoreMedia(state, id)?.scope !== scope)
       throw new HttpError(400, "اختار صورة متاحة للقسم ده.");
   }
@@ -74,7 +77,14 @@ async function encodeImage(bytes: Buffer, mime: string) {
         .webp({ quality })
         .timeout({ seconds: 5 })
         .toBuffer();
-      if (webp.length <= maxWebpBytes) return webp.toString("base64");
+      if (webp.length <= maxWebpBytes) {
+        const meta = await sharp(webp).metadata();
+        return {
+          data: webp.toString("base64"),
+          width: meta.width ?? width,
+          height: meta.height ?? height,
+        };
+      }
     }
   } catch (error) {
     if (error instanceof HttpError) throw error;
@@ -87,14 +97,26 @@ function mediaId(scope: StoreMedia["scope"], data: string) {
   return `media-${digest(`${scope}:${data}`)}`;
 }
 
+export interface MediaSeoHint {
+  slug?: string;
+  name?: string;
+  kind?: ImageKind;
+}
+
 export async function saveStoreMedia(
   actor: Staff,
   scope: StoreMedia["scope"],
   bytes: Buffer,
   mime: string,
+  seo: MediaSeoHint = {},
 ) {
-  const data = await encodeImage(bytes, mime);
-  const id = mediaId(scope, data);
+  const { data, width, height } = await encodeImage(bytes, mime);
+  // Automatic image SEO: descriptive filename + Arabic alt, no manual step.
+  const kind = seo.kind ?? "main";
+  const id = seo.slug
+    ? seoMediaId(seo.slug, kind, digest(`${scope}:${data}`))
+    : mediaId(scope, data);
+  const alt = seo.name ? arabicImageAlt(seo.name, kind) : undefined;
   return mutate((state) => {
     // Permissions and remaining space can change during encoding or a revision retry.
     const current = currentStaff(state.staff, actor, scope, state.authChanges);
@@ -104,14 +126,14 @@ export async function saveStoreMedia(
     if (existing) {
       if (existing.scope !== scope || existing.data !== data)
         throw new HttpError(409, "راجع سجل صور المتجر.");
-      return { id, created: false };
+      return { id, created: false, alt: existing.alt ?? alt, filename: `${id}.webp` };
     }
-    const next = [...registry, { id, scope, data }];
+    const next = [...registry, { id, scope, data, alt, width, height }];
     if (Buffer.byteLength(JSON.stringify(next)) > maxRegistryBytes)
       throw new HttpError(409, "مساحة صور المتجر ممتلئة.");
     state.media = next;
     audit(state, current.name, "media.uploaded", id);
-    return { id, created: true };
+    return { id, created: true, alt, filename: `${id}.webp` };
   });
 }
 
@@ -137,7 +159,8 @@ export function readStoreMedia(state: State, id: string) {
     typeof item.data !== "string" ||
     !item.data ||
     Buffer.byteLength(item.data, "base64") > maxWebpBytes ||
-    mediaId(item.scope, item.data) !== id
+    (mediaId(item.scope, item.data) !== id &&
+      !id.endsWith(`-${digest(`${item.scope}:${item.data}`).slice(0, 8)}`))
   )
     return;
   return item;

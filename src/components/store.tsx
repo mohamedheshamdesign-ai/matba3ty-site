@@ -37,7 +37,7 @@ import { lineSchema } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 import { categoryPath, sectors } from "@/lib/categories";
-import { productGallery } from "@/lib/product-image";
+import { imagePath, productGallery } from "@/lib/product-image";
 
 export type CartItem = ChoiceLine & {
   key: string;
@@ -113,6 +113,8 @@ function productPath(item: SearchItems[number], query: string) {
  * Null until the owner enters and approves prices: cards then keep the
  * honest "لسه بيتظبط" state instead of an invented starting price. */
 export function startingPrice(item: SearchItems[number]): number | null {
+  const declared = Number((item as { startingPrice?: string }).startingPrice);
+  if (Number.isFinite(declared) && declared > 0) return declared;
   if (saleModeOf(item) !== "detailed") return null;
   const prices = [
     ...((item as { combinationPrices?: { price: string }[] }).combinationPrices ?? [])
@@ -144,15 +146,13 @@ function ProductCard({
         {minimum !== undefined && (<>من <bdi>{minimum}</bdi> قطعة · </>)}
         {product.shortDescription || description(product, catalog)}
       </p>
-      {saleModeOf(product) === "detailed" && (
-        <p className="starting-price" aria-live="polite">
-          {from !== null
-            ? <>ابتداءً من <bdi>{egp(from)}</bdi></>
-            : "السعر لسه بيتظبط"}
-        </p>
-      )}
+      <p className="starting-price" aria-live="polite">
+        {from !== null
+          ? <>ابتداءً من <bdi>{egp(from)}</bdi>{(product as { startingPriceUnit?: string }).startingPriceUnit ? ` ${(product as { startingPriceUnit?: string }).startingPriceUnit}` : ""}</>
+          : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
+      </p>
       <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
-        {instantOf(product) ? (isPrelaunch() ? "سعر تقديري" : "سعر فوري") : saleModeOf(product) === "detailed" ? "سعر مفصل" : "السعر بعد المراجعة"}
+        {saleModeOf(product) === "detailed" ? "سعر ظاهر" : "يبدأ من — يُأكد على واتساب"}
       </span>
       <span className={instantOf(product) ? "product-cta" : "product-cta manual"}>
         {instantOf(product) ? (
@@ -459,8 +459,7 @@ export function Artwork({
     >
       <Image
         fill
-        src={image.startsWith("media-") ? `/api/v1/media/${image}` : `/shop/${image}.webp`}
-        unoptimized={image?.startsWith("media-")}
+        src={imagePath(image)}
         alt={alt}
         fetchPriority={eager || hero ? "high" : "auto"}
         sizes={
@@ -517,7 +516,12 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
           />
           <span>
             <strong>{sample.name}</strong>
-            <small>{ctaLabel(sample, catalog.requestsOpen)}<ArrowUpLeft size={16} aria-hidden="true" /></small>
+            <small>
+              {startingPrice(sample) !== null
+                ? <>ابتداءً من <bdi>{egp(startingPrice(sample)!)}</bdi></>
+                : ctaLabel(sample, catalog.requestsOpen)}
+              <ArrowUpLeft size={16} aria-hidden="true" />
+            </small>
           </span>
         </Link>
       ))}
@@ -671,7 +675,7 @@ export function Home({
             </section>}
             {sectors.map((sector) => {
               const items = sector.productIds.flatMap((id) =>
-                all.filter((product) => product.id === id)).slice(0, 8);
+                all.filter((product) => product.id === id)).slice(0, 4);
               if (!items.length) return null;
               return (
                 <section key={sector.id} className="section container sector-section"
@@ -884,7 +888,7 @@ export function ProductPhotos({product}:{product:Listing}) {
         onClick={()=>setZoomed((value)=>!value)}>
         {zoomed?"تصغير الصورة":"تكبير الصورة"}
       </button>
-      <a className="text-link inspect-sample" href={current.id.startsWith('media-') ? `/api/v1/media/${current.id}` : `/shop/${current.id}.webp`} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>
+      <a className="text-link inspect-sample" href={imagePath(current.id)} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>
     </div>
     {images.length>1 && <div className="gallery">{images.map((image,index)=>
       <button type="button" key={image.id} aria-pressed={index===active}
@@ -1141,7 +1145,7 @@ export function ProductBuilder({
                     <bdi className="price">{egp(displayPrice)}</bdi>
                   </div>
                   {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
-                  {isPrelaunch() && <p className="muted">سعر تقديري حسب الاختيارات — يحتاج تأكيد صاحب المطبعة.</p>}
+                  {isPrelaunch() && <p className="muted">ده سعر اختياراتك، والتأكيد النهائي على واتساب قبل التنفيذ.</p>}
                   {optionsText && <p>{optionsText}</p>}
                   <p className="muted">
                     {!product.listed && quote?.unitPrice && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
@@ -1579,12 +1583,27 @@ export function InquiryBuilder({
       <StickyOrderBar
         priceText={detailed
           ? combinationPrice !== null ? egp(combinationPrice) : "السعر لسه بيتظبط"
-          : "السعر بعد المراجعة"}
+          : Number((product as { startingPrice?: string }).startingPrice) > 0
+            ? `يبدأ من ${egp(Number((product as { startingPrice?: string }).startingPrice))}`
+            : "السعر يُأكد على واتساب"}
         href={catalog.requestsOpen && !detailed ? `/quote?${query}` : "#order-form"}
         hrefLabel={catalog.requestsOpen && !detailed ? "طلب عرض سعر" : "اختار المواصفات"}
         whatsapp={escapeWhatsApp}
       />
       {note && <p className="notice" role="status">{note}</p>}
+      {!detailed && Number((product as { startingPrice?: string }).startingPrice) > 0 && (
+        <div className="quote-box job-price" aria-live="polite">
+          <div className="price-row">
+            <strong>يبدأ من</strong>
+            <bdi className="price">
+              {egp(Number((product as { startingPrice?: string }).startingPrice))}
+              {(product as { startingPriceUnit?: string }).startingPriceUnit
+                ? ` ${(product as { startingPriceUnit?: string }).startingPriceUnit}` : ""}
+            </bdi>
+          </div>
+          <p className="muted">السعر النهائي حسب المقاس والخامة والكمية، ويُأكد معاك على واتساب قبل التنفيذ.</p>
+        </div>
+      )}
       {detailed && (
         <div className="quote-box job-price" aria-live="polite">
           <div className="price-row">
@@ -1595,8 +1614,10 @@ export function InquiryBuilder({
           </div>
           <p className="muted">
             {combinationPrice !== null
-              ? "ده سعر التركيبة اللي اخترتها. الطلب هيفتح بعد اعتماد الأسعار وتفعيل الاستقبال."
-              : "اختار الاختيارات والكمية، وسعر كل تركيبة هيظهر هنا بعد اعتماد الأسعار."}
+              ? catalog.requestsOpen
+                ? "ده سعر التركيبة اللي اخترتها بالظبط."
+                : "ده سعر التركيبة اللي اخترتها. استقبال الطلبات هيفتح قريب، وتقدر تأكد طلبك على واتساب دلوقتي."
+              : "اختار الاختيارات والكمية وهيظهر سعر التركيبة هنا."}
           </p>
         </div>
       )}
@@ -1636,8 +1657,8 @@ export function InquiryBuilder({
         <p className="notice stack" role="status">
           <span>
             {catalog.requestsOpen
-              ? "المنتج ده بسعر مفصل حسب التركيبة، والطلب عليه هيفتح بعد اعتماد أسعاره."
-              : "استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح الاختيارات وترجع لما الطلبات تفتح."}
+              ? "المنتج ده بسعره الظاهر حسب التركيبة اللي اخترتها."
+              : "استقبال الطلبات من الموقع هيفتح قريب. السعر ظاهر قدامك، وتقدر تأكد طلبك على واتساب دلوقتي."}
           </span>
           <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
           {escapeWhatsApp && (

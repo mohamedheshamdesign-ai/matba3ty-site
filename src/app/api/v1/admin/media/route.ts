@@ -48,7 +48,17 @@ export async function POST(request: Request) {
     if (!mime || !["image/jpeg", "image/png", "image/webp"].includes(mime))
       throw new HttpError(415, "اختار صورة JPEG أو PNG أو WebP.");
     const bytes = await readImage(request);
-    const { id, created } = await saveStoreMedia(actor, scope, bytes, mime);
-    return json({ id }, created ? 201 : 200);
+    const params = new URL(request.url).searchParams;
+    const slug = (params.get("slug") ?? "").slice(0, 70);
+    const name = (params.get("name") ?? "").slice(0, 120);
+    const kindParam = params.get("kind");
+    const kind = kindParam === "detail" || kindParam === "size" || kindParam === "extra"
+      ? kindParam : "main";
+    const { id, created, alt, filename } = await saveStoreMedia(actor, scope, bytes, mime, {
+      slug: /^[a-z0-9-]{1,70}$/.test(slug) ? slug : undefined,
+      name: name || undefined,
+      kind,
+    });
+    return json({ id, alt, filename }, created ? 201 : 200);
   });
 }

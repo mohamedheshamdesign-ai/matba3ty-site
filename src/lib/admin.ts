@@ -321,6 +321,23 @@ export async function updateSection(
     }
     if (section === "products") {
       checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[])]).filter(Boolean),"catalog");
+      // Any owner price change clears the seeded ("أسعار مبدئية للمراجعة")
+      // mark, so a reviewed price is never shown as unreviewed again and
+      // launch re-seeding can never overwrite it.
+      const beforeById = new Map(before.products.map(product => [product.id, product]));
+      for (const product of after.products) {
+        const previous = beforeById.get(product.id);
+        if (!previous) { product.seededPrice = false; continue; }
+        const priceOf = (item: typeof product) => JSON.stringify([
+          item.combinationPrices.map(entry => [entry.selections, entry.price]),
+          item.startingPrice, item.pricingMode,
+          item.pricingMode === "auto" ? item.autoPricing : null,
+        ]);
+        if (priceOf(product) !== priceOf(previous)) {
+          product.seededPrice = false;
+          for (const entry of product.combinationPrices) entry.seeded = false;
+        }
+      }
     }
     if (
       after.settings.transferEnabled &&

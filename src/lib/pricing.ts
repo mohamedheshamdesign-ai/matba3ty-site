@@ -6,6 +6,7 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
+import { calculateAutoPrice } from "./auto-pricing";
 import { visibleCategories } from "./categories";
 import {
   resolveCustomerChoices,
@@ -89,7 +90,7 @@ export interface PricedLineResult {
 export function priceLine(
   config: ShopConfig,
   input: LineInput,
-  pricingOptions: { staffTechnical?: boolean } = {},
+  pricingOptions: { staffTechnical?: boolean; displayOnly?: boolean } = {},
 ): PricedLineResult {
   const line = lineSchema.parse(input);
   if (new Set(line.finishingIds).size !== line.finishingIds.length)
@@ -97,7 +98,8 @@ export function priceLine(
   const product = config.products.find((item) => item.id === line.productId);
   // Quote-mode products stay browsable/quotable even while inactive; an
   // inactive detailed product is simply unavailable, as before.
-  if (!product || (!pricingOptions.staffTechnical && !product.active && product.saleMode !== "quote"))
+  if (!product || (!pricingOptions.staffTechnical && !product.active &&
+      product.saleMode !== "quote" && !(pricingOptions.displayOnly && product.inquiries)))
     throw new Error("المنتج غير متاح.");
   const ink = line.ink ?? product.colors?.[0];
   const turnaround = line.turnaround ?? product.turnaround?.[0];
@@ -189,6 +191,50 @@ export function priceLine(
     const pack = product.packs.find((p) => p.id === line.packId);
     const options = [summary, pack?.name, ...extras].filter(Boolean).join(" · ");
     throw quoteError(options || product.name, mappedQuantity ?? line.quantity);
+  }
+
+  // تسعير أوتوماتيك: Print Calc engine prices the selected sides x
+  // quantity from the product's technical inputs + master paper/finishing.
+  // Choices outside sides/quantity (paper, cellophane) add their priced
+  // delta; an unpriced one keeps the honest quote state.
+  if (product.saleMode === "detailed" && product.pricingMode === "auto" && selected.length) {
+    const quantity = mappedQuantity ?? line.quantity;
+    const sides = (mappedSidesValue ?? line.sides) as 1 | 2;
+    const options = [summary, ...extras].filter(Boolean).join(" · ");
+    const outside = selected.filter(({ group }) => !["sides", "quantity"].includes(group.id));
+    if (!pricingOptions.staffTechnical && outside.some(({ value }) => value.priceDelta === ""))
+      throw quoteError(options || product.name, quantity);
+    const outsideDelta = outside.reduce(
+      (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
+      new Decimal(0),
+    );
+    const auto = product.autoPricing;
+    const result = calculateAutoPrice(auto, {
+      quantity, sides,
+      paper: config.papers.find((item) => item.id === auto.paperId),
+      finishing: config.finishing.filter((item) => auto.finishingIds.includes(item.id)),
+    });
+    if (result.missing.length) throw quoteError(options || product.name, quantity);
+    const price = new Decimal(result.total).plus(outsideDelta);
+    return {
+      productName: product.name,
+      options,
+      technicalOptions,
+      quantity,
+      price: price.toString(),
+      unitPrice: quantity === 1 ? price.toString() : price.div(quantity).toFixed(2),
+      priceState: "confirmed" as PriceState,
+      cost: String(result.cost),
+      profit: price.minus(result.cost).toString(),
+      selectedChoices: snapshotChoices,
+      snapshot: {
+        autoPricing: { ...result, sides },
+        finalPrice: price.toString(),
+        selectedChoices: snapshotChoices,
+        choicePriceDelta: outsideDelta.toString(),
+      } as Record<string, unknown>,
+      input: { ...line, quantity, sides },
+    };
   }
 
   if (
@@ -390,13 +436,14 @@ export function priceLine(
   };
 }
 export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = !isPrelaunch()) {
-  if (isPrelaunch() && !requestsOpen)
-    throw new Error("استقبال الطلبات متوقف مؤقتًا.");
-  if (isPrelaunch() && !config.settings.pricesVerified)
-    throw new Error("التسعير المباشر متوقف لحين مراجعة الأسعار.");
+  // Price display is live from launch (owner-directed 2026-12-18): a
+  // customer can always see the price of their choices. Order/quote
+  // intake stays gated separately by canAcceptRequests, so showing a
+  // price never opens checkout while the owner setup is incomplete.
+  void requestsOpen;
   try {
     const { productName, options, technicalOptions, quantity, price, unitPrice, priceState } =
-      priceLine(config, line);
+      priceLine(config, line, { displayOnly: true });
     return { productName, options, technicalOptions, quantity, price, unitPrice, priceState, currency: "EGP", ...(isPrelaunch() && { estimate: true as const }) };
   } catch (error) {
     if (error instanceof QuotePriceError) {
@@ -471,6 +518,45 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   if (home && restricted) Object.assign(home, { email: "", social: "" });
   if (home && !home.whatsapp) home.whatsapp = config.settings.whatsapp || DEFAULT_WHATSAPP;
   const visibleProducts = config.products.filter(product => product.active && directPricesOpen);
+  // Combination prices shown to customers: the fixed table, or the auto
+  // engine's sides x quantity prices when the product is تسعير أوتوماتيك.
+  const displayCombinations = (product: ShopConfig["products"][number]) => {
+    if (product.saleMode !== "detailed") return [];
+    if (product.pricingMode !== "auto")
+      return product.combinationPrices.map((entry) => ({ selections: entry.selections, price: entry.price }));
+    const groups = resolveCustomerChoices(config, product);
+    const sidesGroup = groups.find((group) => group.id === "sides");
+    const quantityGroup = groups.find((group) => group.id === "quantity");
+    if (!quantityGroup) return [];
+    const auto = product.autoPricing;
+    const paper = config.papers.find((item) => item.id === auto.paperId);
+    const finishing = config.finishing.filter((item) => auto.finishingIds.includes(item.id));
+    const entries: { selections: { groupId: string; valueId: string }[]; price: string }[] = [];
+    for (const quantityValue of quantityGroup.values) {
+      if (!quantityValue.quantity) continue;
+      for (const sidesValue of sidesGroup?.values ?? [{ id: "one-side", sides: 1 as const }]) {
+        const result = calculateAutoPrice(auto, {
+          quantity: quantityValue.quantity,
+          sides: (sidesValue.sides ?? 1) as 1 | 2,
+          paper, finishing,
+        });
+        if (result.missing.length) continue;
+        entries.push({
+          selections: [
+            ...(sidesGroup ? [{ groupId: "sides", valueId: sidesValue.id }] : []),
+            { groupId: "quantity", valueId: quantityValue.id },
+          ],
+          price: String(result.total),
+        });
+      }
+    }
+    return entries;
+  };
+  const displayMatrixIds = (product: ShopConfig["products"][number]) =>
+    product.pricingMode === "auto"
+      ? ["sides", "quantity"].filter((groupId) =>
+          product.customerChoices.some((a) => a.groupId === groupId))
+      : product.priceMatrixGroupIds;
   const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
     demo: isDemo(),
@@ -481,7 +567,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
-      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), priceMatrixGroupIds: product.priceMatrixGroupIds, combinationPrices: product.combinationPrices.map((entry) => ({ selections: entry.selections, price: directPricesOpen && saleMode === "detailed" ? entry.price : "" })) };
+      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
     categories: visibleCategories(config.categories),
      products: config.products
@@ -536,11 +622,11 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           quantities,
           saleMode,
           customerChoices: publicChoices(product),
-          priceMatrixGroupIds: product.priceMatrixGroupIds,
-          combinationPrices: product.combinationPrices.map((entry) => ({
-            selections: entry.selections,
-            price: saleMode === "detailed" ? entry.price : "",
-          })),
+          pricingMode: product.pricingMode,
+          startingPrice: product.startingPrice,
+          startingPriceUnit: product.startingPriceUnit,
+          priceMatrixGroupIds: displayMatrixIds(product),
+          combinationPrices: displayCombinations(product),
         };
       }),
     // Only master rows referenced by visible (direct-priced) products are

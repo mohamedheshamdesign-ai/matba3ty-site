@@ -654,9 +654,9 @@ describe("combination price matrix", () => {
     const cards = config.products.find((p) => p.id === "business-cards")!;
     cards.priceMatrixGroupIds = ["sides", "quantity"];
     cards.combinationPrices = [
-      { selections: [{ groupId: "sides", valueId: "one-side" }, { groupId: "quantity", valueId: "qty-100" }], price: "200", cost: "120" },
-      { selections: [{ groupId: "sides", valueId: "two-sides" }, { groupId: "quantity", valueId: "qty-100" }], price: "300", cost: "180" },
-      { selections: [{ groupId: "sides", valueId: "two-sides" }, { groupId: "quantity", valueId: "qty-200" }], price: "", cost: "" },
+      { selections: [{ groupId: "sides", valueId: "one-side" }, { groupId: "quantity", valueId: "qty-100" }], price: "200", cost: "120", seeded: false },
+      { selections: [{ groupId: "sides", valueId: "two-sides" }, { groupId: "quantity", valueId: "qty-100" }], price: "300", cost: "180", seeded: false },
+      { selections: [{ groupId: "sides", valueId: "two-sides" }, { groupId: "quantity", valueId: "qty-200" }], price: "", cost: "", seeded: false },
     ];
     const parsed = configSchema.parse(config);
     const priced = priceLine(parsed, cardLine);

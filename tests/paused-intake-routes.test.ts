@@ -72,11 +72,15 @@ const jsonRequest = (path: string, value: unknown) => new Request(`https://www.m
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value),
 });
 
-test("paused quote intake returns 503 before line validation", async () => {
+test("price calculation stays open while intake is paused", async () => {
   fixture.readState.mockResolvedValue(cleanProductionState());
-  const response = await quote(jsonRequest("/api/v1/quote", {}));
-  expect(response.status).toBe(503);
-  expect(fixture.handledBody).not.toHaveBeenCalled();
+  fixture.handledBody.mockReturnValue({ price: "450", currency: "EGP" });
+  const response = await quote(jsonRequest("/api/v1/quote", {
+    productId: "business-cards", sizeId: "size-9x5", paperId: "paper-350",
+    sides: 1, finishingIds: [], quantity: 100,
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ price: "450", currency: "EGP" });
 });
 
 test("paused order intake returns 503 before session or order parsing", async () => {

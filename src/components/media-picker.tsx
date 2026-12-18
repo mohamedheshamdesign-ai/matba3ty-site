@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { imagePath } from "@/lib/product-image";
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const uploadError = "تعذّر رفع الصورة. اختار الملف وحاول تاني.";
@@ -11,6 +12,11 @@ export type MediaPickerProps = {
   onChange: (values: string[]) => void;
   scope: "catalog" | "settings";
   limit?: number;
+  /** Automatic image SEO: uploads get a descriptive filename + Arabic
+   * alt generated from the product slug/name, with no manual step. */
+  seoSlug?: string;
+  seoName?: string;
+  onUpload?: (info: { id: string; alt?: string; filename?: string; index: number }) => void;
 };
 
 export function MediaPicker({
@@ -18,6 +24,9 @@ export function MediaPicker({
   onChange,
   scope,
   limit = 6,
+  seoSlug,
+  seoName,
+  onUpload,
 }: MediaPickerProps) {
   const hint = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -76,7 +85,7 @@ export function MediaPicker({
     xhr.onerror = xhr.ontimeout = xhr.onabort = () => fail(uploadError);
     xhr.onload = () => {
       if (active.current !== xhr) return;
-      const result: { id?: unknown; error?: unknown } | null = xhr.response;
+      const result: { id?: unknown; alt?: unknown; filename?: unknown; error?: unknown } | null = xhr.response;
       if (typeof result?.error === "string" && result.error.trim())
         return fail(result.error);
       if (
@@ -90,11 +99,22 @@ export function MediaPicker({
       active.current = null;
       setProgress(null);
       const next = [...values];
-      next[index ?? next.length] = result.id;
+      const at = index ?? next.length;
+      next[at] = result.id;
       notify.current(next);
+      onUpload?.({
+        id: result.id,
+        alt: typeof result.alt === "string" ? result.alt : undefined,
+        filename: typeof result.filename === "string" ? result.filename : undefined,
+        index: at,
+      });
     };
     try {
-      xhr.open("POST", `/api/v1/admin/media?scope=${scope}`);
+      const kind = (index ?? values.length) === 0 ? "main" : "extra";
+      const seo = seoSlug
+        ? `&slug=${encodeURIComponent(seoSlug)}&name=${encodeURIComponent(seoName ?? "")}&kind=${kind}`
+        : "";
+      xhr.open("POST", `/api/v1/admin/media?scope=${scope}${seo}`);
       xhr.responseType = "json";
       xhr.timeout = 120_000;
       xhr.setRequestHeader("Content-Type", file.type);
@@ -187,11 +207,7 @@ export function MediaPicker({
         >
           <Image
             unoptimized
-            src={
-              value.startsWith("media-")
-                ? `/api/v1/media/${value}`
-                : `/shop/${value}.webp`
-            }
+            src={imagePath(value)}
             alt={`الصورة رقم ${index + 1}`}
             width={80}
             height={80}

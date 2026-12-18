@@ -63,7 +63,7 @@ function legacyConfig(): Record<string, unknown> {
 }
 
 describe("clean default catalog", () => {
-  it("adds the nine competitor products unpriced with default modes", () => {
+  it("adds the nine competitor products with seeded launch prices and default modes", () => {
     const config = cleanProductionState().config;
     expect(config.products).toHaveLength(46);
     expect(config.defaultCatalogInitialized).toBe(true);
@@ -72,7 +72,6 @@ describe("clean default catalog", () => {
       const product = config.products.find((item) => item.id === id)!;
       expect(product).toMatchObject({
         slug: id,
-        image: id,
         otherCategories: [],
         active: false,
         inquiries: true,
@@ -90,8 +89,9 @@ describe("clean default catalog", () => {
       else expect(product.description).not.toContain("طلب عرض سعر");
       expect(product.customerChoices.length).toBeGreaterThan(0);
     }
-    // No invented prices anywhere in the seeded catalog.
+    // Launch prices are seeded and marked for owner review.
     expect(config.products.every((product) => product.packs.length === 0)).toBe(true);
+    expect(config.products.every((product) => product.seededPrice)).toBe(true);
     const catalog = publicCatalog(config);
     for (const id of competitorIds) {
       const listing = catalog.inquiries.find((item) => item.id === id)!;
@@ -127,18 +127,24 @@ describe("clean default catalog", () => {
     expect(groupsOf("printing-brochures")).toEqual(groupsOf("business-cards"));
 
     const thankYou = config.products.find((product) => product.id === "thank-you")!;
-    expect(thankYou.image).toBe("thank-you-cards");
+    expect(thankYou.image).toBe("thank-you-cards-printing-egypt-main");
     expect(thankYou.imageAlt).toContain("كروت شكر");
     const appointment = config.products.find((product) => product.id === "appointment")!;
-    expect(appointment.image).toBe("appointment-cards");
+    expect(appointment.image).toBe("appointment-cards-printing-egypt-main");
     expect(appointment.imageAlt).toContain("كروت مواعيد");
-    // Defaults stay preselected from the groups (no per-product override).
+    // Per-product overrides are only the seeded launch additions
+    // (paper/protection deltas) and disabling two-sides where it
+    // does not apply.
     expect(
       config.products.every((product) =>
         product.customerChoices.every(
           (assignment) =>
-            assignment.defaultValueId === undefined &&
-            assignment.valueOverrides.length === 0,
+            assignment.valueOverrides.every(
+              (override) =>
+                (override.valueId === "two-sides" && override.enabled === false) ||
+                (["paper-type", "protection"].includes(assignment.groupId) &&
+                  override.enabled && override.priceDelta !== undefined),
+            ),
         ),
       ),
     ).toBe(true);
@@ -299,13 +305,13 @@ describe("dashboard choice logic", () => {
     expect(errors.join(" ")).toContain("يُأكد على واتساب");
   });
 
-  it("summarizes what the customer sees, including unpriced defaults", () => {
+  it("summarizes what the customer sees, including seeded price additions", () => {
     const config = cleanProductionState().config;
     const cards = config.products.find((product) => product.id === "business-cards")!;
     const lines = productChoiceSummary(config, cards);
     expect(lines).toHaveLength(4);
     expect(lines[0]).toContain("نوع الورق");
-    expect(lines[0]).toContain("الافتراضي: 100 جرام (يُأكد على واتساب)");
+    expect(lines[0]).toContain("الافتراضي: 100 جرام (من غير إضافة)");
     expect(lines[1]).toContain("الافتراضي: بدون سيلوفان (من غير إضافة)");
   });
 
@@ -387,17 +393,17 @@ describe("discoverability", () => {
       (entry) => entry.url === "https://www.matba3ty.store/products/printing-roll-up",
     )!;
     expect(rollUp.images).toEqual([
-      "https://www.matba3ty.store/shop/printing-roll-up.webp",
-      "https://www.matba3ty.store/shop/printing-roll-up-detail.webp",
-      "https://www.matba3ty.store/shop/printing-roll-up-size.webp",
+      "https://www.matba3ty.store/shop/roll-up-banner-printing-egypt-main.webp",
+      "https://www.matba3ty.store/shop/roll-up-banner-printing-egypt-detail.webp",
+      "https://www.matba3ty.store/shop/roll-up-banner-printing-egypt-size.webp",
     ]);
     const thankYou = entries.find((entry) =>
       entry.url.endsWith("/products/thank-you"),
     )!;
     expect(thankYou.images).toEqual([
-      "https://www.matba3ty.store/shop/thank-you-cards.webp",
-      "https://www.matba3ty.store/shop/thank-you-cards-detail.webp",
-      "https://www.matba3ty.store/shop/thank-you-cards-size.webp",
+      "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-main.webp",
+      "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-detail.webp",
+      "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-size.webp",
     ]);
     // English competitor pages carry the same images.
     const rollUpEn = entries.find((entry) =>
@@ -409,7 +415,7 @@ describe("discoverability", () => {
       (item) => item.id === "printing-roll-up",
     )!;
     const info = productInfo(listing, listing.description);
-    expect(JSON.stringify(info.openGraph?.images)).toContain("printing-roll-up.webp");
-    expect(JSON.stringify(info.twitter?.images)).toContain("printing-roll-up.webp");
+    expect(JSON.stringify(info.openGraph?.images)).toContain("roll-up-banner-printing-egypt-main.webp");
+    expect(JSON.stringify(info.twitter?.images)).toContain("roll-up-banner-printing-egypt-main.webp");
   });
 });

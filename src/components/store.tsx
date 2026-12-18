@@ -17,7 +17,7 @@ import {
   description,
   type Listing,
   catalogFilter, isQuotePath, minimumQuantity, searchQuantity,
-  printIndex,
+  printIndex, saleModeLabel, matchesSaleMode, startingPriceInfo,
   purposes,
   uses,
 } from "@/lib/discovery";
@@ -37,6 +37,8 @@ import { lineSchema } from "@/lib/schema";
 import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 import { categoryPath, sectors } from "@/lib/categories";
+import { whatsappProductUrl } from "@/lib/whatsapp-order";
+import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { imagePath, productGallery } from "@/lib/product-image";
 
 export type CartItem = ChoiceLine & {
@@ -95,14 +97,8 @@ const instantOf = (item: { instant: boolean }) =>
   item.instant && saleModeOf(item) !== "quote";
 // Detailed-price products never carry a quote-request CTA; quote-request is
 // only for special/custom work.
-const ctaLabel = (item: { instant: boolean }, requestsOpen: boolean) =>
-  instantOf(item)
-    ? "احسب السعر"
-    : saleModeOf(item) === "detailed"
-      ? "اختار وشوف السعر"
-      : requestsOpen
-        ? "اطلب عرض سعر"
-        : "تصفح المنتج";
+// UX-04: two customer mode labels only, everywhere.
+const ctaLabel = (item: { instant?: boolean; saleMode?: string }) => saleModeLabel(item);
 
 function productPath(item: SearchItems[number], query: string) {
   const quantity = instantOf(item) && searchQuantity(query, item);
@@ -113,16 +109,7 @@ function productPath(item: SearchItems[number], query: string) {
  * Null until the owner enters and approves prices: cards then keep the
  * honest "لسه بيتظبط" state instead of an invented starting price. */
 export function startingPrice(item: SearchItems[number]): number | null {
-  const declared = Number((item as { startingPrice?: string }).startingPrice);
-  if (Number.isFinite(declared) && declared > 0) return declared;
-  if (saleModeOf(item) !== "detailed") return null;
-  const prices = [
-    ...((item as { combinationPrices?: { price: string }[] }).combinationPrices ?? [])
-      .map((entry) => Number(entry.price)),
-    ...((item as { packs?: { price?: string }[] }).packs ?? [])
-      .map((pack) => Number(pack.price)),
-  ].filter((price) => Number.isFinite(price) && price > 0);
-  return prices.length ? Math.min(...prices) : null;
+  return startingPriceInfo(item)?.price ?? null;
 }
 
 function ProductCard({
@@ -134,7 +121,8 @@ function ProductCard({
   query?: string;
   eager?: boolean;
 }) {
-  const from = startingPrice(product);
+  const fromInfo = startingPriceInfo(product);
+  const from = fromInfo?.price ?? null;
   return (
     <Link className="product-card" data-sale-mode={saleModeOf(product)} href={productPath(product, query)}>
       <div className="product-picture">
@@ -148,18 +136,18 @@ function ProductCard({
       </p>
       <p className="starting-price" aria-live="polite">
         {from !== null
-          ? <>ابتداءً من <bdi>{egp(from)}</bdi>{(product as { startingPriceUnit?: string }).startingPriceUnit ? ` ${(product as { startingPriceUnit?: string }).startingPriceUnit}` : ""}</>
+          ? <>ابتداءً من <bdi>{egp(from)}</bdi> {fromInfo?.basis}{!catalog.settings.pricesVerified && <> · سعر مبدئي يُأكد على واتساب</>}</>
           : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
       </p>
       <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
-        {saleModeOf(product) === "detailed" ? "سعر ظاهر" : "يبدأ من — يُأكد على واتساب"}
+        {saleModeLabel(product)}
       </span>
       <span className={instantOf(product) ? "product-cta" : "product-cta manual"}>
         {instantOf(product) ? (
-          <><Calculator size={17} /> احسب السعر
+          <><Calculator size={17} /> {ctaLabel(product)}
             {searchQuantity(query, product) && <> لـ <bdi>{searchQuantity(query, product)}</bdi> قطعة</>}</>
         ) : (
-          <><ClipboardList size={17} /> {ctaLabel(product, catalog.requestsOpen)}</>
+          <><ClipboardList size={17} /> {ctaLabel(product)}</>
         )}
       </span>
     </Link>
@@ -168,17 +156,22 @@ function ProductCard({
 
 /** Sticky mobile order bar: live total + the one next step + WhatsApp,
  * always reachable while choosing options on a phone. */
-function StickyOrderBar({ priceText, href, hrefLabel, whatsapp }: {
+function StickyOrderBar({ priceText, href, hrefLabel, whatsapp, external = false }: {
   priceText: string;
   href: string;
   hrefLabel: string;
   whatsapp?: string;
+  external?: boolean;
 }) {
   return (
     <div className="sticky-order-bar" role="region" aria-label="ملخص الطلب">
       <strong aria-live="polite">{priceText}</strong>
-      <Link className="button" href={href}>{hrefLabel}</Link>
-      {whatsapp && (
+      {external ? (
+        <a className="button" href={href} target="_blank" rel="noreferrer">{hrefLabel}</a>
+      ) : (
+        <Link className="button" href={href}>{hrefLabel}</Link>
+      )}
+      {whatsapp && whatsapp !== href && (
         <a className="button secondary" href={whatsapp} target="_blank" rel="noreferrer">
           واتساب
         </a>
@@ -275,7 +268,7 @@ function CatalogSearch({
               >
                 <bdi className="[overflow-wrap:anywhere]">{item.name}</bdi>
                 <small className="shrink-0">
-                  {ctaLabel(item, catalog.requestsOpen)}
+                  {ctaLabel(item)}
                   {instantOf(item) && searchQuantity(draft,item) && <> · <bdi>{searchQuantity(draft,item)}</bdi> قطعة</>}
                 </small>
               </Link>
@@ -321,7 +314,7 @@ export function Header({
       </a>
       {catalog.demo && (catalog.settings.home || !catalog.settings.banner) && <div className="announcement">نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.</div>}
       {catalog.settings.banner && (
-        <div className="announcement">{catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink)) ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : !catalog.requestsOpen && catalog.settings.home?.announcementLink && isQuotePath(catalog.settings.home.announcementLink) ? "استقبال الطلبات متوقف مؤقتًا. تصفح المنتجات متاح." : catalog.settings.banner}</div>
+        <div className="announcement">{catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink)) ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link> : !catalog.requestsOpen && catalog.settings.home?.announcementLink && isQuotePath(catalog.settings.home.announcementLink) ? "اطلب على واتساب وهنأكد السعر والتنفيذ معاك." : catalog.settings.banner}</div>
       )}
       <header
         className="site-header"
@@ -424,9 +417,19 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
             English guide
           </Link>
           <Link href="/install">تثبيت التطبيق</Link>
-          <Link href="/admin">دخول الإدارة</Link>
         </div>
       </div>
+      {catalog.settings.whatsapp && (
+        <a
+          className="floating-whatsapp"
+          href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="كلمنا على واتساب"
+        >
+          واتساب
+        </a>
+      )}
       <div className="container copyright">
         © {new Date().getFullYear()}{" "}مطبعتي.{" "}كل الحقوق محفوظة.
       </div>
@@ -517,9 +520,9 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
           <span>
             <strong>{sample.name}</strong>
             <small>
-              {startingPrice(sample) !== null
-                ? <>ابتداءً من <bdi>{egp(startingPrice(sample)!)}</bdi></>
-                : ctaLabel(sample, catalog.requestsOpen)}
+              {startingPriceInfo(sample)
+                ? <>ابتداءً من <bdi>{egp(startingPriceInfo(sample)!.price)}</bdi> {startingPriceInfo(sample)!.basis}{!catalog.settings.pricesVerified && " · سعر مبدئي"}</>
+                : ctaLabel(sample)}
               <ArrowUpLeft size={16} aria-hidden="true" />
             </small>
           </span>
@@ -546,7 +549,7 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
       return category&&product?<Link key={id} className="button secondary" href={categoryPath(id)}>{category.name}</Link>:null;
     })}</div></section>;
     if(section==="promo")return !catalog.requestsOpen&&isQuotePath(c.promoLink)
-      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>استقبال الطلبات متوقف مؤقتًا</h2><p>تقدر تتصفح المنتجات وترجع لنا بعدين.</p><Link className="text-link" href="/#products">تصفح المطبوعات</Link></div></section>
+      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>اطلب على واتساب</h2><p>اختار منتجك ومواصفاتك، وابعت طلبك برسالة جاهزة وهنأكد السعر والتنفيذ معاك.</p>{catalog.settings.whatsapp && <a className="text-link" href={`https://wa.me/${catalog.settings.whatsapp}`} target="_blank" rel="noreferrer">كلمنا واتساب</a>}</div></section>
       : <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
     if(section==="steps")return <section key={section} className="container home-band"><h2>{c.stepsTitle}</h2><ol className="steps">{c.steps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><p>{step}</p></li>)}</ol></section>;
     return <section key={section} className="container home-band"><h2>{c.faqTitle}</h2>{c.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
@@ -581,7 +584,7 @@ function ProductGuide({ items, requestsOpen }: { items: ReturnType<typeof printI
             <strong>{item.name}</strong>
             <span>{uses[item.id]}</span>
             <b>
-              {ctaLabel(item, requestsOpen)}
+              {ctaLabel(item)}
               <ChevronLeft size={16} />
             </b>
           </Link>
@@ -613,7 +616,7 @@ export function Home({
       (!category ||
         item.categoryId === category ||
         item.otherCategories.includes(category)) &&
-      (mode === "all" || (mode === "instant") === instantOf(item)),
+      matchesSaleMode(item, mode),
   );
   if (sort === "name")
     searchItems.sort((a, b) => a.name.localeCompare(b.name, "ar"));
@@ -645,7 +648,7 @@ export function Home({
                     ? "اختار مطبوعاتك وحدّد الكمية عشان تحسب السعر بالجنيه. محتار في المقاس أو الخامة؟ ابعت لنا فكرتك للتسعير."
                     : catalog.settings.description}
                 </p>
-                {!catalog.requestsOpen && <p className="notice" role="status">استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح المنتجات.</p>}
+                {!catalog.requestsOpen && <p className="notice" role="status">اختار منتجك واطلب على واتساب، وهنأكد السعر والتنفيذ معاك هناك.</p>}
                 <div className="row">
                   <Link href="#products" className="button">
                     كل المطبوعات <ChevronLeft size={21} />
@@ -729,13 +732,13 @@ export function Home({
             </div>
             <div className="filters">
               <select
-                aria-label="طريقة التسعير"
+                aria-label="طريقة عرض السعر"
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
               >
-                <option value="all">كل طرق التسعير</option>
-                {catalog.products.length > 0 && <option value="instant">سعر فوري</option>}
-                {catalog.requestsOpen && <option value="request">عرض سعر</option>}
+                <option value="all">كل المنتجات</option>
+                <option value="detailed">سعر جاهز حسب اختيارك</option>
+                <option value="quote">سعر بعد مراجعة التفاصيل</option>
               </select>
               <select
                 aria-label="ترتيب المنتجات"
@@ -883,6 +886,7 @@ export function ProductPhotos({product}:{product:Listing}) {
         <span className="gallery-counter" aria-live="polite">{active+1} / {images.length} · {current.label}</span>
       </>}
     </div>
+    <p className="muted gallery-disclosure">الصور للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
     <div className="row gallery-tools">
       <button type="button" className="text-link" aria-pressed={zoomed}
         onClick={()=>setZoomed((value)=>!value)}>
@@ -1083,8 +1087,23 @@ export function ProductBuilder({
   }
   const escapeWhatsApp = whatsappHref(
     catalog,
-    `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
+    withAttributionRef(
+      `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
+      typeof window !== "undefined" ? storedAttributionRef() : undefined,
+    ),
   );
+  // UX-01: the primary CTA on a detailed-price product is a ready
+  // WhatsApp order carrying product, choices, quantity and shown price.
+  const orderWhatsApp = catalog.settings.whatsapp && !quoteMode
+    ? whatsappProductUrl(catalog.settings.whatsapp, {
+        productName: product.name,
+        options: optionsText,
+        quantity: line.quantity,
+        price: displayPrice,
+        preliminary: !catalog.settings.pricesVerified,
+        sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
+      })
+    : undefined;
   const canAdd =
     !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating &&
     !!uploadId && catalog.shipping.length > 0;
@@ -1093,10 +1112,10 @@ export function ProductBuilder({
       <StickyOrderBar
         priceText={priceOnWhatsApp
           ? quoteMode ? "السعر يُأكد على واتساب" : "السعر لسه بيتظبط"
-          : displayPrice !== null ? egp(displayPrice) : "جاري الحساب…"}
-        href="#order-form"
-        hrefLabel="كمّل الطلب"
-        whatsapp={escapeWhatsApp}
+          : displayPrice !== null ? `${egp(displayPrice)} · ${line.quantity} قطعة${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}` : "جاري الحساب…"}
+        href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
+        hrefLabel={orderWhatsApp ? "اطلب على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
+        external={!!orderWhatsApp}
       />
       <div className="breadcrumb">
         <Link href="/">الرئيسية</Link> /{" "}
@@ -1116,9 +1135,7 @@ export function ProductBuilder({
         <div className="stack config-fields" id="order-form">
           <div className="config-heading">
             <div className="eyebrow">
-              {quoteMode
-                ? "السعر بعد مراجعة التفاصيل"
-                : isPrelaunch() ? "سعر تقديري حسب اختيارك" : product.listed ? "سعر الباقة" : "تسعير فوري حسب اختيارك"}
+              {saleModeLabel(product)}
             </div>
             <h1 className="page-title">{product.name}</h1>
             <p className="muted">{description(product, catalog)}</p>
@@ -1145,11 +1162,11 @@ export function ProductBuilder({
                     <bdi className="price">{egp(displayPrice)}</bdi>
                   </div>
                   {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
-                  {isPrelaunch() && <p className="muted">ده سعر اختياراتك، والتأكيد النهائي على واتساب قبل التنفيذ.</p>}
+                  {!catalog.settings.pricesVerified && <p className="muted">سعر مبدئي يُأكد على واتساب قبل التنفيذ.</p>}
                   {optionsText && <p>{optionsText}</p>}
                   <p className="muted">
                     {!product.listed && quote?.unitPrice && <><bdi>{egp(quote.unitPrice)}</bdi> للقطعة · </>}
-                    {isPrelaunch() ? "تقدير التوصيل يحتاج تأكيد صاحب المطبعة" : "الشحن بيتحسب عند الطلب"}
+                    {"الشحن يُتفق عليه على واتساب"}
                   </p>
                 </>
               ) : (
@@ -1161,9 +1178,9 @@ export function ProductBuilder({
           </div>
           {!quoteMode && (
             <details>
-              <summary>{isPrelaunch() ? "تقدير التوصيل حسب المحافظة" : "الشحن حسب المحافظة"}</summary>
-              {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}{isPrelaunch() ? " (تقديري)" : ""}</p>)}
-              <p>موعد التسليم بيتأكد بعد مراجعة الطلب. لو منطقتك مش موجودة كلمنا واتساب.</p>
+              <summary>الشحن حسب المحافظة</summary>
+              {catalog.shipping.map((s) => <p key={s.id}>{s.name} · {egp(s.fee)}</p>)}
+              <p>الشحن وموعد التسليم يُتفق عليهما على واتساب بعد مراجعة الطلب.</p>
             </details>
           )}
           <Options product={product} line={line} change={change} />
@@ -1316,6 +1333,16 @@ export function ProductBuilder({
             </>
           ) : (
             <>
+              {orderWhatsApp && (
+                <>
+                  <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+                    اطلب على واتساب{displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)} · {line.quantity} قطعة</span>}
+                  </a>
+                  <small className="muted">
+                    هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.
+                  </small>
+                </>
+              )}
               <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
               <label
                 className="upload-box"
@@ -1443,7 +1470,7 @@ export function ProductBuilder({
               )}
               {priceOnWhatsApp ? (
                 <>
-                  <button className="button" disabled>
+                  <button className="button secondary" disabled>
                     سعر التركيبة لسه بيتظبط
                   </button>
                   <small className="muted">
@@ -1452,7 +1479,7 @@ export function ProductBuilder({
                 </>
               ) : (
                 <button
-                  className="button"
+                  className="button secondary"
                   disabled={busy || !!failedFile || invalidDrop || added || !canAdd}
                   onClick={async () => {
                     setBusy(true);
@@ -1493,7 +1520,7 @@ export function ProductBuilder({
                 </button>
               )}
               {!catalog.shipping.length && (
-                <p className="notice">الشحن متوقف مؤقتًا دلوقتي.</p>
+                <p className="notice">الشحن يُتفق عليه على واتساب.</p>
               )}
               {added && (
                 <p role="status" className="notice">
@@ -1569,54 +1596,72 @@ export function InquiryBuilder({
     detailed && combination?.price && Number(combination.price) > 0 && outsideDelta !== null
       ? Number(combination.price) + outsideDelta
       : null;
+  const packName = packs.find((pack) => pack.id === packId)?.name;
+  const orderQuantity = choiceQuantity ?? quantity;
+  const sourceRef = typeof window !== "undefined" ? storedAttributionRef() : undefined;
+  // UX-01: ready WhatsApp order with product, choices, quantity, price.
+  const orderWhatsApp = catalog.settings.whatsapp
+    ? whatsappProductUrl(catalog.settings.whatsapp, {
+        productName: product.name,
+        options: choiceLabels(groups, picks).join(" · "),
+        quantity: packs.length ? undefined : orderQuantity,
+        quantityLabel: packs.length ? packName : undefined,
+        price: detailed ? combinationPrice : null,
+        preliminary: !catalog.settings.pricesVerified,
+        sourceRef,
+      })
+    : undefined;
   const escapeWhatsApp = whatsappHref(
     catalog,
-    `أهلًا مطبعتي، عايز ${product.name}` +
-      (choiceLabels(groups, picks).length
-        ? ` (${choiceLabels(groups, picks).join("، ")})`
-        : "") +
-      (combinationPrice !== null ? ` بسعر ${egp(combinationPrice)}` : "") +
-      ".",
+    withAttributionRef(
+      `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
+      sourceRef,
+    ),
   );
+  const startInfo = startingPriceInfo(product);
   return (
     <div className="stack" id="order-form">
       <StickyOrderBar
         priceText={detailed
-          ? combinationPrice !== null ? egp(combinationPrice) : "السعر لسه بيتظبط"
-          : Number((product as { startingPrice?: string }).startingPrice) > 0
-            ? `يبدأ من ${egp(Number((product as { startingPrice?: string }).startingPrice))}`
+          ? combinationPrice !== null
+            ? `${egp(combinationPrice)} · ${orderQuantity} قطعة${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}`
+            : "السعر لسه بيتظبط"
+          : startInfo
+            ? `يبدأ من ${egp(startInfo.price)} ${startInfo.basis}${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}`
             : "السعر يُأكد على واتساب"}
-        href={catalog.requestsOpen && !detailed ? `/quote?${query}` : "#order-form"}
-        hrefLabel={catalog.requestsOpen && !detailed ? "طلب عرض سعر" : "اختار المواصفات"}
-        whatsapp={escapeWhatsApp}
+        href={detailed || !catalog.requestsOpen
+          ? orderWhatsApp ?? "#order-form"
+          : `/quote?${query}`}
+        hrefLabel={detailed || !catalog.requestsOpen ? "اطلب على واتساب" : "طلب عرض سعر"}
+        external={detailed || !catalog.requestsOpen}
       />
       {note && <p className="notice" role="status">{note}</p>}
-      {!detailed && Number((product as { startingPrice?: string }).startingPrice) > 0 && (
+      {!detailed && startInfo && (
         <div className="quote-box job-price" aria-live="polite">
           <div className="price-row">
             <strong>يبدأ من</strong>
             <bdi className="price">
-              {egp(Number((product as { startingPrice?: string }).startingPrice))}
-              {(product as { startingPriceUnit?: string }).startingPriceUnit
-                ? ` ${(product as { startingPriceUnit?: string }).startingPriceUnit}` : ""}
+              {egp(startInfo.price)} {startInfo.basis}
             </bdi>
           </div>
-          <p className="muted">السعر النهائي حسب المقاس والخامة والكمية، ويُأكد معاك على واتساب قبل التنفيذ.</p>
+          <p className="muted">
+            ده سعر أصغر اختيار متاح؛ السعر النهائي حسب المقاس والخامة والكمية اللي تختارها،
+            ويُأكد معاك على واتساب قبل التنفيذ.
+            {!catalog.settings.pricesVerified && " السعر الظاهر مبدئي يُأكد على واتساب."}
+          </p>
         </div>
       )}
       {detailed && (
         <div className="quote-box job-price" aria-live="polite">
           <div className="price-row">
-            <strong>سعر مفصل حسب اختيارك</strong>
+            <strong>سعر جاهز حسب اختيارك · {orderQuantity} قطعة</strong>
             <bdi className="price">
               {combinationPrice !== null ? egp(combinationPrice) : "لسه بيتظبط"}
             </bdi>
           </div>
           <p className="muted">
             {combinationPrice !== null
-              ? catalog.requestsOpen
-                ? "ده سعر التركيبة اللي اخترتها بالظبط."
-                : "ده سعر التركيبة اللي اخترتها. استقبال الطلبات هيفتح قريب، وتقدر تأكد طلبك على واتساب دلوقتي."
+              ? `ده سعر التركيبة اللي اخترتها لـ${orderQuantity} قطعة${choiceLabels(groups, picks).length ? ` (${choiceLabels(groups, picks).join(" · ")})` : ""}.${!catalog.settings.pricesVerified ? " سعر مبدئي يُأكد على واتساب قبل التنفيذ." : ""}`
               : "اختار الاختيارات والكمية وهيظهر سعر التركيبة هنا."}
           </p>
         </div>
@@ -1654,19 +1699,22 @@ export function InquiryBuilder({
       </label>
       )}
       {detailed ? (
-        <p className="notice stack" role="status">
-          <span>
-            {catalog.requestsOpen
-              ? "المنتج ده بسعره الظاهر حسب التركيبة اللي اخترتها."
-              : "استقبال الطلبات من الموقع هيفتح قريب. السعر ظاهر قدامك، وتقدر تأكد طلبك على واتساب دلوقتي."}
-          </span>
-          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
-          {escapeWhatsApp && (
-            <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">
-              عايز مواصفات مختلفة؟ كلمنا واتساب
+        <>
+          {orderWhatsApp ? (
+            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+              اطلب على واتساب{combinationPrice !== null && <span aria-hidden="true"> · {egp(combinationPrice)} · {orderQuantity} قطعة</span>}
             </a>
+          ) : (
+            <Link className="button" href="/contact">تواصل مع المطبعة</Link>
           )}
-        </p>
+          <small className="muted">
+            هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب.
+            مفيش دفع أونلاين أو دفع عند الاستلام.
+            {escapeWhatsApp && (
+              <> عايز مواصفات مختلفة؟ <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a>.</>
+            )}
+          </small>
+        </>
       ) : catalog.requestsOpen ? (
         <>
           <p className="choice-escape">
@@ -1682,11 +1730,19 @@ export function InquiryBuilder({
           <small className="muted">اختياراتك والكمية هيتنقلوا مع الطلب، والسعر هيتأكد معاك على واتساب.</small>
         </>
       ) : (
-        <p className="notice stack" role="status">
-          <span>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تتصفح الاختيارات وترجع لما الطلبات تفتح.</span>
-          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+        <>
+          {orderWhatsApp ? (
+            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+              اطلب على واتساب
+            </a>
+          ) : (
+            <Link className="button" href="/contact">تواصل مع المطبعة</Link>
+          )}
+          <small className="muted">
+            ابعت اختياراتك والكمية في رسالة جاهزة، وهنأكد السعر والتنفيذ معاك على واتساب.
+          </small>
           <Link className="text-link" href="/track">تابع طلب سابق</Link>
-        </p>
+        </>
       )}
     </div>
   );

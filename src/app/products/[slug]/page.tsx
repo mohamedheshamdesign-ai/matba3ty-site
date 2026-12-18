@@ -32,7 +32,7 @@ export async function generateMetadata({
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
   const direct=catalog.checkoutOpen && catalog.products.some(p=>p.id===product.id) && saleModeOf(product)!=="quote";
-  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'المنتجات متاحة للتصفح واستقبال الطلبات متوقف مؤقتًا.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
+  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
 }
 export default async function ProductPage({
   params,
@@ -48,11 +48,11 @@ export default async function ProductPage({
     // A detailed product shown here only because direct checkout is closed
     // must say so honestly instead of pretending it was always quote-only.
     const checkoutClosedNote = inquiry === product && saleModeOf(inquiry) === "detailed" && catalog.requestsOpen
-      ? "الطلب المباشر متوقف مؤقتًا دلوقتي، فابعت اختياراتك كطلب عرض سعر وهنأكد السعر معاك على واتساب."
+      ? "ابعت اختياراتك على واتساب وهنأكد السعر والتنفيذ معاك هناك."
       : undefined;
     const category = catalog.categories.find((c) => c.id === inquiry.categoryId);
     return <StoreFrame catalog={catalog}>
-    <script type="application/ld+json" dangerouslySetInnerHTML={productData(inquiry,description(inquiry,catalog),false,category)}/>
+    <script type="application/ld+json" dangerouslySetInnerHTML={productData(inquiry,description(inquiry,catalog),false,category,catalog.settings.pricesVerified)}/>
     <div className="breadcrumb"><Link href="/">الرئيسية</Link> / <Link href="/#products">المطبوعات</Link>{category && <> / <Link href={categoryPath(category.id)}>{category.name}</Link></>} / {inquiry.name}</div>
     <div className="grid two product-detail">
       <div><ProductPhotos product={inquiry}/></div>
@@ -68,11 +68,13 @@ export default async function ProductPage({
           <p>ابعت الاستخدام والكمية وأي مقاس أو خامة في بالك. هنراجع إمكانية التنفيذ والتكلفة والتسليم معاك. تقدر ترفق أمثلة أو تطلب مساعدة من غير ملف.</p>
           <Link href={`/quote?product=${inquiry.id}`} className="button">اطلب عرض سعر</Link>
           <details><summary>إيه اللي بيحصل بعد الإرسال؟</summary><p>هتاخد رقم خاص تراجع بيه العرض وتقدر تقبله أو ترفضه. أي طباعة محتاجة مراجعة واعتماد التصميم الأول.</p></details>
-        </> : <p className="notice stack" role="status">
-          <span>استقبال طلبات الطباعة متوقف مؤقتًا. تقدر تكمّل تصفح المنتجات وترجع لما الطلبات تفتح.</span>
-          <Link className="button secondary" href="/#products">تصفح المنتجات</Link>
+        </> : <>
+          <p>ابعت طلبك على واتساب وهنأكد السعر والتنفيذ معاك هناك.</p>
+          {catalog.settings.whatsapp
+            ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أطلب ${inquiry.name}.`)}`} target="_blank" rel="noreferrer">اطلب على واتساب</a>
+            : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
           <Link className="text-link" href="/track">تابع طلب سابق</Link>
-        </p>}
+        </>}
       </section>
     </div>
     <ProductDetailsSection product={inquiry}/>
@@ -87,11 +89,10 @@ export default async function ProductPage({
           <Artwork image={archived.slug} />
           <div className="stack">
             <h1 className="page-title">{archived.name}</h1>
-            <p>الطلب أونلاين للمنتج ده غير متاح حاليًا.{!catalog.requestsOpen && " واستقبال طلبات الطباعة متوقف مؤقتًا."}</p>
-            <Link className="button secondary" href="/#products">
-              تصفح المنتجات
-            </Link>
-            {catalog.requestsOpen && <Link className="text-link" href="/contact">استفسر عن المنتج</Link>}
+            <p>المنتج ده مش متاح للطلب من الموقع حاليًا، لكن تقدر تسألنا عنه على واتساب.</p>
+            {catalog.settings.whatsapp
+              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أستفسر عن ${archived.name}.`)}`} target="_blank" rel="noreferrer">اسأل على واتساب</a>
+              : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
           </div>
         </div>
       </StoreFrame>
@@ -101,7 +102,7 @@ export default async function ProductPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={productData(product,description(product,catalog),false,catalog.categories.find((c) => c.id === product.categoryId))}
+        dangerouslySetInnerHTML={productData(product,description(product,catalog),false,catalog.categories.find((c) => c.id === product.categoryId),catalog.settings.pricesVerified)}
       />
       <ProductBuilder key={product.id} catalog={catalog} product={product} />
     </>

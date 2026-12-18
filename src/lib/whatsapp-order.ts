@@ -17,6 +17,7 @@ export interface WhatsAppOrderDetails {
   discount?: string;
   total: string;
   customer: { name: string; phone: string; address: string };
+  sourceRef?: string;
 }
 // Pounds only in customer-facing text: drop trailing decimal zeros.
 const egp = (value: string) => `${value.replace(/\.(\d*?)0+$/, ".$1").replace(/\.$/, "")} جنيه`;
@@ -43,6 +44,7 @@ export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
   );
   // Customer choices already lead each line; the technical mapping goes in
   // one final line so customer service can execute without re-asking.
+  if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   const technical = order.lines
     .map((line, index) => ({ index, text: line.technicalOptions?.trim() }))
     .filter((entry) => entry.text);
@@ -59,4 +61,37 @@ export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
 }
 export function whatsappOrderUrl(whatsapp: string, order: WhatsAppOrderDetails): string {
   return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppOrderMessage(order))}`;
+}
+
+export interface WhatsAppProductOrder {
+  productName: string;
+  options?: string;
+  quantity?: number;
+  quantityLabel?: string;
+  price?: number | null;
+  /** True while owner prices are unverified: say so honestly. */
+  preliminary?: boolean;
+  sourceRef?: string;
+}
+
+/** Ready WhatsApp order message for a detailed-price product (UX-01):
+ * product, chosen options, quantity and the shown price. */
+export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string {
+  const parts = ["أهلًا مطبعتي، عايز أطلب:", `المنتج: ${order.productName}`];
+  if (order.options?.trim()) parts.push(`الاختيارات: ${order.options.trim()}`);
+  if (order.quantityLabel) parts.push(`الكمية: ${order.quantityLabel}`);
+  else if (order.quantity) parts.push(`الكمية: ${order.quantity} قطعة`);
+  if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
+    parts.push(
+      `السعر الظاهر: ${egp(String(order.price))}` +
+        (order.preliminary ? " (سعر مبدئي يُأكد على واتساب)" : ""),
+    );
+  else parts.push("السعر يُأكد على واتساب");
+  parts.push("برجاء تأكيد الطلب والسعر النهائي وموعد التسليم.");
+  if (order.sourceRef) parts.push(`المصدر: ${order.sourceRef}`);
+  return parts.join("\n");
+}
+
+export function whatsappProductUrl(whatsapp: string, order: WhatsAppProductOrder): string {
+  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppProductMessage(order))}`;
 }

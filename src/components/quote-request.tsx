@@ -10,6 +10,7 @@ import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame } from "./store";
 import { CopyButton } from "./checkout";
 import { type Quote, QuoteSummary } from "./quote-summary";
+import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import {
   CustomerChoices, resolvedChoices, defaultSelections, normalizeSelections,
   choiceLabels, deriveLineFields, type SelectedChoice,
@@ -110,8 +111,11 @@ export function QuoteRequest({
       const response = await api<Quote & { token?: string }>("quotations", {
         key: key.current,
         ...contact,
-        items: items.map((i) => ({
+        items: items.map((i, index) => ({
           ...i,
+          notes: index === 0
+            ? withAttributionRef(i.notes, storedAttributionRef()).slice(0, 1000)
+            : i.notes,
           selectedChoices: normalizeSelections(
             resolvedChoices(products.find((p) => p.id === i.product)),
             i.selectedChoices,
@@ -135,9 +139,11 @@ export function QuoteRequest({
       <div className="brief stack">
         {!catalog.requestsOpen ? (
           <section className="panel stack" role="status">
-            <h1 className="page-title">استقبال الطلبات متوقف مؤقتًا</h1>
-            <p>لسه بنجهّز لاستقبال طلبات الطباعة. تقدر تتصفح المنتجات وترجع لنا بعدين، أو تتابع عرض سعر سابق.</p>
-            <Link className="button" href="/#products">تصفح المطبوعات</Link>
+            <h1 className="page-title">اطلب عرض سعر على واتساب</h1>
+            <p>ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك هناك، أو تابع عرض سعر سابق.</p>
+            {catalog.settings.whatsapp
+              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer">اطلب عرض سعر على واتساب</a>
+              : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
             <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
         ) : result ? (
@@ -171,6 +177,7 @@ export function QuoteRequest({
                     return `${item.title} × ${item.quantity}${summary ? ` — ${summary}` : ""}`;
                   }),
                   "برجاء مراجعة المواصفات والتسليم وتأكيد السعر",
+                  ...(typeof window !== "undefined" && storedAttributionRef() ? [`المصدر: ${storedAttributionRef()}`] : []),
                 ].join("\n"))}`}
               >
                 كمّل على واتساب بملخص المواصفات

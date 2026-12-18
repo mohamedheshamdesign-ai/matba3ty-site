@@ -171,7 +171,12 @@ describe("SEO on in prelaunch production", () => {
     const ld = JSON.parse(productData(listing as never, listing.description).__html);
     const product = ld["@graph"][0];
     expect(product.brand).toMatchObject({ name: "مطبعتي", alternateName: "Matba3ty" });
-    expect(product.offers).toMatchObject({ priceCurrency: "EGP", lowPrice: 150 });
+    // BIZ-01: preliminary prices stay out of structured data until verified.
+    expect(product).not.toHaveProperty("offers");
+    const verified = JSON.parse(
+      productData(listing as never, listing.description, false, undefined, true).__html,
+    )["@graph"][0];
+    expect(verified.offers).toMatchObject({ priceCurrency: "EGP", lowPrice: 150 });
   });
 });
 

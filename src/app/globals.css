@@ -45,7 +45,8 @@
   --paper: #fafbfe;
   --lime: #ffcd38;
   --line: #dce1eb;
-  --cyan: #00b6d6;
+  --cyan: #00788d; /* AA on paper for text/focus (A11Y-01) */
+  --cyan-bright: #00b6d6; /* decorative fills only */
   --slate: #46546e;
 }
 * {
@@ -87,7 +88,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #a96940;
+  outline: 3px solid var(--cyan);
   outline-offset: 4px;
 }
 h1,
@@ -1399,7 +1400,7 @@ h3 {
 .registration i {
   width: 15px;
   height: 15px;
-  background: var(--cyan);
+  background: var(--cyan-bright);
 }
 .registration i:nth-child(2) {
   background: var(--green);
@@ -1840,3 +1841,26 @@ progress {
     gap: 2px;
   }
 }
+
+/* Floating WhatsApp (VIS-05): labelled, fully inside the viewport, and
+   lifted above the mobile sticky order bar. */
+.floating-whatsapp {
+  position: fixed;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #128c4a;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(23, 32, 57, 0.28);
+}
+.floating-whatsapp:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .floating-whatsapp { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+.gallery-disclosure { margin: 8px 0 0; font-size: 0.9rem; }

@@ -7,6 +7,13 @@ import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
   const catalog = publicCatalogForState(await readState());
+  // VIS-03: WhatsApp-only, no COD / bank-transfer promises on the site;
+  // never render a legacy owner note that promises otherwise.
+  const policyNote = catalog.settings.policyNote
+    .split(/\n+/)
+    .filter((line) => !/الدفع عند الاستلام|تحويل بنكي|cash on delivery|bank transfer/i.test(line))
+    .join("\n")
+    .trim();
   return (
     <StoreFrame catalog={catalog}>
       <article className="panel reading stack">
@@ -17,10 +24,8 @@ export default async function Policies() {
           والمواصفات. ميعاد التسليم بيتأكد معاك بعد المراجعة.
         </p>
         <h2>الشحن</h2>
-        {catalog.settings.policyNote && (
-          <p className="whitespace">{catalog.settings.policyNote}</p>
-        )}
-        {!catalog.shipping.length && <p>الشحن غير متاح حاليًا.</p>}
+        {policyNote && <p className="whitespace">{policyNote}</p>}
+        <p>الشحن وموعد التسليم يُتفق عليهما على واتساب حسب المحافظة والطلب.</p>
         {catalog.shipping.length > 0 && (
           <ul>
             {catalog.shipping.map((item) => (
@@ -32,8 +37,10 @@ export default async function Policies() {
         )}
         <h2>تأكيد الطلب</h2>
         <p>
-          مفيش دفع أونلاين. بعد تأكيد الطلب على الموقع، ابعته لخدمة العملاء
-          على واتساب من زرار الإرسال اللي هيظهر لك، وهيتم تأكيد الطلب معاك هناك.
+          الطلب والتأكيد بيتموا على واتساب: اختار منتجك ومواصفاتك، وابعت الطلب
+          برسالة جاهزة، وهنأكد معاك السعر والتنفيذ وموعد التسليم هناك.
+          مفيش دفع أونلاين ومفيش دفع عند الاستلام على الموقع، وأي شروط دفع
+          بتتفق عليها مع خدمة العملاء على واتساب قبل التنفيذ.
         </p>
         <h2>تعديل أو إلغاء</h2>
         <p>

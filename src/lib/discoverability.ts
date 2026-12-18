@@ -62,7 +62,7 @@ function productPhoto(id:string) {
   return new URL(imagePath(id),site).href;
 }
 
-export function productData(product:Listing,copy:string,english=false,category?:{id:string;name:string}) {
+export function productData(product:Listing,copy:string,english=false,category?:{id:string;name:string},pricesVerified=false) {
   const name=english?product.englishName:product.name;
   const url=new URL(`${english?'/en':''}/products/${product.slug}`,site).href;
   const images=productGallery(product).map(image=>productPhoto(image.id));
@@ -75,10 +75,13 @@ export function productData(product:Listing,copy:string,english=false,category?:
   return structured({'@context':'https://schema.org','@graph':[
     {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined,
       brand:{'@type':'Brand',name:'مطبعتي',alternateName:'Matba3ty'},
-      ...(product.startingPrice && Number(product.startingPrice)>0
+      // BIZ-01: preliminary (unverified) prices never enter structured
+      // data as exact offers or InStock claims; only owner-verified
+      // prices may be published to search engines.
+      ...(pricesVerified && product.startingPrice && Number(product.startingPrice)>0
         ? {offers:{'@type':'Offer',priceCurrency:'EGP',price:Number(product.startingPrice),url,availability:'https://schema.org/InStock'}}
-        : (()=>{const prices=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
-            return prices.length?{offers:{'@type':'AggregateOffer',priceCurrency:'EGP',lowPrice:Math.min(...prices),highPrice:Math.max(...prices),offerCount:prices.length,url}}:{};})())},
+        : pricesVerified ? (()=>{const prices=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
+            return prices.length?{offers:{'@type':'AggregateOffer',priceCurrency:'EGP',lowPrice:Math.min(...prices),highPrice:Math.max(...prices),offerCount:prices.length,url}}:{};})() : {})},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
     ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
   ]});

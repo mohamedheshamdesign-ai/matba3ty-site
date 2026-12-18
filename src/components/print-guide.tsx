@@ -32,7 +32,7 @@ const pausedCatalogAr = [
   'وزن الخامات غير معروض حالياً لهذه المنتجات.',
   'لا توجد خيارات تشطيب معروضة حالياً.',
   'مقاسات المنتجات والكميات المتاحة غير معروضة حالياً.',
-  'استقبال طلبات عروض الأسعار متوقف مؤقتًا. تصفّح المطبوعات وتقدر ترجع لنا بعدين.',
+  'ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك.',
   'الأسعار والشحن والحد الأدنى للطلب غير معروضة حالياً.',
 ];
 const pausedCatalogEn = [
@@ -47,13 +47,13 @@ const pausedArtworkAr = [
   'استقبال رفع الملفات متوقف حالياً. لا ترفع ملفاً إلى أن تتأكد من تفاصيل المنتج.',
   'المقاس والزيادة الآمنة وإعداد اللون تتحدد بعد تأكيد المنتج. احتفظ بملفك الأصلي.',
   'يمكنك مراجعة المعاينات الموجودة للطلبات السابقة من صفحة التتبّع.',
-  'إعادة الطلب تنشئ طلب طباعة جديداً؛ استقبال الطلبات الجديدة متوقف مؤقتًا.',
+  'إعادة الطلب تنشئ طلب طباعة جديداً بسعر اليوم، ويُأكد على واتساب.',
 ];
 const pausedArtworkEn = [
   'File uploads are currently paused. Keep your original file until the product details are confirmed.',
   'Dimensions, bleed and colour settings depend on the confirmed product. Keep your original working file.',
   'You can review existing proofs for previous requests in tracking.',
-  'A reorder creates a new print request. New requests are temporarily paused.',
+  'A reorder creates a new print request at today’s price, confirmed on WhatsApp.',
 ];
 
 export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean}) {
@@ -82,7 +82,7 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
                 const paused = i===0 ? (en?pausedCatalogEn:pausedCatalogAr) : (en?pausedArtworkEn:pausedArtworkAr);
                 return <section key={row[2]}><h3>{row[index]}</h3><p>{row[index+1]}{!catalog.requestsOpen && <> <strong>{paused[rowIndex]}</strong></>}</p></section>;
               })}
-             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'New print requests are paused. Product browsing remains available.':'استقبال طلبات الطباعة متوقف مؤقتًا. تصفح المنتجات متاح.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
+             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'Order on WhatsApp and we will confirm price and production with you.':'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
           </section>)}
           <p className="muted">{en?'See the bleed and trim diagram for an example, with different card sizes':'مثال لحدود القص وزيادة الخلفية بمقاسات كروت مختلفة'} · <a className="text-link" lang="en" href="https://www.moo.com/us/business-cards/original" rel="noreferrer">MOO — Design guidelines</a></p>
         </div>

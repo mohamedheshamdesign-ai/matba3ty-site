@@ -18,6 +18,30 @@ if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_
   throw new Error("Staging credentials require a staging build");
 }
 
+// ANL-02: CSP opens only for analytics vendors the owner actually
+// configured via env; with no IDs set the policy stays self-only.
+const analyticsCsp = (() => {
+  const script: string[] = [], connect: string[] = [], img: string[] = [], frame: string[] = [];
+  if (process.env.NEXT_PUBLIC_GTM_ID) {
+    script.push("https://www.googletagmanager.com");
+    connect.push("https://www.googletagmanager.com");
+    img.push("https://www.googletagmanager.com");
+    frame.push("https://www.googletagmanager.com");
+  }
+  if (process.env.NEXT_PUBLIC_GA4_ID) {
+    script.push("https://www.googletagmanager.com");
+    connect.push("https://www.google-analytics.com", "https://analytics.google.com", "https://www.googletagmanager.com");
+    img.push("https://www.google-analytics.com", "https://www.googletagmanager.com");
+  }
+  if (process.env.NEXT_PUBLIC_META_PIXEL_ID) {
+    script.push("https://connect.facebook.net");
+    connect.push("https://www.facebook.com");
+    img.push("https://www.facebook.com");
+  }
+  const join = (hosts: string[]) => [...new Set(hosts)].join(" ");
+  return { script: join(script), connect: join(connect), img: join(img), frame: join(frame) };
+})();
+
 const config: NextConfig = {
   // Only the private staging draft serves unoptimized photography behind
   // its access gate; the public site uses the image optimizer so every
@@ -75,7 +99,7 @@ const config: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
+            value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""} ${analyticsCsp.script}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${analyticsCsp.img}; font-src 'self'; connect-src 'self' ${analyticsCsp.connect}; ${analyticsCsp.frame ? `frame-src ${analyticsCsp.frame}; ` : ""}frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
           },
         ],
       },

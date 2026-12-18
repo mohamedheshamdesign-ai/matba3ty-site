@@ -200,3 +200,29 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .home-promo { flex-direction: column; align-items: stretch; }
   .home-promo .artwork { width: 100%; aspect-ratio: 1.65; }
 }
+
+/* Categories, sectors, gallery and sticky order bar (2026-12-18) */
+.category-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
+.category-card { display:grid; gap:4px; padding:16px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); text-decoration:none; }
+.category-card:hover, .category-card:focus-visible { border-color:var(--magenta); }
+.category-card small { color:var(--magenta); font-weight:700; }
+.category-card span { color:#46546e; font-size:14px; line-height:1.6; }
+.sector-section .section-heading p { color:#46546e; margin:4px 0 0; }
+.starting-price { font-weight:800; color:var(--ink); }
+.gallery-main { position:relative; overflow:hidden; border-radius:12px; touch-action:pan-y; }
+.gallery-main .artwork img { transition:transform .25s ease; }
+.gallery-zoomed .artwork img { transform:scale(1.9); }
+.gallery-arrow { position:absolute; top:50%; transform:translateY(-50%); width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.92); color:var(--ink); font-size:26px; line-height:1; cursor:pointer; z-index:2; }
+.gallery-prev { inset-inline-start:10px; }
+.gallery-next { inset-inline-end:10px; }
+.gallery-counter { position:absolute; bottom:10px; inset-inline-start:10px; background:rgba(23,32,57,.85); color:#fff; padding:4px 10px; border-radius:999px; font-size:13px; z-index:2; }
+.gallery-tools { align-items:center; gap:18px; }
+.gallery button { width:auto; min-width:76px; display:grid; gap:2px; justify-items:center; }
+.gallery button small { font-size:12px; color:#46546e; }
+.sticky-order-bar { display:none; }
+@media (max-width:760px) {
+  .sticky-order-bar { position:fixed; inset-inline:0; bottom:0; z-index:60; display:flex; align-items:center; gap:10px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); box-shadow:0 -6px 24px rgba(23,32,57,.14); }
+  .sticky-order-bar strong { flex:1; font-size:15px; line-height:1.35; }
+  .sticky-order-bar .button { min-height:44px; }
+  body { padding-bottom:76px; }
+}

@@ -181,7 +181,17 @@ export const staffSchema = z.object({
   active: z.boolean(),
 });
 export type Staff = z.infer<typeof staffSchema>;
-export const categorySchema = z.object({ id, name: title, description: z.string().max(200) });
+export const categorySchema = z.object({
+  id,
+  name: title,
+  description: z.string().max(300).default(""),
+  // Hidden categories stay in the dashboard but leave the storefront
+  // navigation, category pages and sitemap; their products stay reachable.
+  visible: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(100000).default(0),
+  seoTitle: z.string().trim().max(120).default(""),
+  seoDescription: z.string().trim().max(300).default(""),
+});
 export const shippingSchema = z.object({ id, name: title, fee: money, enabled: z.boolean() });
 export const discountSchema = z.object({
   code: z.string().regex(/^[A-Z0-9-]{2,30}$/),
@@ -229,6 +239,14 @@ export const configSchema = z
     // choice assignments) has been seeded into a stored config; afterwards
     // owner deletions/toggles are respected and nothing is re-added.
     defaultCatalogInitialized: z.boolean().default(false),
+    // Set once the real category system (and the derived detail/size
+    // gallery images) have been seeded; afterwards owner category edits,
+    // hidden categories and cleared galleries are respected as-is.
+    categorySystemInitialized: z.boolean().default(false),
+    productGalleryInitialized: z.boolean().default(false),
+    // Set once the additional 12 products have been seeded; owner
+    // deletions of any of them are respected afterwards.
+    additionalProductsInitialized: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

@@ -1,4 +1,5 @@
 import type { PublicCatalog } from "./pricing";
+import { defaultCategories, sectors } from "./categories";
 
 export type Listing = PublicCatalog["inquiries"][number];
 type SearchProduct = Listing | PublicCatalog['products'][number];
@@ -135,6 +136,9 @@ export function matches(item: Listing, query: string) {
       uses[item.id],
       ...purposes.filter(purpose => purpose.ids.includes(item.id)).map(purpose => purpose.name),
       item.categoryId,
+      defaultCategories.find((c) => c.id === item.categoryId)?.name ?? "",
+      ...sectors.filter((sector) => sector.productIds.includes(item.id))
+        .map((sector) => sector.name),
       ...item.otherCategories,
     ].join(" "),
   );

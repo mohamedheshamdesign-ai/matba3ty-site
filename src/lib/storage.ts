@@ -11,6 +11,7 @@ import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
 import { validHostedMode } from "./deployment-policy";
 import { importedConfig } from "./catalog-import";
+import { defaultCategories, defaultCategoryIdByProduct } from "./categories";
 import {
   cleanProductionState, isEmptyProductionBaseline, normalizeStoredConfig,
 } from "./production-initialization";
@@ -158,17 +159,23 @@ function withSamples(config: ShopConfig) {
   )
     return config;
   const imported = importedConfig();
-  config.categories.push(
-    ...imported.categories.filter(
-      (c) => !config.categories.some((existing) => existing.id === c.id),
-    ),
-  );
+  // Sample products join the real category system, not the source
+  // listing's overlapping categories.
+  for (const category of defaultCategories)
+    if (!config.categories.some((existing) => existing.id === category.id))
+      config.categories.push(structuredClone(category));
   config.products.push(
-    ...imported.products.filter(
-      (item) =>
-        !["printing-business-cards", "printing-flyers"].includes(item.id) &&
-        !config.products.some((p) => p.id === item.id || p.slug === item.slug),
-    ),
+    ...imported.products
+      .filter(
+        (item) =>
+          !["printing-business-cards", "printing-flyers"].includes(item.id) &&
+          !config.products.some((p) => p.id === item.id || p.slug === item.slug),
+      )
+      .map((item) => ({
+        ...item,
+        categoryId: defaultCategoryIdByProduct[item.id] ?? item.categoryId,
+        otherCategories: [],
+      })),
   );
   return config;
 }

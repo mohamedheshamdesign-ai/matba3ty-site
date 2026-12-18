@@ -67,9 +67,9 @@ it("serves the exact empty production placeholder from the source catalog withou
   };
   const { storage, rpc } = await hosted(value);
   const state = await storage.readState();
-  expect(state.config.products).toHaveLength(34);
+  expect(state.config.products).toHaveLength(46);
   expect(state.config.products.filter(product => product.active)).toHaveLength(0);
-  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(34);
+  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(46);
   expect(state.config.papers).toHaveLength(130);
   expect(state.config.finishing).toHaveLength(18);
   expect(state.config.shipping.filter(option => option.enabled)).toEqual([]);
@@ -111,7 +111,7 @@ it("serves a baseline carrying extra empty keys from the source catalog without 
   };
   const { storage, rpc } = await hosted(value);
   const read = await storage.readState();
-  expect(read.config.products).toHaveLength(34);
+  expect(read.config.products).toHaveLength(46);
   expect(read.config.products.every(product => !product.active && product.inquiries)).toBe(true);
   expect(read.config.settings.whatsapp).toBe("201515775759");
   expect(read.orders).toEqual([]);

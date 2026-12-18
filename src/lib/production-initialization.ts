@@ -7,6 +7,10 @@ import {
 } from "./schema";
 import { defaultChoiceGroups, type CustomerChoiceGroup } from "./customer-choices";
 import { demoConfig } from "./seed";
+import {
+  defaultCategories, defaultCategoryIdByProduct, placeholderCategoryIds,
+} from "./categories";
+import { derivedGalleryImages } from "./product-image";
 import { masterFinishing, masterPapers } from "./master-data-seed";
 import type { State } from "./storage";
 
@@ -91,7 +95,7 @@ export const defaultChoiceGroupIdsByProduct: Record<string, readonly string[]> =
   "catalogue-design": [],
   "bag-design": [],
   // Competitor quote products added below.
-  "printing-roll-up": ["quantity"],
+  "printing-roll-up": ["roll-up-size", "quantity-small"],
   "printing-paper-bags": ["protection", "sides", "quantity"],
   "printing-boxes": PROTECTION_QTY,
   "printing-menus": ALL_GROUPS,
@@ -100,6 +104,19 @@ export const defaultChoiceGroupIdsByProduct: Record<string, readonly string[]> =
   "printing-invitations": ALL_GROUPS,
   "printing-brochures": ALL_GROUPS,
   "printing-posters": ALL_GROUPS,
+  // Additional products added 2026-12-18.
+  "printing-envelopes": ["paper-type", "quantity"],
+  "invoice-books": PAPER_SIDES_QTY,
+  "id-cards": ALL_GROUPS,
+  "printing-lanyards": ["sides", "quantity"],
+  "tote-bags": ["quantity-small"],
+  "x-banner": ["quantity-small"],
+  "light-box": ["quantity-small"],
+  "pop-up-stand": ["quantity-small"],
+  "pizza-boxes": PROTECTION_QTY,
+  "mouse-pads": PROTECTION_QTY,
+  "event-wristbands": ["quantity"],
+  uniforms: ["quantity-small"],
 };
 
 /** Default sale mode per known product. Standard products carry a detailed
@@ -142,6 +159,19 @@ export const defaultSaleModeByProduct: Record<string, "quote" | "detailed"> = {
   "instagram-design": "quote",
   "catalogue-design": "quote",
   "bag-design": "quote",
+  "printing-envelopes": "detailed",
+  "invoice-books": "detailed",
+  "id-cards": "detailed",
+  // Lanyards are a standard quantity-tier product, so detailed-price.
+  "printing-lanyards": "detailed",
+  "tote-bags": "quote",
+  "x-banner": "quote",
+  "light-box": "quote",
+  "pop-up-stand": "quote",
+  "pizza-boxes": "quote",
+  "mouse-pads": "detailed",
+  "event-wristbands": "detailed",
+  uniforms: "quote",
 };
 
 interface CompetitorProductSeed {
@@ -261,6 +291,61 @@ export const competitorProductSeeds: CompetitorProductSeed[] = [
   },
 ];
 
+/** Additional products the owner asked to add on 2026-12-18 for catalog
+ * breadth (patterns studied from a competitor; no images, prices or text
+ * copied). No prices are invented, and the owner can delete or archive
+ * any product he does not actually offer. */
+export const additionalProductSeeds: CompetitorProductSeed[] = [
+  { id: "printing-envelopes", name: "أظرف", englishName: "Envelopes",
+    description: "أظرف مطبوعة باسم ولوجو شركتك لمراسلات تليق بشغلك. اختار نوع الورق والكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "Printed envelopes with your company name and logo. Pick paper and quantity to see the price.",
+    shortDescription: "أظرف باسم شركتك بسعر حسب اختيارك.", imageAlt: "أظرف مطبوعة على خلفية كحلي بسيطة", color: "#ccd0e7", artwork: "stationery" },
+  { id: "invoice-books", name: "دفتر فواتير", englishName: "Invoice Books",
+    description: "دفتر فواتير مطبوع ببيانات محلك أو شركتك. اختار نوع الورق والطباعة والكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "Printed invoice books with your business details. Pick your options to see the price.",
+    shortDescription: "دفتر فواتير ببياناتك بسعر حسب اختيارك.", imageAlt: "دفتر فواتير مطبوع على خلفية كحلي بسيطة", color: "#cfe3c0", artwork: "stationery" },
+  { id: "id-cards", name: "كارنيهات وبطاقة هوية", englishName: "ID Cards",
+    description: "كارنيهات وبطاقات هوية للموظفين والطلاب والأعضاء. اختار الورق والحماية والكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "ID cards for staff, students and members. Pick your options to see the price.",
+    shortDescription: "كارنيهات للموظفين والأعضاء بسعر حسب اختيارك.", imageAlt: "كارنيه مطبوع على خلفية كحلي بسيطة", color: "#b9d9df", artwork: "cards" },
+  { id: "printing-lanyards", name: "لانيارد", englishName: "Lanyards",
+    description: "لانيارد مطبوع باسم شركتك أو فعاليتك لحمل الكارنيهات. اختار الطباعة والكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "Printed lanyards with your company or event name. Pick sides and quantity to see the price.",
+    shortDescription: "لانيارد باسم شركتك بسعر حسب اختيارك.", imageAlt: "لانيارد مطبوع على خلفية كحلي بسيطة", color: "#d9c7e7", artwork: "packaging" },
+  { id: "tote-bags", name: "حقائب قماش", englishName: "Tote Bags",
+    description: "حقائب قماش مطبوعة بلوجو علامتك للهدايا والفعاليات. اختار الكمية، والسعر النهائي يُأكد على واتساب حسب الخامة والمقاس.",
+    englishDescription: "Printed tote bags with your logo for gifts and events. The final price is confirmed on WhatsApp.",
+    shortDescription: "حقائب قماش بلوجو علامتك، والسعر يُأكد على واتساب.", imageAlt: "حقيبة قماش مطبوعة على خلفية كحلي بسيطة", color: "#e2dcba", artwork: "packaging" },
+  { id: "x-banner", name: "إكس بانر", englishName: "X Banner Stand",
+    description: "إكس بانر خفيف للمعارض والمحلات والفعاليات. اختار الكمية، والسعر النهائي يُأكد على واتساب حسب المقاس.",
+    englishDescription: "Lightweight X banner stand for exhibitions and shops. The final price is confirmed on WhatsApp by size.",
+    shortDescription: "ستاند عرض خفيف، والسعر يُأكد على واتساب.", imageAlt: "إكس بانر مطبوع على خلفية كحلي بسيطة", color: "#bfe0d8", artwork: "flyers" },
+  { id: "light-box", name: "لايت بوكس", englishName: "Light Box",
+    description: "لايت بوكس مضيء لواجهة محلك أو معرضك. اختار الكمية، والسعر النهائي يُأكد على واتساب حسب المقاس والتنفيذ.",
+    englishDescription: "Illuminated light box for your shop front or exhibition. The final price is confirmed on WhatsApp.",
+    shortDescription: "لافتة مضيئة لواجهتك، والسعر يُأكد على واتساب.", imageAlt: "لايت بوكس مضيء على خلفية كحلي بسيطة", color: "#f6d8a8", artwork: "flyers" },
+  { id: "pop-up-stand", name: "بوب أب", englishName: "Pop-up Stand",
+    description: "بوب أب لخلفيات المعارض والمؤتمرات والتصوير. اختار الكمية، والسعر النهائي يُأكد على واتساب حسب المقاس.",
+    englishDescription: "Pop-up backdrop stand for exhibitions, conferences and photos. The final price is confirmed on WhatsApp by size.",
+    shortDescription: "خلفية عرض للمعارض، والسعر يُأكد على واتساب.", imageAlt: "بوب أب مطبوع على خلفية كحلي بسيطة", color: "#f2d5c4", artwork: "flyers" },
+  { id: "pizza-boxes", name: "علب بيتزا", englishName: "Pizza Boxes",
+    description: "علب بيتزا مطبوعة باسم ولوجو محلك. اختار الحماية والكمية، والسعر النهائي يُأكد على واتساب حسب المقاس والخامة.",
+    englishDescription: "Printed pizza boxes with your shop name and logo. The final price is confirmed on WhatsApp.",
+    shortDescription: "علب بيتزا باسم محلك، والسعر يُأكد على واتساب.", imageAlt: "علبة بيتزا مطبوعة على خلفية كحلي بسيطة", color: "#eacbde", artwork: "packaging" },
+  { id: "mouse-pads", name: "ماوس باد", englishName: "Mouse Pads",
+    description: "ماوس باد مطبوع بلوجو شركتك لمكاتب الموظفين والهدايا. اختار الحماية والكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "Printed mouse pads with your company logo. Pick protection and quantity to see the price.",
+    shortDescription: "ماوس باد بلوجو شركتك بسعر حسب اختيارك.", imageAlt: "ماوس باد مطبوع على خلفية كحلي بسيطة", color: "#ccd0e7", artwork: "stationery" },
+  { id: "event-wristbands", name: "أساور فعاليات", englishName: "Event Wristbands",
+    description: "أساور فعاليات مطبوعة للمؤتمرات والحفلات وتنظيم الدخول. اختار الكمية وهيظهر السعر حسب اختيارك.",
+    englishDescription: "Printed event wristbands for conferences, parties and entry control. Pick a quantity to see the price.",
+    shortDescription: "أساور لتنظيم الفعاليات بسعر حسب اختيارك.", imageAlt: "أساور فعاليات مطبوعة على خلفية كحلي بسيطة", color: "#cfe3c0", artwork: "packaging" },
+  { id: "uniforms", name: "يونيفورم", englishName: "Uniforms",
+    description: "يونيفورم مطبوع أو مطرز بلوجو شركتك لفريق العمل. اختار الكمية، والسعر النهائي يُأكد على واتساب حسب الخامة والمقاسات.",
+    englishDescription: "Uniforms printed or embroidered with your company logo. The final price is confirmed on WhatsApp.",
+    shortDescription: "يونيفورم لفريقك، والسعر يُأكد على واتساب.", imageAlt: "يونيفورم مطبوع على خلفية كحلي بسيطة", color: "#b9d9df", artwork: "packaging" },
+];
+
 function competitorProduct(seed: CompetitorProductSeed, categoryId: string): Product {
   return {
     id: seed.id,
@@ -271,7 +356,7 @@ function competitorProduct(seed: CompetitorProductSeed, categoryId: string): Pro
     englishDescription: seed.englishDescription,
     shortDescription: seed.shortDescription,
     image: seed.id,
-    imageAlt: seed.imageAlt,
+    imageAlt: `${seed.name} على خلفية كحلي بسيطة`,
     gallery: [],
     categoryId,
     otherCategories: [],
@@ -473,15 +558,15 @@ export function applyDefaultCatalogSeeding(config: ShopConfig): ShopConfig {
 
   // Add missing competitor products (by id and slug, so an owner product
   // that already uses one of these identities is never duplicated).
-  const categoryId = seeded.categories.some((item) => item.id === "original-catalog")
-    ? "original-catalog"
-    : seeded.categories[0]?.id;
-  if (categoryId) {
+  for (const category of defaultCategories)
+    if (!seeded.categories.some((item) => item.id === category.id))
+      seeded.categories.push(structuredClone(category));
+  if (seeded.categories.length) {
     const ids = new Set(seeded.products.map((product) => product.id));
     const slugs = new Set(seeded.products.map((product) => product.slug));
     for (const seed of competitorProductSeeds) {
       if (ids.has(seed.id) || slugs.has(seed.id)) continue;
-      seeded.products.push(competitorProduct(seed, categoryId));
+      seeded.products.push(competitorProduct(seed, defaultCategoryIdByProduct[seed.id] ?? seeded.categories[0].id));
       ids.add(seed.id);
       slugs.add(seed.id);
     }
@@ -496,8 +581,9 @@ export function applyDefaultCatalogSeeding(config: ShopConfig): ShopConfig {
       if (!product.image) product.image = knownImage.image;
       // Replace a missing alt, or the seeded alt that merely repeats the
       // product name, with a description of the actual cover image.
-      if (!product.imageAlt?.trim() || product.imageAlt.trim() === product.name.trim())
-        product.imageAlt = knownImage.imageAlt;
+      if (!product.imageAlt?.trim() || product.imageAlt.trim() === product.name.trim() ||
+          legacyImageAlts.has(product.imageAlt.trim()))
+        product.imageAlt = `${product.name} على خلفية كحلي بسيطة`;
     }
     // Assign only known products that were never initialized and still have
     // no assignments; existing assignments are the owner's and stay as-is.
@@ -529,6 +615,201 @@ export function applyDefaultCatalogSeeding(config: ShopConfig): ShopConfig {
   return seeded;
 }
 
+const legacyImageAlts = new Set([
+  "أختام مطبوعة بجانب ورقة عليها طبعات دائرية ملونة",
+  "أغلفة مذكرات مطبوعة ملونة مرتبة فوق بعضها",
+  "أكياس ورقية مطبوعة بتصميمات ملونة",
+  "أكياس ورقية مطبوعة بلوجو محل",
+  "أوراق اسكتش تصميم لوجو بأشكال هندسية ملونة",
+  "أوراق رسمية ليترهيد مطبوعة بهوية شركة على مكتب",
+  "بانر مطبوع كبير بألوان زاهية وحلقات تعليق",
+  "بروشور مطوي مفتوح يعرض خدمات شركة",
+  "بوستر مطبوع معلق على حائط",
+  "تصميمات إنستجرام ملونة حول موبايل",
+  "تصميمات سوشيال ميديا ملونة بجانب موبايل",
+  "تقويم مكتب مطبوع بشهور السنة",
+  "دعوة مطبوعة أنيقة بزخارف بسيطة",
+  "دفاتر روشتات طبية مطبوعة مرتبة",
+  "رول أب مطبوع معروض على حامل قابل للطي",
+  "رول فينيل مطبوع ملون مفتوح على سطح داكن",
+  "شهادات مطبوعة أنيقة بختم ذهبي",
+  "شيت استيكرات وملصقات ملونة بأشكال مختلفة",
+  "علب مطبوعة مغلقة بتصميم علامة تجارية",
+  "علب وكراتين مطبوعة بتصميمات ملونة",
+  "فلايرات مطبوعة ملونة مرتبة فوق بعضها",
+  "فولدرات تقديم مطبوعة بجيب داخلي",
+  "فيلم سي ثرو مطبوع على زجاج واجهة",
+  "كتالوج مطبوع مفتوح يعرض منتجات ملونة",
+  "كروت شخصية مطبوعة مرتبة على سطح مكتب",
+  "كروت شكر مطبوعة مع رسالة قصيرة للعملاء",
+  "كروت مواعيد مطبوعة لتذكير العملاء بميعاد الزيارة",
+  "لافتة فيليكس مضيئة بتصميم ملون",
+  "لوحة كانفاس مطبوعة على حامل خشبي",
+  "مجموعة مطبوعات ورقية مصممة بألوان زاهية",
+  "مجموعة هوية بصرية مطبوعة تشمل أوراق وأظرف وكروت",
+  "مذكرات تعليمية مطبوعة ومجلدة بسلك",
+  "منيو مطبوع مفتوح على طاولة مطعم",
+  "نوت بوك وأجندة بغلاف مطبوع",
+]);
+
+
+/** Simple factual customer descriptions for the original catalog products.
+ * They replace the internal placeholder that used to leak to customers;
+ * every one stays editable in the dashboard, and an owner-written
+ * description is never overwritten (only the exact placeholder or an
+ * empty description is repaired). No specs, prices or claims invented. */
+export const placeholderDescription =
+  "اسم من القائمة الأصلية؛ التوافر والمواصفات غير مؤكدة حالياً.";
+export const defaultProductDescriptions: Record<string, string> = {
+  "business-cards": "كروت شخصية مطبوعة ببياناتك وبيانات التواصل، تسيبها مع العميل بعد كل مقابلة.",
+  "printing-business-cards": "كروت شخصية مطبوعة ببياناتك وبيانات التواصل، تسيبها مع العميل بعد كل مقابلة.",
+  flyers: "فلايرات مطبوعة لتوزيع عروضك والتعريف بخدماتك.",
+  "printing-flyers": "فلايرات مطبوعة لتوزيع عروضك والتعريف بخدماتك.",
+  "thank-you": "كروت شكر مطبوعة تضيف رسالة قصيرة مع كل شحنة أو هدية لعملائك.",
+  "thank-you-cards": "كروت شكر مطبوعة تضيف رسالة قصيرة مع كل شحنة أو هدية لعملائك.",
+  appointment: "كروت مواعيد مطبوعة تذكّر زوار العيادة أو المكتب بميعاد الزيارة الجاية.",
+  "appointment-cards": "كروت مواعيد مطبوعة تذكّر زوار العيادة أو المكتب بميعاد الزيارة الجاية.",
+  "printing-letterheads": "أوراق رسمية ليترهيد مطبوعة بهوية شركتك لمراسلاتك وخطاباتك.",
+  "rubber-stamps": "أختام مطبوعة باسم نشاطك أو بياناته لتكرارها على المستندات.",
+  "printing-stickers": "استيكرات وملصقات مطبوعة لتمييز عبواتك ومنتجاتك بعلامتك.",
+  "notebook-covers-printing": "أغلفة مذكرات مطبوعة بتصميمك لتمييز الكراسات والدفاتر.",
+  "educational-notes-printing": "طباعة مذكرات تعليمية وملفات تدريب بشكل مرتب وواضح.",
+  "printing-presentation-folders": "فولدرات تقديم مطبوعة لتجميع عروض الأسعار ومستندات شركتك.",
+  "logo-design": "خدمة تصميم لوجو يعرّف نشاطك ويليق بعلامتك.",
+  "print-design": "خدمة تصميم مطبوعات ورقية جاهزة للطباعة على ذوق علامتك.",
+  "custom-boxes-design": "خدمة تصميم علب وكراتين وتوزيع بيانات المنتج عليها.",
+  "printing-canvas": "طباعة كانفاس لعرض صورك وأعمالك الفنية على الحائط.",
+  "printing-seethrough": "طباعة سي ثرو للإعلانات على الواجهات الزجاجية.",
+  "printing-banners": "بانر مطبوع يعرض رسالتك في الفعاليات أو أمام المحل.",
+  "printing-flex": "فيليكس مضيء لعرض اسم نشاطك أو إعلانك على مساحة كبيرة.",
+  "printing-vinyl": "فينيل مطبوع لتغطية الأسطح برسومات أو إعلانات مخصصة.",
+  "certificates-printing": "شهادات مطبوعة لتكريم المشاركين في الدورات والمناسبات.",
+  "printing-prescriptions": "دفاتر روشتات مطبوعة ببيانات العيادة لوصفات ومتابعة المرضى.",
+  "visual-identity": "خدمة تصميم هوية بصرية توحّد شكل علامتك على المطبوعات والمنصات.",
+  "facebook-design": "خدمة تصميم محتوى بصري لصفحتك على فيسبوك.",
+  "instagram-design": "خدمة تصميم محتوى بصري لحسابك على إنستجرام.",
+  "catalogue-design": "خدمة تصميم كتالوج يرتب صور منتجاتك وبياناتها بشكل واضح.",
+  "bag-design": "خدمة تصميم أكياس وتوزيع عناصر علامتك عليها.",
+};
+
+/** Repairs customer-visible descriptions: the internal placeholder and
+ * empty descriptions become the simple factual default above. Runs on
+ * every read because it only ever touches those two exact states. */
+export function repairCustomerDescriptions(config: ShopConfig): ShopConfig {
+  let changed = false;
+  const products = config.products.map((product) => {
+    const fallback = defaultProductDescriptions[product.id] ??
+      [...competitorProductSeeds, ...additionalProductSeeds]
+        .find((seed) => seed.id === product.id)?.description;
+    if (fallback && (!product.description?.trim() ||
+        product.description.trim() === placeholderDescription)) {
+      changed = true;
+      return { ...product, description: fallback };
+    }
+    return product;
+  });
+  return changed ? { ...config, products } : config;
+}
+
+/**
+ * One-time category + gallery seeding (owner-directed 2026-12-18).
+ * Adds the seven customer categories, moves known products that still sit
+ * in a placeholder category (or a missing one) into their real category,
+ * drops empty placeholder categories, and fills each bundled-image
+ * product's gallery with its derived detail + size-guide images.
+ * Gated by categorySystemInitialized / productGalleryInitialized: once set,
+ * owner category edits, hidden categories, reassignments and cleared
+ * galleries are respected exactly as stored. Unknown owner products and
+ * deliberately chosen categories are never moved, and no price, dimension
+ * or product record is created or deleted here.
+ */
+export function applyCategoryAndGallerySeeding(config: ShopConfig): ShopConfig {
+  if (config.categorySystemInitialized && config.productGalleryInitialized &&
+      config.additionalProductsInitialized)
+    return config;
+  const seeded = structuredClone(config);
+  if (!seeded.additionalProductsInitialized) {
+    for (const category of defaultCategories)
+      if (!seeded.categories.some((item) => item.id === category.id))
+        seeded.categories.push(structuredClone(category));
+    const ids = new Set(seeded.products.map((product) => product.id));
+    const slugs = new Set(seeded.products.map((product) => product.slug));
+    const groupIds = new Set(seeded.choiceGroups.map((group) => group.id));
+    for (const seed of additionalProductSeeds) {
+      if (ids.has(seed.id) || slugs.has(seed.id)) continue;
+      const product = competitorProduct(
+        seed, defaultCategoryIdByProduct[seed.id] ?? seeded.categories[0].id);
+      product.customerChoices = (defaultChoiceGroupIdsByProduct[seed.id] ?? [])
+        .filter((groupId) => groupIds.has(groupId))
+        .map((groupId) => ({ groupId, valueOverrides: [] }));
+      product.customerChoicesInitialized = true;
+      product.gallery = derivedGalleryImages(seed.id);
+      const assigned = new Set(product.customerChoices.map((a) => a.groupId));
+      product.priceMatrixGroupIds = ["sides", "quantity"].filter((groupId) =>
+        assigned.has(groupId));
+      seeded.products.push(product);
+      ids.add(seed.id);
+      slugs.add(seed.id);
+    }
+    // Roll-up needs a size choice (its price depends on size) and large
+    // items need realistic small quantities instead of 100-1000.
+    for (const group of defaultChoiceGroups())
+      if (["roll-up-size", "quantity-small"].includes(group.id) &&
+          !seeded.choiceGroups.some((item) => item.id === group.id))
+        seeded.choiceGroups.push(group);
+    const rollUp = seeded.products.find((product) => product.id === "printing-roll-up");
+    if (rollUp) {
+      rollUp.customerChoices = [
+        { groupId: "roll-up-size", valueOverrides: [] },
+        { groupId: "quantity-small", valueOverrides: [] },
+      ].filter((assignment) =>
+        seeded.choiceGroups.some((group) => group.id === assignment.groupId));
+    }
+    seeded.additionalProductsInitialized = true;
+  }
+  if (!seeded.categorySystemInitialized) {
+    for (const category of defaultCategories)
+      if (!seeded.categories.some((item) => item.id === category.id))
+        seeded.categories.push(structuredClone(category));
+    const categoryIds = new Set(seeded.categories.map((item) => item.id));
+    for (const product of seeded.products) {
+      const mapped = defaultCategoryIdByProduct[product.id];
+      if (mapped && (placeholderCategoryIds.has(product.categoryId) ||
+          !categoryIds.has(product.categoryId)))
+        product.categoryId = mapped;
+      product.otherCategories = product.otherCategories.filter(
+        (id) => id !== product.categoryId && !placeholderCategoryIds.has(id) &&
+          categoryIds.has(id));
+    }
+    seeded.categories = seeded.categories.filter((category) =>
+      !placeholderCategoryIds.has(category.id) ||
+      seeded.products.some((product) =>
+        product.categoryId === category.id ||
+        product.otherCategories.includes(category.id)));
+    const home = seeded.settings.home;
+    if (home && (!home.categories.length ||
+        home.categories.every((id) => placeholderCategoryIds.has(id))))
+      home.categories = defaultCategories
+        .map((category) => category.id)
+        .filter((id) => seeded.categories.some((item) => item.id === id));
+    seeded.categorySystemInitialized = true;
+  }
+  if (!seeded.productGalleryInitialized) {
+    for (const product of seeded.products) {
+      const image = product.image || knownProductImages[product.id]?.image || "";
+      const derived = derivedGalleryImages(image);
+      if (derived.length && !product.gallery?.length)
+        product.gallery = derived;
+      if (derived.length && (!product.imageAlt?.trim() ||
+          product.imageAlt.trim() === product.name.trim() ||
+          legacyImageAlts.has(product.imageAlt.trim())))
+        product.imageAlt = `${product.name} على خلفية كحلي بسيطة`;
+    }
+    seeded.productGalleryInitialized = true;
+  }
+  return seeded;
+}
+
 export function cleanProductionState(): State {
   // Preserve source product identities and copy, but never publish demo-era
   // pricing inputs, materials, machinery, finishing, shipping or minimums.
@@ -536,7 +817,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -553,10 +834,10 @@ export function cleanProductionState(): State {
       ...product,
       categoryId: "original-catalog",
       otherCategories: [],
-      description: "اسم من القائمة الأصلية؛ التوافر والمواصفات غير مؤكدة حالياً.",
+      description: defaultProductDescriptions[product.id] ?? product.description ?? "",
       shortDescription: "",
       englishDescription: product.englishName
-        ? "Original catalog label; availability and specifications are not currently confirmed."
+        ? "Printed product from Matba3ty; pick your options to see the details."
         : undefined,
       seoTitle: undefined,
       seoDescription: undefined,
@@ -592,6 +873,9 @@ export function cleanProductionState(): State {
     choiceGroups: defaultChoiceGroups(),
     choiceLibraryInitialized: true,
     defaultCatalogInitialized: false,
+    categorySystemInitialized: false,
+    productGalleryInitialized: false,
+    additionalProductsInitialized: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -601,7 +885,7 @@ export function cleanProductionState(): State {
       policyNote: "",
       artworkNote: "",
       headline: "اطبع كل حاجة من مكان واحد",
-      description: "كروت وفلايرات واستيكرز وتغليف وكل مطبوعات شغلك من مكان واحد. اختار منتجك واطلب عرض سعر على واتساب.",
+      description: "كروت وفلايرات واستيكرز وتغليف وكل مطبوعات شغلك من مكان واحد. اختار منتجك واطلب على واتساب.",
       banner: "",
       pricesVerified: false,
       transferEnabled: false,
@@ -613,12 +897,23 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  }));
-  if (config.products.length !== 34 || !config.defaultCatalogInitialized || config.products.some(product => product.active || !product.inquiries ||
+  })));
+  if (config.products.length !== 46 || !config.defaultCatalogInitialized ||
+      !config.categorySystemInitialized || !config.productGalleryInitialized ||
+      config.categories.length !== defaultCategories.length ||
+      config.products.some(product =>
+        product.categoryId !== defaultCategoryIdByProduct[product.id] ||
+        product.gallery?.length !== 2) || config.products.some(product => product.active || !product.inquiries ||
       product.packs.length || product.quantities.length !== 1 || product.quantities[0] !== 1 ||
       product.sides.length !== 1 || product.sides[0] !== 1 || product.pricing.method !== "markup" ||
       product.pricing.markupPct !== 0 ||
       product.overheadPct !== 0 || product.priceBreaks.length) ||
+      additionalProductSeeds.some(seed => {
+        const product = config.products.find(item => item.id === seed.id);
+        return !product || product.saleMode !== (defaultSaleModeByProduct[seed.id] ?? "quote") ||
+          product.active || !product.inquiries || product.listed || product.packs.length ||
+          product.image !== seed.id || !product.customerChoices.length;
+      }) ||
       competitorProductSeeds.some(seed => {
         const product = config.products.find(item => item.id === seed.id);
         return !product || product.saleMode !== (defaultSaleModeByProduct[seed.id] ?? "quote") || product.active ||
@@ -697,6 +992,9 @@ export function isEmptyProductionBaseline(value: unknown): boolean {
   if (config.defaultCatalogInitialized !== undefined &&
       typeof config.defaultCatalogInitialized !== "boolean")
     return false;
+  for (const key of ["categorySystemInitialized", "productGalleryInitialized", "additionalProductsInitialized", "additionalProductsInitialized"] as const)
+    if (config[key] !== undefined && typeof config[key] !== "boolean")
+      return false;
   if (config.choiceGroups !== undefined &&
       !(Array.isArray(config.choiceGroups) &&
         (config.choiceGroups.length === 0 || isSeededChoiceLibrary(config.choiceGroups))))
@@ -704,6 +1002,7 @@ export function isEmptyProductionBaseline(value: unknown): boolean {
   const knownConfigKeys = new Set<string>([
     ...baselineConfigCollections, "settings",
     "choiceGroups", "choiceLibraryInitialized", "defaultCatalogInitialized",
+    "categorySystemInitialized", "productGalleryInitialized", "additionalProductsInitialized",
   ]);
   for (const [key, entry] of Object.entries(config))
     if (!knownConfigKeys.has(key) && !isEmptyValue(entry)) return false;
@@ -878,6 +1177,9 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   if (storedSettings.headline === "دليل المطبوعات") delete storedSettings.headline;
   if (storedSettings.description === "تصفّح دليل المطبوعات. مواصفات التنفيذ والتكلفة والتسليم غير مؤكدة حالياً.")
     delete storedSettings.description;
+  if (typeof storedSettings.description === "string")
+    storedSettings.description = storedSettings.description.replace(
+      "واطلب عرض سعر على واتساب", "واطلب على واتساب");
   const pick = <T>(key: string, fallback: T[]): unknown =>
     Array.isArray(stored[key]) && stored[key].length > 0 ? stored[key] : fallback;
   // Choice mappings are repaired against the master rows that will actually
@@ -917,6 +1219,9 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     choiceGroups,
     choiceLibraryInitialized,
     defaultCatalogInitialized: stored.defaultCatalogInitialized === true,
+    categorySystemInitialized: stored.categorySystemInitialized === true,
+    productGalleryInitialized: stored.productGalleryInitialized === true,
+    additionalProductsInitialized: stored.additionalProductsInitialized === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -925,9 +1230,9 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   if (parsed.success) {
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyDefaultCatalogSeeding(parsed.data);
+    const seeded = applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data));
     const reseeded = configSchema.safeParse(seeded);
-    return reseeded.success ? reseeded.data : parsed.data;
+    return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
   }
 
   // A stored section is malformed: keep the valid records, repair broken
@@ -954,6 +1259,9 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     choiceGroups: structuredClone(choiceGroups),
     choiceLibraryInitialized,
     defaultCatalogInitialized: stored.defaultCatalogInitialized === true,
+    categorySystemInitialized: stored.categorySystemInitialized === true,
+    productGalleryInitialized: stored.productGalleryInitialized === true,
+    additionalProductsInitialized: stored.additionalProductsInitialized === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1005,7 +1313,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   for (const product of products) {
     for (const categoryId of [product.categoryId, ...product.otherCategories])
       if (!categoryIds.has(categoryId)) {
-        repaired.categories.push({ id: categoryId, name: categoryId, description: "" });
+        repaired.categories.push({ id: categoryId, name: categoryId, description: "", visible: true, sortOrder: 0, seoTitle: "", seoDescription: "" });
         categoryIds.add(categoryId);
       }
     product.paperIds = product.paperIds.filter(id => paperIds.has(id));
@@ -1024,7 +1332,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyDefaultCatalogSeeding(repaired);
+  const seededRepaired = applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired));
   const reparsed = configSchema.safeParse(seededRepaired);
-  return reparsed.success ? reparsed.data : defaults;
+  return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

@@ -11,7 +11,7 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);
   const category = catalog.categories.find((c) => c.id === query.category && [...catalog.products,...catalog.inquiries].some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
-  const path = category ? `/?category=${category.id}` : '/';
+  const path = category ? `/categories/${category.id}` : '/';
   const title = category?.name || 'اطبع كل حاجة من مكان واحد';
   const description = category ? `مطبوعات ${category.name} — ${[...catalog.products,...catalog.inquiries].filter(p=>p.categoryId===category.id||p.otherCategories.includes(category.id)).slice(0,3).map(p=>p.name).join('، ')}. قارن المنتجات وراجع طريقة التسعير لكل اختيار.` : catalog.settings.description || `اكتشف مطبوعات ${catalog.settings.shopName} واطلب عرض سعر حسب مواصفاتك.`;
   const hero=catalog.settings.home?.heroImage;

@@ -4,7 +4,7 @@ const label = z.string().trim().min(1).max(120);
 const text = z.string().trim().max(500);
 const key = z.string().regex(/^[a-z0-9-]{1,70}$/);
 const image = z.union([key, z.literal("")]);
-const destination = z.string().regex(/^(?:\/#products|\/(?:quote|track|contact|guide|about|policies|install|en)|\/products\/[a-z0-9-]{1,70}|\/\?category=[a-z0-9-]{1,70}#products)$/);
+const destination = z.string().regex(/^(?:\/#products|\/(?:quote|track|contact|guide|about|policies|install|en)|\/products\/[a-z0-9-]{1,70}|\/\?category=[a-z0-9-]{1,70}#products|\/categories\/[a-z0-9-]{1,70})$/);
 export const sections = ["hero", "featured", "categories", "promo", "steps", "faq"] as const;
 const unique = (items: string[]) => new Set(items).size === items.length;
 export const homeSchema = z.object({

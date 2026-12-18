@@ -9,6 +9,7 @@ import listings from "@/lib/listings.json";
 import { cache } from "react";
 import { description } from "@/lib/discovery";
 import {productData,productInfo,translated} from '@/lib/discoverability';
+import {categoryPath} from '@/lib/categories';
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
@@ -48,9 +49,10 @@ export default async function ProductPage({
     const checkoutClosedNote = inquiry === product && saleModeOf(inquiry) === "detailed" && catalog.requestsOpen
       ? "الطلب المباشر متوقف مؤقتًا دلوقتي، فابعت اختياراتك كطلب عرض سعر وهنأكد السعر معاك على واتساب."
       : undefined;
+    const category = catalog.categories.find((c) => c.id === inquiry.categoryId);
     return <StoreFrame catalog={catalog}>
-    <script type="application/ld+json" dangerouslySetInnerHTML={productData(inquiry,description(inquiry,catalog))}/>
-    <div className="breadcrumb"><Link href="/#products">المطبوعات</Link> / {inquiry.name}</div>
+    <script type="application/ld+json" dangerouslySetInnerHTML={productData(inquiry,description(inquiry,catalog),false,category)}/>
+    <div className="breadcrumb"><Link href="/">الرئيسية</Link> / <Link href="/#products">المطبوعات</Link>{category && <> / <Link href={categoryPath(category.id)}>{category.name}</Link></>} / {inquiry.name}</div>
     <div className="grid two product-detail">
       <div><ProductPhotos product={inquiry}/></div>
       <section className="stack">
@@ -97,7 +99,7 @@ export default async function ProductPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={productData(product,description(product,catalog))}
+        dangerouslySetInnerHTML={productData(product,description(product,catalog),false,catalog.categories.find((c) => c.id === product.categoryId))}
       />
       <ProductBuilder key={product.id} catalog={catalog} product={product} />
     </>

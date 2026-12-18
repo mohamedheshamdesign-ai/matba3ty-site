@@ -65,7 +65,7 @@ function legacyConfig(): Record<string, unknown> {
 describe("clean default catalog", () => {
   it("adds the nine competitor products unpriced with default modes", () => {
     const config = cleanProductionState().config;
-    expect(config.products).toHaveLength(34);
+    expect(config.products).toHaveLength(46);
     expect(config.defaultCatalogInitialized).toBe(true);
     expect(competitorProductSeeds.map((seed) => seed.id)).toEqual(competitorIds);
     for (const id of competitorIds) {
@@ -73,7 +73,6 @@ describe("clean default catalog", () => {
       expect(product).toMatchObject({
         slug: id,
         image: id,
-        categoryId: "original-catalog",
         otherCategories: [],
         active: false,
         inquiries: true,
@@ -124,7 +123,7 @@ describe("clean default catalog", () => {
       expect(groupsOf(id)).toEqual(["protection", "quantity"]);
     for (const id of ["logo-design", "visual-identity", "facebook-design", "instagram-design", "catalogue-design", "bag-design", "custom-boxes-design", "print-design"])
       expect(groupsOf(id)).toEqual([]);
-    expect(groupsOf("printing-roll-up")).toEqual(["quantity"]);
+    expect(groupsOf("printing-roll-up")).toEqual(["roll-up-size", "quantity-small"]);
     expect(groupsOf("printing-brochures")).toEqual(groupsOf("business-cards"));
 
     const thankYou = config.products.find((product) => product.id === "thank-you")!;
@@ -190,7 +189,7 @@ describe("legacy normalization seeding", () => {
 
     const config = normalizeStoredConfig(legacy);
     expect(configSchema.safeParse(config).success).toBe(true);
-    expect(config.products).toHaveLength(34);
+    expect(config.products).toHaveLength(46);
     expect(config.defaultCatalogInitialized).toBe(true);
     for (const id of competitorIds)
       expect(config.products.some((product) => product.id === id)).toBe(true);
@@ -249,7 +248,7 @@ describe("legacy normalization seeding", () => {
       normalized.products.find((product) => product.id === "printing-menus")?.saleMode,
     ).toBe("detailed");
     expect(normalized.choiceGroups.some((group) => group.id === "paper-type")).toBe(false);
-    expect(normalized.products).toHaveLength(33);
+    expect(normalized.products).toHaveLength(45);
   });
 
   it("never throws on damaged or partial shapes and still seeds safely", () => {
@@ -276,7 +275,7 @@ describe("legacy normalization seeding", () => {
     emptied.choiceLibraryInitialized = true;
     const config = normalizeStoredConfig(emptied);
     expect(config.choiceGroups).toEqual([]);
-    expect(config.products).toHaveLength(34);
+    expect(config.products).toHaveLength(46);
     expect(config.products.every((product) => product.customerChoices.length === 0)).toBe(true);
   });
 
@@ -389,12 +388,16 @@ describe("discoverability", () => {
     )!;
     expect(rollUp.images).toEqual([
       "https://www.matba3ty.store/shop/printing-roll-up.webp",
+      "https://www.matba3ty.store/shop/printing-roll-up-detail.webp",
+      "https://www.matba3ty.store/shop/printing-roll-up-size.webp",
     ]);
     const thankYou = entries.find((entry) =>
       entry.url.endsWith("/products/thank-you"),
     )!;
     expect(thankYou.images).toEqual([
       "https://www.matba3ty.store/shop/thank-you-cards.webp",
+      "https://www.matba3ty.store/shop/thank-you-cards-detail.webp",
+      "https://www.matba3ty.store/shop/thank-you-cards-size.webp",
     ]);
     // English competitor pages carry the same images.
     const rollUpEn = entries.find((entry) =>

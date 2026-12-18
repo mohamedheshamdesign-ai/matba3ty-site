@@ -480,15 +480,15 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       checkoutOpen: requestsOpen && (isDemo() || isStaging() || config.settings.pricesVerified) &&
         (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
      inquiries: customerInquiries.map((product) => {
-      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
-      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), priceMatrixGroupIds: product.priceMatrixGroupIds, combinationPrices: product.combinationPrices.map((entry) => ({ selections: entry.selections, price: directPricesOpen && saleMode === "detailed" ? entry.price : "" })) };
+      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
+      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), priceMatrixGroupIds: product.priceMatrixGroupIds, combinationPrices: product.combinationPrices.map((entry) => ({ selections: entry.selections, price: directPricesOpen && saleMode === "detailed" ? entry.price : "" })) };
     }),
     categories: visibleCategories(config.categories),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {
         const {
-          gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,
@@ -510,7 +510,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           saleMode,
         } = product;
         return {
-          gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,

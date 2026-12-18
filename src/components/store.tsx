@@ -11,6 +11,7 @@ import {
   type ChoiceLine, type SelectedChoice,
 } from "./options";
 import { ArtworkCheck } from "./artwork-check";
+import { ProductDetailsSection } from "./product-details";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   description,
@@ -1502,6 +1503,7 @@ export function ProductBuilder({
           )}
         </div>
       </div>
+      <ProductDetailsSection product={product} />
     </StoreFrame>
   );
 }

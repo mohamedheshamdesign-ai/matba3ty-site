@@ -214,3 +214,7 @@
   .job-plan summary bdi[dir=ltr] {display:block;}
    .task-row .task-next {font-size:15px;}
 }
+
+/* Dashboard redesign: clear nav groups (orders / products / pricing / settings) */
+.admin-group-label { display:block; padding:14px 8px 4px; color:#9fb0cc; font-weight:800; font-size:12px; letter-spacing:.02em; }
+.admin-group:first-child .admin-group-label { padding-top:2px; }

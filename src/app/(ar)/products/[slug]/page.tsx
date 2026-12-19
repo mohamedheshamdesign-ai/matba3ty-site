@@ -11,6 +11,7 @@ import { description } from "@/lib/discovery";
 import {productData,productInfo,translated} from '@/lib/discoverability';
 import {categoryPath} from '@/lib/categories';
 import {ProductDetailsSection} from "@/components/product-details";
+import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
@@ -71,7 +72,7 @@ export default async function ProductPage({
         </> : <>
           <p>ابعت طلبك على واتساب وهنأكد السعر والتنفيذ معاك هناك.</p>
           {catalog.settings.whatsapp
-            ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أطلب ${inquiry.name}.`)}`} target="_blank" rel="noreferrer">اطلب على واتساب</a>
+            ? <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أطلب ${inquiry.name}.`)}`} lead={{ origin: "product", productId: inquiry.id, productName: inquiry.name }}>اطلب على واتساب</WhatsAppLeadLink>
             : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
           <Link className="text-link" href="/track">تابع طلب سابق</Link>
         </>}
@@ -91,7 +92,7 @@ export default async function ProductPage({
             <h1 className="page-title">{archived.name}</h1>
             <p>المنتج ده مش متاح للطلب من الموقع حاليًا، لكن تقدر تسألنا عنه على واتساب.</p>
             {catalog.settings.whatsapp
-              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أستفسر عن ${archived.name}.`)}`} target="_blank" rel="noreferrer">اسأل على واتساب</a>
+              ? <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أستفسر عن ${archived.name}.`)}`} lead={{ origin: "product", productName: archived.name }}>اسأل على واتساب</WhatsAppLeadLink>
               : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
           </div>
         </div>

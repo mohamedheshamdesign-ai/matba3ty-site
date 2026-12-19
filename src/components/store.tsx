@@ -37,6 +37,7 @@ import { uploadFile, egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 import { categoryPath, sectors } from "@/lib/categories";
 import { whatsappProductUrl } from "@/lib/whatsapp-order";
+import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { imagePath, productGallery } from "@/lib/product-image";
 
@@ -160,18 +161,19 @@ function ProductCard({
 
 /** Sticky mobile order bar: live total + the one next step + WhatsApp,
  * always reachable while choosing options on a phone. */
-function StickyOrderBar({ priceText, href, hrefLabel, whatsapp, external = false }: {
+function StickyOrderBar({ priceText, href, hrefLabel, whatsapp, external = false, onOrderClick }: {
   priceText: string;
   href: string;
   hrefLabel: string;
   whatsapp?: string;
   external?: boolean;
+  onOrderClick?: () => void;
 }) {
   return (
     <div className="sticky-order-bar" role="region" aria-label="ملخص الطلب">
       <strong aria-live="polite">{priceText}</strong>
       {external ? (
-        <a className="button" href={href} target="_blank" rel="noreferrer">{hrefLabel}</a>
+        <a className="button" href={href} target="_blank" rel="noreferrer" onClick={onOrderClick}>{hrefLabel}</a>
       ) : (
         <Link className="button" href={href}>{hrefLabel}</Link>
       )}
@@ -431,6 +433,7 @@ export function Footer({ catalog, locale = "ar" }: { catalog: PublicCatalog; loc
           rel="noreferrer"
           aria-label={locale === "en" ? "Contact us on WhatsApp" : "تواصل معنا عبر واتساب"}
           title={locale === "en" ? "Contact us on WhatsApp" : "تواصل معنا عبر واتساب"}
+          onClick={() => recordWhatsAppClick({ origin: "floating" })}
         >
           <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true" focusable="false">
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
@@ -1129,6 +1132,7 @@ export function ProductBuilder({
         href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
         hrefLabel={orderWhatsApp ? "اطلب على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
         external={!!orderWhatsApp}
+        onOrderClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified })}
       />
       <div className="breadcrumb">
         <Link href="/">الرئيسية</Link> /{" "}
@@ -1348,7 +1352,8 @@ export function ProductBuilder({
             <>
               {orderWhatsApp && (
                 <>
-                  <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+                  <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer"
+                    onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified })}>
                     اطلب على واتساب{displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)} · {line.quantity} قطعة</span>}
                   </a>
                   <small className="muted">
@@ -1647,6 +1652,7 @@ export function InquiryBuilder({
           : `/quote?${query}`}
         hrefLabel={detailed || !catalog.requestsOpen ? "اطلب على واتساب" : "طلب عرض سعر"}
         external={detailed || !catalog.requestsOpen}
+        onOrderClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: detailed ? combinationPrice : startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}
       />
       {note && <p className="notice" role="status">{note}</p>}
       {!detailed && startInfo && (
@@ -1714,7 +1720,8 @@ export function InquiryBuilder({
       {detailed ? (
         <>
           {orderWhatsApp ? (
-            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer"
+              onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: combinationPrice, preliminaryPrice: !catalog.settings.pricesVerified })}>
               اطلب على واتساب{combinationPrice !== null && <span aria-hidden="true"> · {egp(combinationPrice)} · {orderQuantity} قطعة</span>}
             </a>
           ) : (
@@ -1745,7 +1752,8 @@ export function InquiryBuilder({
       ) : (
         <>
           {orderWhatsApp ? (
-            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer">
+            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer"
+              onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}>
               اطلب على واتساب
             </a>
           ) : (

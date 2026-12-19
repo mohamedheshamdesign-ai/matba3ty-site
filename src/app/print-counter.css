@@ -177,7 +177,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; flex: n
 .badge-accepted { background: #dbeafe; color: #1e3a5f; border-color: #a8c6e8; }
 .badge-declined { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
 .offer { border-color: #00788d; }
-h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .password-input { position: relative; display: block; }
 .password-input input { width: 100%; padding-inline-end: 52px; }
 .password-toggle { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; background: transparent; border: 0; color: #46546e; border-radius: 8px; }
@@ -288,3 +287,79 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 @media (max-width: 700px) {
   .product-detail { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* Accessibility/UX round (2026-12-19): focus, touch targets, contrast,
+   concise card links, balanced category grid, WhatsApp offset. */
+/* Finding 2: one visible focus ring for every interactive element,
+   including custom controls and programmatic heading focus. */
+:focus-visible { outline: 3px solid #00788d; outline-offset: 3px; }
+.site-header :focus-visible, .footer :focus-visible, .sample-stage :focus-visible { outline-color: #ffcd38; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: 3px solid #00788d; outline-offset: 4px; }
+.product-card:focus-within, .sample-card:focus-within { outline: 3px solid #00788d; outline-offset: 4px; border-radius: var(--sample); }
+.product-card-link:focus-visible { outline: none; } /* ring is on the card via :focus-within above */
+/* Finding 4: stretched product-name link over the whole card. */
+.product-card, .sample-card { position: relative; }
+.product-card-link::after { content: ""; position: absolute; inset: 0; }
+.sample-card { display: grid; grid-template-rows: auto 1fr; background: white; color: var(--ink); border-radius: 12px; overflow-wrap: anywhere; }
+.sample-index > .sample-card span { padding: 12px 16px; display: grid; align-content: space-between; }
+.sample-card:hover strong { text-decoration: underline; }
+.product-card:hover .product-cta { text-decoration: underline; text-underline-offset: 4px; }
+.sample-index small { display: block; }
+.sample-index small svg { display: inline; vertical-align: -3px; }
+/* Finding 3: 44px touch targets + breathing room in dense grids. */
+.wordmark { min-height: 44px; }
+.catalog-search input { min-height: 44px; text-align: start; }
+.catalog-search button { flex: none; }
+.site-header .nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.category-card { min-height: 44px; }
+.product-grid { row-gap: 28px; }
+@media (max-width: 700px) {
+  .product-grid { row-gap: 24px; column-gap: 14px; }
+  .category-tabs a { min-height: 44px; }
+}
+/* Finding 5: AA contrast. Category description slate 7.63:1 on white
+   (was #5a6a86, 5.47:1); tab border 3.26:1 on its fill (was 2.83:1). */
+.category-card span { color: #46546e; }
+.category-tabs a { border-color: #7d889e; }
+/* Finding 7: floating WhatsApp 24px from bottom/edge, AA green
+   (white on #0e7a3e = 5.42:1, was 4.31:1 on #128c4a). On phones it
+   stays lifted above the sticky order bar so both stay reachable. */
+.footer a.floating-whatsapp { inset-inline-end: 24px; bottom: 24px; min-height: 52px; padding: 12px 20px; font-size: 16px; white-space: nowrap; overflow-wrap: normal; background: #0e7a3e; }
+@media (max-width: 760px) {
+  .footer a.floating-whatsapp { inset-inline-end: 24px; bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+/* Finding 9: balanced category grid — 4x2 desktop for 8 categories,
+   3 columns on tablet, 2x4 on phones. No lopsided auto-fill row. */
+.category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1024px) {
+  .category-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .category-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+/* Owner 2026-12-19: category section took far too much desktop space.
+   Compact cards: name + count only (description stays in the DOM),
+   tight padding/gaps, shorter section. Touch height stays >= 44px. */
+.category-nav { padding-block: 16px; }
+.category-nav h2 { font-size: 24px; margin-bottom: 10px; }
+.category-cards { gap: 10px; }
+.category-card { padding: 10px 14px; gap: 1px; border-radius: 10px; align-content: center; }
+.category-card strong { font-size: 16px; line-height: 1.4; }
+.category-card small { font-size: 12.5px; line-height: 1.4; }
+.category-card span { display: none; }
+/* Owner 2026-12-19: product cards carried far too much text. One short
+   price line + one badge; preliminary note small and muted. */
+.product-card h3 { margin: 8px 0 2px; }
+.product-card .starting-price { margin-bottom: 6px; line-height: 1.55; }
+.preliminary-note { display: block; font-size: 12.5px; font-weight: 400; color: #46546e; }
+.product-badge { margin-bottom: 0; }
+/* Owner 2026-12-19: hero buttons were too close and misaligned. */
+.print-counter .hero-copy .row { gap: 14px; align-items: stretch; }
+.print-counter .hero-copy .row .button { min-height: 52px; align-self: stretch; }
+@media (max-width: 700px) {
+  .print-counter .hero-copy .row { gap: 10px; }
+  .print-counter .hero-copy .row .button { flex: 1 1 160px; min-height: 52px; justify-content: center; }
+}
+/* Owner 2026-12-19: floating WhatsApp is the logo glyph on a green
+   circle, not the word. 56px target, 24px edge offset kept. */
+.footer a.floating-whatsapp { width: 56px; height: 56px; min-height: 56px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; }

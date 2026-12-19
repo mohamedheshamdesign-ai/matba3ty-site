@@ -67,7 +67,7 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
       text: catalog.requestsOpen ? row[index + 1] : `${row[index + 1]} ${(i === 0 ? (en ? pausedCatalogEn : pausedCatalogAr) : (en ? pausedArtworkEn : pausedArtworkAr))[rowIndex]}`,
     },
   })));
-  return <StoreFrame catalog={catalog}>
+  return <StoreFrame catalog={catalog} locale={en ? "en" : "ar"}>
     <script type="application/ld+json" dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@type':'FAQPage',inLanguage:en?'en-EG':'ar-EG',mainEntity:faq})} />
     <article dir={en?'ltr':'rtl'} lang={en?'en':'ar'} className="print-guide">
       <div className="row between"><h1 className="page-title">{en?'Paper, print and artwork guide':'دليل اختيار الورق وتجهيز ملفات الطباعة'}</h1>

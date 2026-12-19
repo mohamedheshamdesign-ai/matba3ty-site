@@ -1,0 +1,45 @@
+import {cache} from 'react';
+import Link from 'next/link';
+import {notFound} from 'next/navigation';
+import {readState} from '@/lib/storage';
+import {publicCatalogForState} from '@/lib/pricing';
+import {productData,productInfo,translated} from '@/lib/discoverability';
+import {Artwork,StoreFrame} from '@/components/store';
+
+// On-demand ISR, same as the Arabic product page: nothing prerenders at
+// build time, pages refresh at most every 60s after first generation.
+export const revalidate=60;
+export const dynamicParams=true;
+export function generateStaticParams(){return [];}
+type Props={params:Promise<{slug:string}>};
+const load=cache(async(slug:string)=>{
+  const catalog=publicCatalogForState(await readState());
+  const direct = catalog.products.find(p=>p.slug===slug);
+  const product=direct || catalog.inquiries.find(p=>p.slug===slug);
+  if(!product || !translated(product))notFound();
+  return {catalog,product,direct:catalog.checkoutOpen && direct};
+});
+export async function generateMetadata({params}:Props){
+  const {product}=await load((await params).slug);
+  return productInfo(product,product.englishDescription!,true);
+}
+export default async function EnglishProduct({params}:Props){
+  const {catalog,product,direct}=await load((await params).slug);
+  const path=`/products/${product.slug}`;
+  return <StoreFrame catalog={catalog} locale="en">
+    <article lang="en" dir="ltr" className="panel reading stack english-product">
+      <script type="application/ld+json" dangerouslySetInnerHTML={productData(product,product.englishDescription!,true,undefined,catalog.settings.pricesVerified)}/>
+      <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</nav>
+      <h1 className="page-title">{product.englishName}</h1>
+      {product.image && <Artwork eager image={product.image} alt={product.englishName}/>}
+      <p className="whitespace">{product.englishDescription}</p>
+      {direct && !direct.listed && <p>Available quantities: {direct.quantities.join(', ')} pieces. Sides: {direct.sides.map(side => side === 2 ? 'double-sided' : 'single-sided').join(' or ')}.</p>}
+      {catalog.requestsOpen && <p>{direct?'Check the current price in Egyptian pounds for your selection. Review shipping before confirming.':'Tell us the quantity and intended use for a written quote. You can send the brief without artwork.'} The order and quote forms are in Arabic.</p>}
+      <div className="row">{catalog.requestsOpen ? <Link href={direct?path:`/quote?product=${product.id}`} className="button">{direct?'Choose options and check price':'Request a quote'}</Link> : catalog.settings.whatsapp
+          ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`Hello Matba3ty, I would like to order ${product.englishName}.`)}`} target="_blank" rel="noreferrer">Order on WhatsApp</a>
+          : <Link className="button" href="/contact">Contact the print shop</Link>}
+        <Link href={path} lang="ar" dir="rtl" className="text-link">المنتج بالعربي</Link></div>
+      <Link className="text-link" href="/en/guide">How to prepare your artwork file</Link>
+    </article>
+  </StoreFrame>;
+}

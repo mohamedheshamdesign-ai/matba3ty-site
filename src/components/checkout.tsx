@@ -27,6 +27,7 @@ import { StagingMessage } from "./staging-message";
 import { ArtworkCheck } from "./artwork-check";
 import { appendUniqueByKey } from "@/lib/cart-items";
 import { whatsappOrderUrl } from "@/lib/whatsapp-order";
+import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef } from "@/lib/attribution";
 
 interface Totals {
@@ -422,7 +423,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               subtotal: totals.subtotal, shipping: totals.shipping, shippingName: totals.shippingName,
               discount: totals.discount, total: confirmation.total, customer,
               sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
-            })}>
+            })} onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: confirmation.total, customerName: customer.name, customerPhone: customer.phone })}>
               إرسال الطلب على واتساب
             </a>
           </>) : (
@@ -529,7 +530,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           ))}
           {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
             : catalog.settings.whatsapp
-              ? <><a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(["أهلًا مطبعتي، عايز أطلب:", ...items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`)].join("\n"))}`} target="_blank" rel="noreferrer">اطلب على واتساب</a>
+              ? <><a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(["أهلًا مطبعتي، عايز أطلب:", ...items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`)].join("\n"))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0) })}>اطلب على واتساب</a>
                 <Link className="text-link" href="/track">تابع طلباتك السابقة</Link></>
               : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
         </div>

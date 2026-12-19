@@ -31,7 +31,7 @@ const modes = {
   detailed: { label: "سعر مفصل", hint: "منتج قياسي ظاهر باختياراته وأسعار تركيباته، لسه مش مفتوح للطلب.", icon: Calculator },
   instant: { label: "بيع فوري", hint: "العميل يختار التركيبة ويشوف سعرها ويطلب على طول.", icon: Calculator },
 };
-const steps = ["الهوية", "الصور", "المواصفات", "اختيارات العميل", "التسعير", "النشر", "المراجعة"];
+const steps = ["المنتج والصور", "اختيارات العميل", "التسعير والنشر"];
 
 function mode(product: Product) {
   // A quote-mode product is browsable as a quote request even if the legacy
@@ -48,9 +48,9 @@ function newProduct(config: ShopConfig): Product {
     categoryId: config.categories[0].id, otherCategories: [],
     color: "#fafbfe", artwork: "cards", active: false, inquiries: false,
     saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
-    pricingMode: "fixed", autoPricing: defaultAutoPricing(), startingPrice: "", startingPriceUnit: "", seededPrice: false,
+    pricingMode: "auto", autoPricing: { ...defaultAutoPricing(), sharedSheet: true }, startingPrice: "", startingPriceUnit: "", seededPrice: false,
     colors: [], turnaround: [], packs: [],
-    listed: !config.sizes.length || !config.papers.length || !config.machines.length,
+    listed: false,
     machineId: config.machines[0]?.id || "", sizeIds: [], paperIds: [], finishingIds: [],
     sides: [1], quantities: [1], overheadPct: 0, priceBreaks: [],
     pricing: { method: "markup", markupPct: 0 },
@@ -332,17 +332,17 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0]);
       if (["gallery", "image", "artwork", "color"].includes(field))
-        errors.set(1, "راجع صورة الغلاف ولون العرض. أضف لحد ٥ صور إضافية.");
+        errors.set(0, "راجع صورة الغلاف ولون العرض. أضف لحد ٥ صور إضافية.");
       else if (["quantities", "sides", "colors", "turnaround"].includes(field))
-        errors.set(2, "حدّد الأوجه وكميات صحيحة من ١ إلى ١٠٠٠٠٠، وكل اختيار في حدود ١٢٠ حرف.");
+        errors.set(1, "حدّد الأوجه وكميات صحيحة من ١ إلى ١٠٠٠٠٠، وكل اختيار في حدود ١٢٠ حرف.");
       else if (field === "packs")
-        errors.set(4, `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
+        errors.set(2, `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
       else if (["pricing", "priceBreaks", "overheadPct"].includes(field))
-        errors.set(4, "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
+        errors.set(2, "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
       else if (field === "customerChoices" || field === "saleMode")
-        errors.set(3, "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
+        errors.set(1, "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
       else if (field === "seoTitle" || field === "seoDescription")
-        errors.set(5, "راجع طول عنوان ووصف محركات البحث.");
+        errors.set(2, "راجع طول عنوان ووصف محركات البحث.");
       else if (field === "details") errors.set(0, "راجع تفاصيل صفحة المنتج: كل سؤال شائع محتاج سؤال وإجابة، أو احذفه.");
       else if (field === "name") errors.set(0, "اكتب اسم المنتج بالعربي.");
       else errors.set(0, "راجع بيانات المنتج. الكود والرابط يقبلوا حروف إنجليزية صغيرة وأرقام وشرطات فقط.");
@@ -351,15 +351,13 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
   if (config.products.some((item) => item.id !== original?.id && (p.id === item.id || p.slug === item.slug)))
     errors.set(0, "الكود أو الرابط مستخدم لمنتج تاني. اختار قيمة مختلفة.");
   const matrixPriced = p.combinationPrices.length > 0 && p.combinationPrices.every((entry) => Number(entry.price) > 0);
-  if (p.active && !p.listed && !matrixPriced && (!p.sizeIds.length || !p.paperIds.length || !config.machines.some((machine) => machine.id === p.machineId)))
-    errors.set(2, "اختار مقاس وورق وماكينة لحساب التكلفة، أو استخدم الباقات.");
   if (p.listed && !matrixPriced) {
     if ((p.active && !p.packs.length) || p.packs.some((pack) => !pack.name.trim() || Number(pack.price) <= 0))
-      errors.set(4, "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
+      errors.set(2, "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
     else if (new Set(p.packs.map((pack) => pack.id)).size !== p.packs.length)
-      errors.set(4, "استخدم كود مختلف لكل باقة.");
+      errors.set(2, "استخدم كود مختلف لكل باقة.");
     else if (p.active && p.packs.some((pack) => !pack.cost))
-      errors.set(4, "اكتب تكلفة كل باقة قبل البيع الفوري أو اختار طلب عرض سعر في خطوة اختيارات العميل.");
+      errors.set(2, "اكتب تكلفة كل باقة قبل البيع الفوري أو اختار طلب عرض سعر في خطوة اختيارات العميل.");
   }
   for (const assignment of p.customerChoices) {
     const group = config.choiceGroups.find((item) => item.id === assignment.groupId);
@@ -371,7 +369,7 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
       assignment.valueOverrides.filter((o) => o.enabled === false).map((o) => o.valueId),
     );
     if (group.values.every((value) => disabled.has(value.id))) {
-      errors.set(3, `كل اختيارات «${group.name}» موقوفة على المنتج ده. فعّل اختيار واحد على الأقل أو شيل المجموعة.`);
+      errors.set(1, `كل اختيارات «${group.name}» موقوفة على المنتج ده. فعّل اختيار واحد على الأقل أو شيل المجموعة.`);
       break;
     }
   }
@@ -528,7 +526,9 @@ function ProductReview({ product, config }: { product: Product; config: ShopConf
       <p><strong>{product.saleMode === "quote" ? "طلب عرض سعر" : "سعر مفصل"}</strong>
         {product.saleMode === "quote"
           ? " — العميل يختار والسعر النهائي يُأكد على واتساب."
-          : " — السعر بيتحسب من الباقات أو المواصفات وإضافات الاختيارات المسعّرة."}</p>
+          : product.pricingMode === "auto"
+            ? " — السعر بيتحسب أوتوماتيك من اختيارات العميل."
+            : " — السعر الثابت اللي كتبته لكل تركيبة."}</p>
       {product.customerChoices.length ? (
         <ul className="pm-choice-summary">
           {productChoiceSummary(config, product).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
@@ -536,15 +536,7 @@ function ProductReview({ product, config }: { product: Product; config: ShopConf
       ) : <p>مفيش اختيارات عميل مربوطة بالمنتج ده.</p>}
       {product.active && !config.settings.pricesVerified && <p className="notice">الشراء خارج بيئة التجربة محتاج اعتماد أسعار المتجر.</p>}
       <dl className="pm-facts">
-        {product.listed ? product.packs.map((pack, index) => (
-          <div key={index}><dt>باقة {index + 1}</dt><dd><bdi>{pack.name}</bdi></dd></div>
-        )) : <>
-          <div><dt>المقاسات</dt><dd>{names(config.sizes, product.sizeIds)}</dd></div>
-          <div><dt>الورق</dt><dd>{names(config.papers, product.paperIds)}</dd></div>
-          <div><dt>الأوجه</dt><dd>{product.sides.map((s) => s === 1 ? "وجه واحد" : "وجه وظهر").join("، ")}</dd></div>
-          <div><dt>الكميات</dt><dd><bdi dir="ltr">{product.quantities.filter(Number.isFinite).join(", ")}</bdi></dd></div>
-          {!!product.finishingIds.length && <div><dt>التشطيب</dt><dd>{names(config.finishing, product.finishingIds)}</dd></div>}
-        </>}
+        <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.pricingMode === "auto" ? "أوتوماتيك من الاختيارات" : "سعر ثابت أكتبه بنفسي"}</dd></div>
         {!!product.colors.length && <div><dt>الألوان</dt><dd>{product.colors.join("، ")}</dd></div>}
         {!!product.turnaround.length && <div><dt>التجهيز</dt><dd>{product.turnaround.join("، ")}</dd></div>}
       </dl>
@@ -562,14 +554,13 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   const [product, setProduct] = useState(initial);
   const [step, setStep] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [quantityText, setQuantityText] = useState(() => initial.quantities.join(", "));
   const [alternatePricing, setAlternatePricing] = useState<Product["pricing"]>(
     initial.pricing.method === "markup" ? { method: "target_margin", marginPct: 0 } : { method: "markup", markupPct: 0 },
   );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   const changed = useCallback(() => initial !== product && JSON.stringify(initial) !== JSON.stringify(product), [initial, product]);
-  const uploading = useCallback(() => step === 1 && !!heading.current?.parentElement?.querySelector("progress"), [step]);
+  const uploading = useCallback(() => step === 0 && !!heading.current?.parentElement?.querySelector("progress"), [step]);
   useImperativeHandle(editorGuard, (): EditorGuard => ({
     section: "products", version: session.version, changed: () => !confirmed.current && (changed() || uploading()),
   }), [session.version, confirmed, changed, uploading]);
@@ -587,7 +578,30 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   function submit() {
     if (!reviewing || errors.size || stale || busy) return;
     if (original && archiving && !confirmArchive(original)) return;
-    const saved = { ...product, customerChoicesInitialized: true };
+    // Technical mapping is derived internally from the customer choices —
+    // the owner never picks paper/machine codes in the editor.
+    const assignedGroups = config.choiceGroups.filter((group) =>
+      product.customerChoices.some((item) => item.groupId === group.id));
+    const mappedPaperIds = [...new Set(assignedGroups.flatMap((group) =>
+      group.values.map((value) => value.paperId).filter(Boolean)))];
+    const mappedFinishingIds = [...new Set(assignedGroups.flatMap((group) =>
+      group.values.flatMap((value) => value.finishingIds)))];
+    const choiceQuantities = [...new Set(assignedGroups.flatMap((group) =>
+      group.values.map((value) => value.quantity).filter(Boolean) as number[]))];
+    const choiceSides = [...new Set(assignedGroups.flatMap((group) =>
+      group.values.map((value) => value.sides).filter(Boolean) as (1 | 2)[]))];
+    const saved = {
+      ...product,
+      customerChoicesInitialized: true,
+      sizeIds: product.sizeIds.length ? product.sizeIds : config.sizes[0] ? [config.sizes[0].id] : [],
+      paperIds: product.paperIds.length ? product.paperIds
+        : mappedPaperIds.length ? mappedPaperIds
+        : config.papers[0] ? [config.papers[0].id] : [],
+      finishingIds: product.finishingIds.length ? product.finishingIds : mappedFinishingIds,
+      machineId: product.machineId || config.machines[0]?.id || "",
+      sides: choiceSides.length ? choiceSides : product.sides,
+      quantities: choiceQuantities.length ? choiceQuantities : product.quantities,
+    };
     const products = original
       ? config.products.map((p) => p.id === original.id ? { ...saved, id: original.id } : p)
       : [...config.products, saved];
@@ -612,7 +626,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
         <h2>{original ? "تعديل المنتج" : "إضافة منتج"}</h2>
         <button type="button" className="text-link" onClick={leave}>رجوع للقائمة</button>
       </div>
-      <small>احفظ المسودة أو انشر المنتج من خطوة المراجعة.</small>
+      <small>3 خطوات بس: المنتج والصور، اختيارات العميل، التسعير والنشر.</small>
       <nav aria-label="خطوات المنتج" className="pm-steps">
         {steps.map((label, index) => (
           <button type="button" key={label} onClick={() => changeStep(index)} aria-current={step === index ? "step" : undefined}>
@@ -630,7 +644,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
           </button>
           <div id="pm-summary-body" className="pm-summary-body" data-expanded={expanded}>
             <h3>ملخص المنتج</h3>
-            {!original && !product.image ? <div className="pm-empty-photo">اختار صورة الغلاف في الخطوة الثانية</div> : <Photo product={product} large />}
+            {!original && !product.image ? <div className="pm-empty-photo">اختار صورة الغلاف تحت</div> : <Photo product={product} large />}
             <div>
               <strong><bdi>{product.name.trim() || "منتج جديد"}</bdi></strong>
               <small>{category}</small>
@@ -638,9 +652,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </div>
             <dl className="pm-facts">
               <div><dt>الصور</dt><dd>{images.length || "صورة بديلة"}</dd></div>
-              <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.listed ? `سعر مفصل · باقات (${product.packs.length})` : "سعر مفصل · حسب المواصفات"}</dd></div>
+              <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.pricingMode === "auto" ? "أوتوماتيك من الاختيارات" : "سعر ثابت"}</dd></div>
               <div><dt>اختيارات العميل</dt><dd>{product.customerChoices.length} مجموعة</dd></div>
-              {!product.listed && <div><dt>المقاسات / الورق</dt><dd><bdi>{product.sizeIds.length} / {product.paperIds.length}</bdi></dd></div>}
             </dl>
           </div>
         </aside>
@@ -686,8 +699,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               </div>
               <small>{original ? "الكود ثابت بعد الحفظ. تغيير الرابط ممكن يعطّل الروابط القديمة." : "الرابط والكود بيتولّدوا تلقائيًا. لو هتعدّلهم استخدم حروف إنجليزية صغيرة وأرقام وشرطات."}</small>
             </details>
-          </>}
-          {step === 1 && <>
+          <h4>صور المنتج</h4>
             <p>أول صورة هي الغلاف. أضف لحد ٥ صور إضافية توضّح الورق والمقاس والتشطيب.</p>
             <MediaPicker scope="catalog" values={images}
               seoSlug={product.slug} seoName={product.name}
@@ -720,56 +732,15 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </div>
             <small>لو مفيش غلاف، المتجر بيستخدم صورة بديلة حسب شكل العرض.</small>
           </>}
+          {step === 1 && <ProductChoicesEditor config={config} product={product} update={update} section="choices" />}
           {step === 2 && <>
-            {!product.active && <small>للمسودة أو طلب عرض سعر، تقدر تسيب مواصفات الطباعة أو الباقات لوقت تاني.</small>}
-            <label className="field">أساس التسعير
-              <select name="listed" value={product.listed ? "packs" : "calculator"} onChange={(e) => update({ listed: e.target.value === "packs" })}>
-                <option value="calculator">حساب التكلفة حسب المواصفات</option>
-                <option value="packs">سعر ثابت لكل باقة</option>
-              </select>
-            </label>
-            {product.listed ? <p>في الخطوة الجاية اكتب المقاس والخامة والعدد ضمن اسم كل باقة.</p> : <>
-              <Editor name="machineId" value={product.machineId} config={config} onChange={(value) => update({ machineId: String(value) })} />
-              {(["sizeIds", "paperIds", "finishingIds"] as const).map((key) => (
-                <Editor key={key} name={key} value={product[key]} config={config} onChange={(value) => update({ [key]: value as string[] })} />
-              ))}
-              <fieldset className="pm-checks">
-                <legend>الأوجه المتاحة</legend>
-                {([1, 2] as const).map((side) => (
-                  <label key={side}>
-                    <input type="checkbox" name="sides" value={side} checked={product.sides.includes(side)}
-                      onChange={(e) => update({ sides: e.target.checked ? [...product.sides, side] : product.sides.filter((n) => n !== side) })} />
-                    {side === 1 ? "وجه واحد" : "وجه وظهر"}
-                  </label>
-                ))}
-              </fieldset>
-              <label className="field">الكميات المتاحة
-                <input dir="ltr" name="quantities" value={quantityText} onChange={(e) => {
-                  const text = e.target.value;
-                  setQuantityText(text);
-                  const quantities = text.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-                    .split(/[,،\s]+/).filter(Boolean).map((n) => /^\d+$/.test(n) ? Number(n) : NaN);
-                  update({ quantities });
-                }} />
-              </label>
-              <small>افصل الكميات بفاصلة، مثل <bdi>100, 250, 500</bdi>. أول كمية هي الاختيار الافتراضي.</small>
-            </>}
-            <div className="pm-pair">
-              {(["colors", "turnaround"] as const).map((key) => (
-                <label className="field" key={key}>{key === "colors" ? "ألوان الطباعة" : "مدة التجهيز"}
-                  <textarea name={key} rows={3} defaultValue={product[key].join("\n")}
-                    onChange={(e) => update({ [key]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
-                </label>
-              ))}
-            </div>
-            <small>اكتب كل اختيار في سطر. سيب الخانة فاضية لو مفيش اختيارات للعميل.</small>
-          </>}
-          {step === 3 && <ProductChoicesEditor config={config} product={product} update={update} />}
-          {step === 4 && <PricingFields product={product} update={update} switchMethod={() => {
-            setAlternatePricing(product.pricing);
-            update({ pricing: alternatePricing });
-          }} />}
-          {step === 5 && <>
+            <ProductChoicesEditor config={config} product={product} update={update} section="pricing" />
+            {product.listed && <details><summary>باقات قديمة (سعر ثابت لكل باقة)</summary>
+              <PricingFields product={product} update={update} switchMethod={() => {
+                setAlternatePricing(product.pricing);
+                update({ pricing: alternatePricing });
+              }} />
+            </details>}
             <fieldset className="pm-modes">
               <legend>إزاي يظهر المنتج في المتجر؟</legend>
               {Object.entries(modes).map(([key, { label, hint }]) => (
@@ -777,8 +748,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
                   <input type="radio" name="mode" value={key} checked={mode(product) === key}
                     onChange={() => update({
                       active: key === "instant",
-                      inquiries: key === "inquiry" || key === "detailed",
-                      saleMode: key === "inquiry" ? "quote" : "detailed",
+                      inquiries: key !== "draft",
                     })} />
                   <span><strong>{label}</strong><small>{hint}</small></span>
                 </label>
@@ -801,7 +771,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <ul className="muted">
               {!product.seoTitle?.trim() && <li>هنستخدم اسم المنتج في نتائج البحث.</li>}
               {!product.description.trim() && <li>ضيف وصف يوضّح الاستخدام قبل النشر.</li>}
-              {product.image && !product.imageAlt?.trim() && <li>صورة الغلاف محتاجة وصف في خطوة الصور.</li>}
+              {product.image && !product.imageAlt?.trim() && <li>صورة الغلاف محتاجة وصف في خطوة المنتج والصور.</li>}
               {(!product.englishName?.trim() || !product.englishDescription?.trim()) && <li>الترجمة غير مكتملة. الصفحة العربية بس هي اللي هتظهر.</li>}
               {config.products.some(p=>p.id!==product.id && (p.seoTitle||p.name)===(product.seoTitle||product.name)) && <li>عنوان البحث مستخدم لمنتج تاني. وضّح الفرق بينهم.</li>}
             </ul>

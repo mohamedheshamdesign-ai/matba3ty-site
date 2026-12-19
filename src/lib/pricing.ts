@@ -202,17 +202,22 @@ export function priceLine(
     const sides = (mappedSidesValue ?? line.sides) as 1 | 2;
     const options = [summary, ...extras].filter(Boolean).join(" · ");
     const outside = selected.filter(({ group }) => !["sides", "quantity"].includes(group.id));
-    if (!pricingOptions.staffTechnical && outside.some(({ value }) => value.priceDelta === ""))
+    // A choice mapped internally to paper/finishing is priced by the engine
+    // itself (Print Calc style: the owner defines choices, the system
+    // understands the cost). Only a blank, unmapped choice stays a quote.
+    if (!pricingOptions.staffTechnical && outside.some(({ value }) =>
+      value.priceDelta === "" && !value.paperId && !value.finishingIds.length))
       throw quoteError(options || product.name, quantity);
     const outsideDelta = outside.reduce(
       (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
       new Decimal(0),
     );
     const auto = product.autoPricing;
+    const finishingIds = [...new Set([...auto.finishingIds, ...mappedFinishingIds])];
     const result = calculateAutoPrice(auto, {
       quantity, sides,
-      paper: config.papers.find((item) => item.id === auto.paperId),
-      finishing: config.finishing.filter((item) => auto.finishingIds.includes(item.id)),
+      paper: config.papers.find((item) => item.id === (mappedPaperId || auto.paperId)),
+      finishing: config.finishing.filter((item) => finishingIds.includes(item.id)),
     });
     if (result.missing.length) throw quoteError(options || product.name, quantity);
     const price = new Decimal(result.total).plus(outsideDelta);

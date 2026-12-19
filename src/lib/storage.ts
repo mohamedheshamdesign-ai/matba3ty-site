@@ -110,6 +110,7 @@ export interface State {
   previousHome?: import("./home-content").HomeContent;
   media?: import("./store-media").StoreMedia[];
   quotations?: Quotation[];
+  whatsappLeads?: import("./whatsapp-leads").WhatsAppLead[];
   config: ShopConfig;
   staff: Staff[];
   orders: Order[];
@@ -228,6 +229,8 @@ function normalizeState(state: State): State {
     if (!Array.isArray(state[key])) state[key] = [];
   if (state.quotations !== undefined && !Array.isArray(state.quotations))
     state.quotations = [];
+  if (state.whatsappLeads !== undefined && !Array.isArray(state.whatsappLeads))
+    state.whatsappLeads = [];
   state.config = normalizeStoredConfig(state.config);
   return state;
 }

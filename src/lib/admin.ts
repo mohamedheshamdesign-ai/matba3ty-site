@@ -144,6 +144,9 @@ export async function adminState(actor: Staff) {
     storefront: settings ? homeEditor(state) : undefined,
     featured: catalog ? publicCatalog(state.config, canAcceptRequests(state)).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
+    whatsappLeads: allowed(person, "orders")
+      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200)
+      : [],
     demo:
       process.env.NODE_ENV !== "production" &&
       process.env.MATBA3TY_DEMO === "true",

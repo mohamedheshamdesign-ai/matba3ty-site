@@ -138,10 +138,14 @@ export function ProductChoicesEditor({
   config,
   product,
   update,
+  section = "all",
 }: {
   config: ShopConfig;
   product: Product;
   update: (values: Partial<Product>) => void;
+  /** "choices" = customer choice groups only; "pricing" = sale/pricing
+   * mode + fixed table; "all" = legacy combined rendering. */
+  section?: "all" | "choices" | "pricing";
 }) {
   const groups = new Map(config.choiceGroups.map((group) => [group.id, group]));
   const assignedIds = new Set(product.customerChoices.map((item) => item.groupId));
@@ -206,6 +210,7 @@ export function ProductChoicesEditor({
 
   return (
     <div className="pm-stack cc-editor">
+      {section !== "choices" && <>
       <fieldset className="pm-modes">
         <legend>العميل يشوف سعر ولا يطلب عرض سعر؟</legend>
         <label>
@@ -245,11 +250,13 @@ export function ProductChoicesEditor({
       </fieldset>
       {product.saleMode === "detailed" && !product.active && (
         <small>
-          المنتج ظاهر للعميل باختياراته. بعد ما تملأ جدول أسعار التركيبات
-          فعّل «بيع فوري» من خطوة النشر عشان يقدر يطلب.
+          المنتج ظاهر للعميل باختياراته. بعد ما تظبط التسعير فعّل «بيع فوري»
+          تحت عشان يقدر يطلب.
         </small>
       )}
+      </>}
 
+      {section !== "pricing" && <>
       <div className="pm-stack">
         <h4>اختيارات العميل على المنتج ده ({product.customerChoices.length})</h4>
         <small>
@@ -483,12 +490,15 @@ export function ProductChoicesEditor({
         </p>
       )}
 
+      </>}
+      {section !== "choices" && <>
       <PricingModeEditor config={config} product={product} update={update} />
       {product.saleMode === "detailed" && product.pricingMode === "fixed" && !!product.customerChoices.length && (
         <CombinationPriceEditor config={config} product={product} update={update} />
       )}
+      </>}
 
-      {!!product.customerChoices.length && (
+      {section !== "pricing" && !!product.customerChoices.length && (
         <div className="cc-summary pm-stack" aria-label="ملخص اختيارات العميل">
           <h4>العميل هيشوف</h4>
           <ul>
@@ -584,10 +594,10 @@ export function PricingModeEditor({
             checked={product.pricingMode === "auto"}
             onChange={() => update({ pricingMode: "auto" })} />
           <span>
-            <strong>(أ) تسعير أوتوماتيك</strong>
+            <strong>أوتوماتيك من الاختيارات</strong>
             <small>
-              السعر بيتحسب لوحده زي Print Calc: تقسيم على الفرخ + ورق +
-              طباعة + تشطيب + هالك + ربح. عدّل المدخلات وشوف المثال تحت.
+              إنت تحدد اختيارات العميل بس، والسيستم يفهم الورق والتشطيب
+              ويحسب السعر لوحده زي Print Calc.
             </small>
           </span>
         </label>
@@ -596,10 +606,10 @@ export function PricingModeEditor({
             checked={product.pricingMode === "fixed"}
             onChange={() => update({ pricingMode: "fixed" })} />
           <span>
-            <strong>(ب) سعر خاص / تركيبات ثابتة</strong>
+            <strong>سعر ثابت أكتبه بنفسي</strong>
             <small>
-              إنت تكتب سعر كل تركيبة بنفسك في الجدول تحت، والسعر ده هو
-              اللي العميل يشوفه بالظبط.
+              تكتب سعر كل تركيبة بنفسك في جدول بسيط، والسعر ده هو اللي
+              العميل يشوفه بالظبط.
             </small>
           </span>
         </label>
@@ -607,7 +617,24 @@ export function PricingModeEditor({
 
       {product.pricingMode === "auto" && (
         <div className="cc-card pm-stack" aria-label="مدخلات التسعير الأوتوماتيك">
-          <h4>مدخلات الحساب الأوتوماتيك</h4>
+          <h4>الأوتوماتيك شغال من اختيارات العميل</h4>
+          <small>
+            الورق والحماية والوش والكمية اللي العميل يختارها بتتحول داخليًا
+            لتكلفة ورق وطباعة وتشطيب. إنت بس ظبط نسبة الربح والحد الأدنى،
+            وباقي الإعدادات الداخلية تحت لو احتجتها.
+          </small>
+          <div className="pm-pair">
+            {numberField("نسبة الربح ٪", auto.markupPct, (v) => patchAuto({ markupPct: v }))}
+            {moneyField("حد أدنى لسعر الشغلانة (جنيه)", auto.minPrice, (v) => patchAuto({ minPrice: v }))}
+          </div>
+          <label className="cc-check">
+            <input type="checkbox" checked={auto.sharedSheet}
+              onChange={(event) => patchAuto({ sharedSheet: event.target.checked })} />
+            شغل مجمّع على فرخ مشترك (زي الكروت والفلايرات — سعر أهدى للكميات الصغيرة)
+          </label>
+          <details>
+            <summary>إعدادات داخلية متقدمة (مش محتاجها كل يوم)</summary>
+            <div className="pm-stack">
           <div className="pm-pair">
             {numberField("عرض المنتج (مم)", auto.itemW, (v) => patchAuto({ itemW: v }))}
             {numberField("طول المنتج (مم)", auto.itemH, (v) => patchAuto({ itemH: v }))}
@@ -670,6 +697,8 @@ export function PricingModeEditor({
             </label>
           </div>
 
+            </div>
+          </details>
           <div className="pm-stack" aria-label="مثال حساب حي">
             <h4>مثال حساب حي — السعر اتكوّن إزاي؟</h4>
             <div className="pm-pair">

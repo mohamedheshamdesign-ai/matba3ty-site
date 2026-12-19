@@ -9,7 +9,7 @@ export const metadata = {...pageInfo('/en','Print catalog in Egypt','Browse the 
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
   return (
-    <StoreFrame catalog={catalog}>
+    <StoreFrame catalog={catalog} locale="en">
       <article lang="en" dir="ltr" className="panel reading stack">
         <div className="row between">
           <h1 className="page-title">{catalog.settings.home?.englishHeading || "Ordering print in Egypt"}</h1>

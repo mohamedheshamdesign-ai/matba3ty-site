@@ -16,7 +16,7 @@ export async function GET() {
     if (!catalog.settings.pricesVerified)
       return " — سعر مبدئي على صفحة المنتج يُأكد على واتساب";
     if (p.startingPrice && Number(p.startingPrice) > 0)
-      return ` — يبدأ من ${Number(p.startingPrice).toLocaleString("ar-EG-u-nu-latn")} جنيه${p.startingPriceUnit ? ` ${p.startingPriceUnit}` : ""}، والسعر النهائي يُأكد على واتساب`;
+      return ` — يبدأ من ${Number(p.startingPrice).toLocaleString("ar-EG-u-nu-latn")} جنيه${p.startingPriceUnit ? ` ${p.startingPriceUnit.replace(/لـ(?=\d)/g, "لعدد ")}` : ""}، والسعر النهائي يُأكد على واتساب`;
     const prices = (p.combinationPrices ?? []).map((e) => Number(e.price)).filter((v) => v > 0);
     if (prices.length)
       return ` — ابتداءً من ${Math.min(...prices).toLocaleString("ar-EG-u-nu-latn")} جنيه حسب الاختيارات والكمية`;

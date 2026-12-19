@@ -194,7 +194,9 @@ export function startingPriceInfo(item: PriceItem): { price: number; basis: stri
       if (value && !value.quantity) labels.push(value.label);
     }
     const parts = [
-      ...(quantity ? [`لـ${quantity} قطعة`] : []),
+      // Plain "100 قطعة": a tatweel before the digits ("لـ100") renders as
+      // a stray Latin-looking glyph in RTL text (a11y finding 8).
+      ...(quantity ? [`${quantity} قطعة`] : []),
       ...labels,
     ];
     return parts.length ? `لأصغر اختيار: ${parts.join(" · ")}` : "لأصغر اختيار متاح";
@@ -203,7 +205,9 @@ export function startingPriceInfo(item: PriceItem): { price: number; basis: stri
   if (Number.isFinite(declared) && declared > 0) {
     return {
       price: declared,
-      basis: item.startingPriceUnit?.trim() ||
+      // Normalise owner-entered units the same way ("لـ100 قطعة" stored
+      // in the dashboard must not reach the customer with the tatweel).
+      basis: item.startingPriceUnit?.trim().replace(/لـ(?=\d)/g, "لعدد ") ||
         (item.saleMode === "quote" ? "للوحدة" : comboBasis()),
     };
   }

@@ -2,22 +2,19 @@ import type { Metadata, Viewport } from "next";
 import { AppStatus } from "@/components/app-status";
 import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
-import { previewOnly, site } from '@/lib/discoverability';
+import { previewOnly, site } from "@/lib/discoverability";
 import { Analytics } from "@/components/analytics";
-import "./globals.css";
-import "./counter.css";
-import "./print-counter.css";
 
-export const viewport: Viewport = {
+export const rootViewport: Viewport = {
   themeColor: "#172039",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
 };
 
-export const metadata: Metadata = {
+export const rootMetadata: Metadata = {
   metadataBase: site,
-  robots:previewOnly ? {index:false} : undefined,
+  robots: previewOnly ? { index: false } : undefined,
   appleWebApp: { capable: true, title: isStaging() ? "مطبعتي تجريبي" : "مطبعتي", statusBarStyle: "default" },
   icons: { icon: [{ url: "/shop/logo-dark.svg", type: "image/svg+xml" }, { url: "/shop/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/shop/icon-180.png" },
   title: { default: "مطبعتي | اطبع كل حاجة من مكان واحد", template: "%s | مطبعتي" },
@@ -42,11 +39,17 @@ export const metadata: Metadata = {
       : {}),
   },
 };
-export default function RootLayout({
+
+/** Shared document shell for the two root layouts: Arabic pages render
+ * <html lang="ar" dir="rtl">, English pages <html lang="en" dir="ltr">
+ * (a11y finding 1), with identical head/body chrome otherwise. */
+export function RootDocument({
+  lang,
+  dir,
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+}: Readonly<{ lang: "ar" | "en"; dir: "rtl" | "ltr"; children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl" data-scroll-behavior="smooth">
+    <html lang={lang} dir={dir} data-scroll-behavior="smooth">
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
         <link

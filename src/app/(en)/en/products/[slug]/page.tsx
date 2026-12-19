@@ -26,7 +26,7 @@ export async function generateMetadata({params}:Props){
 export default async function EnglishProduct({params}:Props){
   const {catalog,product,direct}=await load((await params).slug);
   const path=`/products/${product.slug}`;
-  return <StoreFrame catalog={catalog}>
+  return <StoreFrame catalog={catalog} locale="en">
     <article lang="en" dir="ltr" className="panel reading stack english-product">
       <script type="application/ld+json" dangerouslySetInnerHTML={productData(product,product.englishDescription!,true,undefined,catalog.settings.pricesVerified)}/>
       <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</nav>

@@ -29,7 +29,6 @@ import {
   Search,
   ChevronLeft,
   ClipboardList,
-  Calculator,
   FileCheck,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -112,8 +111,18 @@ export function startingPrice(item: SearchItems[number]): number | null {
   return startingPriceInfo(item)?.price ?? null;
 }
 
+/** Card price basis, shortest honest form (owner 2026-12-19: cards had
+ * far too much text): "100 قطعة" instead of the full smallest-selection
+ * sentence; unit/pack bases stay as they are. */
+function shortBasis(basis?: string): string {
+  if (!basis) return "";
+  const quantity = basis.match(/(\d+) قطعة/);
+  if (quantity) return `${quantity[1]} قطعة`;
+  return basis.replace(/^لأصغر اختيار: /, "");
+}
+
 function ProductCard({
-  product, catalog, minimum, query = "", eager = false,
+  product, catalog, query = "", eager = false,
 }: {
   product: SearchItems[number];
   catalog: PublicCatalog;
@@ -123,34 +132,29 @@ function ProductCard({
 }) {
   const fromInfo = startingPriceInfo(product);
   const from = fromInfo?.price ?? null;
+  const priceId = useId();
+  const searched = instantOf(product) ? searchQuantity(query, product) : undefined;
   return (
-    <Link className="product-card" data-sale-mode={saleModeOf(product)} href={productPath(product, query)}>
+    <article className="product-card" data-sale-mode={saleModeOf(product)}>
       <div className="product-picture">
         <Artwork eager={eager} kind={product.artwork} color={product.color}
           image={product.image} alt={coverAlt(product)} />
       </div>
-      <h3>{product.name}</h3>
-      <p>
-        {minimum !== undefined && (<>من <bdi>{minimum}</bdi> قطعة · </>)}
-        {product.shortDescription || description(product, catalog)}
-      </p>
-      <p className="starting-price" aria-live="polite">
+      <h3>
+        <Link className="product-card-link" href={productPath(product, query)}
+          aria-describedby={priceId}>
+          {product.name}
+        </Link>
+      </h3>
+      <p className="starting-price" id={priceId} aria-live="polite">
         {from !== null
-          ? <>ابتداءً من <bdi>{egp(from)}</bdi> {fromInfo?.basis}{!catalog.settings.pricesVerified && <> · سعر مبدئي يُأكد على واتساب</>}</>
+          ? <>ابتداءً من <bdi>{egp(from)}</bdi> · {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(fromInfo?.basis)}{!catalog.settings.pricesVerified && <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>}</>
           : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
       </p>
       <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
         {saleModeLabel(product)}
       </span>
-      <span className={instantOf(product) ? "product-cta" : "product-cta manual"}>
-        {instantOf(product) ? (
-          <><Calculator size={17} /> {ctaLabel(product)}
-            {searchQuantity(query, product) && <> لـ <bdi>{searchQuantity(query, product)}</bdi> قطعة</>}</>
-        ) : (
-          <><ClipboardList size={17} /> {ctaLabel(product)}</>
-        )}
-      </span>
-    </Link>
+    </article>
   );
 }
 
@@ -241,8 +245,8 @@ function CatalogSearch({
         onFocus={(event) => setDraft(event.currentTarget.value)}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
-      <button aria-label="بحث">
-        <Search size={21} />
+      <button type="submit" aria-label="بحث">
+        <Search size={21} aria-hidden="true" />
       </button>
       <span id={`${id}-hint`} className="sr-only" aria-live="polite">
         {suggestions.length > 0 &&
@@ -377,7 +381,7 @@ export function Header({
     </>
   );
 }
-export function Footer({ catalog }: { catalog: PublicCatalog }) {
+export function Footer({ catalog, locale = "ar" }: { catalog: PublicCatalog; locale?: "ar" | "en" }) {
   return (
     <footer className="footer">
       <div className="container grid footer-grid">
@@ -422,12 +426,15 @@ export function Footer({ catalog }: { catalog: PublicCatalog }) {
       {catalog.settings.whatsapp && (
         <a
           className="floating-whatsapp"
-          href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
+          href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef(locale === "en" ? "Hello Matba3ty, I have a question about printing." : "أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
           target="_blank"
           rel="noreferrer"
-          aria-label="كلمنا على واتساب"
+          aria-label={locale === "en" ? "Contact us on WhatsApp" : "تواصل معنا عبر واتساب"}
+          title={locale === "en" ? "Contact us on WhatsApp" : "تواصل معنا عبر واتساب"}
         >
-          واتساب
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+          </svg>
         </a>
       )}
       <div className="container copyright">
@@ -509,7 +516,7 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
   return (
     <nav className="sample-index" aria-label="اختار مطبوعاتك">
       {samples.map((sample, index) => (
-        <Link key={sample.id} href={`/products/${sample.slug}`}>
+        <article key={sample.id} className="sample-card">
           <Artwork
             thumbnail
             eager={index === 0}
@@ -518,15 +525,19 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
             alt={coverAlt(sample)}
           />
           <span>
-            <strong>{sample.name}</strong>
+            <strong>
+              <Link className="product-card-link" href={`/products/${sample.slug}`}>
+                {sample.name}
+              </Link>
+            </strong>
             <small>
               {startingPriceInfo(sample)
-                ? <>ابتداءً من <bdi>{egp(startingPriceInfo(sample)!.price)}</bdi> {startingPriceInfo(sample)!.basis}{!catalog.settings.pricesVerified && " · سعر مبدئي"}</>
+                ? <>ابتداءً من <bdi>{egp(startingPriceInfo(sample)!.price)}</bdi> · {shortBasis(startingPriceInfo(sample)!.basis)}{!catalog.settings.pricesVerified && " · سعر مبدئي"}</>
                 : ctaLabel(sample)}
               <ArrowUpLeft size={16} aria-hidden="true" />
             </small>
           </span>
-        </Link>
+        </article>
       ))}
     </nav>
   );
@@ -668,7 +679,7 @@ export function Home({
               <h2>اتصفح حسب التصنيف</h2>
               <nav className="category-cards">
                 {categories.map((item) => (
-                  <Link key={item.id} href={categoryPath(item.id)} className="category-card">
+                  <Link key={item.id} href={categoryPath(item.id)} className="category-card" aria-label={item.name}>
                     <strong>{item.name}</strong>
                     <small>{all.filter((product) => product.categoryId === item.id).length} منتج</small>
                     {item.description && <span>{item.description}</span>}
@@ -839,9 +850,11 @@ export function Home({
 export function StoreFrame({
   catalog,
   children,
+  locale = "ar",
 }: {
   catalog: PublicCatalog;
   children: React.ReactNode;
+  locale?: "ar" | "en";
 }) {
   return (
     <>
@@ -849,7 +862,7 @@ export function StoreFrame({
       <main id="main" className="container section">
         {children}
       </main>
-      <Footer catalog={catalog} />
+      <Footer catalog={catalog} locale={locale} />
     </>
   );
 }
@@ -1661,7 +1674,7 @@ export function InquiryBuilder({
           </div>
           <p className="muted">
             {combinationPrice !== null
-              ? `ده سعر التركيبة اللي اخترتها لـ${orderQuantity} قطعة${choiceLabels(groups, picks).length ? ` (${choiceLabels(groups, picks).join(" · ")})` : ""}.${!catalog.settings.pricesVerified ? " سعر مبدئي يُأكد على واتساب قبل التنفيذ." : ""}`
+              ? `ده سعر التركيبة اللي اخترتها لعدد ${orderQuantity} قطعة${choiceLabels(groups, picks).length ? ` (${choiceLabels(groups, picks).join(" · ")})` : ""}.${!catalog.settings.pricesVerified ? " سعر مبدئي يُأكد على واتساب قبل التنفيذ." : ""}`
               : "اختار الاختيارات والكمية وهيظهر سعر التركيبة هنا."}
           </p>
         </div>

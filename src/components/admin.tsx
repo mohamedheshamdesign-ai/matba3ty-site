@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { api, egp, uploadFile } from "@/lib/client";
 import dynamic from "next/dynamic";
@@ -666,21 +666,27 @@ export function Admin({ demo }: { demo: boolean }) {
   if (!data) return blockedPanel;
   const can = (permission: string) => data.permissions.includes(permission);
   const config = data.config as ShopConfig | undefined;
-  const nav: [Tab, string][] = [["overview", "نظرة عامة"]];
+  const nav: [Tab, string][] = [["overview", "الرئيسية"]];
   if (can("orders") || can("finance"))
     nav.push(["orders", "الطلبات"]);
   if (can("orders")) nav.push(["quotations", "عروض الأسعار"], ["production", "الإنتاج"], ["customers", "العملاء"], ["pos", "طلب سريع"]);
   if (can("catalog"))
     nav.push(
-      ...Object.entries(sectionNames)
-        .filter(([key]) => key !== "settings")
-        .map(([key, value]) => [key as Tab, value] as [Tab, string]),
+      ["products", sectionNames.products],
+      ["choiceGroups", sectionNames.choiceGroups],
+      ["categories", sectionNames.categories],
+      ["papers", sectionNames.papers],
+      ["finishing", sectionNames.finishing],
+      ["sizes", sectionNames.sizes],
+      ["machines", sectionNames.machines],
       ["simulator", "محاكي الأسعار"],
+      ["shipping", sectionNames.shipping],
+      ["discounts", sectionNames.discounts],
       ["history", "سجل الأسعار"],
     );
-  if (can("settings")) nav.push(["storefront", "واجهة المتجر"], ["settings", "إعدادات التشغيل"]);
+  if (can("settings")) nav.push(["storefront", "واجهة المتجر"], ["settings", "إعدادات المتجر"]);
   if (can("finance")) nav.push(["reports", "المبيعات والأرباح"]);
-  if (can("staff")) nav.push(["staff", "الموظفين والصلاحيات"]);
+  if (can("staff")) nav.push(["staff", "الحسابات"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   return (
     <>
@@ -700,11 +706,11 @@ export function Admin({ demo }: { demo: boolean }) {
           if (section) open(section as Tab);
         }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
           {([
-            ["شغل اليوم",["overview","pos","quotations","orders","production","customers"]],
-            ["المتجر",["products","choiceGroups","storefront","categories"]],
-            ["الإنتاج والتسعير",["papers","sizes","machines","finishing","shipping","discounts","simulator","history"]],
-            ["الإدارة",["reports","settings","staff","audit"]],
-          ] as [string,Tab[]][]).map(([label,keys],index)=>{
+            ["الطلبات",["overview","orders","quotations","production","customers","pos"]],
+            ["المنتجات",["products","choiceGroups","categories","storefront"]],
+            ["الأسعار والإنتاج",["papers","finishing","sizes","machines","simulator","shipping","discounts","history"]],
+            ["الإعدادات",["settings","staff","reports","audit"]],
+          ] as [string,Tab[]][]).map(([label,keys])=>{
             const links=nav.filter(([key])=>keys.includes(key)).map(([key, name]) => (
             <button
               key={key}
@@ -716,7 +722,7 @@ export function Admin({ demo }: { demo: boolean }) {
             </button>
           ));
           if(!links.length)return null;
-          return index<2 ? <div key={label} className="admin-group">{links}</div> : <details key={label} open={keys.includes(tab)}><summary>{label}</summary>{links}</details>;
+          return <div key={label} className="admin-group"><small className="admin-group-label">{label}</small>{links}</div>;
           })}
         </nav>
         <Link className="text-link" href="/" target="_blank">
@@ -800,7 +806,7 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
-        {tab === "orders" && <Orders target={target} data={data} action={action} busy={busy} />}
+        {tab === "orders" && <><WhatsAppLeads data={data} action={action} busy={busy} /><Orders target={target} data={data} action={action} busy={busy} /></>}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
           convert={q=>{if(pendingSale || source){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
@@ -953,6 +959,9 @@ function ResourceEditor({
 }) {
   const [value, setValue] = useState<unknown>(structuredClone(config[section]));
   const [selected, setSelected] = useState(0);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const listSection = ["papers", "finishing", "sizes", "machines"].includes(section);
   const [percent, setPercent] = useState(5);
   const [file, setFile] = useState<File>();
   const [validating, setValidating] = useState(false);
@@ -1029,6 +1038,7 @@ function ResourceEditor({
       next.code = `NEW-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     setValue([...(records || []), next]);
     setSelected(records?.length || 0);
+    setEditing(records?.length || 0);
   }
   async function previewImport() {
     if (!file || validating || busy) return;
@@ -1061,7 +1071,62 @@ function ResourceEditor({
             </button>
           )}
         </div>
-        {records && (
+        {records && listSection ? (
+          <>
+            <label className="field">
+              بحث في {sectionNames[section]}
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="الاسم أو الكود أو المجموعة" />
+            </label>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>الاسم</th><th>الكود / المجموعة</th><th>المواصفات</th><th>السعر</th><th>إجراءات</th></tr></thead>
+                <tbody>
+                  {records.map((item, index) => ({ item, index }))
+                    .filter(({ item }) => [item.name, item.id, item.group].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+                    .map(({ item, index }) => {
+                      const price = Number(item.pricePerUnit ?? item.price ?? item.clickCostPerSheet ?? 0);
+                      const specs = section === "papers"
+                        ? `${item.gsm ? `${item.gsm} جرام · ` : ""}${item.sizeCm || ""} · ${item.unit === "ream" ? "رزمة" : item.unit === "kg" ? "كيلو" : "شيت"}`
+                        : section === "finishing"
+                          ? String(item.basis === "per-sheet" ? "لكل فرخ" : item.basis === "per-piece" ? "لكل قطعة" : "للشغلانة")
+                          : section === "sizes"
+                            ? `${item.width}×${item.height} مم`
+                            : `فرخ ${item.sheetW}×${item.sheetH} مم`;
+                      return (
+                        <tr key={String(item.id || index)}>
+                          <td><strong>{String(item.name || item.code || "صنف")}</strong></td>
+                          <td><small dir="ltr">{String(item.id || "")}</small>{item.group ? <><br /><small>{String(item.group)}</small></> : null}</td>
+                          <td>{specs}</td>
+                          <td>{price > 0 ? egp(String(price)) : <span className="pm-status">لسه مش متسعّر</span>}</td>
+                          <td>
+                            <button type="button" className="button secondary" disabled={busy}
+                              onClick={() => { setSelected(index); setEditing(editing === index ? null : index); }}>تعديل</button>{" "}
+                            <button type="button" className="button secondary" disabled={busy}
+                              onClick={() => {
+                                const copy = structuredClone(item);
+                                copy.id = `${String(item.id || "item")}-copy-${crypto.randomUUID().slice(0, 4)}`;
+                                copy.name = `${String(item.name || "صنف")} (نسخة)`;
+                                setValue([...records, copy]);
+                                setSelected(records.length);
+                                setEditing(records.length);
+                              }}>نسخ</button>{" "}
+                            <button type="button" className="text-link" disabled={busy}
+                              onClick={() => {
+                                if (!window.confirm(`حذف «${String(item.name || item.id)}»؟ لو مربوط بمنتج أو اختيار عميل الحفظ هيترفض لحد ما تفك الربط.`)) return;
+                                setValue(records.filter((_, i) => i !== index));
+                                setEditing(null);
+                                setSelected(0);
+                              }}>حذف</button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+            <small>عدّل أو انسخ أو احذف من السطر، وبعدين احفظ القسم. السعر صفر يعني «لسه مش متسعّر» ومش بيتباع بيه.</small>
+          </>
+        ) : records && (
           <label className="field">
             اختار الصنف
             <select
@@ -1100,7 +1165,7 @@ function ResourceEditor({
             <small>التصنيف المخفي بيختفي من المتجر وصفحة التصنيف، ومنتجاته تفضل موجودة. احفظ بعد التعديل.</small>
           </div>
         )}
-        {record ? (
+        {record && (!listSection || editing !== null) ? (
           <form
             className="stack"
             onSubmit={(event) => {
@@ -1127,6 +1192,13 @@ function ResourceEditor({
             <button className="button" disabled={busy}>
               حفظ {sectionNames[section]}
             </button>
+          </form>
+        ) : listSection && records?.length ? (
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            action(() => api("admin", { section, value, version }, "PATCH"));
+          }}>
+            <button className="button" disabled={busy}>حفظ {sectionNames[section]}</button>
           </form>
         ) : (
           <p>القسم فاضي. اضغط إضافة صنف.</p>
@@ -1430,6 +1502,60 @@ function Simulator({ config }: { config: ShopConfig }) {
         </>
       )}
     </form>
+  );
+}
+const leadStatusLabels = { new: "جديد", contacted: "تم التواصل", done: "خلص" } as const;
+const leadOriginLabels: Record<string, string> = {
+  product: "صفحة منتج", cart: "السلة", quote: "عرض سعر",
+  floating: "زرار واتساب العائم", contact: "التواصل", home: "الرئيسية",
+};
+/** Every «اطلب على واتساب» click, recorded before wa.me opened. */
+function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
+  const leads = data.whatsappLeads ?? [];
+  const fresh = leads.filter((lead) => lead.status === "new").length;
+  return (
+    <section className="panel stack" aria-label="طلبات واتساب">
+      <div className="row between">
+        <h2>طلبات واتساب{fresh ? ` (${fresh} جديد)` : ""}</h2>
+        <small>كل ضغطة «اطلب على واتساب» بتتسجل هنا قبل ما يفتح واتساب.</small>
+      </div>
+      {!leads.length ? (
+        <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا.</p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th>الوقت</th><th>المنتج والاختيارات</th><th>السعر الظاهر</th><th>العميل</th><th>الحالة</th><th>إجراء</th></tr>
+            </thead>
+            <tbody>
+              {leads.map((lead) => (
+                <tr key={lead.id}>
+                  <td>{new Date(lead.createdAt).toLocaleString("ar-EG")}<br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}{lead.source ? ` · ${lead.source}` : ""}</small></td>
+                  <td><strong>{lead.productName || "استفسار عام"}</strong>{lead.choices && <><br /><small>{lead.choices}</small></>}{lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}</td>
+                  <td>{lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <><br /><small>سعر مبدئي</small></>}</> : "يُأكد على واتساب"}</td>
+                  <td>{lead.customerName || "—"}{lead.customerPhone && <><br /><small dir="ltr">{lead.customerPhone}</small></>}</td>
+                  <td>{leadStatusLabels[lead.status]}</td>
+                  <td>
+                    {lead.status === "new" && (
+                      <button className="button secondary" disabled={busy}
+                        onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: "contacted" }, "PATCH"))}>
+                        تم التواصل
+                      </button>
+                    )}
+                    {lead.status === "contacted" && (
+                      <button className="button secondary" disabled={busy}
+                        onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: "done" }, "PATCH"))}>
+                        خلص
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 function Orders({
@@ -1748,6 +1874,18 @@ function Customers({ orders,quotes,open }: { orders: Data["orders"]; quotes: Dat
     </section>
   );
 }
+const roleTypeLabels = { owner: "مدير", accountant: "محدود", sales: "محدود" } as const;
+const defaultPermissions: Record<Staff["role"], string[]> = {
+  owner: ["catalog", "orders", "finance", "staff", "settings", "backup"],
+  accountant: ["finance"],
+  sales: ["orders"],
+};
+function permissionSummary(person: Staff) {
+  if (person.role === "owner") return "كل الصلاحيات";
+  const list = person.permissions.length ? person.permissions : defaultPermissions[person.role];
+  return list.map((permission) => permissionNames[permission as keyof typeof permissionNames]).join("، ") || "من غير صلاحيات";
+}
+/** Accounts in the clean list style: search, add, table, edit + password. */
 function StaffEditor({
   data,
   action,
@@ -1757,66 +1895,125 @@ function StaffEditor({
   action: Action;
   busy: boolean;
 }) {
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string>();
+  const [passwordFor, setPasswordFor] = useState<string>();
+  const allPeople = data.staff.some((person) => person.id === data.person.id)
+    ? data.staff
+    : [data.person, ...data.staff];
+  const people = allPeople.filter((person) =>
+    person.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="stack">
+      <div className="row between">
+        <label className="field">
+          بحث في الحسابات
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="الاسم" />
+        </label>
+        {!isPrelaunch() && (
+          <button type="button" className="button" onClick={() => setAdding(!adding)}>
+            إضافة حساب
+          </button>
+        )}
+      </div>
       {isPrelaunch() ? (
         <p className="notice">
           خلال الإطلاق الأولي، صاحب المطبعة بيجهّز الحسابات الجديدة من خلال الإعداد الآمن.
         </p>
-      ) : (
-      <form
-        className="panel stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const values = new FormData(form);
-          action(async () => {
-            await api("admin/staff", Object.fromEntries(values));
-            form.reset();
-          });
-        }}
-      >
-        <h2>إضافة موظف</h2>
-        <label className="field">
-          الاسم
-          <input name="name" required />
-        </label>
-        <label className="field">
-          البريد
-          <input name="email" type="email" required dir="ltr" />
-        </label>
-        <label className="field">
-          كلمة مرور مؤقتة (١٢ حرف على الأقل)
-          <input
-            name="password"
-            type="password"
-            minLength={12}
-            required
-            autoComplete="new-password"
-          />
-        </label>
-        <label className="field">
-          الدور
-          <select name="role">
-            <option value="sales">مبيعات</option>
-            <option value="accountant">محاسب</option>
-            <option value="owner">مالك</option>
-          </select>
-        </label>
-        <button disabled={busy} className="button">
-          إنشاء حساب الموظف
-        </button>
-        <small>سلّم بيانات الدخول للموظف بنفسك. النظام مش بيبعت رسائل.</small>
-      </form>
+      ) : adding && (
+        <form
+          className="panel stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const values = new FormData(form);
+            const type = values.get("type");
+            values.delete("type");
+            values.set("role", type === "manager" ? "owner" : "sales");
+            action(async () => {
+              await api("admin/staff", Object.fromEntries(values));
+              form.reset();
+              setAdding(false);
+            });
+          }}
+        >
+          <h2>إضافة حساب</h2>
+          <label className="field">الاسم<input name="name" required /></label>
+          <label className="field">البريد<input name="email" type="email" required dir="ltr" /></label>
+          <label className="field">
+            كلمة مرور مؤقتة (١٢ حرف على الأقل) — إنت اللي تحددها وتسلّمها بنفسك
+            <input name="password" type="password" minLength={12} required autoComplete="new-password" />
+          </label>
+          <label className="field">
+            النوع
+            <select name="type" defaultValue="limited">
+              <option value="limited">محدود — يشوف اللي تسمح بيه بس</option>
+              <option value="manager">مدير — كل الصلاحيات</option>
+            </select>
+          </label>
+          <button disabled={busy} className="button">إنشاء الحساب</button>
+          <small>الحساب المحدود بيبدأ بصلاحية الطلبات، وتقدر تظبط صلاحياته من «تعديل» بعد الإنشاء. النظام مش بيبعت رسائل.</small>
+        </form>
       )}
-      {data.staff.map((person) => (
-        <Person
-          key={`${person.id}-${JSON.stringify(person)}`}
-          person={person}
-          busy={busy}
-          action={action}
-        />
-      ))}
+      <section className="panel table-wrap" aria-label="الحسابات">
+        <table>
+          <thead>
+            <tr><th>الاسم</th><th>النوع</th><th>الصلاحيات</th><th>الحالة</th><th>إجراءات</th></tr>
+          </thead>
+          <tbody>
+            {people.map((person) => (
+              <Fragment key={person.id}>
+                <tr>
+                  <td><strong>{person.name}</strong>{person.id === data.person.id && <> <span className="pm-status">أنت</span></>}</td>
+                  <td>{roleTypeLabels[person.role]}</td>
+                  <td>{permissionSummary(person)}</td>
+                  <td>{person.active ? "نشط" : "موقوف"}</td>
+                  <td>
+                    <button type="button" className="button secondary" disabled={busy}
+                      onClick={() => { setEditing(editing === person.id ? undefined : person.id); setPasswordFor(undefined); }}>
+                      تعديل
+                    </button>{" "}
+                    {person.id !== data.person.id && (
+                      <button type="button" className="button secondary" disabled={busy}
+                        onClick={() => { setPasswordFor(passwordFor === person.id ? undefined : person.id); setEditing(undefined); }}>
+                        كلمة المرور
+                      </button>
+                    )}
+                  </td>
+                </tr>
+                {editing === person.id && (
+                  <tr key={`${person.id}-edit`}><td colSpan={5}>
+                    <Person key={JSON.stringify(person)} person={person} busy={busy} action={action} />
+                  </td></tr>
+                )}
+                {passwordFor === person.id && (
+                  <tr key={`${person.id}-password`}><td colSpan={5}>
+                    <form className="stack" onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const password = String(new FormData(form).get("password") || "");
+                      action(async () => {
+                        await api("admin/staff/password", { id: person.id, password }, "PATCH");
+                        form.reset();
+                        setPasswordFor(undefined);
+                      });
+                    }}>
+                      <label className="field">
+                        كلمة مرور جديدة لـ{person.name} (١٢ حرف على الأقل)
+                        <input name="password" type="password" minLength={12} required autoComplete="new-password" />
+                      </label>
+                      <button className="button" disabled={busy}>حفظ كلمة المرور</button>
+                      <small>سلّمها له بنفسك. النظام مش بيبعتها ولا بيخزنها ظاهرة.</small>
+                    </form>
+                  </td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+        {!people.length && <p>مفيش حسابات مطابقة للبحث.</p>}
+      </section>
     </div>
   );
 }
@@ -1830,26 +2027,25 @@ function Person({
   action: Action;
 }) {
   const [value, setValue] = useState(person);
+  const limited = value.role !== "owner";
   return (
     <form
-      className="panel stack"
+      className="stack"
       onSubmit={(event) => {
         event.preventDefault();
         action(() => api("admin/staff", value, "PATCH"));
       }}
     >
-      <h3>{person.name}</h3>
       <label className="field">
-        الدور
+        النوع
         <select
-          value={value.role}
+          value={limited ? "limited" : "manager"}
           onChange={(event) =>
-            setValue({ ...value, role: event.target.value as Staff["role"] })
+            setValue({ ...value, role: event.target.value === "manager" ? "owner" : "sales" })
           }
         >
-          <option value="owner">مالك</option>
-          <option value="accountant">محاسب</option>
-          <option value="sales">مبيعات</option>
+          <option value="manager">مدير — كل الصلاحيات</option>
+          <option value="limited">محدود — يشوف اللي تسمح بيه بس</option>
         </select>
       </label>
       <label className="row">
@@ -1862,29 +2058,29 @@ function Person({
         />
         الحساب نشط
       </label>
-      <p>
-        من غير اختيارات: صلاحيات الدور الافتراضية. الاختيارات بتستبدل الافتراضي؛
-        المالك عنده كل الصلاحيات.
-      </p>
-      {permissions.map((permission) => (
-        <label className="row" key={permission}>
-          <input
-            type="checkbox"
-            checked={value.permissions.includes(permission)}
-            onChange={(event) =>
-              setValue({
-                ...value,
-                permissions: event.target.checked
-                  ? [...value.permissions, permission]
-                  : value.permissions.filter((item) => item !== permission),
-              })
-            }
-          />
-          {permissionNames[permission]}
-        </label>
-      ))}
+      {limited && <>
+        <p>حدد اللي الحساب ده يقدر يشوفه ويشتغل عليه:</p>
+        {permissions.map((permission) => (
+          <label className="row" key={permission}>
+            <input
+              type="checkbox"
+              checked={(value.permissions.length ? value.permissions : defaultPermissions[value.role]).includes(permission)}
+              onChange={(event) => {
+                const current = value.permissions.length ? value.permissions : defaultPermissions[value.role];
+                setValue({
+                  ...value,
+                  permissions: (event.target.checked
+                    ? [...current, permission]
+                    : current.filter((item) => item !== permission)) as Staff["permissions"],
+                });
+              }}
+            />
+            {permissionNames[permission]}
+          </label>
+        ))}
+      </>}
       <button className="button secondary" disabled={busy}>
-        حفظ الصلاحيات
+        حفظ
       </button>
     </form>
   );

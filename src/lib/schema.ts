@@ -121,6 +121,9 @@ export const autoPricingSchema = z.object({
   overheadPct: percent.default(10),
   markupPct: percent.default(40),
   taxEnabled: z.boolean().default(false),
+  // Shared/gang sheet: fractional sheets (quantity/ups), no make-ready —
+  // how standard products (cards/flyers) actually price at market.
+  sharedSheet: z.boolean().default(false),
   minPrice: money.default("100"),
   roundingStep: z.union([z.literal(1), z.literal(5), z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).default(10),
 });

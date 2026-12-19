@@ -156,10 +156,10 @@ describe("clean default catalog", () => {
     const byId = new Map(paper.values.map((value) => [value.id, value]));
     expect(byId.get("paper-80")?.paperId).toBe("tba-slym-80");
     expect(byId.get("paper-100")?.paperId).toBe("tba-slym-100");
-    // 130gsm and coated have several equally exact master rows: blank for
-    // the owner to map instead of a guessed stock.
-    expect(byId.get("paper-130")?.paperId).toBe("");
-    expect(byId.get("paper-coated")?.paperId).toBe("");
+    // Internal defaults so automatic pricing understands the choice; the
+    // owner can remap in the advanced internal area. Deltas stay unpriced.
+    expect(byId.get("paper-130")?.paperId).toBe("kwshyh-slym-130");
+    expect(byId.get("paper-coated")?.paperId).toBe("kwshyh-slym-150");
     expect(paper.values.every((value) => value.priceDelta === "")).toBe(true);
 
     const protection = config.choiceGroups.find((group) => group.id === "protection")!;

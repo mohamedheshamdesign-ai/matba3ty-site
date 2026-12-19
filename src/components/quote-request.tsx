@@ -10,6 +10,7 @@ import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame } from "./store";
 import { CopyButton } from "./checkout";
 import { type Quote, QuoteSummary } from "./quote-summary";
+import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import {
   CustomerChoices, resolvedChoices, defaultSelections, normalizeSelections,
@@ -142,7 +143,7 @@ export function QuoteRequest({
             <h1 className="page-title">اطلب عرض سعر على واتساب</h1>
             <p>ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك هناك، أو تابع عرض سعر سابق.</p>
             {catalog.settings.whatsapp
-              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer">اطلب عرض سعر على واتساب</a>
+              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "quote" })}>اطلب عرض سعر على واتساب</a>
               : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
             <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
@@ -170,6 +171,7 @@ export function QuoteRequest({
                 className="button"
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => recordWhatsAppClick({ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0) })}
                 href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent([
                   `طلب عرض سعر ${result.number}`,
                   ...result.items.map((item) => {

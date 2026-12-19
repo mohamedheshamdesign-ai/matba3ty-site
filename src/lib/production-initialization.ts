@@ -525,6 +525,10 @@ export function enrichSeededChoiceMappings(
   const paperMapping: Record<string, string> = {
     "paper-80": "tba-slym-80",
     "paper-100": "tba-slym-100",
+    // Internal defaults so automatic pricing understands the choice out of
+    // the box; the owner can remap in the advanced internal area anytime.
+    "paper-130": "kwshyh-slym-130",
+    "paper-coated": "kwshyh-slym-150",
   };
   const finishingMapping: Record<string, string[]> = {
     "matte-lamination": ["سلوفان مطفي", "سيلوفان مطفي"],
@@ -1391,6 +1395,9 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   };
   const parsed = configSchema.safeParse(candidate);
   if (parsed.success) {
+    // Fill blank internal choice mappings (paper/finishing) so automatic
+    // pricing understands customer choices; owner mappings are never touched.
+    enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
     const seeded = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))));

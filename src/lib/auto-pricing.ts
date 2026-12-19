@@ -85,13 +85,16 @@ function finishingMasterCost(
   rows: Finishing[],
   sheetsTotal: number,
   quantity: number,
+  sides: 1 | 2 = 1,
 ): number | null {
   if (!rows.length || rows.some((row) => Number(row.price) <= 0)) return null;
   let total = 0;
   for (const row of rows) {
+    // Lamination is applied per printed side (Print Calc lesson).
+    const lamination = /س[ي]?لوفان|laminat/i.test(row.name) ? sides : 1;
     const basis =
-      row.basis === "per-sheet" ? sheetsTotal
-      : row.basis === "per-piece" ? quantity
+      row.basis === "per-sheet" ? sheetsTotal * lamination
+      : row.basis === "per-piece" ? quantity * lamination
       : 1; // per-batch / fixed
     const amount = Number(row.price) * basis + Number(row.setupCost || 0);
     total += Math.max(amount, Number(row.minCharge || 0));
@@ -109,11 +112,15 @@ export function calculateAutoPrice(
   const ups = sheetUps(auto);
   if (!ups) missing.push("المقاس أكبر من الفرخ — راجع مقاس المنتج والفرخ.");
   const quantity = Math.max(1, Math.floor(input.quantity) || 1);
-  const sheetsGood = ups ? Math.ceil(quantity / ups) : 0;
-  const wasteSheets =
-    auto.setupSheets +
-    Math.ceil((sheetsGood * auto.runWastePct) / 100) +
-    Math.ceil((sheetsGood * auto.finishingWastePct) / 100);
+  // Shared sheet (gang run): fractional sheets, waste % only, no make-ready
+  // sheets or setup cost — the job shares the sheet with other jobs.
+  const shared = auto.sharedSheet === true;
+  const sheetsGood = ups ? (shared ? quantity / ups : Math.ceil(quantity / ups)) : 0;
+  const wasteSheets = shared
+    ? (sheetsGood * (auto.runWastePct + auto.finishingWastePct)) / 100
+    : auto.setupSheets +
+      Math.ceil((sheetsGood * auto.runWastePct) / 100) +
+      Math.ceil((sheetsGood * auto.finishingWastePct) / 100);
   const sheetsTotal = sheetsGood + wasteSheets;
 
   const masterPaper = masterSheetPrice(input.paper, auto);
@@ -123,9 +130,9 @@ export function calculateAutoPrice(
 
   const printCost =
     Number(auto.clickCost || 0) * sheetsTotal * input.sides +
-    Number(auto.setupCost || 0);
+    (shared ? 0 : Number(auto.setupCost || 0));
 
-  const masterFinishing = finishingMasterCost(input.finishing ?? [], sheetsTotal, quantity);
+  const masterFinishing = finishingMasterCost(input.finishing ?? [], sheetsTotal, quantity, input.sides);
   const finishingCost =
     masterFinishing ?? Number(auto.finishingPerSheet || 0) * sheetsTotal;
 
@@ -174,9 +181,9 @@ export function autoPriceExampleLines(
     `${value.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 })} جنيه`;
   return [
     `المنتج ${auto.itemW}×${auto.itemH} مم بيتقسم ${result.ups} قطعة في الفرخ ${auto.sheetW}×${auto.sheetH} مم.`,
-    `كمية ${input.quantity} ${input.sides === 2 ? "وش وضهر" : "وش واحد"} محتاجة ${result.sheetsGood} فرخ سليم + ${result.wasteSheets} هالك وتجهيز = ${result.sheetsTotal} فرخ.`,
-    `الورق${input.paperName ? ` (${input.paperName})` : ""}: ${result.sheetsTotal} فرخ × ${egp(result.paperSheetPrice)} = ${egp(result.paperCost)}${result.paperFromMaster ? " (من أسعار الورق في الداشبورد)" : " (سعر الفرخ المكتوب هنا — لسه ما اتسعّرش في بيانات الورق)"}.`,
-    `الطباعة: ${egp(result.printCost)} (نقرة ${egp(Number(auto.clickCost))} × ${result.sheetsTotal} فرخ × ${input.sides} وش + تجهيز ${egp(Number(auto.setupCost))}).`,
+    `كمية ${input.quantity} ${input.sides === 2 ? "وش وضهر" : "وش واحد"} محتاجة ${round2(result.sheetsGood)} فرخ سليم + ${round2(result.wasteSheets)} هالك وتجهيز = ${round2(result.sheetsTotal)} فرخ${auto.sharedSheet ? " (فرخ مشترك مع شغل تاني)" : ""}.`,
+    `الورق${input.paperName ? ` (${input.paperName})` : ""}: ${round2(result.sheetsTotal)} فرخ × ${egp(result.paperSheetPrice)} = ${egp(result.paperCost)}${result.paperFromMaster ? " (من أسعار الورق في الداشبورد)" : " (سعر الفرخ المكتوب هنا — لسه ما اتسعّرش في بيانات الورق)"}.`,
+    `الطباعة: ${egp(result.printCost)} (نقرة ${egp(Number(auto.clickCost))} × ${round2(result.sheetsTotal)} فرخ × ${input.sides} وش${auto.sharedSheet ? "" : ` + تجهيز ${egp(Number(auto.setupCost))}`}).`,
     `التشطيب: ${egp(result.finishingCost)}${result.finishingFromMaster ? " (من أسعار التشطيب في الداشبورد)" : ""}.`,
     `التكلفة المباشرة ${egp(result.directCost)} + مصاريف عامة ${auto.overheadPct}٪ (${egp(result.overhead)}) = تكلفة ${egp(result.cost)}.`,
     `نسبة الربح ${auto.markupPct}٪ = ${egp(result.markup)}${auto.taxEnabled ? ` + ضريبة 14٪ = ${egp(result.tax)}` : "، والضريبة مقفولة"}.`,

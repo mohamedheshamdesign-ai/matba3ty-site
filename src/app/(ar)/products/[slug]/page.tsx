@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
-import { ProductBuilder, InquiryBuilder, ProductPhotos, StoreFrame, Artwork } from "@/components/store";
+import { ProductBuilder, InquiryBuilder, ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/store";
 import { resolvedChoices, saleModeOf } from "@/components/options";
 import Link from "next/link";
 import listings from "@/lib/listings.json";
@@ -32,8 +32,7 @@ export async function generateMetadata({
   const catalog = await getCatalog();
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
-  const direct=catalog.checkoutOpen && catalog.products.some(p=>p.id===product.id) && saleModeOf(product)!=="quote";
-  return productInfo(product,`${product.name} — ${description(product,catalog) || product.shortDescription || ''} ${!catalog.requestsOpen?'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.':direct?'اختار المواصفات وشوف السعر بالجنيه.':'اطلب عرض سعر حسب الكمية والمواصفات.'}`);
+  return productInfo(product,`طباعة ${product.name} في مصر من مطبعتي — اختيارات بسيطة والسعر ظاهر قبل الطلب${catalog.settings.pricesVerified?'':' (سعر مبدئي يُأكد على واتساب)'}. ${description(product,catalog) || product.shortDescription || ''} اطلب على واتساب وهنأكد السعر النهائي والتنفيذ معاك قبل ما نبدأ.`);
 }
 export default async function ProductPage({
   params,
@@ -79,6 +78,7 @@ export default async function ProductPage({
       </section>
     </div>
     <ProductDetailsSection product={inquiry}/>
+    <RelatedProducts catalog={catalog} product={inquiry}/>
   </StoreFrame>;
   }
   if (!product) {

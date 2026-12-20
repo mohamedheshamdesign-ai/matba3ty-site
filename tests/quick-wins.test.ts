@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { startingPriceInfo } from "../src/lib/discovery";
+import { fixImageAlt, fixProductName } from "../src/lib/display-text";
+import { arabicImageAlt } from "../src/lib/image-seo";
+import { buildWhatsAppProductMessage } from "../src/lib/whatsapp-order";
+import { productInfo, sitemapEntries } from "../src/lib/discoverability";
+import type { Listing } from "../src/lib/discovery";
+import type { ShopConfig } from "../src/lib/schema";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+describe("quick wins 2026-12-20", () => {
+  it("starting price carries quantity, per-piece and cheapest selections", () => {
+    const info = startingPriceInfo({
+      saleMode: "detailed",
+      customerChoices: [
+        { id: "sides", name: "الطباعة", values: [
+          { id: "one", label: "وش واحد" }, { id: "two", label: "وش وضهر" }] },
+        { id: "quantity", name: "الكمية", values: [
+          { id: "q100", label: "100", quantity: 100 },
+          { id: "q250", label: "250", quantity: 250 }] },
+      ],
+      combinationPrices: [
+        { selections: [{ groupId: "sides", valueId: "two" }, { groupId: "quantity", valueId: "q100" }], price: "180" },
+        { selections: [{ groupId: "sides", valueId: "one" }, { groupId: "quantity", valueId: "q100" }], price: "150" },
+      ],
+    });
+    expect(info?.price).toBe(150);
+    expect(info?.quantity).toBe(100);
+    expect(info?.perPiece).toBe(1.5);
+    expect(info?.selections).toContainEqual({ groupId: "sides", valueId: "one" });
+  });
+
+  it("fixes product-name spelling and broken templated alt text", () => {
+    expect(fixProductName("روشيتات")).toBe("روشتات");
+    expect(fixProductName("استكرات وملصقات")).toBe("استيكر وملصقات");
+    expect(fixProductName("اغلفة مذكرات")).toBe("أغلفة مذكرات");
+    expect(fixProductName("فيليكس ( بانر مضئ )")).toBe("فليكس (بانر مضيء)");
+    expect(fixProductName("اكلاشيهات (أختام)")).toBe("أكلاشيهات (أختام)");
+    expect(fixImageAlt("علب مطبوعة مطبوعة بجودة عالية من مطبعتي في مصر"))
+      .toBe("علب مطبوعة بجودة عالية من مطبعتي في مصر");
+    expect(arabicImageAlt("تصميم لوجو")).not.toContain("مطبوعة");
+    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة بجودة عالية من مطبعتي في مصر");
+  });
+
+  it("WhatsApp product message asks about the artwork", () => {
+    const message = buildWhatsAppProductMessage({
+      productName: "كروت شخصية", options: "وش واحد", quantity: 100, price: 150, preliminary: true,
+    });
+    expect(message).toContain("التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم");
+    expect(message).toContain("سعر مبدئي يُأكد على واتساب");
+  });
+
+  it("product title carries search intent without a price", () => {
+    const product = { name: "كروت شخصية", slug: "business-cards" } as Listing;
+    const info = productInfo(product, "وصف");
+    expect(info.title).toBe("طباعة كروت شخصية في مصر — اطلب على واتساب");
+    const design = productInfo({ name: "تصميم لوجو", slug: "logo-design" } as Listing, "وصف");
+    expect(design.title).toBe("تصميم لوجو في مصر — اطلب على واتساب");
+  });
+
+  it("sitemap entries carry lastmod", () => {
+    const config = { products: [], categories: [] } as unknown as ShopConfig;
+    const entries = sitemapEntries(config, "https://matba3ty.store");
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((entry) => entry.lastModified instanceof Date)).toBe(true);
+  });
+
+  it("header hides the cart while checkout is closed", () => {
+    const store = read("src/components/store.tsx");
+    expect(store).toContain("{catalog.checkoutOpen && (");
+    expect(store).not.toContain('className="mobile-track"');
+    expect(store).toContain("TrustSteps");
+    expect(store).toContain("اختيارات بسيطة بلغة واضحة");
+    expect(store).not.toContain("موصى به");
+  });
+
+  it("quote form asks governorate only and offers WhatsApp equally", () => {
+    const quote = read("src/components/quote-request.tsx");
+    expect(quote).toContain("المحافظة بس دلوقتي");
+    expect(quote).not.toContain("عنوان التسليم بالتفصيل");
+    expect(quote).toContain("ملخص اللي اخترته");
+    expect(quote).toContain("أو ابعت على واتساب على طول");
+    expect(read("src/lib/quotations.ts")).toContain("destination: z.string().trim().min(2)");
+  });
+
+  it("analytics conversion events are wired without customer PII", () => {
+    const record = read("src/lib/record-whatsapp.ts");
+    expect(record).toContain('"whatsapp_click"');
+    expect(record).toContain('"generate_lead"');
+    expect(record).toContain('"Lead"');
+    const track = record.slice(record.indexOf("trackWhatsAppConversion"), record.indexOf("recordWhatsAppClick"));
+    expect(track).not.toContain("customerName");
+    expect(track).not.toContain("customerPhone");
+  });
+
+  it("llms.txt describes the WhatsApp-first journey", () => {
+    const llms = read("src/app/llms.txt/route.ts");
+    expect(llms).toContain("الطلب أساسه واتساب");
+    expect(llms).not.toContain("يؤكد الطلب، ثم يرسله");
+  });
+
+  it("dashboard home shows the WhatsApp leads queue", () => {
+    const queue = read("src/components/work-queue.tsx");
+    expect(queue).toContain("whatsapp-queue");
+    expect(queue).toContain("ضغطة واتساب جديدة");
+  });
+});

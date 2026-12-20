@@ -87,6 +87,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
         (order.preliminary ? " (سعر مبدئي يُأكد على واتساب)" : ""),
     );
   else parts.push("السعر يُأكد على واتساب");
+  parts.push("التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).");
   parts.push("برجاء تأكيد الطلب والسعر النهائي وموعد التسليم.");
   if (order.sourceRef) parts.push(`المصدر: ${order.sourceRef}`);
   return parts.join("\n");

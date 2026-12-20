@@ -20,7 +20,45 @@ export interface WhatsAppLeadClick {
   orderRef?: string;
 }
 
+type AnalyticsWindow = Window & {
+  dataLayer?: Record<string, unknown>[];
+  gtag?: (...args: unknown[]) => void;
+  fbq?: (...args: unknown[]) => void;
+};
+
+/** Conversion events ready for the owner's GA4/GTM/Meta IDs: fired on every
+ * WhatsApp click, no-ops until the scripts load. No customer name/phone is
+ * ever sent to analytics — product, price and source only. */
+export function trackWhatsAppConversion(lead: WhatsAppLeadClick): void {
+  try {
+    const w = window as AnalyticsWindow;
+    const value = lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
+      ? undefined : Number(lead.shownPrice);
+    const params = {
+      product_id: lead.productId ?? "",
+      product_name: lead.productName ?? "",
+      source: lead.origin,
+      ...(lead.quantity ? { quantity: lead.quantity } : {}),
+      ...(value !== undefined && Number.isFinite(value) && value > 0
+        ? { value, currency: "EGP" } : {}),
+      ...(lead.preliminaryPrice ? { preliminary_price: true } : {}),
+    };
+    w.dataLayer = w.dataLayer ?? [];
+    w.dataLayer.push({ event: "whatsapp_click", ...params });
+    w.gtag?.("event", "whatsapp_click", params);
+    w.gtag?.("event", "generate_lead", params);
+    w.fbq?.("track", "Lead", {
+      content_name: params.product_name,
+      content_category: params.source,
+      ...(params.value ? { value: params.value, currency: "EGP" } : {}),
+    });
+  } catch {
+    // Analytics must never break opening WhatsApp.
+  }
+}
+
 export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
+  trackWhatsAppConversion(lead);
   try {
     const price =
       lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""

@@ -20,7 +20,9 @@ const requestSchema = z.object({
   key: z.uuid(),
   name: z.string().trim().min(2).max(100),
   phone: z.string().regex(/^01[0125]\d{8}$/),
-  destination: z.string().trim().min(10).max(200),
+  // Governorate-level only before pricing; full address is collected on
+  // WhatsApp after the quote is accepted.
+  destination: z.string().trim().min(2).max(200),
   items: z
     .array(
       z

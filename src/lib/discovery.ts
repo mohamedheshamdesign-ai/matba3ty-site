@@ -171,11 +171,38 @@ type PriceItem = {
 
 /** Starting price with its basis (CMP-07/OPS-05/VIS-02): every from-price
  * states the quantity/unit or smallest selection it belongs to. */
-export function startingPriceInfo(item: PriceItem): { price: number; basis: string } | null {
+export type StartingPriceInfo = {
+  price: number;
+  basis: string;
+  /** Quantity the from-price belongs to, when known. */
+  quantity?: number;
+  /** Per-piece price at that quantity, when known. */
+  perPiece?: number;
+  /** Cheapest combination selections: the product page opens on these so
+   * the opening price matches the card «ابتداءً من» price. */
+  selections?: { groupId: string; valueId: string }[];
+};
+export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
   const combos = (item.combinationPrices ?? [])
     .map((entry) => ({ ...entry, value: Number(entry.price) }))
     .filter((entry) => Number.isFinite(entry.value) && entry.value > 0)
     .sort((a, b) => a.value - b.value);
+  const comboQuantity = () => {
+    const cheapest = combos[0];
+    let quantity: number | undefined;
+    for (const sel of cheapest?.selections ?? []) {
+      const group = (item.customerChoices ?? []).find(
+        (g) => (g.groupId ?? g.id) === sel.groupId,
+      );
+      const value = group?.values.find((v) => v.id === sel.valueId);
+      if (value?.quantity) quantity = value.quantity;
+      else if (sel.groupId === "quantity") {
+        const parsed = Number(sel.valueId.replace(/\D/g, ""));
+        if (parsed > 0) quantity = parsed;
+      }
+    }
+    return quantity;
+  };
   const comboBasis = () => {
     const cheapest = combos[0];
     if (!cheapest?.selections?.length) return "لأصغر اختيار متاح";
@@ -203,8 +230,13 @@ export function startingPriceInfo(item: PriceItem): { price: number; basis: stri
   };
   const declared = Number(item.startingPrice);
   if (Number.isFinite(declared) && declared > 0) {
+    const quantity = comboQuantity() ??
+      (Number(item.startingPriceUnit?.match(/(\d+)\s*قطعة/)?.[1]) || undefined);
     return {
       price: declared,
+      ...(quantity ? { quantity, perPiece: declared / quantity } : {}),
+      ...(combos.length && combos[0].value === declared && combos[0].selections?.length
+        ? { selections: combos[0].selections } : {}),
       // Normalise owner-entered units the same way ("لـ100 قطعة" stored
       // in the dashboard must not reach the customer with the tatweel).
       basis: item.startingPriceUnit?.trim().replace(/لـ(?=\d)/g, "لعدد ") ||
@@ -216,8 +248,15 @@ export function startingPriceInfo(item: PriceItem): { price: number; basis: stri
     .map((pack) => ({ ...pack, value: Number(pack.price) }))
     .filter((pack) => Number.isFinite(pack.value) && pack.value > 0)
     .sort((a, b) => a.value - b.value);
-  if (combos.length && (!packs.length || combos[0].value <= packs[0].value))
-    return { price: combos[0].value, basis: comboBasis() };
+  if (combos.length && (!packs.length || combos[0].value <= packs[0].value)) {
+    const quantity = comboQuantity();
+    return {
+      price: combos[0].value,
+      basis: comboBasis(),
+      ...(quantity ? { quantity, perPiece: combos[0].value / quantity } : {}),
+      ...(combos[0].selections?.length ? { selections: combos[0].selections } : {}),
+    };
+  }
   if (packs.length) return { price: packs[0].value, basis: `للباقة: ${packs[0].name}` };
   return null;
 }

@@ -27,6 +27,10 @@ export function arabicImageAlt(productName: string, kind: ImageKind = "main"): s
   if (kind === "detail") return `تفاصيل قريبة لخامة وتشطيب ${name} من مطبعتي`;
   if (kind === "size") return `دليل مقاس ${name} من مطبعتي`;
   if (kind === "extra") return `${name} — صورة إضافية من مطبعتي`;
+  // Grammar by product kind: design services are not «مطبوعة», and a name
+  // that already says مطبوعة/مطبوع must not repeat it («علب مطبوعة مطبوعة»).
+  if (name.startsWith("تصميم")) return `${name} من مطبعتي في مصر`;
+  if (/مطبو(عة|ع|عات)/.test(name)) return `${name} بجودة عالية من مطبعتي في مصر`;
   return `${name} مطبوعة بجودة عالية من مطبعتي في مصر`;
 }
 

@@ -111,9 +111,31 @@ export function WorkQueue({ data, open, production }: { data: Data; open: Open; 
   const shown=Math.max(limit,visible.findIndex(t=>t.id===lastOpened)+1);
   function choose(key:string){setGroup(key);setQuery('');setAssigned('');setLimit(6);setLastOpened('');}
   const pending = useMemo(()=>data.quotations.filter((q) => q.status === "pending"),[data.quotations]);
+  const leads = data.permissions.includes("leads") ? (data.whatsappLeads ?? []) : [];
+  const freshLeads = leads.filter((lead) => lead.status === "new");
+  const todayLeads = leads.filter((lead) => dayKey.format(new Date(lead.createdAt)) === day);
   const accepted = useMemo(()=>data.quotations.filter((q) => q.status === "accepted"),[data.quotations]);
   return (
     <div className="work-board">
+      {!production && data.permissions.includes("leads") && (
+        <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
+          <div className="row between">
+            <h2>طلبات واتساب{freshLeads.length ? ` — ${freshLeads.length} جديد` : ""}</h2>
+            <button className="text-link" onClick={() => open("orders")}>عرض كل طلبات واتساب</button>
+          </div>
+          <p className="muted" role="status">
+            {freshLeads.length} ضغطة واتساب جديدة لسه ما اتابعتش · {todayLeads.length} النهاردة · {leads.length} إجمالي المسجل
+          </p>
+          {!leads.length && <p role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا.</p>}
+          {leads.slice(0, 3).map((lead) => (
+            <button className="work-row" key={lead.id} onClick={() => open("orders")}>
+              <span><strong>{lead.productName || "استفسار عام"}</strong>{lead.quantity ? ` · الكمية ${lead.quantity}` : ""}</span>
+              <strong>{lead.shownPrice ? egp(lead.shownPrice) : "السعر يُأكد على واتساب"}{lead.preliminaryPrice ? " (مبدئي)" : ""}</strong>
+              <small>{lead.status === "new" ? "جديد — الرسالة غير مؤكدة" : lead.status === "contacted" ? "تم التواصل" : "انتهت المتابعة"} · {cairo.format(new Date(lead.createdAt))}{lead.source ? ` · ${lead.source}` : ""}</small>
+            </button>
+          ))}
+        </section>
+      )}
       {(work || finance) && <>
         {work && <div className="queue-links">
           {(production ? [['overdue','متأخر'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['quality','مراجعة الجودة'],['eligible','جاهز للطباعة']] :

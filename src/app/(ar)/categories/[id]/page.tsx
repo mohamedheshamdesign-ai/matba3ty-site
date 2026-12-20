@@ -38,10 +38,10 @@ export async function generateMetadata({
     .slice(0, 3)
     .map((p) => p.name)
     .join("، ");
-  const title = category.seoTitle || category.name;
+  const title = category.seoTitle || (category.name.includes('طباعة') ? `${category.name} في مصر — اطلب على واتساب` : `طباعة ${category.name} في مصر — اطلب على واتساب`);
   const description =
     category.seoDescription ||
-    `${category.description || category.name} — ${names}. اختار المنتج وشوف اختياراته وسعره أو اطلب عرض سعر على واتساب.`;
+    `طباعة ${category.name} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`;
   const base = pageInfo(categoryPath(category.id), title, description);
   return {
     ...base,

@@ -550,6 +550,34 @@ function Samples({ catalog, content }: { catalog: PublicCatalog; content?:HomeCo
     </nav>
   );
 }
+/** One strong hero visual (owner 2026-12-20: no product-card row in the
+ * hero). Layered print pieces from the real catalog imagery with gentle
+ * CSS motion; decorative, so hidden from assistive tech. */
+function HeroVisual({ catalog, image }: { catalog: PublicCatalog; image?: string }) {
+  const items = printIndex(catalog);
+  const pick = (ids: string[]) =>
+    ids.flatMap((id) => items.filter((p) => p.id === id))[0];
+  const pieces = [
+    pick(["business-cards", "printing-business-cards"]),
+    pick(["flyers", "printing-flyers"]),
+    pick(["printing-stickers"]),
+  ].filter(Boolean);
+  return (
+    <div className="hero-visual" aria-hidden="true">
+      <span className="hero-visual-glow" />
+      {image ? (
+        <Artwork eager hero image={image} alt="" />
+      ) : (
+        pieces.map((piece, index) => (
+          <div key={piece.id} className={`hero-piece hero-piece-${index + 1}`}>
+            <Artwork eager={index === 0} kind={piece.artwork} image={piece.image} alt="" />
+          </div>
+        ))
+      )}
+      <span className="hero-visual-chip">سعر ظاهر · طلب واتساب</span>
+    </div>
+  );
+}
 export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:HomeContent}) {
   const items=printIndex(catalog);
   const safe=(href:string)=>(!catalog.requestsOpen&&isQuotePath(href)) || (href.startsWith("/products/")&&!items.some(p=>href===`/products/${p.slug}`))?"/#products":href;
@@ -559,7 +587,8 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
       <div className="hero-copy"><h1>{c.headline}</h1><p>{c.description}</p>
         <div className="row"><Link href={safe(c.link)} className="button">{!catalog.requestsOpen&&isQuotePath(c.link)?"تصفح المطبوعات":c.button}<ChevronLeft size={21}/></Link>
         {c.secondary&&(catalog.requestsOpen||!isQuotePath(c.secondaryLink))&&<Link href={safe(c.secondaryLink)} className="button secondary"><ClipboardList size={20}/>{c.secondary}</Link>}</div>
-      </div>{c.heroImage && <Artwork eager image={c.heroImage} alt={c.headline}/>}
+        <p className="hero-trust">اختيارات بسيطة، سعر ظاهر، وتأكيد على واتساب قبل التنفيذ.</p>
+      </div><HeroVisual catalog={catalog} image={c.heroImage}/>
     </section></div>;
     if(section==="featured")return <div className="sample-stage" key={section}><section className="container print-featured">{c.featuredTitle&&<h2>{c.featuredTitle}</h2>}<Samples catalog={catalog} content={c}/></section></div>;
     if(section==="categories")return <section key={section} className="container home-band"><h2>{c.categoryTitle}</h2><div className="row">{c.categories.map(id=>{
@@ -699,8 +728,9 @@ export function Home({
                     <ClipboardList size={20} /> اطلب عرض سعر
                   </Link>}
                 </div>
+                <p className="hero-trust">اختيارات بسيطة، سعر ظاهر، وتأكيد على واتساب قبل التنفيذ.</p>
               </div>
-              <Samples catalog={catalog} />
+              <HeroVisual catalog={catalog} />
             </section>
           </div>
         ))}

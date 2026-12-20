@@ -126,7 +126,8 @@ export interface State {
   }[];
 }
 export const isDemo = () =>
-  !isStaging() && !isPrelaunch() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+  !isStaging() && !isPrelaunch() && process.env.MATBA3TY_DEMO === "true" &&
+  (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview");
 export function canAcceptRequests(state: Pick<State, "staff" | "ownerBootstrap" | "ownerReady" | "config">) {
   if (!isPrelaunch()) return true;
   const owners = state.staff.filter(person => person.role === "owner" && person.active);
@@ -192,11 +193,13 @@ function initial(): State {
   };
 }
 const run = process.env.MATBA3TY_TEST_RUN;
-const dataPath = path.join(
-  process.cwd(),
-  ".data",
-  run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json",
-);
+const dataPath = process.env.VERCEL
+  ? path.join("/tmp", "matba3ty-demo.json")
+  : path.join(
+      process.cwd(),
+      ".data",
+      run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json",
+    );
 async function loadVersioned(): Promise<{ value: State; revision: number }> {
   if (isStaging() && !(await hasPreviewAccess())) throw new Error("Private preview");
   if (isDemo()) {

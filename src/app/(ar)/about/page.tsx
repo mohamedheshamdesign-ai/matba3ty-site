@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StoreFrame } from "@/components/store";
+import { StoreFrame } from "@/components/v2/storefront";
 import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";

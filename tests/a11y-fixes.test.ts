@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { startingPriceInfo } from "../src/lib/discovery";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const store = read("src/components/store.tsx");
-const css = read("src/app/print-counter.css");
-const globals = read("src/app/globals.css");
+// V2 rebuild: storefront + product configurator, one design-system CSS.
+const store = read("src/components/v2/storefront.tsx") + read("src/components/v2/product.tsx");
+const css = read("src/app/v2.css");
+const globals = css;
 
 test("1: Arabic root layout is ar/rtl, English root layout is en/ltr", () => {
   expect(read("src/app/(ar)/layout.tsx")).toContain('<RootDocument lang="ar" dir="rtl">');
@@ -15,7 +16,7 @@ test("1: Arabic root layout is ar/rtl, English root layout is en/ltr", () => {
 });
 
 test("2: visible focus ring on all interactive elements, no bare outline removal", () => {
-  expect(css).toContain(":focus-visible { outline: 3px solid #00788d; outline-offset: 3px; }");
+  expect(css).toContain(":focus-visible { outline: 3px solid #00788d; outline-offset: 2px;");
   expect(css).toContain(".product-card:focus-within");
   expect(css).not.toContain('h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }');
   // The one outline:none left is the stretched card link, whose ring is
@@ -25,11 +26,12 @@ test("2: visible focus ring on all interactive elements, no bare outline removal
   expect(css).toContain(".product-card-link:focus-visible { outline: none; }");
 });
 
-test("3: 44px touch targets for wordmark, search input, nav, category cards", () => {
-  expect(css).toContain(".wordmark { min-height: 44px; }");
-  expect(css).toContain(".catalog-search input { min-height: 44px;");
-  expect(css).toContain(".site-header .nav a { display: inline-flex; align-items: center; min-height: 44px; }");
-  expect(css).toContain(".category-card { min-height: 44px; }");
+test("3: 48px touch targets for wordmark, search input, nav, category cards", () => {
+  expect(css).toContain(".wordmark { min-height: 48px;");
+  expect(css).toContain(".catalog-search input { min-height: 48px;");
+  expect(css).toContain("min-height: 48px; padding: 8px 12px;");
+  expect(css).toContain(".category-card {");
+  expect(css).toContain("min-height: 48px; background: var(--surface); border: 1px solid var(--line);");
 });
 
 test("4: product card link is named by product name, details via aria-describedby", () => {
@@ -58,14 +60,14 @@ test("5: changed colour pairs meet WCAG AA", () => {
   expect(contrast("#7d889e", "#f0f3fa")).toBeGreaterThanOrEqual(3); // category tab border, 3.26
   expect(contrast("#00788d", "#ffffff")).toBeGreaterThanOrEqual(3); // focus ring, 5.16
   expect(contrast("#ffcd38", "#172039")).toBeGreaterThanOrEqual(3); // focus on dark chrome, 10.78
-  expect(css).toContain(".category-card span { color: #46546e; }");
+  expect(css).toContain(".category-card span { color: #46546e; font-size: 14px; }");
   expect(globals).not.toContain("#128c4a");
 });
 
 test("6: search has an explicit submit button with an accessible name", () => {
   expect(store).toContain('<button type="submit" aria-label="بحث">');
   expect(store).toContain('role="search"');
-  expect(store).toContain('action="/#products"');
+  expect(store).toContain('action="/products"');
 });
 
 test("7: floating WhatsApp offset 24px and exact accessible names", () => {
@@ -95,9 +97,10 @@ test("8: price basis reads plain 100 قطعة, stored tatweel units normalised",
   expect(read("src/app/llms.txt/route.ts")).toContain('replace(/لـ(?=\\d)/g, "لعدد ")');
 });
 
-test("9: category grid is balanced 4 / 3 / 2 columns, not auto-fill", () => {
+test("9: category grid is balanced 2x4 mobile / 4x2 desktop, product grid 2/3/4", () => {
   const normalized = css.replace(/\r\n/g, "\n");
-  expect(normalized).toContain(".category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }");
-  expect(normalized).toMatch(/@media \(max-width: 1024px\) \{\s*\.category-cards \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-  expect(normalized).toContain(".category-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }");
+  expect(normalized).toContain(".category-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }");
+  expect(normalized).toContain("@media (min-width: 900px) { .category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }");
+  expect(normalized).toContain(".product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }");
+  expect(normalized).toContain("@media (min-width: 1200px) { .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }");
 });

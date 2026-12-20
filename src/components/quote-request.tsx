@@ -7,15 +7,16 @@ import { Plus, Trash2 } from "lucide-react";
 import { api, uploadFile, normalizePhone } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { QuoteFields } from "@/lib/quote-handoff";
-import { StoreFrame } from "./store";
+import { StoreFrame, WhatsAppIcon } from "./v2/storefront";
 import { CopyButton } from "./checkout";
 import { type Quote, QuoteSummary } from "./quote-summary";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import {
-  CustomerChoices, resolvedChoices, defaultSelections, normalizeSelections,
+  resolvedChoices, defaultSelections, normalizeSelections,
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
+import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
 
 type Attachment = { id: string; name: string };
 export const GOVERNORATES = [
@@ -64,6 +65,7 @@ export function QuoteRequest({
   const [error, setError] = useState("");
   const [result, setResult] = useState<Quote & { token?: string }>();
   const [review, setReview] = useState(false);
+  const [design, setDesign] = useState<DesignStateId>("ready");
   const [contact, setContact] = useState({
     name: "",
     phone: "",
@@ -150,7 +152,7 @@ export function QuoteRequest({
   });
   const quoteWhatsApp = catalog.settings.whatsapp
     ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef(
-        ["أهلًا مطبعتي، عايز عرض سعر:", ...summaryLines, contact.destination ? `المحافظة: ${contact.destination}` : "", "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا)."].filter(Boolean).join("\n"),
+        ["أهلًا مطبعتي، عايز عرض سعر:", ...summaryLines, contact.destination ? `المحافظة: ${contact.destination}` : "", `التصميم: ${DESIGN_STATES.find((state) => state.id === design)?.message}.`].filter(Boolean).join("\n"),
         typeof window !== "undefined" ? storedAttributionRef() : undefined))}`
     : undefined;
   return (
@@ -482,6 +484,9 @@ export function QuoteRequest({
                     </button>
                   )}
                   <section className="panel stack">
+                    <DesignQuestion value={design} onChange={setDesign} />
+                  </section>
+                  <section className="panel stack">
                     <h2>التواصل والتسليم</h2>
                     <label>
                       الاسم
@@ -558,9 +563,9 @@ export function QuoteRequest({
                   {busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}
                 </button>
                 {quoteWhatsApp && (
-                  <a className="button secondary" href={quoteWhatsApp} target="_blank" rel="noreferrer"
-                    onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: summaryLines.join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: items.map((item) => item.notes).filter(Boolean).join(" | ") })}>
-                    أو ابعت على واتساب على طول
+                  <a className="button whatsapp" href={quoteWhatsApp} target="_blank" rel="noreferrer"
+                    onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: summaryLines.join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: [items.map((item) => item.notes).filter(Boolean).join(" | "), `التصميم: ${DESIGN_STATES.find((state) => state.id === design)?.message}`].filter(Boolean).join(" · ") })}>
+                    <WhatsAppIcon size={20} /> أو ابعت على واتساب على طول
                   </a>
                 )}
               </div>

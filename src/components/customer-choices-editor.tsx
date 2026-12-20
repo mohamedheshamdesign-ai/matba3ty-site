@@ -29,7 +29,6 @@ import { api, UnconfirmedResponse } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, calculateAutoPrice } from "@/lib/auto-pricing";
 import type { EditorGuard } from "./admin";
-import "../app/product-manager.css";
 
 export type ChoiceGroup = ShopConfig["choiceGroups"][number];
 export type ChoiceValue = ChoiceGroup["values"][number];

@@ -106,3 +106,12 @@ test.each(["production", "deploy-preview", "branch-deploy", ""])(
     expect(provider.cookies).not.toHaveBeenCalled();
   },
 );
+
+test("branch-scoped Vercel Preview demo is allowed, production demo never", () => {
+  const demo = { VERCEL: "1", MATBA3TY_DEMO: "true", NODE_ENV: "production" };
+  expect(validHostedMode(false, false, { ...demo, VERCEL_ENV: "preview" })).toBe(true);
+  expect(validHostedMode(true, false, { ...demo, VERCEL_ENV: "preview" })).toBe(false);
+  expect(validHostedMode(false, true, { ...demo, VERCEL_ENV: "preview" })).toBe(false);
+  expect(validHostedMode(false, false, { ...demo, VERCEL_ENV: "production" })).toBe(false);
+  expect(validHostedMode(false, false, { ...demo, VERCEL_ENV: "preview", MATBA3TY_DEMO: "false" })).toBe(false);
+});

@@ -1,4 +1,4 @@
-import { Home } from "@/components/store";
+import { Home } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { cache } from "react";

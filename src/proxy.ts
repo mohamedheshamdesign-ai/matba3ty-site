@@ -28,6 +28,10 @@ export function proxy(request: NextRequest) {
     }
     return;
   }
+  // Branch-scoped demo preview (fake data only) is open behind Vercel's
+  // deployment protection / shareable link; staging stays password-gated.
+  if (process.env.VERCEL_ENV === "preview" && process.env.MATBA3TY_DEMO === "true" &&
+      !isStaging() && !isPrelaunch()) return;
   if (process.env.VERCEL_ENV !== "preview" || !isStaging()) return denied();
 
   const origin = stagingOrigin();

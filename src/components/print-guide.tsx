@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {Artwork,StoreFrame} from './store';
+import {Artwork,StoreFrame} from './v2/storefront';
 import type {PublicCatalog} from '@/lib/pricing';
 import {structured,translated} from '@/lib/discoverability';
 

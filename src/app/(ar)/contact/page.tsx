@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StagingMessage } from "@/components/staging-message";
-import { StoreFrame } from "@/components/store";
+import { StoreFrame } from "@/components/v2/storefront";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
@@ -22,7 +22,7 @@ export default async function Contact() {
         <StagingMessage channel="email" />
         {whatsapp && (
           <>
-            <WhatsAppLeadLink className="button" href={`https://wa.me/${whatsapp}`} lead={{ origin: "contact" }}>
+            <WhatsAppLeadLink className="button whatsapp" href={`https://wa.me/${whatsapp}`} lead={{ origin: "contact" }}>
               راسلنا على واتساب
             </WhatsAppLeadLink>
             <p className="muted">رقم واتساب المطبعة: <bdi dir="ltr">+{whatsapp}</bdi></p>

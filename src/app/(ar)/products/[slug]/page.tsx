@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
-import { ProductBuilder, InquiryBuilder, ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/store";
+import { ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
+import { ProductBuilder, InquiryBuilder } from "@/components/v2/product";
 import { resolvedChoices, saleModeOf } from "@/components/options";
 import Link from "next/link";
 import listings from "@/lib/listings.json";
@@ -51,14 +52,17 @@ export default async function ProductPage({
       ? "ابعت اختياراتك على واتساب وهنأكد السعر والتنفيذ معاك هناك."
       : undefined;
     const category = catalog.categories.find((c) => c.id === inquiry.categoryId);
-    return <StoreFrame catalog={catalog}>
+    return <StoreFrame catalog={catalog} hideFloating activeCategory={inquiry.categoryId}>
     <script type="application/ld+json" dangerouslySetInnerHTML={productData(inquiry,description(inquiry,catalog),false,category,catalog.settings.pricesVerified)}/>
-    <div className="breadcrumb"><Link href="/">الرئيسية</Link> / <Link href="/#products">المطبوعات</Link>{category && <> / <Link href={categoryPath(category.id)}>{category.name}</Link></>} / {inquiry.name}</div>
-    <div className="grid two product-detail">
-      <div><ProductPhotos product={inquiry}/></div>
-      <section className="stack">
-        <h1 className="page-title">{inquiry.name}</h1>
-        {description(inquiry,catalog) && <p>{description(inquiry,catalog)}</p>}
+    <nav className="breadcrumb" aria-label="مسار التنقل"><Link href="/">الرئيسية</Link> <span aria-hidden="true">/</span> <Link href="/products">المطبوعات</Link>{category && <> <span aria-hidden="true">/</span> <Link href={categoryPath(category.id)}>{category.name}</Link></>} <span aria-hidden="true">/</span> <span aria-current="page">{inquiry.name}</span></nav>
+    <div className="product-layout">
+      <div className="product-media"><ProductPhotos product={inquiry}/></div>
+      <section className="config">
+        <div className="config-head">
+          <span className="eyebrow">{saleModeOf(inquiry) === "quote" ? "سعر بعد مراجعة التفاصيل" : "سعر جاهز حسب اختيارك"}</span>
+          <h1 className="page-title">{inquiry.name}</h1>
+          {description(inquiry,catalog) && <p className="lead">{description(inquiry,catalog)}</p>}
+        </div>
         {translated(inquiry) && <Link className="text-link" lang="en" href={`/en/products/${slug}`}>English</Link>}
         {hasChoices ? (
           <InquiryBuilder catalog={catalog} product={inquiry} note={checkoutClosedNote} />
@@ -86,7 +90,7 @@ export default async function ProductPage({
     if (!archived) notFound();
     return (
       <StoreFrame catalog={catalog}>
-        <div className="grid two">
+        <div className="product-layout">
           <Artwork image={archived.slug} />
           <div className="stack">
             <h1 className="page-title">{archived.name}</h1>

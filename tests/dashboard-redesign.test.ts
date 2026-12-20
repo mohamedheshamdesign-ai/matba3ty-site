@@ -125,7 +125,7 @@ describe("dashboard redesign: WhatsApp order recording", () => {
   });
 
   it("order buttons record the click and dashboard lists leads", () => {
-    const store = read("src/components/store.tsx");
+    const store = read("src/components/v2/storefront.tsx") + read("src/components/v2/product.tsx");
     expect(store).toContain("recordWhatsAppClick");
     expect(read("src/components/checkout.tsx")).toContain("recordWhatsAppClick");
     expect(read("src/components/quote-request.tsx")).toContain("recordWhatsAppClick");

@@ -1,4 +1,3 @@
-import { useId } from "react";
 import type { LineInput } from "@/lib/schema";
 import type { PublicCatalog } from "@/lib/pricing";
 
@@ -142,80 +141,6 @@ export function choiceLabels(
   });
 }
 
-function deltaText(value: CustomerChoiceValue): string {
-  const delta = deltaOf(value);
-  // Unpriced choices carry no per-value price claim either; the honest
-  // unpriced state is shown once at product level, not on every value.
-  if (delta === null) return "";
-  // A zero delta is not a price claim while the product itself is still
-  // unpriced, so it shows no label at all.
-  if (delta === 0) return "";
-  const amount = Math.abs(delta).toLocaleString("ar-EG-u-nu-latn", {
-    maximumFractionDigits: 2,
-  });
-  return `${delta > 0 ? "+" : "−"}${amount} جنيه على إجمالي الطلب`;
-}
-
-export function CustomerChoices({
-  groups,
-  selected,
-  onChange,
-  disabled = false,
-}: {
-  groups: CustomerChoiceGroup[];
-  selected: SelectedChoice[] | undefined;
-  onChange: (selected: SelectedChoice[]) => void;
-  disabled?: boolean;
-}) {
-  const uid = useId();
-  const picks = normalizeSelections(groups, selected);
-  if (!groups.length) return null;
-  return (
-    <div className="customer-choices">
-      {groups.map((group) => {
-        const current = picks.find((pick) => pick.groupId === group.groupId)!.valueId;
-        return (
-          <fieldset className="choice-group" key={group.groupId} disabled={disabled}>
-            <legend>{group.name}</legend>
-            {group.description && <p className="muted choice-description">{group.description}</p>}
-            <div className="choice-options">
-              {group.values.map((value) => (
-                <label
-                  key={value.id}
-                  className={`choice-option${value.id === current ? " selected" : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name={`${uid}-${group.groupId}`}
-                    value={value.id}
-                    checked={value.id === current}
-                    onChange={() =>
-                      onChange(
-                        picks.map((pick) =>
-                          pick.groupId === group.groupId
-                            ? { ...pick, valueId: value.id }
-                            : pick,
-                        ),
-                      )
-                    }
-                  />
-                  <span className="choice-label">{value.label}</span>
-                  {value.hint && <small className="choice-hint">{value.hint}</small>}
-                  {deltaText(value) && (
-                    <small className={`choice-delta${deltaOf(value) === null ? " unpriced" : ""}`}>
-                      {deltaText(value)}
-                    </small>
-                  )}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        );
-      })}
-    </div>
-  );
-}
-
 export function firstLine(product: Product, includeCustomerChoices = true): ChoiceLine {
   const groups = includeCustomerChoices ? resolvedChoices(product) : [];
   // Open on the cheapest priced combination so the first price shown
@@ -244,71 +169,4 @@ export function firstLine(product: Product, includeCustomerChoices = true): Choi
     turnaround: product.turnaround?.[0],
     ...(groups.length ? { selectedChoices: opening } : {}),
   };
-}
-export function Options({
-  product,
-  line,
-  change,
-  includeCustomerChoices = true,
-}: {
-  product: Product;
-  line: ChoiceLine;
-  change: (line: ChoiceLine) => void;
-  includeCustomerChoices?: boolean;
-}) {
-  const groups = includeCustomerChoices ? resolvedChoices(product) : [];
-  return (
-    <>
-      {groups.length > 0 && (
-        <CustomerChoices
-          groups={groups}
-          selected={line.selectedChoices}
-          onChange={(selectedChoices) =>
-            change({ ...line, ...deriveLineFields(groups, selectedChoices), selectedChoices })}
-        />
-      )}
-      {product.listed && (
-        <label className="field">
-          اختار الباقة
-          <select
-            value={line.packId}
-            onChange={(e) => change({ ...line, packId: e.target.value })}
-          >
-            {product.packs.map((p) => (
-              <option value={p.id} key={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {/* With assigned customer choices the plain choices are the whole
-          decision; ink/turnaround defaults still ride along on the line. */}
-      {!groups.length && (
-        [
-          ["ink", "الألوان", product.colors],
-          ["turnaround", "مدة التجهيز", product.turnaround],
-        ] as const
-      ).map(([key, label, choices]) =>
-        choices?.length === 1 ? (
-          <p key={key} className="field">
-            <span>{label}</span>
-            <strong>{choices[0]}</strong>
-          </p>
-        ) : choices?.length ? (
-          <label key={key} className="field">
-            {label}
-            <select
-              value={line[key]}
-              onChange={(e) => change({ ...line, [key]: e.target.value })}
-            >
-              {choices.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-        ) : null,
-      )}
-    </>
-  );
 }

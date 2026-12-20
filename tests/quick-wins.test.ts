@@ -68,11 +68,11 @@ describe("quick wins 2026-12-20", () => {
   });
 
   it("header hides the cart while checkout is closed", () => {
-    const store = read("src/components/store.tsx");
+    const store = read("src/components/v2/storefront.tsx");
     expect(store).toContain("{catalog.checkoutOpen && (");
     expect(store).not.toContain('className="mobile-track"');
-    expect(store).toContain("TrustSteps");
-    expect(store).toContain("اختيارات بسيطة بلغة واضحة");
+    expect(store).toContain("trust-strip-list");
+    expect(store).toContain("أسرع طباعة بدون تعقيد");
     expect(store).not.toContain("موصى به");
   });
 
@@ -124,16 +124,18 @@ describe("audit round 2", () => {
     expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُأكد على واتساب");
   });
   it("add-on delta states its unit and offline bar never mentions payment", () => {
-    expect(read("src/components/options.tsx")).toContain("جنيه على إجمالي الطلب");
+    expect(read("src/components/v2/choices.tsx")).toContain("جنيه على إجمالي الطلب");
     const status = read("src/components/app-status.tsx");
     expect(status).toContain("النت فصل");
     expect(status).not.toContain("حالة الطلب والدفع");
   });
   it("mobile menu is complete and track appears once in the header nav", () => {
-    const store = read("src/components/store.tsx");
+    const store = read("src/components/v2/storefront.tsx");
     for (const href of ["/track", "/policies", "/contact", "/about", "/guide"])
       expect(store).toContain(`href="${href}"`);
-    expect(store.match(/<Link href="\/track">تتبّع طلبك<\/Link>/g)).toHaveLength(1);
+    // Once in the header nav (the footer repeats it as a help link).
+    const header = store.slice(store.indexOf("export function Header"), store.indexOf("export function Footer"));
+    expect(header.match(/<Link href="\/track">تتبّع طلبك<\/Link>/g)).toHaveLength(1);
   });
   it("global 404 is Arabic and branded", () => {
     const page = read("src/app/global-not-found.tsx");

@@ -45,8 +45,18 @@ const analyticsCsp = (() => {
 const config: NextConfig = {
   // Only the private staging draft serves unoptimized photography behind
   // its access gate; the public site uses the image optimizer so every
-  // product photo ships responsive sizes automatically.
-  ...(staging ? { images: { unoptimized: true } } : {}),
+  // product photo ships responsive sizes automatically. Production sizes
+  // are a subset of the Next.js defaults with a 31-day cache, so already
+  // cached variants stay valid and Vercel image transformations (free-plan
+  // limit) are not burned on repeated resizes of already-small WebP photos.
+  images: staging
+    ? { unoptimized: true }
+    : {
+        formats: ["image/webp"],
+        deviceSizes: [640, 828, 1080, 1920],
+        imageSizes: [128, 256, 384],
+        minimumCacheTTL: 2678400, // 31 days
+      },
   poweredByHeader: false,
   devIndicators: false,
   // Keep the canonical and share tags in the initial head. A fast navigation

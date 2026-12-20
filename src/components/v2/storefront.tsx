@@ -271,6 +271,7 @@ export function Header({
 }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
+  const [compact, setCompact] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const all = printIndex(catalog);
@@ -291,6 +292,14 @@ export function Header({
       window.removeEventListener("storage", update);
     };
   }, []);
+  useEffect(() => {
+    // Shrink the sticky header once the visitor scrolls, with a gap between
+    // the two thresholds so it doesn't flicker at the boundary.
+    const onScroll = () => setCompact((was) => (was ? window.scrollY > 40 : window.scrollY > 120));
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const whatsapp = catalog.settings.whatsapp;
   return (
     <>
@@ -308,7 +317,7 @@ export function Header({
         </div>
       )}
       <header
-        className="site-header"
+        className={compact && !open ? "site-header compact" : "site-header"}
         onBlur={(event) => {
           if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}

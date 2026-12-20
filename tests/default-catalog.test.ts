@@ -65,7 +65,7 @@ function legacyConfig(): Record<string, unknown> {
 describe("clean default catalog", () => {
   it("adds the nine competitor products with seeded launch prices and default modes", () => {
     const config = cleanProductionState().config;
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     expect(config.defaultCatalogInitialized).toBe(true);
     expect(competitorProductSeeds.map((seed) => seed.id)).toEqual(competitorIds);
     for (const id of competitorIds) {
@@ -195,7 +195,7 @@ describe("legacy normalization seeding", () => {
 
     const config = normalizeStoredConfig(legacy);
     expect(configSchema.safeParse(config).success).toBe(true);
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     expect(config.defaultCatalogInitialized).toBe(true);
     for (const id of competitorIds)
       expect(config.products.some((product) => product.id === id)).toBe(true);
@@ -254,7 +254,7 @@ describe("legacy normalization seeding", () => {
       normalized.products.find((product) => product.id === "printing-menus")?.saleMode,
     ).toBe("detailed");
     expect(normalized.choiceGroups.some((group) => group.id === "paper-type")).toBe(false);
-    expect(normalized.products).toHaveLength(45);
+    expect(normalized.products).toHaveLength(146);
   });
 
   it("never throws on damaged or partial shapes and still seeds safely", () => {
@@ -281,7 +281,7 @@ describe("legacy normalization seeding", () => {
     emptied.choiceLibraryInitialized = true;
     const config = normalizeStoredConfig(emptied);
     expect(config.choiceGroups).toEqual([]);
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     expect(config.products.every((product) => product.customerChoices.length === 0)).toBe(true);
   });
 

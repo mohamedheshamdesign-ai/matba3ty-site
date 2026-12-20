@@ -9,10 +9,10 @@ import { publicCatalog } from "../src/lib/pricing";
 import { productData } from "../src/lib/discoverability";
 
 describe("product details seeding", () => {
-  it("seeds rich detail content for all 46 products", () => {
+  it("seeds rich detail content for all 147 products", () => {
     const config = cleanProductionState().config;
     expect(config.productDetailsInitialized).toBe(true);
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     for (const product of config.products) {
       expect(defaultProductDetails(product.id), product.id).toBeDefined();
       expect(product.details?.about.trim().length, product.id).toBeGreaterThan(40);

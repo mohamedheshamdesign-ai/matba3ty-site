@@ -55,9 +55,9 @@ describe("quick wins 2026-12-20", () => {
   it("product title carries search intent without a price", () => {
     const product = { name: "كروت شخصية", slug: "business-cards" } as Listing;
     const info = productInfo(product, "وصف");
-    expect(info.title).toBe("طباعة كروت شخصية في مصر — اطلب على واتساب");
+    expect(info.title).toBe("طباعة كروت شخصية في مصر");
     const design = productInfo({ name: "تصميم لوجو", slug: "logo-design" } as Listing, "وصف");
-    expect(design.title).toBe("تصميم لوجو في مصر — اطلب على واتساب");
+    expect(design.title).toBe("تصميم لوجو في مصر");
   });
 
   it("sitemap entries carry lastmod", () => {

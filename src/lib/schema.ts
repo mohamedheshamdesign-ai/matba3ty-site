@@ -323,6 +323,9 @@ export const configSchema = z
     // and re-seeding never overwrites them.
     launchPricesSeeded: z.boolean().default(false),
     productImagesV4Seeded: z.boolean().default(false),
+    // Set once the Vistaprint-catalog expansion products have been seeded;
+    // afterwards owner deletions/edits of any of them are respected.
+    vistaprintCatalogInitialized: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

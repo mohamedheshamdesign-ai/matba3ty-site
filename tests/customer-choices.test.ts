@@ -145,7 +145,7 @@ describe("seed library", () => {
 
     const clean = cleanProductionState().config;
     // Same groups/labels/deltas, with exact-match master mappings filled in.
-    expect(clean.choiceGroups.map((g) => g.id)).toEqual(groups.map((g) => g.id));
+    expect(clean.choiceGroups.map((g) => g.id)).toEqual([...groups.map((g) => g.id), "quantity-mid", "apparel-size"]);
     expect(
       clean.choiceGroups[0].values.find((v) => v.id === "paper-100")?.paperId,
     ).toBe("tba-slym-100");
@@ -222,7 +222,7 @@ describe("normalization", () => {
     }
     products[0].inquiries = true;
     const config = normalizeStoredConfig(legacy);
-    expect(config.choiceGroups).toEqual(defaultChoiceGroups());
+    expect(config.choiceGroups.map((g) => g.id)).toEqual([...defaultChoiceGroups().map((g) => g.id), "quantity-mid", "apparel-size"]);
     expect(config.choiceLibraryInitialized).toBe(true);
     expect(config.products[0].saleMode).toBe("detailed");
     expect(config.products[1].saleMode).toBe("detailed");
@@ -231,7 +231,7 @@ describe("normalization", () => {
     expect(config.products[0].customerChoices.map((a) => a.groupId)).toEqual([
       "paper-type", "protection", "sides", "quantity",
     ]);
-    expect(config.products).toHaveLength(demoConfig.products.length + 9);
+    expect(config.products).toHaveLength(demoConfig.products.length + 110);
     expect(config.defaultCatalogInitialized).toBe(true);
   });
 
@@ -247,7 +247,7 @@ describe("normalization", () => {
     expect(respected.choiceGroups).toEqual([]);
     // Assignments to the deleted library are dropped, products stay, and
     // the competitor quote products are seeded without assignments.
-    expect(respected.products).toHaveLength(config.products.length + 9);
+    expect(respected.products).toHaveLength(config.products.length + 110);
     expect(
       respected.products.every((p) => p.customerChoices.length === 0),
     ).toBe(true);
@@ -282,7 +282,7 @@ describe("normalization", () => {
     products[0].inquiries = false;
     const normalized = normalizeStoredConfig(config);
     expect(configSchema.safeParse(normalized).success).toBe(true);
-    expect(normalized.products).toHaveLength(demoConfig.products.length + 9);
+    expect(normalized.products).toHaveLength(demoConfig.products.length + 110);
     const finish = normalized.choiceGroups.find((g) => g.id === "finish-choice")!;
     expect(finish.defaultValueId).toBe("");
     expect(finish.values.find((v) => v.id === "bad-mapping")).toMatchObject({

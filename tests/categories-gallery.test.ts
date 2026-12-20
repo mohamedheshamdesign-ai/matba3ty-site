@@ -16,9 +16,9 @@ import { sitemapEntries } from "../src/lib/discoverability";
 import { startingPrice } from "../src/components/store";
 
 describe("categories", () => {
-  it("covers all 46 products exactly once with sensible counts", () => {
+  it("covers all 147 products exactly once with sensible counts", () => {
     const config = cleanProductionState().config;
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     expect(config.categories.map((c) => c.id)).toEqual(
       defaultCategories.map((c) => c.id),
     );
@@ -28,15 +28,15 @@ describe("categories", () => {
       expect(product.otherCategories).toEqual([]);
       counts.set(product.categoryId, (counts.get(product.categoryId) ?? 0) + 1);
     }
-    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(46);
+    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(147);
     expect(Object.fromEntries(counts)).toEqual({
-      cards: 5,
-      "flyers-brochures": 4,
-      "paper-notebooks": 11,
-      "stickers-vinyl": 3,
-      packaging: 3,
-      "large-format": 7,
-      promotional: 5,
+      cards: 20,
+      "flyers-brochures": 8,
+      "paper-notebooks": 22,
+      "stickers-vinyl": 18,
+      packaging: 21,
+      "large-format": 22,
+      promotional: 28,
       "design-services": 8,
     });
   });
@@ -59,7 +59,7 @@ describe("categories", () => {
       .filter((p) => !additionalProductSeeds.some((seed) => seed.id === p.id))
       .map((p) => ({ ...p, categoryId: "original-catalog", gallery: [], description: placeholderDescription }));
     const migrated = normalizeStoredConfig(legacy);
-    expect(migrated.products).toHaveLength(46);
+    expect(migrated.products).toHaveLength(147);
     expect(migrated.categories.some((c) => c.id === "original-catalog")).toBe(false);
     expect(migrated.products.every((p) => p.categoryId === defaultCategoryIdByProduct[p.id])).toBe(true);
     expect(migrated.products.every((p) => p.description.trim() && p.description !== placeholderDescription)).toBe(true);

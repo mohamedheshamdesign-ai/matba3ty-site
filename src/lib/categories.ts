@@ -1,4 +1,5 @@
 import type { ShopConfig } from "./schema";
+import { vistaprintProductSeeds } from "./vistaprint-catalog";
 
 export type Category = ShopConfig["categories"][number];
 
@@ -97,7 +98,7 @@ export const defaultCategories: Category[] = [
 ];
 
 /** The one category each known product belongs to. Covers the whole
- * 46-product catalog exactly once; unknown owner products are never moved. */
+ * whole catalog exactly once; unknown owner products are never moved. */
 export const defaultCategoryIdByProduct: Record<string, string> = {
   // كروت وبطاقات
   "business-cards": "cards",
@@ -158,6 +159,10 @@ export const defaultCategoryIdByProduct: Record<string, string> = {
   "light-box": "large-format",
   "pop-up-stand": "large-format",
   "pizza-boxes": "packaging",
+  // Vistaprint-catalog expansion (2026-12-20).
+  ...Object.fromEntries(
+    vistaprintProductSeeds.map((seed) => [seed.id, seed.categoryId]),
+  ),
 };
 
 /** Sector/use groupings for the homepage (hybrid with the canonical
@@ -233,6 +238,13 @@ export const sectors: Sector[] = [
     ],
   },
 ];
+
+// Vistaprint-catalog products join their sector section on the homepage.
+for (const seed of vistaprintProductSeeds) {
+  const sector = sectors.find((item) => item.id === seed.sectorId);
+  if (sector && !sector.productIds.includes(seed.id))
+    sector.productIds.push(seed.id);
+}
 
 /** Placeholder categories from before the category system existed. Products
  * still sitting in one of these are moved to their real category once;

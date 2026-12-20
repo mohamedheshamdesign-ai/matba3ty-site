@@ -1,4 +1,5 @@
 import type { ProductDetails } from "./schema";
+import { vistaprintProductSeeds } from "./vistaprint-catalog";
 
 /**
  * Seeded per-product detail content (owner-directed 2026-12-18): what the
@@ -559,6 +560,11 @@ const seeds: Record<string, Seed> = {
     ],
   },
 };
+
+// Vistaprint-catalog expansion detail seeds (same factual-Arabic rules).
+for (const seed of vistaprintProductSeeds) {
+  if (!seeds[seed.id]) seeds[seed.id] = seed.details;
+}
 
 // Duplicate catalog records for the same product share one seed.
 const aliases: Record<string, string> = {

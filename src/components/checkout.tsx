@@ -423,7 +423,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               subtotal: totals.subtotal, shipping: totals.shipping, shippingName: totals.shippingName,
               discount: totals.discount, total: confirmation.total, customer,
               sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
-            })} onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: confirmation.total })}>
+            })} onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: confirmation.total, preliminaryPrice: !catalog.settings.pricesVerified, customerName: customer.name, customerPhone: customer.phone, customerEmail: customer.email, destination: customer.address, orderRef: confirmation.number })}>
               إرسال الطلب على واتساب
             </a>
           </>) : (
@@ -530,7 +530,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
           ))}
           {catalog.requestsOpen ? <Link className="button" href="/quote">طلب عرض سعر</Link>
             : catalog.settings.whatsapp
-              ? <><a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(["أهلًا مطبعتي، عايز أطلب:", ...items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`)].join("\n"))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0) })}>اطلب على واتساب</a>
+              ? <><a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(["أهلًا مطبعتي، عايز أطلب:", ...items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`)].join("\n"))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: items.every((item) => item.priceState !== "quote" && Number(item.price) > 0) ? items.reduce((sum, item) => sum + Number(item.price), 0) : null, preliminaryPrice: !catalog.settings.pricesVerified, customerName: customer.name, customerPhone: customer.phone, customerEmail: customer.email, destination: customer.address })}>اطلب على واتساب</a>
                 <Link className="text-link" href="/track">تابع طلباتك السابقة</Link></>
               : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
         </div>
@@ -1148,6 +1148,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 target="_blank"
                 rel="noreferrer"
                 href={shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.")}
+                onClick={() => recordWhatsAppClick({ origin: "contact", notes: "العميل مش لاقي رقم الطلب وبيتابع برقم موبايله" })}
               >
                 كلمنا واتساب برقم موبايلك وهنوصلك بطلبك
               </a>
@@ -1175,6 +1176,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   target="_blank"
                   rel="noreferrer"
                   href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`)}
+                  onClick={() => recordWhatsAppClick({ origin: "contact", orderRef: order.number, notes: `استفسار عن طلب — الحالة وقت الضغطة: ${statusLabels[order.status]}` })}
                 >
                   اسأل عن طلبك على واتساب
                 </a>

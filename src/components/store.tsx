@@ -178,7 +178,7 @@ function StickyOrderBar({ priceText, href, hrefLabel, whatsapp, external = false
         <Link className="button" href={href}>{hrefLabel}</Link>
       )}
       {whatsapp && whatsapp !== href && (
-        <a className="button secondary" href={whatsapp} target="_blank" rel="noreferrer">
+        <a className="button secondary" href={whatsapp} target="_blank" rel="noreferrer" onClick={onOrderClick}>
           واتساب
         </a>
       )}
@@ -405,7 +405,7 @@ export function Footer({ catalog, locale = "ar" }: { catalog: PublicCatalog; loc
           <StagingMessage channel="whatsapp" />
           <StagingMessage channel="email" />
           {catalog.settings.whatsapp && (
-            <a href={`https://wa.me/${catalog.settings.whatsapp}`}>
+            <a href={`https://wa.me/${catalog.settings.whatsapp}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "contact" })}>
               كلّمنا واتساب ↖
             </a>
           )}
@@ -563,7 +563,7 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
       return category&&product?<Link key={id} className="button secondary" href={categoryPath(id)}>{category.name}</Link>:null;
     })}</div></section>;
     if(section==="promo")return !catalog.requestsOpen&&isQuotePath(c.promoLink)
-      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>اطلب على واتساب</h2><p>اختار منتجك ومواصفاتك، وابعت طلبك برسالة جاهزة وهنأكد السعر والتنفيذ معاك.</p>{catalog.settings.whatsapp && <a className="text-link" href={`https://wa.me/${catalog.settings.whatsapp}`} target="_blank" rel="noreferrer">كلمنا واتساب</a>}</div></section>
+      ? <section key={section} className="container home-band home-promo" role="status"><div><h2>اطلب على واتساب</h2><p>اختار منتجك ومواصفاتك، وابعت طلبك برسالة جاهزة وهنأكد السعر والتنفيذ معاك.</p>{catalog.settings.whatsapp && <a className="text-link" href={`https://wa.me/${catalog.settings.whatsapp}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "home" })}>كلمنا واتساب</a>}</div></section>
       : <Link key={section} className="container home-band home-promo" href={safe(c.promoLink)}>{c.promoImage&&<Artwork image={c.promoImage}/>}<div><h2>{c.promoTitle} ↖</h2><p>{c.promoText}</p></div></Link>;
     if(section==="steps")return <section key={section} className="container home-band"><h2>{c.stepsTitle}</h2><ol className="steps">{c.steps.map((step,i)=><li key={i}><b>{String(i+1).padStart(2,"0")}</b><p>{step}</p></li>)}</ol></section>;
     return <section key={section} className="container home-band"><h2>{c.faqTitle}</h2>{c.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
@@ -1132,7 +1132,7 @@ export function ProductBuilder({
         href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
         hrefLabel={orderWhatsApp ? "اطلب على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
         external={!!orderWhatsApp}
-        onOrderClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified })}
+        onOrderClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: optionsText, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified, notes: note })}
       />
       <div className="breadcrumb">
         <Link href="/">الرئيسية</Link> /{" "}
@@ -1336,7 +1336,7 @@ export function ProductBuilder({
             <p className="choice-escape">
               عايز حاجة مختلفة؟ اكتبها في ملاحظات الطلب
               {escapeWhatsApp && (
-                <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a></>
+                <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: optionsText, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified, notes: note })}>كلمنا واتساب</a></>
               )}{" "}
               وهنظبطهالك.
             </p>
@@ -1353,7 +1353,7 @@ export function ProductBuilder({
               {orderWhatsApp && (
                 <>
                   <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer"
-                    onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified })}>
+                    onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: optionsText, quantity: line.quantity, shownPrice: displayPrice, preliminaryPrice: !catalog.settings.pricesVerified, notes: note })}>
                     اطلب على واتساب{displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)} · {line.quantity} قطعة</span>}
                   </a>
                   <small className="muted">
@@ -1731,7 +1731,7 @@ export function InquiryBuilder({
             هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب.
             مفيش دفع أونلاين أو دفع عند الاستلام.
             {escapeWhatsApp && (
-              <> عايز مواصفات مختلفة؟ <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a>.</>
+              <> عايز مواصفات مختلفة؟ <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: detailed ? combinationPrice : startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}>كلمنا واتساب</a>.</>
             )}
           </small>
         </>
@@ -1740,7 +1740,7 @@ export function InquiryBuilder({
           <p className="choice-escape">
             عايز حاجة مختلفة؟ اكتبها في ملاحظات الطلب
             {escapeWhatsApp && (
-              <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer">كلمنا واتساب</a></>
+              <> أو <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: detailed ? combinationPrice : startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}>كلمنا واتساب</a></>
             )}{" "}
             وهنظبطهالك.
           </p>

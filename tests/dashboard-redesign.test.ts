@@ -111,8 +111,15 @@ describe("dashboard redesign: WhatsApp order recording", () => {
     const lead = whatsappLeadInput.parse({
       origin: "product", productName: "كروت شخصية", choices: "130 جرام · وش وضهر",
       quantity: 500, shownPrice: "300", preliminaryPrice: true,
+      customerName: "عميل تجريبي", customerPhone: "01000000000",
+      source: "utm_source=google · utm_campaign=spring",
+      referrer: "https://example.com/landing", page: "/products/cards",
     });
     expect(lead.productName).toBe("كروت شخصية");
+    expect(lead.customerName).toBe("عميل تجريبي");
+    expect(lead.customerPhone).toBe("01000000000");
+    expect(lead.source).toContain("utm_campaign=spring");
+    expect(lead.referrer).toBe("https://example.com/landing");
     expect(() => whatsappLeadInput.parse({ origin: "nope" })).toThrow();
     expect(() => whatsappLeadInput.parse({ origin: "product", shownPrice: "-5" })).toThrow();
   });
@@ -125,6 +132,25 @@ describe("dashboard redesign: WhatsApp order recording", () => {
     const admin = read("src/components/admin.tsx");
     expect(admin).toContain("طلبات واتساب");
     expect(admin).toContain("admin/whatsapp-leads");
+    // Complete follow-up view: contact, source, honest click labelling.
+    expect(admin).toContain("الاسم والتليفون هيبانوا في واتساب");
+    expect(admin).toContain("lead.customerPhone");
+    expect(admin).toContain("lead.source");
+    expect(admin).toContain("lead.referrer");
+    expect(admin).toContain("الرسالة غير مؤكدة");
+    // Every entry point records: product/sticky/floating/footer/home,
+    // cart + tracking, quote, contact, policies, English product.
+    expect(store).toContain('origin: "floating"');
+    expect(store).toContain('origin: "home"');
+    expect(read("src/components/checkout.tsx")).toContain("customerName: customer.name");
+    expect(read("src/components/quote-request.tsx")).toContain("customerName: contact.name");
+    expect(read("src/app/(ar)/contact/page.tsx")).toContain("WhatsAppLeadLink");
+    expect(read("src/app/(ar)/policies/page.tsx")).toContain("WhatsAppLeadLink");
+    expect(read("src/app/(en)/en/products/[slug]/page.tsx")).toContain("WhatsAppLeadLink");
+    // Recording failure never blocks WhatsApp.
+    const recorder = read("src/lib/record-whatsapp.ts");
+    expect(recorder).toContain("keepalive: true");
+    expect(recorder).toContain("storedAttributionForLead");
   });
 });
 

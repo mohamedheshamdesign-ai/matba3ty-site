@@ -1505,37 +1505,70 @@ function Simulator({ config }: { config: ShopConfig }) {
     </form>
   );
 }
-const leadStatusLabels = { new: "نقرة مسجلة — الرسالة غير مؤكدة", contacted: "علّم الموظف: تم التواصل", done: "انتهت المتابعة" } as const;
+const leadStatusLabels = { new: "جديد — الرسالة غير مؤكدة", contacted: "تم التواصل", done: "انتهت المتابعة" } as const;
 const leadOriginLabels: Record<string, string> = {
   product: "صفحة منتج", cart: "السلة", quote: "عرض سعر",
   floating: "زرار واتساب العائم", contact: "التواصل", home: "الرئيسية",
 };
-/** Unconfirmed click attempts; a record does not prove a message was sent. */
+/** Every «اطلب على واتساب» click with its complete details, recorded before
+ * wa.me opened. The record proves the click; whether the message was
+ * actually sent shows inside WhatsApp itself. */
 function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
   if (!data.permissions.includes("leads")) return null;
   const leads = data.whatsappLeads ?? [];
   const fresh = leads.filter((lead) => lead.status === "new").length;
+  const waLink = (phone: string) => {
+    const digits = phone.replace(/\D/g, "");
+    const intl = digits.startsWith("20") ? digits : digits.startsWith("0") ? `2${digits}` : digits;
+    return intl.length >= 11 ? `https://wa.me/${intl}` : undefined;
+  };
   return (
     <section className="panel stack" aria-label="طلبات واتساب">
       <div className="row between">
-        <h2>محاولات تواصل واتساب{fresh ? ` (${fresh} غير مؤكدة)` : ""}</h2>
-        <small>السجل يثبت ضغطة الزر فقط، ولا يثبت فتح واتساب أو إرسال رسالة أو إنشاء طلب.</small>
+        <h2>طلبات واتساب{fresh ? ` (${fresh} جديد)` : ""}</h2>
+        <small>كل ضغطة «اطلب على واتساب» بتتسجل هنا بكل تفاصيلها قبل ما يفتح واتساب. التسجيل يثبت الضغطة، وتأكيد إرسال الرسالة بيبان في واتساب نفسه.</small>
       </div>
       {!leads.length ? (
-        <p>لا توجد نقرات مسجلة. أي نقرة تظهر هنا تظل غير مؤكدة حتى يتم التحقق من التواصل.</p>
+        <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا بكل تفاصيله.</p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>الوقت</th><th>المنتج والاختيارات</th><th>السعر المرسل من المتصفح</th><th>التواصل</th><th>الحالة</th><th>إجراء</th></tr>
+              <tr><th>الوقت والمصدر</th><th>المنتج والاختيارات</th><th>السعر الظاهر</th><th>العميل</th><th>الحالة</th><th>إجراء</th></tr>
             </thead>
             <tbody>
               {leads.map((lead) => (
                 <tr key={lead.id}>
-                  <td>{new Date(lead.createdAt).toLocaleString("ar-EG")}<br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}</small></td>
-                  <td><strong>{lead.productName || "استفسار عام"}</strong>{lead.choices && <><br /><small>{lead.choices}</small></>}{lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}</td>
-                  <td>{lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <><br /><small>سعر مبدئي</small></>}</> : "يُأكد على واتساب"}</td>
-                  <td>غير مؤكد — يُستكمل عبر واتساب</td>
+                  <td>
+                    {new Date(lead.createdAt).toLocaleString("ar-EG")}
+                    <br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}{lead.page ? ` · ${lead.page}` : ""}</small>
+                    {lead.source && <><br /><small dir="ltr">{lead.source}</small></>}
+                    {lead.referrer && <><br /><small>جاي من: <span dir="ltr">{lead.referrer}</span></small></>}
+                  </td>
+                  <td>
+                    <strong>{lead.productName || "استفسار عام"}</strong>
+                    {lead.orderRef && <><br /><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></>}
+                    {lead.choices && <><br /><small>{lead.choices}</small></>}
+                    {lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}
+                    {lead.notes && <><br /><small>ملاحظات العميل: {lead.notes}</small></>}
+                  </td>
+                  <td>{lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <><br /><small>سعر مبدئي يُأكد على واتساب</small></>}</> : "يُأكد على واتساب"}</td>
+                  <td>
+                    {lead.customerName || lead.customerPhone ? (
+                      <>
+                        {lead.customerName || "الاسم هيبان في واتساب"}
+                        {lead.customerPhone && (
+                          <><br />
+                            {waLink(lead.customerPhone)
+                              ? <a className="text-link" href={waLink(lead.customerPhone)} target="_blank" rel="noreferrer"><small dir="ltr">{lead.customerPhone}</small></a>
+                              : <small dir="ltr">{lead.customerPhone}</small>}
+                          </>
+                        )}
+                      </>
+                    ) : "الاسم والتليفون هيبانوا في واتساب"}
+                    {lead.customerEmail && <><br /><small dir="ltr">{lead.customerEmail}</small></>}
+                    {lead.destination && <><br /><small>التسليم: {lead.destination}</small></>}
+                  </td>
                   <td>{leadStatusLabels[lead.status]}</td>
                   <td>
                     {lead.status === "new" && (

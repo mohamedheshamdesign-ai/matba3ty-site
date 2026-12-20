@@ -5,6 +5,7 @@ import {readState} from '@/lib/storage';
 import {publicCatalogForState} from '@/lib/pricing';
 import {productData,productInfo,translated} from '@/lib/discoverability';
 import {Artwork,StoreFrame} from '@/components/store';
+import {WhatsAppLeadLink} from '@/components/whatsapp-lead-link';
 
 // On-demand ISR, same as the Arabic product page: nothing prerenders at
 // build time, pages refresh at most every 60s after first generation.
@@ -36,7 +37,7 @@ export default async function EnglishProduct({params}:Props){
       {direct && !direct.listed && <p>Available quantities: {direct.quantities.join(', ')} pieces. Sides: {direct.sides.map(side => side === 2 ? 'double-sided' : 'single-sided').join(' or ')}.</p>}
       {catalog.requestsOpen && <p>{direct?'Check the current price in Egyptian pounds for your selection. Review shipping before confirming.':'Tell us the quantity and intended use for a written quote. You can send the brief without artwork.'} The order and quote forms are in Arabic.</p>}
       <div className="row">{catalog.requestsOpen ? <Link href={direct?path:`/quote?product=${product.id}`} className="button">{direct?'Choose options and check price':'Request a quote'}</Link> : catalog.settings.whatsapp
-          ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`Hello Matba3ty, I would like to order ${product.englishName}.`)}`} target="_blank" rel="noreferrer">Order on WhatsApp</a>
+          ? <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`Hello Matba3ty, I would like to order ${product.englishName}.`)}`} lead={{ origin: "product", productId: product.id, productName: product.name }}>Order on WhatsApp</WhatsAppLeadLink>
           : <Link className="button" href="/contact">Contact the print shop</Link>}
         <Link href={path} lang="ar" dir="rtl" className="text-link">المنتج بالعربي</Link></div>
       <Link className="text-link" href="/en/guide">How to prepare your artwork file</Link>

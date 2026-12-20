@@ -143,7 +143,7 @@ export function QuoteRequest({
             <h1 className="page-title">اطلب عرض سعر على واتساب</h1>
             <p>ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك هناك، أو تابع عرض سعر سابق.</p>
             {catalog.settings.whatsapp
-              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "quote" })}>اطلب عرض سعر على واتساب</a>
+              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: items.map((item) => choiceLabels(resolvedChoices(products.find((p) => p.id === item.product)), item.selectedChoices).join(" · ")).filter(Boolean).join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, notes: items.map((item) => item.notes).filter(Boolean).join(" | ") })}>اطلب عرض سعر على واتساب</a>
               : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
             <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
@@ -171,7 +171,7 @@ export function QuoteRequest({
                 className="button"
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => recordWhatsAppClick({ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0) })}
+                onClick={() => recordWhatsAppClick({ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), choices: result.items.map((item) => `${item.title} × ${item.quantity}${(item as { choicesSummary?: string }).choicesSummary ? ` — ${(item as { choicesSummary?: string }).choicesSummary}` : ""}`).join(" | "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0), customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: items.map((item) => item.notes).filter(Boolean).join(" | "), orderRef: result.number })}
                 href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent([
                   `طلب عرض سعر ${result.number}`,
                   ...result.items.map((item) => {

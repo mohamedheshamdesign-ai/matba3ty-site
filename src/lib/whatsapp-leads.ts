@@ -4,8 +4,11 @@ import { z } from "zod";
 import { audit, mutate } from "./storage";
 
 // WhatsApp order/lead recording: clicking «اطلب على واتساب» records the
-// request in the dashboard BEFORE wa.me opens, so the owner sees every
-// WhatsApp order attempt even if the customer never sends the message.
+// complete request in the dashboard BEFORE wa.me opens — customer name and
+// phone from the order/quote form where present, product, choices,
+// quantity, shown price, source/UTM/referrer, time and status — so the
+// owner can follow up everything even if the customer never sends the
+// message. A record proves the click, not that the message was sent.
 // Recording is best-effort on the client — WhatsApp opens regardless.
 
 export type WhatsAppLeadStatus = "new" | "contacted" | "done";
@@ -24,7 +27,22 @@ export interface WhatsAppLead {
   /** Price shown to the customer at click time (EGP), if any. */
   shownPrice?: string;
   preliminaryPrice?: boolean;
-  /** Browser path at the click; unverified context, not customer identity. */
+  /** From the order/quote form when the customer filled it in. Absent on a
+   * bare click — then name/phone only appear inside WhatsApp itself. */
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  /** Delivery destination/address from the form, when present. */
+  destination?: string;
+  /** Customer notes carried with the request, when present. */
+  notes?: string;
+  /** Related order/quote number, when the click follows a saved request. */
+  orderRef?: string;
+  /** Full UTM source detail captured on landing. */
+  source?: string;
+  /** External referrer that brought the customer (origin + path). */
+  referrer?: string;
+  /** Browser path at the click. */
   page?: string;
 }
 
@@ -32,11 +50,19 @@ const text = (max: number) => z.string().trim().max(max).optional().default("");
 export const whatsappLeadInput = z.object({
   origin: z.enum(["product", "cart", "quote", "floating", "contact", "home"]),
   productId: text(70),
-  productName: text(160),
-  choices: text(500),
-  quantity: z.number().int().positive().max(100000).optional(),
+  productName: text(300),
+  choices: text(1000),
+  quantity: z.number().int().positive().max(1000000).optional(),
   shownPrice: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).optional(),
   preliminaryPrice: z.boolean().optional(),
+  customerName: text(120),
+  customerPhone: z.string().trim().max(20).optional().default(""),
+  customerEmail: text(160),
+  destination: text(300),
+  notes: text(1000),
+  orderRef: text(60),
+  source: text(600),
+  referrer: text(200),
   page: text(200),
 });
 
@@ -53,6 +79,14 @@ export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
     ...(input.quantity ? { quantity: input.quantity } : {}),
     ...(input.shownPrice ? { shownPrice: input.shownPrice } : {}),
     ...(input.preliminaryPrice ? { preliminaryPrice: true } : {}),
+    ...(input.customerName ? { customerName: input.customerName } : {}),
+    ...(input.customerPhone ? { customerPhone: input.customerPhone } : {}),
+    ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
+    ...(input.destination ? { destination: input.destination } : {}),
+    ...(input.notes ? { notes: input.notes } : {}),
+    ...(input.orderRef ? { orderRef: input.orderRef } : {}),
+    ...(input.source ? { source: input.source } : {}),
+    ...(input.referrer ? { referrer: input.referrer } : {}),
     ...(input.page ? { page: input.page } : {}),
   };
   await mutate((state) => {

@@ -59,25 +59,42 @@ test("public audit excludes free text while protected owner audit remains comple
   expect(fixture.authorizations).toBe(1); expect(fixture.mutations).toBe(1);
 });
 
-test("WhatsApp click contact fields require the separate leads permission", async () => {
+test("WhatsApp leads record complete details; owner always sees them, staff need the leads permission", async () => {
   const lead = await recordWhatsAppLead({
-    origin: "product", customerName: "Fictional visitor", customerPhone: "01000000000",
-    source: "UNVERIFIED_SOURCE_TAG", productName: "Fictional cards",
+    origin: "cart", customerName: "Fictional visitor", customerPhone: "01000000000",
+    customerEmail: "visitor@example.com", destination: "Fictional address",
+    source: "utm_source=google · utm_medium=cpc · utm_campaign=spring",
+    referrer: "https://example.com/landing", productName: "Fictional cards",
+    choices: "130 جرام · وش وضهر", quantity: 500, shownPrice: "300",
+    preliminaryPrice: true, orderRef: "MT-TEST-1", notes: "Fictional note",
+    page: "/cart",
   });
-  expect(lead).not.toHaveProperty("customerName");
-  expect(lead).not.toHaveProperty("customerPhone");
-  expect(lead).not.toHaveProperty("source");
-  fixture.state.whatsappLeads = [{
-    ...lead,
-    customerName: "Legacy fictional name",
-    customerPhone: "01000000000",
-    source: "LEGACY_SOURCE_TAG",
-  } as typeof lead];
+  expect(lead).toMatchObject({
+    status: "new", origin: "cart", customerName: "Fictional visitor",
+    customerPhone: "01000000000", customerEmail: "visitor@example.com",
+    destination: "Fictional address",
+    source: "utm_source=google · utm_medium=cpc · utm_campaign=spring",
+    referrer: "https://example.com/landing", productName: "Fictional cards",
+    choices: "130 جرام · وش وضهر", quantity: 500, shownPrice: "300",
+    preliminaryPrice: true, orderRef: "MT-TEST-1", notes: "Fictional note",
+    page: "/cart",
+  });
+  expect(lead.createdAt).toBeTruthy();
+  fixture.state.whatsappLeads = [lead];
+
+  // Owner sees everything always, even with no explicit permissions stored.
+  const owner = await adminState(fixture.actor);
+  expect(owner.whatsappLeads).toEqual([lead]);
+  expect(owner.permissions).toContain("leads");
+
+  // Sales without the leads grant sees no lead records.
   fixture.actor = { ...fixture.actor, role: "sales", permissions: ["orders"] };
   fixture.state.staff = [fixture.actor];
   const ordinaryOrders = await adminState(fixture.actor);
   expect(ordinaryOrders.whatsappLeads).toEqual([]);
+  expect(ordinaryOrders.permissions).not.toContain("leads");
 
+  // Granting leads gives the complete record, contact fields included.
   fixture.actor = { ...fixture.actor, permissions: ["orders", "leads"] };
   fixture.state.staff = [fixture.actor];
   const authorized = await adminState(fixture.actor);

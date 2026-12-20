@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StoreFrame } from "@/components/store";
+import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function Policies() {
         </p>
         {catalog.settings.whatsapp && (
           <div className="row">
-            <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent("أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")}`} target="_blank" rel="noopener noreferrer">تواصل واتساب</a>
+            <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent("أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")}`} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
             <Link className="button secondary" href="/track">تتبع طلبك</Link>
           </div>
         )}

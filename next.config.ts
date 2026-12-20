@@ -14,7 +14,8 @@ if (!localDemo && !validHostedMode(staging, prelaunch)) throw new Error(
 if (prelaunch && staging) throw new Error("Private preview and public pre-launch builds are separate");
 if (!prelaunch && (process.env.PRELAUNCH_PROJECT_REF || process.env.PRELAUNCH_SERVICE_ROLE_KEY))
   throw new Error("Pre-launch credentials require a pre-launch build");
-if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD)) {
+const previewDemo = process.env.MATBA3TY_DEMO === "true" && process.env.VERCEL_ENV === "preview" && !staging && !prelaunch;
+if (!staging && !previewDemo && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_ROLE_KEY || process.env.STAGING_PASSWORD)) {
   throw new Error("Staging credentials require a staging build");
 }
 

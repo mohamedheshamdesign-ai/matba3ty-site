@@ -8,6 +8,7 @@ import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
 import { calculateAutoPrice } from "./auto-pricing";
 import { visibleCategories } from "./categories";
+import { fixImageAlt, fixProductName } from "./display-text";
 import {
   resolveCustomerChoices,
   resolveSelectedChoices,
@@ -572,9 +573,9 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround } = product;
-      return { id, slug, name, image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
-    categories: visibleCategories(config.categories),
+    categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {
@@ -601,10 +602,10 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           saleMode,
         } = product;
         return {
-          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
-          name,
+          name: fixProductName(name),
           description,
           categoryId,
           color,

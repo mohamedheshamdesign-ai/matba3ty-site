@@ -18,6 +18,13 @@ import {
 } from "./options";
 
 type Attachment = { id: string; name: string };
+export const GOVERNORATES = [
+  "القاهرة", "الجيزة", "الإسكندرية", "الدقهلية", "البحر الأحمر", "البحيرة",
+  "الفيوم", "الغربية", "الإسماعيلية", "المنوفية", "المنيا", "القليوبية",
+  "الوادي الجديد", "السويس", "أسوان", "أسيوط", "بني سويف", "بورسعيد",
+  "دمياط", "الشرقية", "جنوب سيناء", "كفر الشيخ", "مطروح", "الأقصر",
+  "قنا", "شمال سيناء", "سوهاج",
+];
 function blank(id: string, product = "") {
   return {
     id,
@@ -135,6 +142,17 @@ export function QuoteRequest({
       setBusy("");
     }
   }
+  const summaryLines = items.map((item) => {
+    const product = products.find((p) => p.id === item.product);
+    const labels = choiceLabels(resolvedChoices(product), item.selectedChoices);
+    return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", labels.join(" · "), item.notes]
+      .filter(Boolean).join(" — ");
+  });
+  const quoteWhatsApp = catalog.settings.whatsapp
+    ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef(
+        ["أهلًا مطبعتي، عايز عرض سعر:", ...summaryLines, contact.destination ? `المحافظة: ${contact.destination}` : "", "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا)."].filter(Boolean).join("\n"),
+        typeof window !== "undefined" ? storedAttributionRef() : undefined))}`
+    : undefined;
   return (
     <StoreFrame catalog={catalog}>
       <div className="brief stack">
@@ -200,6 +218,13 @@ export function QuoteRequest({
                 تحديد السعر. مفيش دفع أونلاين أو التزام بالطباعة دلوقتي.
               </p>
             </div>
+            {summaryLines.some(Boolean) && (
+              <section className="panel stack" aria-label="ملخص اختياراتك">
+                <h2>ملخص اللي اخترته</h2>
+                {summaryLines.map((line, index) => <p key={index}>{line}</p>)}
+                <p className="muted">تقدر تعدّل أي حاجة تحت قبل الإرسال، أو تبعت نفس الملخص على واتساب على طول.</p>
+              </section>
+            )}
             <form className="stack" onSubmit={submit}>
               {review ? (
                 <section className="panel stack">
@@ -492,13 +517,11 @@ export function QuoteRequest({
                       />
                     </label>
                     <label>
-                      عنوان التسليم بالتفصيل
-                      <small>اكتب المحافظة والمنطقة والشارع ورقم المبنى عشان نقدر نراجع التوصيل لو وافقت على العرض. اكتب الموعد المفضل في الملاحظات، وهنأكد إمكانية التنفيذ معاك.</small>
-                      <input
+                      المحافظة
+                      <small>المحافظة بس دلوقتي عشان نقدّر التسليم. العنوان بالتفصيل هناخده على واتساب بعد ما توافق على العرض.</small>
+                      <select
                         name="destination"
                         required
-                        minLength={10}
-                        maxLength={200}
                         value={contact.destination}
                         onChange={(e) =>
                           setContact({
@@ -506,7 +529,12 @@ export function QuoteRequest({
                             destination: e.target.value,
                           })
                         }
-                      />
+                      >
+                        <option value="">اختار المحافظة</option>
+                        {GOVERNORATES.map((governorate) => (
+                          <option key={governorate} value={governorate}>{governorate}</option>
+                        ))}
+                      </select>
                     </label>
                   </section>
                 </fieldset>
@@ -521,13 +549,21 @@ export function QuoteRequest({
                   )}
                 </p>
               )}
-              <button
-                type="submit"
-                className="button"
-                disabled={!!busy || overLimit}
-              >
-                {busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}
-              </button>
+              <div className="row quote-actions">
+                <button
+                  type="submit"
+                  className="button"
+                  disabled={!!busy || overLimit}
+                >
+                  {busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}
+                </button>
+                {quoteWhatsApp && (
+                  <a className="button secondary" href={quoteWhatsApp} target="_blank" rel="noreferrer"
+                    onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: summaryLines.join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: items.map((item) => item.notes).filter(Boolean).join(" | ") })}>
+                    أو ابعت على واتساب على طول
+                  </a>
+                )}
+              </div>
             </form>
           </>
         )}

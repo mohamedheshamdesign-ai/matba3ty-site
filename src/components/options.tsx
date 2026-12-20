@@ -27,7 +27,9 @@ export type CustomerChoiceGroup = {
 };
 export type ChoiceLine = LineInput & { selectedChoices?: SelectedChoice[] };
 
-type Product = Pick<PublicCatalog["products"][number], "id" | "listed" | "packs" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround">;
+type Product = Pick<PublicCatalog["products"][number], "id" | "listed" | "packs" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround"> & {
+  combinationPrices?: { selections?: SelectedChoice[]; price: string }[];
+};
 
 // Defensive shape check: dashboard products carry raw assignments
 // ({ groupId, valueOverrides }) without resolved values, and must not render
@@ -197,12 +199,7 @@ export function CustomerChoices({
                       )
                     }
                   />
-                  <span className="choice-label">
-                    {value.label}
-                    {value.id === defaultValueId(group) && (
-                      <small className="choice-recommended">موصى به</small>
-                    )}
-                  </span>
+                  <span className="choice-label">{value.label}</span>
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
                   {deltaText(value) && (
                     <small className={`choice-delta${deltaOf(value) === null ? " unpriced" : ""}`}>
@@ -221,7 +218,20 @@ export function CustomerChoices({
 
 export function firstLine(product: Product, includeCustomerChoices = true): ChoiceLine {
   const groups = includeCustomerChoices ? resolvedChoices(product) : [];
-  const derived = deriveLineFields(groups, defaultSelections(groups));
+  // Open on the cheapest priced combination so the first price shown
+  // matches the card «ابتداءً من» price instead of a pricier default.
+  const cheapest = [...(product.combinationPrices ?? [])]
+    .filter((entry) => Number(entry.price) > 0 && entry.selections?.length)
+    .sort((a, b) => Number(a.price) - Number(b.price))[0];
+  const opening = cheapest?.selections?.length
+    ? normalizeSelections(groups, [
+        ...defaultSelections(groups).filter(
+          (pick) => !cheapest.selections!.some((sel) => sel.groupId === pick.groupId),
+        ),
+        ...cheapest.selections,
+      ])
+    : defaultSelections(groups);
+  const derived = deriveLineFields(groups, opening);
   return {
     productId: product.id,
     sizeId: product.listed ? "pack" : product.sizeIds[0],
@@ -232,7 +242,7 @@ export function firstLine(product: Product, includeCustomerChoices = true): Choi
     packId: product.listed ? product.packs[0]?.id : undefined,
     ink: product.colors?.[0],
     turnaround: product.turnaround?.[0],
-    ...(groups.length ? { selectedChoices: defaultSelections(groups) } : {}),
+    ...(groups.length ? { selectedChoices: opening } : {}),
   };
 }
 export function Options({

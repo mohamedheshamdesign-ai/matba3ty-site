@@ -87,7 +87,7 @@ test("CMP-07 starting price always carries quantity/unit basis", () => {
       { id: "quantity", name: "الكمية", values: [{ id: "qty-100", label: "100 قطعة", quantity: 100 }] },
     ],
   });
-  expect(detailed).toEqual({ price: 150, basis: "لأصغر اختيار: 100 قطعة · وش واحد" });
+  expect(detailed).toMatchObject({ price: 150, basis: "لأصغر اختيار: 100 قطعة · وش واحد", quantity: 100, perPiece: 1.5 });
 
   const rollUp = startingPriceInfo({
     saleMode: "quote", startingPrice: "1250", startingPriceUnit: "للوحدة 80×200 سم",

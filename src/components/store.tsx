@@ -149,7 +149,7 @@ function ProductCard({
       </h3>
       <p className="starting-price" id={priceId} aria-live="polite">
         {from !== null
-          ? <>ابتداءً من <bdi>{egp(from)}</bdi> · {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(fromInfo?.basis)}{!catalog.settings.pricesVerified && <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>}</>
+          ? <>ابتداءً من <bdi>{egp(from)}</bdi> · {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(fromInfo?.basis)}{fromInfo?.perPiece ? <> · <bdi>{egp(fromInfo.perPiece)}</bdi> للقطعة</> : null}{!catalog.settings.pricesVerified && <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>}</>
           : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
       </p>
       <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
@@ -360,12 +360,13 @@ export function Header({
             <Link href="/guide">دليل الطباعة</Link>
           </nav>
           <div className="row">
-            <Link className="mobile-track" href="/track">تتبّع طلبك</Link>
-            <Link className="bag" href="/cart" aria-label={count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات"}>
-              <ShoppingBag size={21} />
-              <span>السلة</span>
-              {count > 0 && <b>{count}</b>}
-            </Link>
+            {catalog.checkoutOpen && (
+              <Link className="bag" href="/cart" aria-label={count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات"}>
+                <ShoppingBag size={21} />
+                <span>السلة</span>
+                {count > 0 && <b>{count}</b>}
+              </Link>
+            )}
             <button
               type="button"
               className="menu-button"
@@ -570,6 +571,28 @@ export function HomePreview({catalog,content:c}:{catalog:PublicCatalog;content:H
   })}</div>;
 }
 
+/** Honest trust strip + how-it-works under the hero: only what the model
+ * actually does today (simple choices, visible price, WhatsApp
+ * confirmation before execution). No turnaround/delivery/guarantee claims. */
+export function TrustSteps({ steps = true }: { steps?: boolean }) {
+  return (
+    <section className="container trust-steps" aria-label="إزاي الطلب بيتم">
+      <ul className="trust-strip-list">
+        <li>اختيارات بسيطة بلغة واضحة</li>
+        <li>السعر ظاهر قبل ما تطلب</li>
+        <li>تأكيد على واتساب قبل التنفيذ</li>
+      </ul>
+      {steps && (
+        <ol className="steps trust-steps-list">
+          <li><b>01</b><div><h3>اختار منتجك</h3><p>اختيارات بسيطة، والسعر بيظهر وانت بتختار.</p></div></li>
+          <li><b>02</b><div><h3>اطلب على واتساب</h3><p>رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر.</p></div></li>
+          <li><b>03</b><div><h3>أكّد قبل التنفيذ</h3><p>بنأكد معاك السعر النهائي والتنفيذ على واتساب قبل ما نبدأ.</p></div></li>
+        </ol>
+      )}
+    </section>
+  );
+}
+
 function ProductGuide({ items, requestsOpen }: { items: ReturnType<typeof printIndex>; requestsOpen: boolean }) {
   const groups = purposes
     .map((p) => ({ ...p, options: items.filter((i) => p.ids.includes(i.id)) }))
@@ -621,6 +644,7 @@ export function Home({
 }) {
   const [mode, setMode] = useState("all");
   const [sort, setSort] = useState("default");
+  const [showAll, setShowAll] = useState(false);
   const all = printIndex(catalog);
   const categories = catalog.categories.filter((c) =>
     all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
@@ -676,6 +700,7 @@ export function Home({
             </section>
           </div>
         ))}
+        {!filtered && <TrustSteps steps={!catalog.settings.home} />}
         {!filtered && !catalog.settings.home?.hidden.includes("categories") && (
           <>
             {!catalog.settings.home && <section className="section container category-nav" aria-label="تصنيفات المطبوعات">
@@ -690,9 +715,11 @@ export function Home({
                 ))}
               </nav>
             </section>}
-            {sectors.map((sector) => {
+            {(() => { const seenInSector = new Set<string>(); return sectors.map((sector) => {
               const items = sector.productIds.flatMap((id) =>
-                all.filter((product) => product.id === id)).slice(0, 4);
+                all.filter((product) => product.id === id && !seenInSector.has(product.id)))
+                .slice(0, 4);
+              items.forEach((product) => seenInSector.add(product.id));
               if (!items.length) return null;
               return (
                 <section key={sector.id} className="section container sector-section"
@@ -710,7 +737,7 @@ export function Home({
                   </div>
                 </section>
               );
-            })}
+            }); })()}
           </>
         )}
         <section className="section container" id="products">
@@ -806,14 +833,21 @@ export function Home({
                 </Link>}
               </div>
             )}
-            {products.map((product, index) => (
+            {(filtered || showAll ? products : products.slice(0, 12)).map((product, index) => (
               <ProductCard key={product.id} product={product} catalog={catalog}
                 minimum={minimums.get(product.id)} query={query}
                 eager={filtered && index === 0} />
             ))}
           </div>
+          {!filtered && !showAll && products.length > 12 && (
+            <p className="show-all-products">
+              <button type="button" className="button secondary" onClick={() => setShowAll(true)}>
+                اعرض كل المطبوعات ({products.length})
+              </button>
+            </p>
+          )}
         </section>
-        {catalog.requestsOpen && (filtered || !catalog.settings.home) && <section className="container why-section">
+        {catalog.requestsOpen && filtered && <section className="container why-section">
           <div>
             <div className="eyebrow">بسيطة من أولها لآخرها</div>
             <h2>من الملف للمطبعة</h2>
@@ -869,6 +903,28 @@ export function StoreFrame({
     </>
   );
 }
+/** Related products from the same category so the product page is not a
+ * dead end. */
+export function RelatedProducts({ catalog, product }: {
+  catalog: PublicCatalog;
+  product: { id: string; categoryId: string };
+}) {
+  const related = printIndex(catalog)
+    .filter((item) => item.id !== product.id && item.categoryId === product.categoryId)
+    .slice(0, 4);
+  if (!related.length) return null;
+  return (
+    <section className="section related-products" aria-label="منتجات ذات صلة">
+      <h2>ممكن يعجبك كمان</h2>
+      <div className="product-grid">
+        {related.map((item) => (
+          <ProductCard key={item.id} product={item} catalog={catalog} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function ProductPhotos({product}:{product:Listing}) {
   const images=productGallery(product);
   const [active,setActive]=useState(0);
@@ -1128,7 +1184,7 @@ export function ProductBuilder({
       <StickyOrderBar
         priceText={priceOnWhatsApp
           ? quoteMode ? "السعر يُأكد على واتساب" : "السعر لسه بيتظبط"
-          : displayPrice !== null ? `${egp(displayPrice)} · ${line.quantity} قطعة${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}` : "جاري الحساب…"}
+          : displayPrice !== null ? `${egp(displayPrice)} · ${line.quantity} قطعة` : "جاري الحساب…"}
         href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
         hrefLabel={orderWhatsApp ? "اطلب على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
         external={!!orderWhatsApp}
@@ -1359,6 +1415,7 @@ export function ProductBuilder({
                   <small className="muted">
                     هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.
                   </small>
+                  <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ</p>
                 </>
               )}
               <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
@@ -1553,6 +1610,7 @@ export function ProductBuilder({
         </div>
       </div>
       <ProductDetailsSection product={product} />
+      <RelatedProducts catalog={catalog} product={product} />
     </StoreFrame>
   );
 }
@@ -1575,8 +1633,17 @@ export function InquiryBuilder({
     ? quantities.filter((value): value is number => typeof value === "number" && value > 0)
     : [];
   const packs = (product as { packs?: { id: string; name: string }[] }).packs ?? [];
-  const [selected, setSelected] = useState<SelectedChoice[]>(() => defaultSelections(groups));
-  const [quantity, setQuantity] = useState(quantityOptions[0] ?? 1);
+  const openingInfo = startingPriceInfo(product);
+  const [selected, setSelected] = useState<SelectedChoice[]>(() =>
+    openingInfo?.selections?.length
+      ? normalizeSelections(groups, [
+          ...defaultSelections(groups).filter(
+            (pick) => !openingInfo.selections!.some((sel) => sel.groupId === pick.groupId),
+          ),
+          ...openingInfo.selections,
+        ])
+      : defaultSelections(groups));
+  const [quantity, setQuantity] = useState(openingInfo?.quantity ?? quantityOptions[0] ?? 1);
   const [packId, setPackId] = useState(packs[0]?.id ?? "");
   const picks = normalizeSelections(groups, selected);
   // A quantity choice already answers the quantity; a pack contains its own
@@ -1642,10 +1709,10 @@ export function InquiryBuilder({
       <StickyOrderBar
         priceText={detailed
           ? combinationPrice !== null
-            ? `${egp(combinationPrice)} · ${orderQuantity} قطعة${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}`
+            ? `${egp(combinationPrice)} · ${orderQuantity} قطعة`
             : "السعر لسه بيتظبط"
           : startInfo
-            ? `يبدأ من ${egp(startInfo.price)} ${startInfo.basis}${!catalog.settings.pricesVerified ? " · سعر مبدئي" : ""}`
+            ? `يبدأ من ${egp(startInfo.price)} ${startInfo.basis}`
             : "السعر يُأكد على واتساب"}
         href={detailed || !catalog.requestsOpen
           ? orderWhatsApp ?? "#order-form"
@@ -1680,7 +1747,7 @@ export function InquiryBuilder({
           </div>
           <p className="muted">
             {combinationPrice !== null
-              ? `ده سعر التركيبة اللي اخترتها لعدد ${orderQuantity} قطعة${choiceLabels(groups, picks).length ? ` (${choiceLabels(groups, picks).join(" · ")})` : ""}.${!catalog.settings.pricesVerified ? " سعر مبدئي يُأكد على واتساب قبل التنفيذ." : ""}`
+              ? `ده سعر التركيبة اللي اخترتها لعدد ${orderQuantity} قطعة${orderQuantity > 1 ? ` (${egp(combinationPrice / orderQuantity)} للقطعة)` : ""}${choiceLabels(groups, picks).length ? ` (${choiceLabels(groups, picks).join(" · ")})` : ""}.${!catalog.settings.pricesVerified ? " سعر مبدئي يُأكد على واتساب قبل التنفيذ." : ""}`
               : "اختار الاختيارات والكمية وهيظهر سعر التركيبة هنا."}
           </p>
         </div>
@@ -1734,6 +1801,7 @@ export function InquiryBuilder({
               <> عايز مواصفات مختلفة؟ <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: detailed ? combinationPrice : startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}>كلمنا واتساب</a>.</>
             )}
           </small>
+          <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ</p>
         </>
       ) : catalog.requestsOpen ? (
         <>
@@ -1748,6 +1816,7 @@ export function InquiryBuilder({
             <ClipboardList size={19} aria-hidden="true" /> طلب عرض سعر
           </Link>
           <small className="muted">اختياراتك والكمية هيتنقلوا مع الطلب، والسعر هيتأكد معاك على واتساب.</small>
+          <p className="trust-line">اختيارات بسيطة · السعر يُأكد على واتساب قبل التنفيذ</p>
         </>
       ) : (
         <>

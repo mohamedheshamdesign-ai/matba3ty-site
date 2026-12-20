@@ -13,6 +13,9 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 // intake is still gated by the owner-account chain: only the private
 // staging preview, a demo build, or a non-HTTPS origin stays noindex.
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
+/** Last storefront content revision; bump when page content/structure
+ * changes so sitemap lastmod stays honest instead of claiming daily edits. */
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-20T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
@@ -47,10 +50,13 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
   const ar=`/products/${product.slug}`;
   const en=`/en${ar}`;
   const canonical=english?en:ar;
-  const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || product.name;
+  const intentTitle = product.name.startsWith('تصميم') || product.name.includes('طباعة')
+    ? `${product.name} في مصر — اطلب على واتساب`
+    : `طباعة ${product.name} في مصر — اطلب على واتساب`;
+  const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
   const summary=(english?product.seoDescriptionEn:product.seoDescription) || copy;
   const base=pageInfo(canonical,title,summary,english);
-  return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en}:undefined},
+  return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en,'x-default':ar}:undefined},
     openGraph:{...base.openGraph,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
       images:product.image?[{url:productPhoto(product.image),alt:english ? product.englishName : product.imageAlt || product.name}]:undefined},
     twitter:{...base.twitter,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
@@ -103,6 +109,6 @@ export function sitemapEntries(config:ShopConfig, base:string|URL) {
   }
   return publicPaths(config).map(route=>{
     const images=imagesByRoute.get(route);
-    return {url:new URL(route,base).href, ...(images ? {images} : {})};
+    return {url:new URL(route,base).href, lastModified: CONTENT_LAST_MODIFIED, ...(images ? {images} : {})};
   });
 }

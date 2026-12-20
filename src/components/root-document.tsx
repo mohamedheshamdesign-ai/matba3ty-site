@@ -17,7 +17,7 @@ export const rootMetadata: Metadata = {
   robots: previewOnly ? { index: false } : undefined,
   appleWebApp: { capable: true, title: isStaging() ? "مطبعتي تجريبي" : "مطبعتي", statusBarStyle: "default" },
   icons: { icon: [{ url: "/shop/logo-dark.svg", type: "image/svg+xml" }, { url: "/shop/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/shop/icon-180.png" },
-  title: { default: "مطبعتي | اطبع كل حاجة من مكان واحد", template: "%s | مطبعتي" },
+  title: { default: "مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد", template: "%s | مطبعتي" },
   description:
     "مطبعتي Matba3ty — مطبعة أونلاين في مصر. كروت شخصية وفلايرات واستيكرز وتغليف وبانرات بأسعار واضحة، واطلب على واتساب. اطبع كل حاجة من مكان واحد.",
   alternates: { canonical: "/", languages: { "ar-EG": "/", "en-EG": "/en", "x-default": "/" } },
@@ -25,7 +25,7 @@ export const rootMetadata: Metadata = {
     siteName: "مطبعتي Matba3ty",
     locale: "ar_EG",
     type: "website",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "مطبعتي Matba3ty — اطبع كل حاجة من مكان واحد" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "مطبعتي Matba3ty — مطبوعات شغلك من مكان واحد" }],
   },
   twitter: { card: "summary_large_image" },
   // Search-engine verification slots (SEO-01): absent until the owner

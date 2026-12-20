@@ -6,14 +6,14 @@ import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
-export const metadata = pageInfo('/contact','تواصل مع المطبعة','طرق التواصل المتاحة لمراجعة مواصفات الطباعة أو الاستفسار عن عرض سعر وطلب سابق.');
+export const metadata = pageInfo('/contact','تواصل مع مطبعتي','طرق التواصل المتاحة لمراجعة مواصفات الطباعة أو الاستفسار عن عرض سعر وطلب سابق.');
 export default async function Contact() {
   const catalog = publicCatalogForState(await readState());
   const { whatsapp, email, address } = catalog.settings;
   return (
     <StoreFrame catalog={catalog}>
       <article className="reading stack">
-        <h1 className="page-title">تواصل مع المطبعة</h1>
+        <h1 className="page-title">تواصل مع مطبعتي</h1>
         {catalog.requestsOpen ? <><p>لو بتسأل عن شغل جديد، ابعت نوع المطبوعات والكمية والمحافظة وأي موعد مهم. تقدر تطلب تسعير لأكتر من منتج حتى لو مش معاك التصميم.</p>
           <Link className="button" href="/quote">اطلب عرض سعر</Link></>
           : <p>كلمنا على واتساب بنوع المطبوعات والكمية، وهنأكد السعر والتنفيذ معاك هناك.</p>}

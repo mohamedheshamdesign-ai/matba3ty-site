@@ -164,7 +164,7 @@ export function QuoteRequest({
             <p>ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك هناك، أو تابع عرض سعر سابق.</p>
             {catalog.settings.whatsapp
               ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: items.map((item) => choiceLabels(resolvedChoices(products.find((p) => p.id === item.product)), item.selectedChoices).join(" · ")).filter(Boolean).join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, notes: items.map((item) => item.notes).filter(Boolean).join(" | ") })}>اطلب عرض سعر على واتساب</a>
-              : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
+              : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>}
             <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
         ) : result ? (

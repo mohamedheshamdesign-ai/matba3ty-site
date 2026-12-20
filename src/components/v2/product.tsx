@@ -7,7 +7,7 @@ import { description, saleModeLabel, startingPriceInfo, type Listing } from "@/l
 import { categoryPath } from "@/lib/categories";
 import { egp, uploadFile } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
-import { whatsappProductUrl } from "@/lib/whatsapp-order";
+import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
@@ -65,7 +65,7 @@ function productOrderUrl(
   const url = new URL(whatsappProductUrl(catalog.settings.whatsapp, order));
   const answer = DESIGN_STATES.find((state) => state.id === design)?.message ?? "";
   const text = (url.searchParams.get("text") ?? "").replace(
-    "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).",
+    DESIGN_PLACEHOLDER,
     `التصميم: ${answer}.`,
   );
   url.searchParams.set("text", text);
@@ -603,7 +603,7 @@ export function ProductBuilder({
                 {displayPrice !== null && <span aria-hidden="true">· {egp(displayPrice)}</span>}
               </a>
             ) : (
-              <Link className="button" href="/contact">تواصل مع المطبعة</Link>
+              <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
             )}
             <small>
               هنبعت رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر،
@@ -846,10 +846,10 @@ export function InquiryBuilder({
         panelRef={panelRef}
         priceText={detailed
           ? combinationPrice !== null ? egp(combinationPrice) : "السعر على واتساب"
-          : startInfo ? `يبدأ من ${egp(startInfo.price)}` : "السعر يُأكد على واتساب"}
+          : "السعر حسب المقاس والكمية"}
         unitText={detailed && combinationPrice !== null && orderQuantity > 1
           ? `${egp(combinationPrice / orderQuantity)} للقطعة · ${orderQuantity} قطعة`
-          : startInfo && !detailed ? startInfo.basis : `${orderQuantity} قطعة`}
+          : !detailed ? "عرض سعر لاختيارك على واتساب" : `${orderQuantity} قطعة`}
         href={primaryIsWhatsApp ? orderWhatsApp ?? "#order-form" : `/quote?${query}`}
         hrefLabel={primaryIsWhatsApp ? "اطلب على واتساب" : "اطلب عرض سعر"}
         external={primaryIsWhatsApp}
@@ -858,7 +858,7 @@ export function InquiryBuilder({
       {note && <p className="notice" role="status">{note}</p>}
       <p className="config-meta">
         <span><Clock3 size={17} aria-hidden="true" /> {isolateRanges(turnaroundLabel(turnaround))}</span>
-        <span>{detailed ? "سعر جاهز حسب اختيارك" : "سعر بعد مراجعة التفاصيل"}</span>
+        <span>{detailed ? "سعر حسب المواصفات" : "عرض سعر حسب اختيارك"}</span>
       </p>
 
       {groups.length > 0 && (
@@ -936,13 +936,14 @@ export function InquiryBuilder({
           ) : startInfo ? (
             <>
               <div className="price-row">
-                <strong>يبدأ من</strong>
-                <bdi className="price">{egp(startInfo.price)}</bdi>
+                <strong>سعر اختيارك</strong>
+                <bdi className="price">عرض سعر</bdi>
               </div>
-              <p className="price-per-piece">{startInfo.basis}</p>
               <p className="muted">
-                ده سعر أصغر اختيار متاح، مش سعر اختيارك الحالي. السعر النهائي
-                حسب المقاس والخامة والكمية، ويُأكد معاك على واتساب قبل التنفيذ.
+                التكلفة بتتحدد حسب المقاس والخامة والكمية اللي اخترتها، وبنبعتهالك على واتساب قبل التنفيذ.
+              </p>
+              <p className="price-per-piece">
+                للاسترشاد فقط: الأسعار بتبدأ من <bdi>{egp(startInfo.price)}</bdi> ({startInfo.basis}) — مش بالضرورة سعر اختيارك.
               </p>
               {!catalog.settings.pricesVerified && (
                 <p><span className="preliminary-badge">سعر مبدئي يُأكد على واتساب</span></p>
@@ -965,7 +966,7 @@ export function InquiryBuilder({
               {combinationPrice !== null && <span aria-hidden="true">· {egp(combinationPrice)}</span>}
             </a>
           ) : (
-            <Link className="button" href="/contact">تواصل مع المطبعة</Link>
+            <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
           )
         ) : catalog.requestsOpen ? (
           <div className="quote-actions">
@@ -983,11 +984,11 @@ export function InquiryBuilder({
             <WhatsAppIcon size={22} /> اطلب على واتساب
           </a>
         ) : (
-          <Link className="button" href="/contact">تواصل مع المطبعة</Link>
+          <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
         )}
         <small>
-          هنبعت اختياراتك والكمية في رسالة جاهزة، والتأكيد النهائي على واتساب
-          قبل التنفيذ. مفيش دفع أونلاين أو دفع عند الاستلام.
+          هنجهز رسالة فيها كل اختياراتك. فريق مطبعتي بيأكد معاك السعر النهائي
+          وطريقة الدفع على واتساب قبل التنفيذ.
           {escapeWhatsApp && (
             <> عايز مواصفات مختلفة؟{" "}
               <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>

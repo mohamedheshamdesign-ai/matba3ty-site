@@ -49,7 +49,7 @@ describe("quick wins 2026-12-20", () => {
       productName: "كروت شخصية", options: "وش واحد", quantity: 100, price: 150, preliminary: true,
     });
     expect(message).toContain("التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم");
-    expect(message).toContain("سعر مبدئي يُأكد على واتساب");
+    expect(message).toContain("الإجمالي المبدئي");
   });
 
   it("product title carries search intent without a price", () => {

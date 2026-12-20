@@ -38,7 +38,8 @@ export async function generateMetadata({
     .slice(0, 3)
     .map((p) => p.name)
     .join("، ");
-  const title = category.seoTitle || (category.name.includes('طباعة') ? `${category.name} في مصر — اطلب على واتساب` : `طباعة ${category.name} في مصر — اطلب على واتساب`);
+  const baseTitle = category.seoTitle || (category.name.includes('طباعة') ? category.name : `طباعة ${category.name}`);
+  const title = baseTitle.includes('في مصر') ? baseTitle : `${baseTitle} في مصر — اطلب على واتساب`;
   const description =
     category.seoDescription ||
     `طباعة ${category.name} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`;

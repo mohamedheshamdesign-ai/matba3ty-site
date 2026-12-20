@@ -42,7 +42,7 @@ export const defaultCategories: Category[] = [
     description: "استيكرات وملصقات وفينيل وسي ثرو للمنتجات والواجهات والتغليف.",
     visible: true,
     sortOrder: 40,
-    seoTitle: "استيكرات وملصقات وفينيل مطبوع",
+    seoTitle: "استيكر وملصقات وفينيل مطبوع",
     seoDescription:
       "اطبع استيكرات وملصقات وفينيل وسي ثرو من مطبعتي، والسعر النهائي يُأكد حسب المقاس والخامة.",
   },

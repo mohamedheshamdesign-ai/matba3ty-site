@@ -1,18 +1,31 @@
 import { expect, test } from "vitest";
-import { parseAttribution, parseStoredAttribution, resolveAttribution, attributionRef, withAttributionRef, isPublicAnalyticsPathname } from "../src/lib/attribution";
+import { parseAttribution, parseStoredAttribution, resolveAttribution, attributionRef, attributionDetail, cleanReferrer, withAttributionRef, isPublicAnalyticsPathname } from "../src/lib/attribution";
 import { buildWhatsAppProductMessage, whatsappProductUrl } from "../src/lib/whatsapp-order";
 import { matchesSaleMode, saleModeLabel, startingPriceInfo } from "../src/lib/discovery";
 import { productData } from "../src/lib/discoverability";
 import { demoConfig } from "../src/lib/seed";
 import { publicCatalog } from "../src/lib/pricing";
 
-test("ANL-03 keeps minimal campaign labels and excludes private routes", () => {
+test("ANL-03 keeps full UTM labels + referrer for the owner, no ad ids, private routes excluded", () => {
   const parsed = parseAttribution("?utm_source=google&utm_medium=cpc&utm_campaign=spring&gclid=SECRET123");
   expect(parsed).toMatchObject({ utm_source: "google", utm_medium: "cpc", utm_campaign: "spring" });
   expect(JSON.stringify(parsed)).not.toContain("SECRET123");
   expect(attributionRef(parsed)).toBe("google/cpc/spring");
   expect(attributionRef(parseAttribution("?gclid=SECRET123&fbclid=ALSOSECRET"))).toBeUndefined();
-  expect(parseAttribution("?utm_term=private-query&utm_content=private")).toBeNull();
+  const full = parseAttribution("?utm_source=google&utm_medium=cpc&utm_campaign=spring&utm_term=cards&utm_content=hero&gclid=SECRET123&fbclid=ALSOSECRET", new Date(), "https://example.com/landing?gclid=SECRET123", "https://www.matba3ty.store");
+  expect(full).toMatchObject({ utm_term: "cards", utm_content: "hero", referrer: "https://example.com/landing" });
+  expect(JSON.stringify(full)).not.toContain("SECRET123");
+  expect(JSON.stringify(full)).not.toContain("ALSOSECRET");
+  expect(attributionDetail(full)).toBe("utm_source=google · utm_medium=cpc · utm_campaign=spring · utm_term=cards · utm_content=hero");
+  expect(cleanReferrer("https://www.matba3ty.store/products/x", "https://www.matba3ty.store")).toBeUndefined();
+  expect(cleanReferrer("not a url")).toBeUndefined();
+  // First-touch referrer survives later navigation; stored UTM survives a
+  // referrer-only landing.
+  const landed = parseAttribution("", new Date("2026-12-20T00:00:00Z"), "https://example.com/from");
+  expect(resolveAttribution("?utm_source=google", JSON.stringify(landed)))
+    .toMatchObject({ utm_source: "google", referrer: "https://example.com/from" });
+  expect(resolveAttribution("", JSON.stringify(full), new Date(), "https://other.example/x"))
+    .toMatchObject({ utm_campaign: "spring", referrer: "https://example.com/landing" });
   expect(parseAttribution("?utm_campaign=123456789ABCDEF")).toBeNull();
   expect(parseAttribution("?utm_campaign=01234567-89ab-cdef-0123-456789abcdef")).toBeNull();
   const prior = parseAttribution("?utm_source=google&utm_medium=cpc&utm_campaign=spring", new Date("2026-12-20T00:00:00Z"));

@@ -144,14 +144,10 @@ export async function adminState(actor: Staff) {
     storefront: settings ? homeEditor(state) : undefined,
     featured: catalog ? publicCatalog(state.config, canAcceptRequests(state)).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
+    // Complete lead records (name/phone/source included) for the owner —
+    // who always passes — and for staff the owner granted "leads" to.
     whatsappLeads: allowed(person, "leads")
-      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200).map((lead) => {
-          const { customerName, customerPhone, source, ...safeLead } = lead as typeof lead & {
-            customerName?: string; customerPhone?: string; source?: string;
-          };
-          void customerName; void customerPhone; void source;
-          return safeLead;
-        })
+      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200)
       : [],
     demo:
       process.env.NODE_ENV !== "production" &&

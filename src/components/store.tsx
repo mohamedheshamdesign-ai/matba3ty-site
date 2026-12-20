@@ -729,13 +729,13 @@ export function Home({
               <h2>اتصفح حسب التصنيف</h2>
               <nav className="category-cards">
                 {categories.map((item) => {
-                  const representative = all.find((product) => product.categoryId === item.id);
+                  const representative = all.find((product) => product.categoryId === item.id || product.otherCategories.includes(item.id));
                   return (
                   <Link key={item.id} href={categoryPath(item.id)} className="category-card" aria-label={item.name}>
                     {representative && <Artwork thumbnail kind={representative.artwork} color={representative.color} image={representative.image} alt="" />}
                     <span className="category-card-text">
                       <strong>{item.name}</strong>
-                      <small>{all.filter((product) => product.categoryId === item.id).length} منتج</small>
+                      <small>{all.filter((product) => product.categoryId === item.id || product.otherCategories.includes(item.id)).length} منتج</small>
                     </span>
                     <ChevronLeft size={18} aria-hidden="true" />
                   </Link>
@@ -1091,7 +1091,7 @@ function QuantityPriceTable({ product, groups, line, change, preliminary }: {
               aria-pressed={row.value.id === current}
               onClick={() => change({ ...line, quantity: row.quantity, selectedChoices: picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId: row.value.id } : pick) })}>
               <span className="quantity-count"><bdi>{row.quantity}</bdi> قطعة</span>
-              <span className="quantity-unit"><bdi>{egp(unit)}</bdi> للقطعة{saving > 0 && <em>وفّر {saving}%</em>}</span>
+              <span className="quantity-unit"><bdi>{egp(unit)}</bdi> للقطعة{saving > 0 && <em>وفّر <bdi>{saving}%</bdi></em>}</span>
               <bdi className="quantity-total">{egp(row.price)}</bdi>
             </button>
           );

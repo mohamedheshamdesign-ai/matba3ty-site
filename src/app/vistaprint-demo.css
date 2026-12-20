@@ -585,3 +585,22 @@ h1, h2, h3 { color: var(--vp-navy); }
 .admin-shell .admin-sidebar nav button.active { background: var(--vp-gold); color: var(--vp-navy); box-shadow: none; }
 .admin-shell .admin-sidebar nav button { color: #eef2fb; }
 .admin-shell .admin-sidebar nav button.active { color: var(--vp-navy); }
+
+/* Polish pass: price hierarchy + quantity table */
+.starting-price { row-gap: 0; }
+.from-basis { flex-basis: 100%; color: var(--vp-slate); }
+.quantity-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  text-align: start;
+}
+.quantity-unit { display: grid; gap: 1px; justify-items: end; font-size: 13.5px; color: var(--vp-slate); }
+.quantity-unit em { color: #0e7a3e; font-style: normal; font-weight: 700; }
+.quantity-total { font-size: 19px; color: var(--vp-navy); white-space: nowrap; }
+@media (max-width: 560px) {
+  .quantity-row { grid-template-columns: 1fr auto; }
+  .quantity-unit { grid-column: 1; justify-items: start; }
+  .quantity-total { grid-row: 1 / span 2; grid-column: 2; }
+}

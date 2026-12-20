@@ -126,7 +126,8 @@ export interface State {
   }[];
 }
 export const isDemo = () =>
-  !isStaging() && !isPrelaunch() && process.env.NODE_ENV !== "production" && process.env.MATBA3TY_DEMO === "true";
+  !isStaging() && !isPrelaunch() && process.env.MATBA3TY_DEMO === "true" &&
+  (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview");
 export function canAcceptRequests(state: Pick<State, "staff" | "ownerBootstrap" | "ownerReady" | "config">) {
   if (!isPrelaunch()) return true;
   const owners = state.staff.filter(person => person.role === "owner" && person.active);
@@ -193,7 +194,7 @@ function initial(): State {
 }
 const run = process.env.MATBA3TY_TEST_RUN;
 const dataPath = path.join(
-  process.cwd(),
+  process.env.VERCEL ? "/tmp" : process.cwd(),
   ".data",
   run && /^\d+$/.test(run) ? `test-${run}.json` : "development.json",
 );

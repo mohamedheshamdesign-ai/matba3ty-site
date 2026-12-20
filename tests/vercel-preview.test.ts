@@ -111,3 +111,18 @@ test("production apex redirects 308 to www, preserving path and query", async ()
   }) as never);
   expect(previewApex?.status).not.toBe(308);
 });
+
+test("Vercel preview fake-data demo passes without staging secrets, production demo stays denied", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", host);
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+  vi.stubEnv("MATBA3TY_DEMO", "true");
+  expect(validHostedMode(false, false)).toBe(true);
+  const page = await proxy(new Request(origin + "/") as never);
+  expect(page?.status).toBe(200);
+  expect(page?.headers.get("x-robots-tag")).toContain("noindex");
+  vi.stubEnv("VERCEL_ENV", "production");
+  expect(validHostedMode(false, true)).toBe(false);
+});

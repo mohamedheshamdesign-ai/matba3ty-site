@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { isStaging, stagingOrigin } from "@/lib/staging";
 import { gate } from "@/lib/staging-access";
@@ -28,7 +28,13 @@ export function proxy(request: NextRequest) {
     }
     return;
   }
-  if (process.env.VERCEL_ENV !== "preview" || !isStaging()) return denied();
+  if (process.env.VERCEL_ENV !== "preview") return denied();
+  if (process.env.MATBA3TY_DEMO === "true" && !isStaging() && !isPrelaunch()) {
+    const response = NextResponse.next();
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+    return response;
+  }
+  if (!isStaging()) return denied();
 
   const origin = stagingOrigin();
   const password = process.env.STAGING_PASSWORD ?? "";

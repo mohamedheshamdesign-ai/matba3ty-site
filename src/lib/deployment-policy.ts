@@ -8,9 +8,15 @@ export function validHostedMode(
   const vercel = environment.VERCEL !== undefined || environment.VERCEL_ENV !== undefined;
   const netlify = environment.NETLIFY !== undefined || context !== undefined;
   if (vercel) {
-    if (netlify || environment.VERCEL !== "1" || environment.MATBA3TY_DEMO !== undefined) return false;
-    if (environment.VERCEL_ENV === "production") return prelaunch && !staging;
-    if (environment.VERCEL_ENV === "preview") return staging && !prelaunch;
+    if (netlify || environment.VERCEL !== "1") return false;
+    if (environment.VERCEL_ENV === "production")
+      return environment.MATBA3TY_DEMO === undefined && prelaunch && !staging;
+    // A Vercel Preview may run the fake-data demo (branch-scoped env) so a
+    // redesign can be reviewed without staging secrets or real data.
+    if (environment.VERCEL_ENV === "preview")
+      return environment.MATBA3TY_DEMO === "true"
+        ? !staging && !prelaunch
+        : environment.MATBA3TY_DEMO === undefined && staging && !prelaunch;
     return false;
   }
   if (!netlify)

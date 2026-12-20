@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
-import { Home } from "@/components/store";
+import { Home } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { categoryPath } from "@/lib/categories";

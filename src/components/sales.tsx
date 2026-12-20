@@ -5,7 +5,8 @@ import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { orderView } from "@/lib/admin";
 import type { LineInput } from "@/lib/schema";
-import { firstLine, Options } from "./options";
+import { firstLine } from "./options";
+import { Options } from "./v2/choices";
 
 // Staff quick orders price from the technical specs below, not from the
 // customer-facing choice layer (whose unpriced values mean quote-on-WhatsApp).

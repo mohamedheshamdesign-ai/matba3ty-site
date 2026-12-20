@@ -4,7 +4,7 @@ import {notFound} from 'next/navigation';
 import {readState} from '@/lib/storage';
 import {publicCatalogForState} from '@/lib/pricing';
 import {productData,productInfo,translated} from '@/lib/discoverability';
-import {Artwork,StoreFrame} from '@/components/store';
+import {Artwork,StoreFrame} from '@/components/v2/storefront';
 import {WhatsAppLeadLink} from '@/components/whatsapp-lead-link';
 
 // On-demand ISR, same as the Arabic product page: nothing prerenders at

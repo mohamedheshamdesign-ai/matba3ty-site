@@ -8,7 +8,8 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
-import { StoreFrame, cartSnapshot, readCart, supportsCartLock, updateCart, type CartItem } from "./store";
+import { StoreFrame } from "./v2/storefront";
+import { cartSnapshot, readCart, supportsCartLock, updateCart, type CartItem } from "./v2/cart";
 import {
   api,
   egp,

@@ -11,7 +11,6 @@ import { Editor } from "./admin-editor";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
 import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
-import "../app/product-manager.css";
 
 type Product = ShopConfig["products"][number];
 type ManagerProps = {

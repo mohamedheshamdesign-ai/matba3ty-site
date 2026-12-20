@@ -9,8 +9,7 @@ import { homeSchema, type HomeContent } from "@/lib/home-content";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { EditorGuard } from "./admin";
 import { MediaPicker } from "./media-picker";
-import { Artwork, Footer, Header, HomePreview } from "./store";
-import "../app/home-editor.css";
+import { Artwork, Footer, Header, HomePreview } from "./v2/storefront";
 
 type Props = {
   catalog: PublicCatalog;

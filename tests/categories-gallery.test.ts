@@ -13,7 +13,7 @@ import {
 import { productGallery } from "../src/lib/product-image";
 import { publicCatalog } from "../src/lib/pricing";
 import { sitemapEntries } from "../src/lib/discoverability";
-import { startingPrice } from "../src/components/store";
+import { startingPrice } from "../src/components/v2/storefront";
 
 describe("categories", () => {
   it("covers all 147 products exactly once with sensible counts", () => {

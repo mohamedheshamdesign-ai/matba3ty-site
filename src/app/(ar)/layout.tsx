@@ -1,7 +1,5 @@
 import { RootDocument, rootMetadata, rootViewport } from "@/components/root-document";
-import "../globals.css";
-import "../counter.css";
-import "../print-counter.css";
+import "../v2.css";
 
 export const viewport = rootViewport;
 export const metadata = rootMetadata;

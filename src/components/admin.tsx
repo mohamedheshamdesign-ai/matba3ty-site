@@ -15,7 +15,8 @@ const ProductManager = dynamic(() => import("./product-manager").then((m) => m.P
 const JobEditor = dynamic(() => import("./job-editor").then((m) => m.JobEditor), { loading: editorLoading });
 const QuoteDesk = dynamic(() => import("./quote-desk").then((m) => m.QuoteDesk), { loading: editorLoading });
 const ChoiceLibraryEditor = dynamic(() => import("./customer-choices-editor").then((m) => m.ChoiceLibraryEditor), { loading: editorLoading });
-import { firstLine, Options } from "./options";
+import { firstLine } from "./options";
+import { Options } from "./v2/choices";
 import Image from "next/image";
 import {
   permissions,
@@ -706,25 +707,42 @@ export function Admin({ demo }: { demo: boolean }) {
           const section = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-section]')?.dataset.section;
           if (section) open(section as Tab);
         }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
-          {([
-            ["الطلبات",["overview","orders","quotations","production","customers","pos"]],
-            ["المنتجات",["products","choiceGroups","categories","storefront"]],
-            ["الأسعار والإنتاج",["papers","finishing","sizes","machines","simulator","shipping","discounts","history"]],
-            ["الإعدادات",["settings","staff","reports","audit"]],
-          ] as [string,Tab[]][]).map(([label,keys])=>{
-            const links=nav.filter(([key])=>keys.includes(key)).map(([key, name]) => (
-            <button
-              key={key}
-              data-section={key}
-              aria-current={tab === key ? "page" : undefined}
-              className={tab === key ? "active" : ""}
-            >
-              {name}
-            </button>
-          ));
-          if(!links.length)return null;
-          return <div key={label} className="admin-group"><small className="admin-group-label">{label}</small>{links}</div>;
-          })}
+          {(() => {
+            // Daily work first (orders/leads, products, choices, storefront);
+            // everything else lives behind collapsed «متقدم». Sections the
+            // account has no permission for never render at all.
+            const primary: Tab[] = ["overview", "orders", "quotations", "products", "choiceGroups", "storefront", "pos"];
+            const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
+            const renderLink = ([key, name]: [Tab, string]) => (
+              <button
+                key={key}
+                data-section={key}
+                aria-current={tab === key ? "page" : undefined}
+                className={tab === key ? "active" : ""}
+              >
+                {name}
+                {key === "orders" && newLeads > 0 && (
+                  <span className="nav-count" aria-label={`${newLeads} طلب واتساب جديد`}>{newLeads}</span>
+                )}
+              </button>
+            );
+            const primaryLinks = nav.filter(([key]) => primary.includes(key));
+            const advancedLinks = nav.filter(([key]) => !primary.includes(key));
+            return (
+              <>
+                <div className="admin-group">
+                  <small className="admin-group-label">شغل كل يوم</small>
+                  {primaryLinks.map(renderLink)}
+                </div>
+                {advancedLinks.length > 0 && (
+                  <details className="admin-advanced" open={advancedLinks.some(([key]) => key === tab) || undefined}>
+                    <summary>متقدم</summary>
+                    <div>{advancedLinks.map(renderLink)}</div>
+                  </details>
+                )}
+              </>
+            );
+          })()}
         </nav>
         <Link className="text-link" href="/" target="_blank">
           افتح المتجر ↗

@@ -4,6 +4,7 @@
 // layout rendering): self-contained Arabic branded page with product
 // suggestions and a WhatsApp path instead of the default English 404.
 import { DEFAULT_WHATSAPP } from "@/lib/schema";
+import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 
 export default function GlobalNotFound() {
   return (
@@ -15,10 +16,10 @@ export default function GlobalNotFound() {
           ممكن اللينك اتغيّر أو اتكتب غلط. جرّب توصل للي محتاجه من هنا، أو كلمنا واتساب وهنساعدك.
         </p>
         <nav style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <a href="/" style={{ background: "#172039", color: "#fff", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700 }}>كل المطبوعات</a>
+          <a href="/products" style={{ background: "#172039", color: "#fff", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700 }}>كل المطبوعات</a>
           <a href="/products/business-cards" style={{ background: "#fff", color: "#172039", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700, border: "1px solid #d8dee9" }}>كروت شخصية</a>
           <a href="/quote" style={{ background: "#fff", color: "#172039", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700, border: "1px solid #d8dee9" }}>طلب عرض سعر</a>
-          <a href={`https://wa.me/${DEFAULT_WHATSAPP}`} style={{ background: "#1fa855", color: "#fff", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700 }}>كلمنا واتساب</a>
+          <WhatsAppLeadLink href={`https://wa.me/${DEFAULT_WHATSAPP}`} lead={{ origin: "contact", notes: "وصل من صفحة 404" }}><span style={{ background: "#0e7a3e", color: "#fff", padding: "12px 22px", borderRadius: 10, fontWeight: 700, display: "inline-block" }}>كلمنا واتساب</span></WhatsAppLeadLink>
         </nav>
       </body>
     </html>

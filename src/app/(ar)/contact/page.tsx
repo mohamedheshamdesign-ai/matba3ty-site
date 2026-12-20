@@ -22,7 +22,7 @@ export default async function Contact() {
         <StagingMessage channel="email" />
         {whatsapp && (
           <>
-            <WhatsAppLeadLink className="button" href={`https://wa.me/${whatsapp}`} lead={{ origin: "contact" }}>
+            <WhatsAppLeadLink className="button whatsapp" href={`https://wa.me/${whatsapp}`} lead={{ origin: "contact" }}>
               راسلنا على واتساب
             </WhatsAppLeadLink>
             <p className="muted">رقم واتساب المطبعة: <bdi dir="ltr">+{whatsapp}</bdi></p>

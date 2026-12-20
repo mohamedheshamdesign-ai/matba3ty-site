@@ -3,23 +3,24 @@
 // Global 404 for unmatched routes (multiple root layouts, so Next skips
 // layout rendering): self-contained Arabic branded page with product
 // suggestions and a WhatsApp path instead of the default English 404.
+import Image from "next/image";
 import { DEFAULT_WHATSAPP } from "@/lib/schema";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 
 export default function GlobalNotFound() {
   return (
     <html lang="ar" dir="rtl">
-      <body style={{ fontFamily: "system-ui, sans-serif", background: "#f6f7fb", color: "#172039", margin: 0, padding: "48px 20px", textAlign: "center" }}>
-        <p style={{ fontWeight: 800, fontSize: 28, margin: "0 0 8px" }}>مطبعتي</p>
-        <h1 style={{ fontSize: 24, margin: "0 0 12px" }}>الصفحة مش موجودة — بس مطبوعاتك موجودة.</h1>
+      <body style={{ fontFamily: "system-ui, sans-serif", background: "#f6f7fb", color: "#172039", margin: 0, padding: "72px 20px", textAlign: "center" }}>
+        <p style={{ margin: "0 0 24px" }}><a href="/" aria-label="مطبعتي الرئيسية"><Image src="/shop/logo-dark.svg" alt="مطبعتي" width={132} height={54} /></a></p>
+        <h1 style={{ fontSize: 32, lineHeight: 1.3, margin: "0 0 12px" }}>الصفحة مش موجودة — بس مطبوعاتك موجودة.</h1>
         <p style={{ margin: "0 auto 24px", maxWidth: 480, lineHeight: 1.8 }}>
           ممكن اللينك اتغيّر أو اتكتب غلط. جرّب توصل للي محتاجه من هنا، أو كلمنا واتساب وهنساعدك.
         </p>
         <nav style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <a href="/products" style={{ background: "#172039", color: "#fff", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700 }}>كل المطبوعات</a>
-          <a href="/products/business-cards" style={{ background: "#fff", color: "#172039", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700, border: "1px solid #d8dee9" }}>كروت شخصية</a>
-          <a href="/quote" style={{ background: "#fff", color: "#172039", padding: "12px 22px", borderRadius: 10, textDecoration: "none", fontWeight: 700, border: "1px solid #d8dee9" }}>طلب عرض سعر</a>
-          <WhatsAppLeadLink href={`https://wa.me/${DEFAULT_WHATSAPP}`} lead={{ origin: "contact", notes: "وصل من صفحة 404" }}><span style={{ background: "#0e7a3e", color: "#fff", padding: "12px 22px", borderRadius: 10, fontWeight: 700, display: "inline-block" }}>كلمنا واتساب</span></WhatsAppLeadLink>
+          <a href="/products" style={{ background: "#ae007d", color: "#fff", padding: "14px 28px", borderRadius: 12, textDecoration: "none", fontWeight: 800, display: "inline-flex", alignItems: "center", minHeight: 52 }}>كل المطبوعات</a>
+          <a href="/products/business-cards" style={{ background: "#fff", color: "#172039", padding: "14px 28px", borderRadius: 12, textDecoration: "none", fontWeight: 800, border: "2px solid #172039", display: "inline-flex", alignItems: "center", minHeight: 52 }}>كروت شخصية</a>
+          <a href="/quote" style={{ background: "#fff", color: "#172039", padding: "14px 28px", borderRadius: 12, textDecoration: "none", fontWeight: 800, border: "2px solid #172039", display: "inline-flex", alignItems: "center", minHeight: 52 }}>طلب عرض سعر</a>
+          <WhatsAppLeadLink href={`https://wa.me/${DEFAULT_WHATSAPP}`} lead={{ origin: "contact", notes: "وصل من صفحة 404" }}><span style={{ background: "#0e7a3e", color: "#fff", padding: "14px 28px", borderRadius: 12, fontWeight: 800, display: "inline-flex", alignItems: "center", minHeight: 52 }}>كلمنا واتساب</span></WhatsAppLeadLink>
         </nav>
       </body>
     </html>

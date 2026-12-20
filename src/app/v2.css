@@ -940,3 +940,271 @@ progress::-moz-progress-bar { background: var(--magenta-600); border-radius: var
 .product-card:hover, .category-card:hover, .sector-card:hover { box-shadow: 0 12px 32px rgb(23 32 57 / 0.08); }
 .product-grid { gap: 24px; }
 .choice-card { box-shadow: none; }
+
+/* ============================================================
+   UI polish round (2026-12-21) — spacing, line-height and
+   alignment pass over every page. Arabic text gets real air:
+   body 1.75, headings 1.3, one spacing rhythm, equal buttons.
+   ============================================================ */
+body { line-height: 1.75; }
+h1, h2, h3, h4 { line-height: 1.3; }
+p { line-height: 1.8; }
+.button { min-height: 52px; line-height: 1.45; padding: 12px 28px; }
+.text-link { line-height: 1.5; }
+.eyebrow { line-height: 1.5; }
+.page-title { line-height: 1.3; }
+.lead { line-height: 1.8; }
+.stack { gap: 16px; }
+.panel { padding: 24px; }
+@media (min-width: 900px) { .panel { padding: 28px; } }
+.notice { line-height: 1.7; padding: 14px 18px; }
+details { padding: 4px 20px; }
+details > summary { line-height: 1.55; padding-block: 6px; }
+details > *:not(summary) { padding-bottom: 20px; line-height: 1.85; }
+.field, label.field { gap: 8px; line-height: 1.5; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select {
+  height: 52px; min-height: 52px; padding: 10px 16px; line-height: 1.5;
+}
+textarea { padding: 14px 16px; line-height: 1.8; }
+.breadcrumb { padding-block: 20px 4px; line-height: 1.5; }
+
+/* Reading / form pages sit centred with a clear top rhythm */
+.reading { max-width: 780px; margin-inline: auto; }
+main#main > .reading, main#main > .brief, main#main > .tracking-wrap { margin-top: 40px; }
+.reading.stack { gap: 18px; }
+.reading h2 { font-size: 21px; margin-top: 14px; }
+.reading .button { align-self: flex-start; min-width: min(320px, 100%); }
+@media (max-width: 599px) { .reading .button { align-self: stretch; } }
+.brief { max-width: 840px; }
+.brief.stack { gap: 20px; }
+.tracking-wrap { max-width: 840px; margin-inline: auto; }
+main#main > .page-title { margin-block: 36px 24px; }
+main#main > .panel, main#main > .confirmation { max-width: 840px; margin-inline: auto; }
+main#main > .notice { max-width: 840px; margin-inline: auto; margin-bottom: 16px; }
+
+/* Header: one shape everywhere, nothing clipped */
+.header-row { min-height: 72px; gap: 20px; padding-block: 10px; }
+.wordmark img { height: 40px; }
+.catalog-search { max-width: 400px; }
+.catalog-search input {
+  height: 52px; min-height: 52px; padding-inline: 22px 58px; line-height: 1.45;
+}
+.catalog-search input::placeholder { font-size: 15px; }
+.site-header .nav { gap: 2px; }
+.site-header .nav a { line-height: 1.45; padding: 10px; font-size: 15.5px; }
+.category-strip nav { gap: 2px; }
+.category-strip a {
+  min-height: 48px; padding: 10px 8px; font-size: 14.5px; line-height: 1.45;
+}
+@media (min-width: 1280px) { .category-strip a { padding-inline: 12px; font-size: 15px; } }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .site-header .nav a[href="/track"] { display: none; }
+  .catalog-search { max-width: 300px; }
+}
+@media (max-width: 1023px) {
+  .site-header .nav { padding: 8px 16px 20px; gap: 0; }
+  .site-header .nav a { min-height: 50px; font-size: 16px; padding: 10px 12px; }
+  .site-header .nav .nav-group-label { padding: 18px 12px 6px; line-height: 1.5; }
+  .category-strip nav { padding-inline-end: 24px; }
+}
+.search-suggestions a, .search-suggestions li > span { line-height: 1.55; padding: 10px 14px; }
+
+/* Hero: the positioning IS the headline */
+.hero { padding-block: 56px; gap: 40px; }
+@media (min-width: 900px) { .hero { padding-block: 80px; gap: 56px; } }
+.hero-copy { gap: 18px; }
+.hero-copy h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.28; }
+.hero-headline { font-size: clamp(20px, 3vw, 24px); font-weight: 800; color: #fff; line-height: 1.45; }
+.hero-copy > p { line-height: 1.85; }
+.hero-actions { gap: 14px; margin-top: 10px; }
+.hero-actions .button { min-height: 56px; padding-inline: 32px; }
+@media (min-width: 720px) { .hero-actions .button { min-width: 224px; } }
+.hero-note { align-items: flex-start; line-height: 1.75; max-width: 38em; text-wrap: balance; }
+.hero-note svg { margin-top: 5px; }
+.trust-strip-list { padding-block: 14px; gap: 4px 20px; }
+.trust-strip-list li { line-height: 1.55; padding-block: 6px; }
+
+/* Home sections: one rhythm */
+.home-section { padding-block: 40px; }
+@media (min-width: 900px) { .home-section { padding-block: 48px; } }
+.section-head { margin-bottom: 28px; gap: 12px 24px; align-items: flex-end; }
+.section-head .eyebrow { margin-bottom: 6px; }
+.section-head p { margin-top: 8px; line-height: 1.75; }
+.steps li { padding: 28px; gap: 10px; }
+.steps p { line-height: 1.8; }
+.category-card-body {
+  padding: 16px 20px; flex-direction: row; align-items: center;
+  justify-content: space-between; gap: 12px;
+}
+.category-card strong { line-height: 1.4; }
+.category-card .count { white-space: nowrap; line-height: 1.5; }
+.sector-card { padding: 28px; gap: 10px; min-height: 0; }
+.sector-card p { line-height: 1.75; }
+.design-band { padding: 32px 24px; gap: 20px 32px; }
+@media (min-width: 900px) { .design-band { padding: 40px; } }
+.design-band p { line-height: 1.8; margin-top: 10px; }
+.design-band .row { gap: 12px; }
+.design-band .button { min-height: 54px; }
+.faq-list { max-width: none; gap: 14px; }
+@media (min-width: 900px) {
+  .faq-list { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+.final-cta { padding: 48px 24px; gap: 14px; }
+.final-cta p { line-height: 1.8; }
+.final-cta .button { min-height: 56px; padding-inline: 36px; margin-top: 6px; }
+
+/* Product card: aligned title, description, price and turnaround */
+.product-card-body { padding: 18px 20px 20px; gap: 10px; }
+.product-card h3 { line-height: 1.45; min-height: calc(2 * 1.45em); }
+.card-desc { line-height: 1.7; min-height: calc(2 * 1.7em); }
+.starting-price { line-height: 1.55; padding-top: 10px; }
+.starting-price .basis { display: block; margin-top: 2px; font-size: 14px; line-height: 1.6; }
+.preliminary-note { margin-top: 6px; line-height: 1.55; }
+.card-turnaround { line-height: 1.6; align-items: flex-start; margin-top: 2px; }
+.card-turnaround svg { margin-top: 3px; }
+@media (min-width: 900px) {
+  .card-turnaround { font-size: 12.5px; white-space: nowrap; align-items: center; }
+  .card-turnaround svg { margin-top: 0; }
+}
+.product-badge { padding: 5px 12px; line-height: 1.45; }
+
+/* Listing tools */
+.listing-head { padding-block: 36px 0; gap: 10px; }
+.listing-head .lead { line-height: 1.8; }
+.chip-row { padding-block: 20px 6px; gap: 10px; }
+@media (min-width: 900px) {
+  .chip-row { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+}
+.chip { line-height: 1.45; padding: 10px 20px; }
+.listing-tools { align-items: center; padding-block: 18px 28px; gap: 12px 24px; }
+.listing-tools .filters { gap: 12px 20px; }
+.listing-tools label {
+  flex-direction: row; align-items: center; gap: 10px;
+  font-size: 14px; line-height: 1.5;
+}
+.listing-tools select { height: 48px; min-height: 48px; }
+.result-count { font-size: 16px; line-height: 1.5; }
+.no-results { padding: 56px 24px; gap: 14px; }
+.no-results .row { gap: 12px; }
+
+/* Configurator */
+.product-layout { padding-block: 28px 0; gap: 36px; }
+.config { gap: 30px; }
+.config-head { gap: 10px; }
+.config-head .lead { line-height: 1.8; }
+.config-meta { gap: 6px 24px; }
+.config-meta span { line-height: 1.6; min-height: 0; }
+.choice-group { gap: 14px; }
+.choice-group legend { font-size: 18px; line-height: 1.45; }
+.choice-description { line-height: 1.75; margin-top: 0; }
+.choice-options { grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); gap: 12px; }
+.choice-option { padding: 14px 16px; min-height: 72px; justify-content: center; gap: 3px; }
+.choice-label { line-height: 1.5; }
+.choice-hint { line-height: 1.65; }
+.choice-delta { line-height: 1.55; white-space: nowrap; margin-top: 3px; }
+@media (max-width: 599px) {
+  .design-question .choice-options { grid-template-columns: 1fr; }
+  .design-question .choice-option { min-height: 56px; }
+}
+.quantity-table th { padding: 12px 16px; line-height: 1.5; }
+.quantity-table td { padding: 4px 16px; line-height: 1.55; white-space: nowrap; }
+.quantity-table td button { min-height: 52px; line-height: 1.5; padding: 8px 0; }
+.quantity-table .save { display: block; font-size: 12.5px; line-height: 1.55; margin-top: 1px; }
+.price-panel { padding: 24px; gap: 14px; }
+.price-summary-line { line-height: 1.75; }
+.price-row { gap: 8px 20px; }
+.price-panel small { line-height: 1.75; }
+.gallery-disclosure { line-height: 1.75; padding-top: 10px; }
+.gallery-tools { gap: 8px 24px; }
+.gallery { gap: 12px; padding-top: 10px; }
+.gallery button { padding: 8px; gap: 6px; line-height: 1.5; }
+.product-details { padding-block: 56px 0; gap: 40px 56px; }
+.product-details-block { gap: 14px; }
+.product-details-block p { line-height: 1.85; }
+.product-specs > div { padding-block: 12px; }
+.product-specs dt, .product-specs dd { line-height: 1.7; }
+.related-products { padding-block: 56px 8px; }
+.related-products h2 { margin-bottom: 28px; }
+.sticky-order-bar { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); gap: 14px; }
+.sticky-order-bar .sticky-price { line-height: 1.45; }
+@media (max-width: 1023px) {
+  body:has(.sticky-order-bar.visible) { padding-bottom: 104px; }
+}
+.upload-box { gap: 10px; padding: 22px; line-height: 1.6; }
+.upload-box small { line-height: 1.7; }
+
+/* Quote / checkout / guide */
+.quote-actions { gap: 14px; }
+.cart-item { padding-block: 18px; line-height: 1.7; }
+.print-guide { display: flex; flex-direction: column; gap: 24px; margin-top: 36px; }
+.print-guide .row { gap: 12px; }
+.print-guide section { gap: 14px; }
+.print-guide h2 { font-size: 22px; }
+.print-guide h3 { font-size: 18px; margin-top: 10px; }
+.print-guide p { line-height: 1.85; }
+.guide-columns { gap: 32px 48px; align-items: start; }
+
+/* Footer */
+.footer-grid { gap: 36px 32px; padding-block: 56px 40px; }
+.footer h3 { margin-bottom: 14px; line-height: 1.45; }
+.footer a { min-height: 48px; line-height: 1.5; font-size: 15.5px; }
+.footer p { line-height: 1.85; margin-top: 16px; }
+.copyright { padding-block: 20px 28px; line-height: 1.7; gap: 8px 24px; }
+.floating-whatsapp { inset-inline-end: 20px; bottom: 20px; }
+
+/* Dashboard */
+.admin-sidebar { padding: 24px 16px; gap: 14px; }
+#admin-navigation { gap: 2px; }
+#admin-navigation button {
+  min-height: 50px; padding: 10px 14px; line-height: 1.5; font-size: 15.5px;
+}
+.admin-group-label { padding: 20px 14px 6px; line-height: 1.5; }
+.admin-advanced > summary, .admin-tools > summary { min-height: 50px; line-height: 1.5; }
+.admin-main { padding: 24px 16px 72px; gap: 22px; }
+@media (min-width: 900px) { .admin-main { padding: 36px 40px 80px; } }
+.admin-main h1 { line-height: 1.35; }
+.stats { gap: 16px; }
+.stats > div, .stats .panel { padding: 20px 22px; gap: 6px; }
+.queue-links, .queue-filters, .work-filter { gap: 10px; }
+.queue-links button, .queue-filters button, .work-filter button {
+  line-height: 1.5; padding: 10px 18px;
+}
+.work-row, .task-row { padding: 16px 20px; gap: 14px; line-height: 1.6; }
+th, td { padding: 12px 16px; line-height: 1.65; }
+.pm-steps { gap: 10px; }
+.pm-steps li, .pm-steps button { min-height: 50px; line-height: 1.5; padding: 10px 20px; }
+.pm-list { gap: 14px; }
+.pm-list > li { padding: 16px 20px; gap: 14px 20px; }
+.pm-name { line-height: 1.5; gap: 4px; }
+.pm-name small, .pm-state small { line-height: 1.65; font-size: 13.5px; }
+.pm-state { gap: 6px; }
+.pm-actions { gap: 10px; }
+.pm-actions button:not(.button) { padding: 10px 16px; line-height: 1.5; }
+.pm-filters { gap: 14px 16px; }
+.pm-sheet, .cc-editor, .he-sheet { padding: 24px; gap: 22px; }
+@media (min-width: 900px) { .pm-sheet, .cc-editor, .he-sheet { padding: 28px; } }
+.cc-card, .he-item { padding: 18px 20px; gap: 14px; line-height: 1.7; }
+.cc-value { padding: 18px; gap: 14px; }
+.pm-summary, .cc-summary, .pm-choice-summary { padding: 22px; }
+.login { padding: 64px 16px; }
+.login .wordmark { margin-bottom: 8px; }
+.login h1 { font-size: 28px; line-height: 1.4; }
+
+/* Polish iteration 2: fit the category strip and chips on one line */
+@media (min-width: 1024px) {
+  .category-strip nav { justify-content: space-between; overflow: visible; }
+  .chip { padding: 9px 16px; font-size: 14.5px; }
+  .chip-row { gap: 8px; }
+}
+@media (min-width: 1200px) { .chip-row { flex-wrap: nowrap; } }
+[tabindex="-1"]:focus { outline: 2px solid transparent; outline-offset: 2px; }
+@media (max-width: 719px) {
+  .listing-tools { flex-direction: column; align-items: stretch; }
+  .listing-tools .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .listing-tools label { flex-direction: column; align-items: stretch; gap: 6px; }
+  .listing-tools select { width: 100%; }
+}
+.admin-main > .notice { max-width: none; margin-inline: 0; margin-bottom: 0; }
+.work-columns, .work-board { grid-template-columns: minmax(0, 1fr); }
+.admin-main > *, .work-sheet { min-width: 0; }
+@media (min-width: 1200px) { .work-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

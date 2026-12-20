@@ -566,7 +566,7 @@ export function Admin({ demo }: { demo: boolean }) {
     return (
       <main className="login panel stack">
         <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
-          <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+          <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
         </Link>
         <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>أهلًا بيك في الإدارة</h1>
         <p className="muted">ادخل بحساب الموظف المسجّل للمطبعة.</p>
@@ -638,7 +638,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const blockedPanel = (
       <main className="login panel stack" aria-busy={gate === "checking" || (gate === "ready" && !error)}>
         <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
-          <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+          <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
         </Link>
         <h1 ref={gateHeading} tabIndex={-1} style={{ lineHeight: 1.4, letterSpacing: "normal" }}>{gate === "recovery" ? "الحساب محتاج استعادة الدخول" : "بنتأكد من حالة الدخول"}</h1>
         <p role={authError || error ? "alert" : "status"}>

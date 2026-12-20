@@ -225,7 +225,7 @@ function CatalogSearch({
         aria-controls={suggestions.length ? id : undefined}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
-        placeholder="بتدور على إيه؟ كروت، منيو، استيكر…"
+        placeholder="بتدور على إيه؟ كروت، منيو…"
         maxLength={80}
         onFocus={(event) => setDraft(event.currentTarget.value)}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -382,7 +382,6 @@ export function Header({
         <div className="category-strip">
           <div className="container">
             <nav aria-label="تصنيفات المطبوعات">
-              <Link href="/products" aria-current={activeCategory === "all" ? "page" : undefined}>كل المطبوعات</Link>
               {categories.map((category) => (
                 <Link
                   key={category.id}
@@ -655,7 +654,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
     if (item) featured.push(item);
     if (featured.length >= 8) break;
   }
-  if (featured.length < 4) {
+  if (featured.length < 8) {
     for (const item of all) {
       if (!featured.some((f) => f.id === item.id)) featured.push(item);
       if (featured.length >= 8) break;
@@ -686,8 +685,8 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       <div className="hero-band">
         <section className="container hero">
           <div className="hero-copy">
-            <span className="eyebrow" style={{ color: "var(--gold-500)" }}>أسرع طباعة بدون تعقيد</span>
-            <h1>{headline}</h1>
+            <h1>أسرع طباعة <span className="gold">بدون تعقيد</span></h1>
+            {headline !== "أسرع طباعة بدون تعقيد" && <p className="hero-headline">{headline}</p>}
             <p>{lead}</p>
             <div className="hero-actions">
               <Link href={content ? safe(content.link) : "/products"} className="button">
@@ -725,10 +724,9 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       </div>
 
       {/* 3 — How ordering works, once */}
-      <section className="section container" aria-label="إزاي الطلب بيتم">
+      <section className="home-section container" aria-label="إزاي الطلب بيتم">
         <div className="section-head">
           <div>
-            <span className="eyebrow">أسرع طباعة بدون تعقيد</span>
             <h2>{content?.stepsTitle || "إزاي تطلب في 3 خطوات"}</h2>
           </div>
           <Link className="text-link" href="/guide">دليل تجهيز التصميم ↖</Link>
@@ -745,7 +743,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       </section>
 
       {/* 4 — Categories, compact */}
-      <section className="container" id="categories" aria-label="تصنيفات المطبوعات" style={{ paddingBottom: 72 }}>
+      <section className="home-section container" id="categories" aria-label="تصنيفات المطبوعات">
         <div className="section-head">
           <div>
             <span className="eyebrow">اتصفح بسرعة</span>
@@ -772,7 +770,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       </section>
 
       {/* 5 — Featured products, once */}
-      <section className="container" id="products" aria-label="منتجات مختارة" style={{ paddingBottom: 72 }}>
+      <section className="home-section container" id="products" aria-label="منتجات مختارة">
         <div className="section-head">
           <div>
             <span className="eyebrow">ابدأ من هنا</span>
@@ -790,7 +788,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
 
       {/* 6 — Sectors: shop by your work */}
       {sectorCards.length > 0 && (
-        <section className="container" aria-label="بتطبع لمين" style={{ paddingBottom: 72 }}>
+        <section className="home-section container" aria-label="بتطبع لمين">
           <div className="section-head">
             <div>
               <span className="eyebrow">حسب شغلك</span>
@@ -813,7 +811,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       )}
 
       {/* 7 — Design help */}
-      <section className="container" style={{ paddingBottom: 72 }} aria-label="مساعدة في التصميم">
+      <section className="home-section container" aria-label="مساعدة في التصميم">
         <div className="design-band">
           <div>
             <h2>التصميم مش هيعطّلك</h2>
@@ -839,7 +837,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
 
       {/* Owner promo (only when the owner wrote one) */}
       {content?.promoTitle && (
-        <section className="container" style={{ paddingBottom: 72 }} aria-label="عرض خاص">
+        <section className="home-section container" aria-label="عرض خاص">
           <Link href={safe(content.promoLink)} className="design-band" style={{ background: "var(--magenta-50)", borderColor: "var(--magenta-600)" }}>
             <div>
               <h2>{content.promoTitle}</h2>
@@ -851,7 +849,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       )}
 
       {/* 8 — FAQ, short */}
-      <section className="container" aria-label="أسئلة شائعة" style={{ paddingBottom: 72 }}>
+      <section className="home-section container" aria-label="أسئلة شائعة">
         <div className="section-head">
           <div>
             <span className="eyebrow">قبل ما تطلب</span>
@@ -870,7 +868,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       </section>
 
       {/* 9 — Final human alternative */}
-      <section className="container" style={{ paddingBottom: 72 }} aria-label="تواصل معانا">
+      <section className="home-section container" aria-label="تواصل معانا">
         <div className="final-cta">
           <h2>مش لاقي اللي بتدور عليه؟</h2>
           <p>ابعت لنا نوع المطبوعات والكمية على واتساب، وهنأكد السعر والتنفيذ معاك.</p>

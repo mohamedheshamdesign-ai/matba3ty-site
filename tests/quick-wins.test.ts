@@ -107,3 +107,38 @@ describe("quick wins 2026-12-20", () => {
     expect(queue).toContain("ضغطة واتساب جديدة");
   });
 });
+
+import { turnaroundFor, turnaroundLabel, SEEDED_TURNAROUND } from "../src/lib/turnaround";
+describe("audit round 2", () => {
+  it("seeded turnaround is preliminary and owner text wins", () => {
+    expect(SEEDED_TURNAROUND.cards).toBe("2–3 أيام عمل");
+    expect(SEEDED_TURNAROUND.packaging).toBe("5–7 أيام عمل");
+    const seeded = turnaroundFor({ categoryId: "cards" });
+    expect(seeded.preliminary).toBe(true);
+    expect(turnaroundLabel(seeded)).toContain("وقت تنفيذ مبدئي");
+    expect(turnaroundLabel(seeded)).toContain("يُأكد على واتساب");
+    const own = turnaroundFor({ categoryId: "cards", turnaroundText: "يومين" });
+    expect(own).toEqual({ text: "يومين", preliminary: false });
+    const categoryOwn = turnaroundFor({ categoryId: "cards" }, { turnaroundText: "أسبوع" });
+    expect(categoryOwn.preliminary).toBe(false);
+    expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُأكد على واتساب");
+  });
+  it("add-on delta states its unit and offline bar never mentions payment", () => {
+    expect(read("src/components/options.tsx")).toContain("جنيه على إجمالي الطلب");
+    const status = read("src/components/app-status.tsx");
+    expect(status).toContain("النت فصل");
+    expect(status).not.toContain("حالة الطلب والدفع");
+  });
+  it("mobile menu is complete and track appears once in the header nav", () => {
+    const store = read("src/components/store.tsx");
+    for (const href of ["/track", "/policies", "/contact", "/about", "/guide"])
+      expect(store).toContain(`href="${href}"`);
+    expect(store.match(/<Link href="\/track">تتبّع طلبك<\/Link>/g)).toHaveLength(1);
+  });
+  it("global 404 is Arabic and branded", () => {
+    const page = read("src/app/global-not-found.tsx");
+    expect(page).toContain("الصفحة مش موجودة");
+    expect(page).toContain('lang="ar"');
+    expect(read("next.config.ts")).toContain("globalNotFound: true");
+  });
+});

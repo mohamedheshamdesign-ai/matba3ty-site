@@ -15,6 +15,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "كروت وبطاقات مطبوعة",
     seoDescription:
       "اطبع كروت شخصية وكروت شكر ومواعيد ودعوات من مطبعتي، واختار الورق والحماية والكمية بنفسك.",
+    turnaroundText: "",
   },
   {
     id: "flyers-brochures",
@@ -25,6 +26,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "فلايرات وبروشورات وبوسترات مطبوعة",
     seoDescription:
       "اطبع فلايرات وبروشورات وبوسترات ومنيو من مطبعتي باختيارات بسيطة للورق والحماية والكمية.",
+    turnaroundText: "",
   },
   {
     id: "paper-notebooks",
@@ -35,6 +37,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "أوراق رسمية ومذكرات ونوت بوك مطبوعة",
     seoDescription:
       "اطبع ليترهيد وروشتات وشهادات ومذكرات ونوت بوك وفولدرات من مطبعتي باختيارات واضحة.",
+    turnaroundText: "",
   },
   {
     id: "stickers-vinyl",
@@ -45,6 +48,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "استيكر وملصقات وفينيل مطبوع",
     seoDescription:
       "اطبع استيكرات وملصقات وفينيل وسي ثرو من مطبعتي، والسعر النهائي يُأكد حسب المقاس والخامة.",
+    turnaroundText: "",
   },
   {
     id: "packaging",
@@ -55,6 +59,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "أكياس ورقية وعلب مطبوعة",
     seoDescription:
       "اطبع أكياس ورقية وعلب تغليف مطبوعة من مطبعتي، والسعر النهائي يُأكد على واتساب حسب المقاس.",
+    turnaroundText: "",
   },
   {
     id: "large-format",
@@ -65,6 +70,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "رول أب وبانر ودعاية بمقاسات كبيرة",
     seoDescription:
       "اطبع رول أب وبانر وفيليكس وكانفاس من مطبعتي، والسعر النهائي يُأكد حسب المقاس والخامة.",
+    turnaroundText: "",
   },
   {
     id: "promotional",
@@ -75,6 +81,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "منتجات ترويجية وهدايا مطبوعة",
     seoDescription:
       "اطبع لانيارد وحقائب قماش وماوس باد وأساور فعاليات ويونيفورم من مطبعتي باختيارات بسيطة.",
+    turnaroundText: "",
   },
   {
     id: "design-services",
@@ -85,6 +92,7 @@ export const defaultCategories: Category[] = [
     seoTitle: "خدمات تصميم لوجو وهوية بصرية ومطبوعات",
     seoDescription:
       "اطلب تصميم لوجو أو هوية بصرية أو مطبوعات أو تغليف أو سوشيال ميديا من مطبعتي.",
+    turnaroundText: "",
   },
 ];
 

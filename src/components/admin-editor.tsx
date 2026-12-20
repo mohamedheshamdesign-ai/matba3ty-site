@@ -12,6 +12,7 @@ const labels: Record<string, string> = {
   sortOrder: "ترتيب الظهور (الأصغر الأول)",
   seoTitle: "عنوان التصنيف في البحث",
   seoDescription: "وصف التصنيف في البحث",
+  turnaroundText: "وقت التنفيذ (فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب)",
   listed: "تسعير بالباقة بدل حساب الورق",
   packs: "الباقات",
   cost: "تكلفة الباقة",

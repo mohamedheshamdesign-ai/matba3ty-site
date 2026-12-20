@@ -5,6 +5,7 @@ import { publicCatalogForState } from "@/lib/pricing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
+import { turnaroundFor, turnaroundLabel } from '@/lib/turnaround';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
   const catalog = publicCatalogForState(await readState());
@@ -24,6 +25,15 @@ export default async function Policies() {
           الطلب بيتراجع قبل الإنتاج. ما بنبدأش الطباعة غير بعد اعتماد التصميم
           والمواصفات. ميعاد التسليم بيتأكد معاك بعد المراجعة.
         </p>
+        <h2>وقت التنفيذ</h2>
+        <p>الأوقات دي مبدئية وبتتأكد معاك على واتساب قبل التنفيذ، وبتتحسب من اعتماد التصميم والمواصفات:</p>
+        <ul>
+          {catalog.categories.map((category) => (
+            <li key={category.id}>
+              {category.name}: {turnaroundLabel(turnaroundFor({ categoryId: category.id }, category))}
+            </li>
+          ))}
+        </ul>
         <h2>الشحن</h2>
         {policyNote && <p className="whitespace">{policyNote}</p>}
         <p>الشحن وموعد التسليم يُتفق عليهما على واتساب حسب المحافظة والطلب.</p>

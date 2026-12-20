@@ -52,6 +52,7 @@ const config: NextConfig = {
   // Keep the canonical and share tags in the initial head. A fast navigation
   // can otherwise retain streamed category tags in the product page body.
   htmlLimitedBots: /.*/,
+  experimental: { globalNotFound: true },
   outputFileTracingRoot: process.cwd(),
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["exceljs"],

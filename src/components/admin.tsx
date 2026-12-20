@@ -985,7 +985,7 @@ function ResourceEditor({
         sheetsPerReam: null,
       },
       sizes: { id: "", name: "", width: 0, height: 0 },
-      categories: { id: "", name: "", description: "", visible: true, sortOrder: 999, seoTitle: "", seoDescription: "" },
+      categories: { id: "", name: "", description: "", visible: true, sortOrder: 999, seoTitle: "", seoDescription: "", turnaroundText: "" },
       machines: {
         id: "",
         name: "",

@@ -379,6 +379,7 @@ function competitorProduct(seed: CompetitorProductSeed, categoryId: string): Pro
     autoPricing: defaultAutoPricing(),
     startingPrice: "",
     startingPriceUnit: "",
+    turnaroundText: "",
     seededPrice: false,
     listed: false,
     packs: [],
@@ -1486,7 +1487,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
   for (const product of products) {
     for (const categoryId of [product.categoryId, ...product.otherCategories])
       if (!categoryIds.has(categoryId)) {
-        repaired.categories.push({ id: categoryId, name: categoryId, description: "", visible: true, sortOrder: 0, seoTitle: "", seoDescription: "" });
+        repaired.categories.push({ id: categoryId, name: categoryId, description: "", visible: true, sortOrder: 0, seoTitle: "", seoDescription: "", turnaroundText: "" });
         categoryIds.add(categoryId);
       }
     product.paperIds = product.paperIds.filter(id => paperIds.has(id));

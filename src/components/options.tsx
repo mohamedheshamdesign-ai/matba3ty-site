@@ -153,7 +153,7 @@ function deltaText(value: CustomerChoiceValue): string {
   const amount = Math.abs(delta).toLocaleString("ar-EG-u-nu-latn", {
     maximumFractionDigits: 2,
   });
-  return `${delta > 0 ? "+" : "−"}${amount} جنيه`;
+  return `${delta > 0 ? "+" : "−"}${amount} جنيه على إجمالي الطلب`;
 }
 
 export function CustomerChoices({

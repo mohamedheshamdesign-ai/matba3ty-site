@@ -187,6 +187,9 @@ export const productSchema = z.object({
   // True while the displayed price is a seeded launch price awaiting the
   // owner's review (dashboard badge: أسعار مبدئية للمراجعة).
   seededPrice: z.boolean().default(false),
+  // Owner-set turnaround text shown near the order CTA. Empty = seeded
+  // preliminary category value («وقت تنفيذ مبدئي يُأكد على واتساب»).
+  turnaroundText: z.string().trim().max(120).default(""),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),
@@ -254,6 +257,8 @@ export const categorySchema = z.object({
   sortOrder: z.number().int().min(0).max(100000).default(0),
   seoTitle: z.string().trim().max(120).default(""),
   seoDescription: z.string().trim().max(300).default(""),
+  // Owner-set turnaround for the whole category; empty = seeded value.
+  turnaroundText: z.string().trim().max(120).default(""),
 });
 export const shippingSchema = z.object({ id, name: title, fee: money, enabled: z.boolean() });
 export const discountSchema = z.object({

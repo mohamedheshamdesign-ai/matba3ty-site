@@ -48,7 +48,7 @@ function newProduct(config: ShopConfig): Product {
     categoryId: config.categories[0].id, otherCategories: [],
     color: "#fafbfe", artwork: "cards", active: false, inquiries: false,
     saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
-    pricingMode: "auto", autoPricing: { ...defaultAutoPricing(), sharedSheet: true }, startingPrice: "", startingPriceUnit: "", seededPrice: false,
+    pricingMode: "auto", autoPricing: { ...defaultAutoPricing(), sharedSheet: true }, startingPrice: "", startingPriceUnit: "", seededPrice: false, turnaroundText: "",
     colors: [], turnaround: [], packs: [],
     listed: false,
     machineId: config.machines[0]?.id || "", sizeIds: [], paperIds: [], finishingIds: [],
@@ -756,6 +756,10 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </fieldset>
             {product.active && !config.settings.pricesVerified && <p className="notice">أسعار المتجر لسه مش معتمدة. الشراء خارج بيئة التجربة محتاج اعتماد الأسعار من الإعدادات.</p>}
             <p>{chosen && "المنتج مختار للرئيسية. "}اختيار المنتجات المميزة بيتم بشكل مستقل من محرر واجهة المتجر.</p>
+            <label className="field">وقت التنفيذ (اختياري)
+              <input name="turnaroundText" maxLength={120} placeholder="فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب" value={product.turnaroundText || ""} onChange={(e) => update({ turnaroundText: e.target.value })} />
+              <small>اكتبه بصياغتك زي «2–3 أيام عمل». طول ما هو فاضي العميل هيشوف الوقت المبدئي للتصنيف موسوم إنه يُأكد على واتساب.</small>
+            </label>
             <label className="field">عنوان محركات البحث (اختياري)
               <input name="seoTitle" maxLength={120} value={product.seoTitle || ""} onChange={(e) => update({ seoTitle: e.target.value })} />
             </label>

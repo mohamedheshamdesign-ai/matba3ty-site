@@ -40,6 +40,7 @@ import { whatsappProductUrl } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { imagePath, productGallery } from "@/lib/product-image";
+import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
 
 export type CartItem = ChoiceLine & {
   key: string;
@@ -357,7 +358,10 @@ export function Header({
             </Link>
             {catalog.requestsOpen && <Link href="/quote">طلب عرض سعر</Link>}
             <Link href="/track">تتبّع طلبك</Link>
+            <Link href="/policies">الشحن وسياسة الطلبات</Link>
             <Link href="/guide">دليل الطباعة</Link>
+            <Link href="/contact">تواصل معانا</Link>
+            <Link href="/about">عن مطبعتي</Link>
           </nav>
           <div className="row">
             {catalog.checkoutOpen && (
@@ -1415,7 +1419,7 @@ export function ProductBuilder({
                   <small className="muted">
                     هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.
                   </small>
-                  <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ</p>
+                  <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ · {turnaroundLabel(turnaroundFor(product, catalog.categories.find((c) => c.id === product.categoryId)))}</p>
                 </>
               )}
               <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>
@@ -1801,7 +1805,7 @@ export function InquiryBuilder({
               <> عايز مواصفات مختلفة؟ <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "product", productId: product.id, productName: product.name, choices: choiceLabels(groups, picks).join(" · "), quantity: orderQuantity, shownPrice: detailed ? combinationPrice : startInfo?.price ?? null, preliminaryPrice: !catalog.settings.pricesVerified })}>كلمنا واتساب</a>.</>
             )}
           </small>
-          <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ</p>
+          <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ · {turnaroundLabel(turnaroundFor(product, catalog.categories.find((c) => c.id === product.categoryId)))}</p>
         </>
       ) : catalog.requestsOpen ? (
         <>
@@ -1816,7 +1820,7 @@ export function InquiryBuilder({
             <ClipboardList size={19} aria-hidden="true" /> طلب عرض سعر
           </Link>
           <small className="muted">اختياراتك والكمية هيتنقلوا مع الطلب، والسعر هيتأكد معاك على واتساب.</small>
-          <p className="trust-line">اختيارات بسيطة · السعر يُأكد على واتساب قبل التنفيذ</p>
+          <p className="trust-line">اختيارات بسيطة · السعر يُأكد على واتساب قبل التنفيذ · {turnaroundLabel(turnaroundFor(product, catalog.categories.find((c) => c.id === product.categoryId)))}</p>
         </>
       ) : (
         <>

@@ -25,9 +25,9 @@ import { saveStoreMedia } from "../src/lib/store-media";
 import { seoImageBase, arabicImageAlt } from "../src/lib/image-seo";
 
 describe("launch price seeding", () => {
-  test("all 46 products priced: detailed combinations or starting price", () => {
+  test("all 147 products priced: detailed combinations or starting price", () => {
     const config = cleanProductionState().config;
-    expect(config.products).toHaveLength(46);
+    expect(config.products).toHaveLength(147);
     expect(config.launchPricesSeeded).toBe(true);
     expect(config.productImagesV4Seeded).toBe(true);
     for (const product of config.products) {

@@ -50,9 +50,11 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
   const ar=`/products/${product.slug}`;
   const en=`/en${ar}`;
   const canonical=english?en:ar;
+  // Competitor SEO pattern (2026-12-20): «طباعة {منتج} في مصر | مطبعتي»
+  // (the root title template appends «| مطبعتي»).
   const intentTitle = product.name.startsWith('تصميم') || product.name.includes('طباعة')
-    ? `${product.name} في مصر — اطلب على واتساب`
-    : `طباعة ${product.name} في مصر — اطلب على واتساب`;
+    ? `${product.name} في مصر`
+    : `طباعة ${product.name} في مصر`;
   const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
   const summary=(english?product.seoDescriptionEn:product.seoDescription) || copy;
   const base=pageInfo(canonical,title,summary,english);

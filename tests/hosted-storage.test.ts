@@ -39,7 +39,7 @@ it("preserves the hosted owner's chosen catalog without adding sample listings",
     name: "كروت شخصية",
     active: true,
   });
-  expect(read.config.products).toHaveLength(10);
+  expect(read.config.products).toHaveLength(111);
   expect(read.config.products.slice(1).every(product =>
     !product.active && product.packs.length === 0 &&
     product.combinationPrices.every(entry => entry.seeded))).toBe(true);
@@ -68,9 +68,9 @@ it("serves the exact empty production placeholder from the source catalog withou
   };
   const { storage, rpc } = await hosted(value);
   const state = await storage.readState();
-  expect(state.config.products).toHaveLength(46);
+  expect(state.config.products).toHaveLength(147);
   expect(state.config.products.filter(product => product.active)).toHaveLength(0);
-  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(46);
+  expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(147);
   expect(state.config.papers).toHaveLength(130);
   expect(state.config.finishing).toHaveLength(18);
   expect(state.config.shipping.filter(option => option.enabled)).toEqual([]);
@@ -93,7 +93,7 @@ it("a missing settings section is filled from safe defaults, preserving the stor
   // competitor quote products after them.
   expect(read.config.products.slice(0, value.config.products.length)
     .map(product => product.id)).toEqual(value.config.products.map(product => product.id));
-  expect(read.config.products).toHaveLength(value.config.products.length + 9);
+  expect(read.config.products).toHaveLength(value.config.products.length + 110);
   expect(read.config.settings.whatsapp).toBe("201515775759");
   expect(read.config.settings.quoteRequestsEnabled).toBe(false);
   expect(read.config.settings.pricesVerified).toBe(false);
@@ -112,7 +112,7 @@ it("serves a baseline carrying extra empty keys from the source catalog without 
   };
   const { storage, rpc } = await hosted(value);
   const read = await storage.readState();
-  expect(read.config.products).toHaveLength(46);
+  expect(read.config.products).toHaveLength(147);
   expect(read.config.products.every(product => !product.active && product.inquiries)).toBe(true);
   expect(read.config.settings.whatsapp).toBe("201515775759");
   expect(read.orders).toEqual([]);

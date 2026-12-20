@@ -18,6 +18,9 @@ import {
 import { defaultAutoPricing } from "./schema";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
+import {
+  vistaprintChoiceGroups, vistaprintProductSeeds, vistaprintQuantityLadders,
+} from "./vistaprint-catalog";
 import type { State } from "./storage";
 
 export const productionProject = "lzsholmnnqjuloakzzjb";
@@ -124,6 +127,9 @@ export const defaultChoiceGroupIdsByProduct: Record<string, readonly string[]> =
   "event-wristbands": ["quantity"],
   uniforms: ["quantity-small"],
 };
+// Vistaprint-catalog expansion assignments.
+for (const seed of vistaprintProductSeeds)
+  defaultChoiceGroupIdsByProduct[seed.id] = seed.choiceGroupIds;
 
 /** Default sale mode per known product. Standard products carry a detailed
  * price per option combination; large-format, custom packaging and design
@@ -179,6 +185,8 @@ export const defaultSaleModeByProduct: Record<string, "quote" | "detailed"> = {
   "event-wristbands": "detailed",
   uniforms: "quote",
 };
+for (const seed of vistaprintProductSeeds)
+  defaultSaleModeByProduct[seed.id] = seed.saleMode;
 
 interface CompetitorProductSeed {
   id: string;
@@ -715,7 +723,7 @@ export function repairCustomerDescriptions(config: ShopConfig): ShopConfig {
   let changed = false;
   const products = config.products.map((product) => {
     const fallback = defaultProductDescriptions[product.id] ??
-      [...competitorProductSeeds, ...additionalProductSeeds]
+      [...competitorProductSeeds, ...additionalProductSeeds, ...vistaprintProductSeeds]
         .find((seed) => seed.id === product.id)?.description;
     if (fallback && (!product.description?.trim() ||
         product.description.trim() === placeholderDescription)) {
@@ -964,6 +972,112 @@ export function applyLaunchSeeding(config: ShopConfig): ShopConfig {
   return seeded;
 }
 
+
+/**
+ * One-time Vistaprint-catalog seeding (owner-directed 2026-12-20). Adds
+ * every Egypt-feasible Vistaprint product that is missing, with choices,
+ * gallery, details and preliminary seeded prices attached. Add-missing-only
+ * by id and slug: an owner product already using that identity wins and is
+ * left completely alone, existing products/categories/groups are never
+ * modified, and once vistaprintCatalogInitialized is set, owner deletions
+ * and edits are respected forever.
+ */
+export function applyVistaprintCatalogSeeding(config: ShopConfig): ShopConfig {
+  if (config.vistaprintCatalogInitialized) return config;
+  const seeded = structuredClone(config);
+  for (const category of defaultCategories)
+    if (!seeded.categories.some((item) => item.id === category.id))
+      seeded.categories.push(structuredClone(category));
+  // Only this round's new groups are added, and only into a live library:
+  // an initialized-but-empty library is an owner deletion and stays empty,
+  // and a group the owner deleted is never resurrected.
+  if (seeded.choiceGroups.length)
+    for (const group of vistaprintChoiceGroups)
+      if (!seeded.choiceGroups.some((item) => item.id === group.id))
+        seeded.choiceGroups.push(structuredClone(group) as CustomerChoiceGroup);
+  enrichSeededChoiceMappings(seeded);
+  const groupById = new Map(seeded.choiceGroups.map((group) => [group.id, group]));
+  const ids = new Set(seeded.products.map((product) => product.id));
+  const slugs = new Set(seeded.products.map((product) => product.slug));
+  for (const seed of vistaprintProductSeeds) {
+    if (ids.has(seed.id) || slugs.has(seed.id)) continue;
+    const product = competitorProduct(
+      seed,
+      seeded.categories.some((item) => item.id === seed.categoryId)
+        ? seed.categoryId
+        : seeded.categories[0].id,
+    );
+    const gallery = bundledGalleries[seed.id];
+    if (gallery) {
+      product.image = gallery.main;
+      product.gallery = [gallery.detail, gallery.size];
+      product.imageAlt = gallery.alt;
+    }
+    product.saleMode = seed.saleMode;
+    product.customerChoices = seed.choiceGroupIds
+      .filter((groupId) => groupById.has(groupId))
+      .map((groupId) => ({ groupId, valueOverrides: [] as Product["customerChoices"][number]["valueOverrides"] }));
+    product.customerChoicesInitialized = true;
+    product.details = structuredClone(seed.details) as Product["details"];
+    if (seed.saleMode === "quote" && seed.starting) {
+      product.startingPrice = String(seed.starting.price);
+      product.startingPriceUnit = seed.starting.unit;
+      product.seededPrice = true;
+    }
+    if (seed.saleMode === "detailed" && seed.combination) {
+      const assigned = new Set(product.customerChoices.map((a) => a.groupId));
+      const matrix = seed.priceMatrixGroupIds.filter((groupId) => assigned.has(groupId));
+      const ladderGroupId = matrix.find((groupId) => vistaprintQuantityLadders[groupId]);
+      const ladder = ladderGroupId ? vistaprintQuantityLadders[ladderGroupId] : [];
+      const entries: Product["combinationPrices"] = [];
+      ladder.forEach((step, index) => {
+        const quantitySelection = { groupId: ladderGroupId!, valueId: step.valueId };
+        if (matrix.includes("sides")) {
+          entries.push({
+            selections: [{ groupId: "sides", valueId: "one-side" }, quantitySelection],
+            price: String(seed.combination!.oneSide[index]), cost: "", seeded: true,
+          });
+          if (seed.combination!.twoSides)
+            entries.push({
+              selections: [{ groupId: "sides", valueId: "two-sides" }, quantitySelection],
+              price: String(seed.combination!.twoSides[index]), cost: "", seeded: true,
+            });
+        } else {
+          entries.push({
+            selections: [quantitySelection],
+            price: String(seed.combination!.oneSide[index]), cost: "", seeded: true,
+          });
+        }
+      });
+      product.combinationPrices = entries.filter((entry) =>
+        entry.selections.every((sel) =>
+          groupById.get(sel.groupId)?.values.some((value) => value.id === sel.valueId)));
+      if (product.combinationPrices.length) {
+        product.priceMatrixGroupIds = matrix;
+        product.seededPrice = true;
+      }
+      // Flat seeded additions for paper / cellophane choices outside the
+      // matrix, so a detailed price can always display.
+      for (const assignment of product.customerChoices) {
+        const deltas = seededChoiceDeltas[assignment.groupId];
+        if (!deltas) continue;
+        for (const [valueId, priceDelta] of Object.entries(deltas))
+          assignment.valueOverrides.push({ valueId, enabled: true, priceDelta });
+      }
+      product.autoPricing = {
+        ...defaultAutoPricing(),
+        ...seed.autoPricing,
+        paperId: "",
+      };
+    }
+    seeded.products.push(product);
+    ids.add(seed.id);
+    slugs.add(seed.id);
+  }
+  seeded.vistaprintCatalogInitialized = true;
+  return seeded;
+}
+
 export function cleanProductionState(): State {
   // Preserve source product identities and copy, but never publish demo-era
   // pricing inputs, materials, machinery, finishing, shipping or minimums.
@@ -971,7 +1085,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -1033,6 +1147,7 @@ export function cleanProductionState(): State {
     productDetailsInitialized: false,
     launchPricesSeeded: false,
     productImagesV4Seeded: false,
+    vistaprintCatalogInitialized: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -1054,8 +1169,9 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  })))));
-  if (config.products.length !== 46 || !config.defaultCatalogInitialized ||
+  }))))));
+  if (config.products.length !== 46 + vistaprintProductSeeds.length ||
+      !config.vistaprintCatalogInitialized || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
       config.categories.length !== defaultCategories.length ||
       config.products.some(product =>
@@ -1082,6 +1198,13 @@ export function cleanProductionState(): State {
         return !product || product.saleMode !== (defaultSaleModeByProduct[seed.id] ?? "quote") || product.active ||
           !product.inquiries || product.listed || product.packs.length ||
           product.image !== bundledGalleries[seed.id]?.main || !product.customerChoices.length;
+      }) ||
+      vistaprintProductSeeds.some(seed => {
+        const product = config.products.find(item => item.id === seed.id);
+        return !product || product.saleMode !== seed.saleMode || product.active ||
+          !product.inquiries || product.listed || product.packs.length ||
+          product.image !== bundledGalleries[seed.id]?.main || !product.customerChoices.length ||
+          !product.seededPrice;
       }) ||
       config.products.some(product => !product.customerChoicesInitialized) ||
       !config.productDetailsInitialized ||
@@ -1157,7 +1280,7 @@ export function isEmptyProductionBaseline(value: unknown): boolean {
   if (config.defaultCatalogInitialized !== undefined &&
       typeof config.defaultCatalogInitialized !== "boolean")
     return false;
-  for (const key of ["categorySystemInitialized", "productGalleryInitialized", "additionalProductsInitialized", "additionalProductsInitialized"] as const)
+  for (const key of ["categorySystemInitialized", "productGalleryInitialized", "additionalProductsInitialized", "vistaprintCatalogInitialized"] as const)
     if (config[key] !== undefined && typeof config[key] !== "boolean")
       return false;
   if (config.choiceGroups !== undefined &&
@@ -1168,6 +1291,7 @@ export function isEmptyProductionBaseline(value: unknown): boolean {
     ...baselineConfigCollections, "settings",
     "choiceGroups", "choiceLibraryInitialized", "defaultCatalogInitialized",
     "categorySystemInitialized", "productGalleryInitialized", "additionalProductsInitialized",
+    "vistaprintCatalogInitialized",
   ]);
   for (const [key, entry] of Object.entries(config))
     if (!knownConfigKeys.has(key) && !isEmptyValue(entry)) return false;
@@ -1370,7 +1494,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     ? storedGroups
     : stored.choiceLibraryInitialized === true
       ? []
-      : defaultChoiceGroups();
+      : structuredClone(defaults.choiceGroups);
   const storedProducts = Array.isArray(stored.products) && stored.products.length > 0
     ? sanitizeStoredProducts(stored.products, choiceGroups)
     : defaults.products;
@@ -1390,6 +1514,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productDetailsInitialized: stored.productDetailsInitialized === true,
     launchPricesSeeded: stored.launchPricesSeeded === true,
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
+    vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1401,7 +1526,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))));
+    const seeded = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)))));
     const reseeded = configSchema.safeParse(seeded);
     return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
   }
@@ -1436,6 +1561,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productDetailsInitialized: stored.productDetailsInitialized === true,
     launchPricesSeeded: stored.launchPricesSeeded === true,
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
+    vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1506,7 +1632,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))));
+  const seededRepaired = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

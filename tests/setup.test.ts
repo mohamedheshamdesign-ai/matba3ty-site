@@ -99,9 +99,9 @@ it("initializes the pinned clean production catalog and enforces a first passwor
   const row = db.row()!;
   const value = row.value as { stagingProject: string; config: { products: Array<{ active: boolean; inquiries?: boolean; packs: unknown[]; quantities: number[]; sides: number[]; pricing: { method: string; markupPct?: number }; overheadPct: number; priceBreaks: unknown[] }>; papers: unknown[]; sizes: unknown[]; machines: unknown[]; finishing: unknown[]; shipping: Array<{enabled: boolean}>; settings: { pricesVerified: boolean; transferEnabled: boolean; quoteRequestsEnabled: boolean; minimumOrder: string; minJobPrice: string } }; staff: Array<{ id: string; role: string; username?: string }>; orders: unknown[]; quotations: unknown[]; ownerBootstrap: { phase: string; userId: string; id: string; username: string } };
   expect(value.stagingProject).toBe(productionProject);
-  expect(value.config.products).toHaveLength(46);
+  expect(value.config.products).toHaveLength(147);
   expect(value.config.products.filter(product => product.active)).toHaveLength(0);
-  expect(value.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(46);
+  expect(value.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(147);
   expect(value.config.products.every(product => product.packs.length === 0 && product.quantities.length === 1 &&
     product.quantities[0] === 1 && product.sides.length === 1 && product.sides[0] === 1 &&
     product.pricing.method === "markup" && product.pricing.markupPct === 0 &&
@@ -346,7 +346,7 @@ it("offers owner setup for a baseline with extra empty keys and initializes it",
     config: { products: unknown[]; settings: { whatsapp: string; quoteRequestsEnabled: boolean } };
     staff: Array<{ role: string }>; orders: unknown[];
   };
-  expect(saved.config.products).toHaveLength(46);
+  expect(saved.config.products).toHaveLength(147);
   expect(saved.config.settings.whatsapp).toBe("201515775759");
   expect(saved.config.settings.quoteRequestsEnabled).toBe(false);
   expect(saved.staff.filter(person => person.role === "owner")).toHaveLength(1);

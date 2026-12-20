@@ -9,6 +9,7 @@
 // Detailed products: total per combination in EGP for quantities
 // 100 / 200 / 500 / 1000, one side and (where applicable) two sides.
 // Quote products: a "يبدأ من" starting price with its unit.
+import { vistaprintProductSeeds } from "./vistaprint-catalog";
 
 export interface SeededCombinationPrices {
   oneSide: [number, number, number, number];
@@ -51,6 +52,17 @@ export const seededCombinationPrices: Record<string, SeededCombinationPrices> = 
   "event-wristbands": { oneSide: [1500, 2600, 5500, 9000] },
 };
 
+// Vistaprint-catalog expansion tables (same preliminary-seed rules).
+for (const seed of vistaprintProductSeeds) {
+  if (seed.combination)
+    seededCombinationPrices[seed.id] = {
+      oneSide: seed.combination.oneSide as [number, number, number, number],
+      ...(seed.combination.twoSides
+        ? { twoSides: seed.combination.twoSides as [number, number, number, number] }
+        : {}),
+    };
+}
+
 export const seededStartingPrices: Record<string, { price: number; unit: string }> = {
   "rubber-stamps": { price: 350, unit: "للختم الواحد" },
   "logo-design": { price: 3000, unit: "للوجو" },
@@ -76,6 +88,10 @@ export const seededStartingPrices: Record<string, { price: number; unit: string 
   "pizza-boxes": { price: 16, unit: "للعلبة عند كميات" },
   uniforms: { price: 300, unit: "للقطعة" },
 };
+
+for (const seed of vistaprintProductSeeds) {
+  if (seed.starting) seededStartingPrices[seed.id] = seed.starting;
+}
 
 /** Flat seeded additions for choices outside the sides x quantity matrix
  * (paper upgrade / cellophane), so a detailed price can always display.
@@ -130,3 +146,7 @@ export const seededAutoPricing: Record<
   "mouse-pads": { itemW: 220, itemH: 180, sheetW: 500, sheetH: 700, paperSheetPrice: "40" },
   "event-wristbands": { itemW: 250, itemH: 25, sheetW: 500, sheetH: 700, paperSheetPrice: "20" },
 };
+
+for (const seed of vistaprintProductSeeds) {
+  if (seed.saleMode === "detailed") seededAutoPricing[seed.id] = seed.autoPricing;
+}

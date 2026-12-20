@@ -19,9 +19,9 @@ export async function generateMetadata({
   const base=pageInfo(path,title,description);
   return {
     ...base,
-    title: category ? title : { absolute: 'مطبعتي | اطبع كل حاجة من مكان واحد' },
+    title: category ? title : { absolute: 'مطبعتي | طباعة أونلاين في مصر — اطبع كل حاجة من مكان واحد' },
     alternates: category ? base.alternates : { canonical: '/', languages: { 'ar-EG': '/', 'en-EG': '/en', 'x-default': '/' } },
-    openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | اطبع كل حاجة من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },
+    openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | طباعة أونلاين في مصر — اطبع كل حاجة من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
   };
 }

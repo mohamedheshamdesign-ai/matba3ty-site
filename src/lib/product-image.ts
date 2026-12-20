@@ -1,3 +1,5 @@
+import { vistaprintProductSeeds } from "./vistaprint-catalog";
+
 // Product photography v4 (2026-12-18 launch round): every product ships a
 // main / detail / size-guide gallery with descriptive SEO filenames
 // (e.g. business-cards-printing-egypt-main.webp) and Arabic alt text.
@@ -60,6 +62,17 @@ export const bundledGalleries: Record<string, BundledGallery> = {
   "visual-identity": { main: "visual-identity-design-egypt-main", detail: "visual-identity-design-egypt-detail", size: "visual-identity-design-egypt-size", alt: "هوية بصرية مطبوعة بجودة عالية من مطبعتي في مصر" },
   "x-banner": { main: "x-banner-stand-egypt-main", detail: "x-banner-stand-egypt-detail", size: "x-banner-stand-egypt-size", alt: "إكس بانر مطبوعة بجودة عالية من مطبعتي في مصر" },
 };
+
+// Vistaprint-catalog expansion galleries: main/detail/size in the same
+// navy/gold visual system, SEO basenames *-printing-egypt-*.
+for (const seed of vistaprintProductSeeds) {
+  bundledGalleries[seed.id] = {
+    main: `${seed.id}-printing-egypt-main`,
+    detail: `${seed.id}-printing-egypt-detail`,
+    size: `${seed.id}-printing-egypt-size`,
+    alt: seed.imageAlt,
+  };
+}
 
 // Legacy demo product ids share the canonical product photography.
 bundledGalleries["business-cards"] = bundledGalleries["printing-business-cards"];

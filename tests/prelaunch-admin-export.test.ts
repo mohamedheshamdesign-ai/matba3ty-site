@@ -20,6 +20,7 @@ vi.mock("../src/lib/security", async load => ({
 }));
 import { stagingFixtures } from "../src/lib/staging-fixtures";
 import { adminState } from "../src/lib/admin";
+import { recordWhatsAppLead } from "../src/lib/whatsapp-leads";
 import { GET as backup } from "../src/app/api/v1/admin/backup/route";
 
 beforeEach(() => {
@@ -56,4 +57,30 @@ test("public audit excludes free text while protected owner audit remains comple
   expect(response.headers.get("content-disposition")).toContain("matba3ty-backup.json");
   expect(await response.text()).toContain("PREVIEW_ONLY_SYNTHETIC");
   expect(fixture.authorizations).toBe(1); expect(fixture.mutations).toBe(1);
+});
+
+test("WhatsApp click contact fields require the separate leads permission", async () => {
+  const lead = await recordWhatsAppLead({
+    origin: "product", customerName: "Fictional visitor", customerPhone: "01000000000",
+    source: "UNVERIFIED_SOURCE_TAG", productName: "Fictional cards",
+  });
+  expect(lead).not.toHaveProperty("customerName");
+  expect(lead).not.toHaveProperty("customerPhone");
+  expect(lead).not.toHaveProperty("source");
+  fixture.state.whatsappLeads = [{
+    ...lead,
+    customerName: "Legacy fictional name",
+    customerPhone: "01000000000",
+    source: "LEGACY_SOURCE_TAG",
+  } as typeof lead];
+  fixture.actor = { ...fixture.actor, role: "sales", permissions: ["orders"] };
+  fixture.state.staff = [fixture.actor];
+  const ordinaryOrders = await adminState(fixture.actor);
+  expect(ordinaryOrders.whatsappLeads).toEqual([]);
+
+  fixture.actor = { ...fixture.actor, permissions: ["orders", "leads"] };
+  fixture.state.staff = [fixture.actor];
+  const authorized = await adminState(fixture.actor);
+  expect(authorized.whatsappLeads).toEqual([lead]);
+  expect(authorized.permissions).toContain("leads");
 });

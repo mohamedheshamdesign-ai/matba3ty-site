@@ -26,9 +26,11 @@ describe("validation and permissions", () => {
   it("enforces role and per-person permissions", () => {
     const person = { id: "00000000-0000-4000-8000-000000000002", name: "Fake sales", role: "sales" as const, active: true, permissions: [] };
     expect(authorize(person, "orders")).toBe(true);
+    expect(() => authorize(person, "leads")).toThrow();
     expect(() => authorize(person, "finance")).toThrow();
     expect(() => authorize(person, "staff")).toThrow();
     expect(authorize({ ...person, permissions: ["finance"] }, "finance")).toBe(true);
+    expect(authorize({ ...person, permissions: ["orders", "leads"] }, "leads")).toBe(true);
   });
   it("rejects broken shared-resource references", () => {
     const config = structuredClone(demoConfig); config.products[0].paperIds = ["missing"];

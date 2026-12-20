@@ -6,7 +6,7 @@ import { updateWhatsAppLeadStatus } from "@/lib/whatsapp-leads";
 export async function PATCH(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
-    const person = await staff("orders");
+    const person = await staff("leads");
     const input = z
       .object({
         id: z.uuid(),

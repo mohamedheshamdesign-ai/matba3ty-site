@@ -96,7 +96,8 @@ test("8: price basis reads plain 100 قطعة, stored tatweel units normalised",
 });
 
 test("9: category grid is balanced 4 / 3 / 2 columns, not auto-fill", () => {
-  expect(css).toContain(".category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }");
-  expect(css).toContain("@media (max-width: 1024px) {\n  .category-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }");
-  expect(css).toContain(".category-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }");
+  const normalized = css.replace(/\r\n/g, "\n");
+  expect(normalized).toContain(".category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }");
+  expect(normalized).toMatch(/@media \(max-width: 1024px\) \{\s*\.category-cards \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+  expect(normalized).toContain(".category-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }");
 });

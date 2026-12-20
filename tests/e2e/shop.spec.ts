@@ -20,7 +20,7 @@ test("sales desk signs in from localhost, resumes a file and prints only its sel
   const form = page.locator("main.login form");
   await form.locator('input[name="email"]').fill("demo@example.com");
   await form.locator('input[name="password"]').fill("demo-only-123");
-  await form.getByRole("button").click();
+  await form.getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.locator("main.admin-main h1")).toBeVisible();
   await page.reload();
   await expect(page.locator("main.admin-main h1")).toBeVisible();

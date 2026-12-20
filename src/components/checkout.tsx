@@ -423,7 +423,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
               subtotal: totals.subtotal, shipping: totals.shipping, shippingName: totals.shippingName,
               discount: totals.discount, total: confirmation.total, customer,
               sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
-            })} onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: confirmation.total, customerName: customer.name, customerPhone: customer.phone })}>
+            })} onClick={() => recordWhatsAppClick({ origin: "cart", productName: items.map((item) => item.name).join(" + "), choices: items.map((item) => item.options).join(" | "), quantity: items.reduce((sum, item) => sum + item.quantity, 0), shownPrice: confirmation.total })}>
               إرسال الطلب على واتساب
             </a>
           </>) : (
@@ -569,9 +569,7 @@ export function Checkout({ catalog }: { catalog: PublicCatalog }) {
                           الكمية
                           <select
                             aria-label={`كمية ${item.name}، البند ${index + 1}`}
-                            disabled={
-                              !!replacement
-                            }
+                            disabled={replacement?.target.key === item.key}
                             value={item.quantity}
                             onChange={(event) =>
                               changeQuantity(item, Number(event.target.value))

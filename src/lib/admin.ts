@@ -144,8 +144,14 @@ export async function adminState(actor: Staff) {
     storefront: settings ? homeEditor(state) : undefined,
     featured: catalog ? publicCatalog(state.config, canAcceptRequests(state)).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
-    whatsappLeads: allowed(person, "orders")
-      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200)
+    whatsappLeads: allowed(person, "leads")
+      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200).map((lead) => {
+          const { customerName, customerPhone, source, ...safeLead } = lead as typeof lead & {
+            customerName?: string; customerPhone?: string; source?: string;
+          };
+          void customerName; void customerPhone; void source;
+          return safeLead;
+        })
       : [],
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -153,6 +159,7 @@ export async function adminState(actor: Staff) {
     permissions: [
       "catalog",
       "orders",
+      "leads",
       "finance",
       "staff",
       "settings",

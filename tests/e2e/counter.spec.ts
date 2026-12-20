@@ -28,7 +28,7 @@ test("search, price modes, private quotation history and offline recovery", asyn
   await expect(
     page.locator('.purpose-guide a[href="/products/shop-printing-banners"]'),
   ).toBeVisible();
-  await page.locator(".filters select").first().selectOption("instant");
+  await page.getByRole("combobox", { name: "طريقة عرض السعر" }).selectOption("instant");
   await expect(page.locator(".product-card")).toHaveCount(4);
   await page.getByRole("searchbox").fill("stickers");
   await page.getByRole("searchbox").press("Enter");
@@ -210,6 +210,6 @@ test("a real one-page PDF displays first-page measurements separately from staff
     timeout: 30000,
   });
   await expect(page.locator(".file-check bdi")).toHaveText(/14[89] × 21[01]/);
-  await page.locator(".product-detail button.text-link").click();
+  await page.getByRole("button", { name: "إزالة الملف", exact: true }).click();
   await expect(page.locator(".file-check")).toHaveCount(0);
 });

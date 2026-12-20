@@ -70,7 +70,7 @@ export function RootDocument({
       <body className={isStaging() ? "private-preview" : undefined}>
         {isStaging() && <StagingBanner />}
         <AppStatus />
-        <Analytics />
+        <Analytics enabled={!isStaging()} />
         {children}
       </body>
     </html>

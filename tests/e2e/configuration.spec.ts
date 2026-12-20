@@ -34,33 +34,46 @@ async function inspect(page: Page, state: string) {
   expect(issues).toEqual([]);
 }
 
-test("English discovery reaches an editable RTL quote with only public selections", async ({
+test("English discovery reaches a priced flyer, then Arabic RTL quote review", async ({
   page,
 }) => {
   await page.goto("/en");
   await expect(page.locator("article[lang=en]")).toHaveCSS("direction", "ltr");
   await page.getByRole("link", { name: "Find flyers" }).click();
-  await page.locator('.product-card[href="/products/flyers"]').click();
+  await page.locator('a[href="/products/flyers"]').click();
   await expect(page.locator("main")).toHaveCSS("direction", "rtl");
   await expect(page.locator(".price")).toBeVisible();
-  const controls = page.locator(".product-detail select");
-  await controls.nth(2).selectOption("2");
-  await controls.nth(3).selectOption("250");
-  await page.locator(".finish-options input").first().check();
-  await expect(page.locator(".price-row")).toContainText("250");
+  await page.getByRole("radio", { name: /وش واحد/ }).check();
+  await page.getByRole("radio", { name: "200", exact: true }).check();
+  await page.getByRole("radio", { name: /سيلوفان مطفي/ }).check();
+  await expect(page.locator(".price-row")).toContainText("200");
   await page.locator("main textarea").fill("Private fictional comment");
-  const link = page.locator(".quote-help a");
-  await link.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[name=quantity]")).toHaveValue("250");
-  expect(page.url()).not.toMatch(/Private|uploadId|price|artworkNote/);
-  await expect(page.locator("[name=width]")).toHaveValue("148");
-  await expect(page.locator("[name=height]")).toHaveValue("210");
+  const whatsapp = page.locator('main a[href^="https://wa.me/"]').last();
+  await expect(whatsapp).toBeVisible();
+  const whatsappHref = await whatsapp.getAttribute("href");
+  const whatsappMessage = decodeURIComponent(whatsappHref ?? "");
+  expect(whatsappMessage).toContain("200");
+  expect(whatsappMessage).toContain("وش واحد");
+  expect(whatsappMessage).not.toContain("Private");
+  await page.goto("/quote");
+  await expect(page.locator("main").first()).toHaveCSS("direction", "rtl");
+  await page.locator("[name=product]").selectOption("flyers");
+  await page.locator("[name=quantity]").fill("200");
+  await page.locator("main details summary").click();
+  await page.locator("[name=width]").fill("148");
+  await page.locator("[name=height]").fill("210");
+  await page.locator("[name=notes]").fill("Fictional quote details, no private customer data");
+  await page.locator("[name=name]").fill("Fictional quote visitor");
+  await page.locator("[name=phone]").fill("01000000000");
+  await page.locator("[name=destination]").fill("Fictional Cairo street 123");
+  await page.getByRole("button", { name: "راجع المواصفات" }).click();
+  await expect(page.locator(".brief-line")).toContainText("فلايرات وبروشور");
+  await expect(page.locator(".brief-line")).toContainText("200");
+  await expect(page.locator(".brief-line")).toContainText("148 × 210");
+  await expect(page.locator("main")).toContainText("Fictional quote details");
+  expect(page.url()).not.toMatch(/uploadId|price|artworkNote/);
+  await page.getByRole("button", { name: "تعديل المواصفات" }).click();
   const notes = page.locator("[name=notes]");
-  await expect(notes).toHaveValue(/170|١٧٠/);
-  await expect(notes).toHaveValue(/وش وضهر/);
-  await expect(notes).toHaveValue(/مط/);
-  await expect(notes).not.toHaveValue(/Private/);
   // Simulate a catalog prefill longer than the manual input limit.
   const selections = await notes.inputValue();
   await notes.evaluate((field) => field.removeAttribute("maxlength"));
@@ -110,7 +123,7 @@ test("inspect the reverse and recover a failed replacement before repricing the 
   const price = page.locator(".price");
   await expect(price).toBeVisible();
   await page.route("**/api/v1/quote", (r) => r.abort(), { times: 1 });
-  await page.locator(".product-detail select").nth(2).selectOption("2");
+  await page.getByRole("radio", { name: /وش واحد/ }).check();
   await page.locator(".job-price button").click();
   await expect(price).toBeVisible();
   const picker = page.locator("main input[type=file]");
@@ -125,7 +138,7 @@ test("inspect the reverse and recover a failed replacement before repricing the 
   await expect(nav.first()).toBeDisabled();
   await nav.last().focus();
   await page.keyboard.press("Enter");
-  await expect(dimensions).toHaveText(/9[01] × 5[01]/);
+  await expect(dimensions.first()).toHaveText(/9[01] × 5[01]/);
   await expect(nav.last()).toBeDisabled();
   await expect(page.locator(".file-check .notice")).toHaveCount(1);
   await inspect(page, "reverse");
@@ -290,15 +303,22 @@ test("inspect the reverse and recover a failed replacement before repricing the 
 
 test('a failed artwork retry survives changes to another line only', async ({ page }) => {
   await page.goto('/cart');
-  await page.evaluate(() => {
+  const catalog = await (await page.request.get('/api/v1/catalog')).json();
+  const flyer = catalog.products.find((product: { id: string }) => product.id === "flyers");
+  expect(flyer).toBeTruthy();
+  const originalQuantity = flyer.quantities[0];
+  const otherQuantity = flyer.quantities.find((quantity: number) => quantity !== originalQuantity);
+  expect(otherQuantity).toBeTruthy();
+  await page.evaluate(({ flyer, originalQuantity }) => {
     const line = {
-      name: 'Fictional flyer', options: 'A5', price: '10', productId: 'flyers',
-      sizeId: 'a5', paperId: 'coated-170', quantity: 100, sides: 1, finishingIds: [],
+      name: 'Fictional flyer', options: 'A5', price: '10', productId: flyer.id,
+      sizeId: flyer.sizeIds[0], paperId: flyer.paperIds[0], quantity: originalQuantity,
+      sides: flyer.sides[0], finishingIds: flyer.finishingIds.slice(0, 1),
     };
     localStorage.setItem('mt_cart', JSON.stringify(['first.png', 'second.png'].map(fileName => ({
       ...line, fileName, key: crypto.randomUUID(), uploadId: crypto.randomUUID(),
     }))));
-  });
+  }, { flyer, originalQuantity });
   await page.reload();
   const other = await page.context().newPage();
   await other.goto('/cart');
@@ -312,15 +332,19 @@ test('a failed artwork retry survives changes to another line only', async ({ pa
   });
   await panel.locator('button.button').click();
   await expect(panel.getByRole('alert')).toBeVisible();
-  await quantities.nth(1).selectOption('250');
-  await expect(page.locator('.cart-quantity select').nth(1)).toHaveValue('250');
+  await other.route("**/api/v1/quote", (route) =>
+    route.fulfill({ status: 200, json: { price: "12.50", options: "Fictional repriced line", priceState: "confirmed" } }),
+  );
+  await quantities.nth(1).selectOption(String(otherQuantity));
+  await expect(quantities.nth(1)).toHaveValue(String(otherQuantity));
+  await expect(page.locator('.cart-quantity select').nth(1)).toHaveValue(String(otherQuantity));
   await expect(panel).toContainText('corrected.png');
   await expect(panel.getByRole('alert')).toBeVisible();
   await expect(panel.locator('button')).toHaveCount(2);
   await expect(submit).toBeDisabled();
   await inspect(page, 'cart-retry-other-line');
-  await quantities.first().selectOption('250');
-  await expect(page.locator('.cart-quantity select').first()).toHaveValue('250');
+  await quantities.first().selectOption(String(otherQuantity));
+  await expect(page.locator('.cart-quantity select').first()).toHaveValue(String(otherQuantity));
   await expect(panel).toHaveCount(0);
   await expect(page.locator('.cart-item').first()).toContainText('first.png');
   await expect(submit).toBeEnabled();
@@ -454,7 +478,7 @@ test('the buyer sees that one proof covers both items before approval', async ({
   } }));
   await page.goto('/track');
   await expect(page.locator('.tracking-wrap > form input').first()).toHaveValue(number);
-  await page.locator('.tracking-wrap > form button').click();
+  await page.getByRole("button", { name: "تتبّع الطلب", exact: true }).click();
   await expect(page.getByText(/الموافقة بتشمل كل بنود الطلب \(2\)/)).toBeVisible();
   await expect(page.getByRole('button', {name:/راجعت كل البنود/})).toBeDisabled();
   await inspect(page, 'shared-proof');
@@ -532,11 +556,10 @@ test("slow tracking keeps one reference and a full cart prevents reorder request
     });
   });
   await page.goto("/track");
-  await page.locator(".tracking-wrap details summary").click();
-  const history = page.locator(".tracking-wrap details button");
+  const history = page.locator('.tracking-wrap section[aria-label="آخر طلباتك"] button');
   await history.first().click();
   const form = page.locator(".tracking-wrap > form");
-  await form.locator("button").click();
+  await form.getByRole("button", { name: /تتبّع الطلب|جاري البحث/ }).click();
   await expect(history.last()).toBeDisabled();
   await expect(form.locator("input").first()).toBeDisabled();
   await expect(form.locator("input").last()).toBeDisabled();

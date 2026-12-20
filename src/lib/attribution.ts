@@ -1,23 +1,14 @@
-// Attribution capture for the WhatsApp close (ANL-03): persist UTM / click
-// ids from the landing URL so the source can travel into the WhatsApp
-// message and quote/order notes. Pure helpers are unit-tested; the storage
-// wrappers are browser-only and fail silently.
+// Minimal campaign context for an optional WhatsApp handoff. Keep it only for
+// the current tab session; do not retain raw advertising click identifiers.
 
 export interface Attribution {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
-  utm_term?: string;
-  utm_content?: string;
-  gclid?: string;
-  fbclid?: string;
   capturedAt: string;
 }
 
-const KEYS = [
-  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
-  "gclid", "fbclid",
-] as const;
+const KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;
 
 const clean = (value: string | null) =>
   value?.trim().slice(0, 120).replace(/[^\w\-./ ]/g, "") || undefined;
@@ -27,10 +18,38 @@ export function parseAttribution(search: string, now = new Date()): Attribution 
   const found: Record<string, string> = {};
   for (const key of KEYS) {
     const value = clean(params.get(key));
-    if (value) found[key] = value;
+    // Long opaque-looking tags are usually IDs, not useful campaign labels.
+    if (value && !/^(?:[a-z0-9]{14,}|[a-f0-9-]{24,})$/i.test(value)) found[key] = value;
   }
   if (!Object.keys(found).length) return null;
   return { ...found, capturedAt: now.toISOString() } as Attribution;
+}
+
+export function parseStoredAttribution(raw: string | null): Attribution | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object") return null;
+    const record = value as Record<string, unknown>;
+    if (typeof record.capturedAt !== "string" || !Number.isFinite(Date.parse(record.capturedAt))) {
+      return null;
+    }
+    const params = new URLSearchParams();
+    for (const key of KEYS) {
+      if (typeof record[key] === "string") params.set(key, record[key] as string);
+    }
+    return parseAttribution(params.toString(), new Date(record.capturedAt));
+  } catch {
+    return null;
+  }
+}
+
+export function resolveAttribution(
+  search: string,
+  stored: string | null,
+  now = new Date(),
+): Attribution | null {
+  return parseAttribution(search, now) ?? parseStoredAttribution(stored);
 }
 
 /** Short human-readable source code for WhatsApp messages, e.g.
@@ -39,10 +58,7 @@ export function attributionRef(attribution: Attribution | null | undefined): str
   if (!attribution) return undefined;
   const parts = [attribution.utm_source, attribution.utm_medium, attribution.utm_campaign]
     .filter(Boolean) as string[];
-  if (parts.length) return parts.join("/");
-  if (attribution.gclid) return "google-ads";
-  if (attribution.fbclid) return "meta-ads";
-  return undefined;
+  return parts.length ? parts.join("/") : undefined;
 }
 
 export function withAttributionRef(text: string, ref: string | undefined): string {
@@ -51,10 +67,23 @@ export function withAttributionRef(text: string, ref: string | undefined): strin
 
 const STORAGE_KEY = "mt_attribution";
 
+export function clearLegacyAttribution(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
 export function captureAttribution(): void {
   try {
-    const parsed = parseAttribution(window.location.search);
-    if (parsed) localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    localStorage.removeItem(STORAGE_KEY);
+    const resolved = resolveAttribution(
+      window.location.search,
+      sessionStorage.getItem(STORAGE_KEY),
+    );
+    if (resolved) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(resolved));
+    else sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     // Storage may be unavailable; attribution is best-effort only.
   }
@@ -62,10 +91,12 @@ export function captureAttribution(): void {
 
 export function storedAttributionRef(): string | undefined {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return undefined;
-    return attributionRef(JSON.parse(raw) as Attribution);
+    return attributionRef(parseStoredAttribution(sessionStorage.getItem(STORAGE_KEY)));
   } catch {
     return undefined;
   }
+}
+
+export function isPublicAnalyticsPathname(pathname: string): boolean {
+  return !/^\/(?:admin|api|auth|setup|track|account|checkout|orders)(?:\/|$)/i.test(pathname);
 }

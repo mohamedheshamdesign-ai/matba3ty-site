@@ -60,7 +60,7 @@ test('discovery suggests a supported quantity and restores focus',async({page},i
   await expect(result).toBeVisible();
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
   await result.click();
-  await expect(page.locator('.product-detail select').nth(3)).toHaveValue('250');
+  await expect(page.getByRole('radio', { name: '250', exact: true })).toBeChecked();
   await expect(page.locator('.price-row .price')).toBeVisible();
   await expect(page.locator('.price-row')).toContainText('250');
 });

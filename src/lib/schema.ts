@@ -225,6 +225,7 @@ export const productSchema = z.object({
 export const permissions = [
   "catalog",
   "orders",
+  "leads",
   "finance",
   "staff",
   "settings",

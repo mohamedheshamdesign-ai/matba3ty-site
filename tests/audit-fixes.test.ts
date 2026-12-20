@@ -1,17 +1,30 @@
 import { expect, test } from "vitest";
-import { parseAttribution, attributionRef, withAttributionRef } from "../src/lib/attribution";
+import { parseAttribution, parseStoredAttribution, resolveAttribution, attributionRef, withAttributionRef, isPublicAnalyticsPathname } from "../src/lib/attribution";
 import { buildWhatsAppProductMessage, whatsappProductUrl } from "../src/lib/whatsapp-order";
 import { matchesSaleMode, saleModeLabel, startingPriceInfo } from "../src/lib/discovery";
 import { productData } from "../src/lib/discoverability";
 import { demoConfig } from "../src/lib/seed";
 import { publicCatalog } from "../src/lib/pricing";
 
-test("ANL-03 captures UTM and click ids, ref never exposes the click id", () => {
+test("ANL-03 keeps minimal campaign labels and excludes private routes", () => {
   const parsed = parseAttribution("?utm_source=google&utm_medium=cpc&utm_campaign=spring&gclid=SECRET123");
   expect(parsed).toMatchObject({ utm_source: "google", utm_medium: "cpc", utm_campaign: "spring" });
+  expect(JSON.stringify(parsed)).not.toContain("SECRET123");
   expect(attributionRef(parsed)).toBe("google/cpc/spring");
-  expect(attributionRef(parseAttribution("?gclid=SECRET123"))).toBe("google-ads");
-  expect(attributionRef(parseAttribution("?fbclid=SECRET123"))).toBe("meta-ads");
+  expect(attributionRef(parseAttribution("?gclid=SECRET123&fbclid=ALSOSECRET"))).toBeUndefined();
+  expect(parseAttribution("?utm_term=private-query&utm_content=private")).toBeNull();
+  expect(parseAttribution("?utm_campaign=123456789ABCDEF")).toBeNull();
+  expect(parseAttribution("?utm_campaign=01234567-89ab-cdef-0123-456789abcdef")).toBeNull();
+  const prior = parseAttribution("?utm_source=google&utm_medium=cpc&utm_campaign=spring", new Date("2026-12-20T00:00:00Z"));
+  expect(parseStoredAttribution(JSON.stringify(prior))).toEqual(prior);
+  expect(resolveAttribution("", JSON.stringify(prior))).toEqual(prior);
+  expect(resolveAttribution("?utm_campaign=summer", JSON.stringify(prior)))
+    .toMatchObject({ utm_campaign: "summer" });
+  expect(resolveAttribution("", "not-json")).toBeNull();
+  expect(isPublicAnalyticsPathname("/")).toBe(true);
+  for (const path of ["/admin", "/admin/login", "/api/v1/auth", "/track", "/orders/MT-PRIVATE"]) {
+    expect(isPublicAnalyticsPathname(path)).toBe(false);
+  }
   expect(parseAttribution("?page=2")).toBeNull();
   expect(withAttributionRef("طلب", "google/cpc")).toBe("طلب\nالمصدر: google/cpc");
   expect(withAttributionRef("طلب", undefined)).toBe("طلب");

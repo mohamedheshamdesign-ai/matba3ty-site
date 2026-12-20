@@ -125,7 +125,7 @@ export async function staff(permission?: Permission): Promise<Staff> {
 export function authorize(person: Staff, permission?: Permission) {
   if (!person.active) throw new HttpError(403, "غير مسموح.");
   const defaults: Record<Staff["role"], Permission[]> = {
-    owner: ["catalog", "orders", "finance", "staff", "settings", "backup"],
+    owner: ["catalog", "orders", "leads", "finance", "staff", "settings", "backup"],
     accountant: ["finance"],
     sales: ["orders"],
   };

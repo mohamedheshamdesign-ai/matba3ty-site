@@ -24,10 +24,7 @@ export interface WhatsAppLead {
   /** Price shown to the customer at click time (EGP), if any. */
   shownPrice?: string;
   preliminaryPrice?: boolean;
-  customerName?: string;
-  customerPhone?: string;
-  /** UTM / source ref captured on landing. */
-  source?: string;
+  /** Browser path at the click; unverified context, not customer identity. */
   page?: string;
 }
 
@@ -40,9 +37,6 @@ export const whatsappLeadInput = z.object({
   quantity: z.number().int().positive().max(100000).optional(),
   shownPrice: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).optional(),
   preliminaryPrice: z.boolean().optional(),
-  customerName: text(120),
-  customerPhone: z.string().trim().max(20).optional().default(""),
-  source: text(160),
   page: text(200),
 });
 
@@ -59,9 +53,6 @@ export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
     ...(input.quantity ? { quantity: input.quantity } : {}),
     ...(input.shownPrice ? { shownPrice: input.shownPrice } : {}),
     ...(input.preliminaryPrice ? { preliminaryPrice: true } : {}),
-    ...(input.customerName ? { customerName: input.customerName } : {}),
-    ...(input.customerPhone ? { customerPhone: input.customerPhone } : {}),
-    ...(input.source ? { source: input.source } : {}),
     ...(input.page ? { page: input.page } : {}),
   };
   await mutate((state) => {

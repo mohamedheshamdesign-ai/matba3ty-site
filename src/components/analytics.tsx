@@ -1,7 +1,8 @@
 "use client";
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { captureAttribution } from "@/lib/attribution";
+import { captureAttribution, clearLegacyAttribution, isPublicAnalyticsPathname } from "@/lib/attribution";
 
 // Env-gated analytics slots (ANL-01): nothing loads unless the owner sets a
 // real ID in the environment. No placeholder/fake IDs are ever shipped.
@@ -16,10 +17,14 @@ const validGtm = gtmId && /^GTM-[A-Z0-9]+$/i.test(gtmId) ? gtmId : undefined;
 const validGa4 = ga4Id && /^G-[A-Z0-9]+$/i.test(ga4Id) ? ga4Id : undefined;
 const validPixel = pixelId && /^\d{5,20}$/.test(pixelId) ? pixelId : undefined;
 
-export function Analytics() {
+export function Analytics({ enabled = true }: { enabled?: boolean }) {
+  const pathname = usePathname();
+  const publicContext = enabled && isPublicAnalyticsPathname(pathname);
   useEffect(() => {
-    captureAttribution();
-  }, []);
+    clearLegacyAttribution();
+    if (publicContext) captureAttribution();
+  }, [publicContext, pathname]);
+  if (!publicContext) return null;
   return (
     <>
       {validGtm && (

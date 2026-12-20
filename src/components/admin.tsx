@@ -84,6 +84,7 @@ type Tab =
 const permissionNames = {
   catalog: "الخامات والتسعير",
   orders: "الطلبات والملفات",
+  leads: "بيانات تواصل واتساب",
   finance: "الماليات والإيصالات",
   staff: "الموظفين",
   settings: "المحتوى والإعدادات",
@@ -667,8 +668,8 @@ export function Admin({ demo }: { demo: boolean }) {
   const can = (permission: string) => data.permissions.includes(permission);
   const config = data.config as ShopConfig | undefined;
   const nav: [Tab, string][] = [["overview", "الرئيسية"]];
-  if (can("orders") || can("finance"))
-    nav.push(["orders", "الطلبات"]);
+  if (can("orders") || can("leads") || can("finance"))
+    nav.push(["orders", can("leads") && !can("orders") ? "تواصل واتساب" : "الطلبات"]);
   if (can("orders")) nav.push(["quotations", "عروض الأسعار"], ["production", "الإنتاج"], ["customers", "العملاء"], ["pos", "طلب سريع"]);
   if (can("catalog"))
     nav.push(
@@ -806,7 +807,7 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
-        {tab === "orders" && <><WhatsAppLeads data={data} action={action} busy={busy} /><Orders target={target} data={data} action={action} busy={busy} /></>}
+        {tab === "orders" && <>{can("leads") && <WhatsAppLeads data={data} action={action} busy={busy} />}{(can("orders") || can("finance")) && <Orders target={target} data={data} action={action} busy={busy} />}</>}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
           convert={q=>{if(pendingSale || source){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
@@ -1504,36 +1505,37 @@ function Simulator({ config }: { config: ShopConfig }) {
     </form>
   );
 }
-const leadStatusLabels = { new: "جديد", contacted: "تم التواصل", done: "خلص" } as const;
+const leadStatusLabels = { new: "نقرة مسجلة — الرسالة غير مؤكدة", contacted: "علّم الموظف: تم التواصل", done: "انتهت المتابعة" } as const;
 const leadOriginLabels: Record<string, string> = {
   product: "صفحة منتج", cart: "السلة", quote: "عرض سعر",
   floating: "زرار واتساب العائم", contact: "التواصل", home: "الرئيسية",
 };
-/** Every «اطلب على واتساب» click, recorded before wa.me opened. */
+/** Unconfirmed click attempts; a record does not prove a message was sent. */
 function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
+  if (!data.permissions.includes("leads")) return null;
   const leads = data.whatsappLeads ?? [];
   const fresh = leads.filter((lead) => lead.status === "new").length;
   return (
     <section className="panel stack" aria-label="طلبات واتساب">
       <div className="row between">
-        <h2>طلبات واتساب{fresh ? ` (${fresh} جديد)` : ""}</h2>
-        <small>كل ضغطة «اطلب على واتساب» بتتسجل هنا قبل ما يفتح واتساب.</small>
+        <h2>محاولات تواصل واتساب{fresh ? ` (${fresh} غير مؤكدة)` : ""}</h2>
+        <small>السجل يثبت ضغطة الزر فقط، ولا يثبت فتح واتساب أو إرسال رسالة أو إنشاء طلب.</small>
       </div>
       {!leads.length ? (
-        <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا.</p>
+        <p>لا توجد نقرات مسجلة. أي نقرة تظهر هنا تظل غير مؤكدة حتى يتم التحقق من التواصل.</p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>الوقت</th><th>المنتج والاختيارات</th><th>السعر الظاهر</th><th>العميل</th><th>الحالة</th><th>إجراء</th></tr>
+              <tr><th>الوقت</th><th>المنتج والاختيارات</th><th>السعر المرسل من المتصفح</th><th>التواصل</th><th>الحالة</th><th>إجراء</th></tr>
             </thead>
             <tbody>
               {leads.map((lead) => (
                 <tr key={lead.id}>
-                  <td>{new Date(lead.createdAt).toLocaleString("ar-EG")}<br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}{lead.source ? ` · ${lead.source}` : ""}</small></td>
+                  <td>{new Date(lead.createdAt).toLocaleString("ar-EG")}<br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}</small></td>
                   <td><strong>{lead.productName || "استفسار عام"}</strong>{lead.choices && <><br /><small>{lead.choices}</small></>}{lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}</td>
                   <td>{lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <><br /><small>سعر مبدئي</small></>}</> : "يُأكد على واتساب"}</td>
-                  <td>{lead.customerName || "—"}{lead.customerPhone && <><br /><small dir="ltr">{lead.customerPhone}</small></>}</td>
+                  <td>غير مؤكد — يُستكمل عبر واتساب</td>
                   <td>{leadStatusLabels[lead.status]}</td>
                   <td>
                     {lead.status === "new" && (
@@ -1876,7 +1878,7 @@ function Customers({ orders,quotes,open }: { orders: Data["orders"]; quotes: Dat
 }
 const roleTypeLabels = { owner: "مدير", accountant: "محدود", sales: "محدود" } as const;
 const defaultPermissions: Record<Staff["role"], string[]> = {
-  owner: ["catalog", "orders", "finance", "staff", "settings", "backup"],
+  owner: ["catalog", "orders", "leads", "finance", "staff", "settings", "backup"],
   accountant: ["finance"],
   sales: ["orders"],
 };

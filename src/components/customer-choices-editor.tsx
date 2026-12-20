@@ -663,8 +663,6 @@ export function PricingModeEditor({
             {numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
             {numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
             {numberField("مصاريف عامة ٪", auto.overheadPct, (v) => patchAuto({ overheadPct: v }))}
-            {numberField("نسبة الربح ٪", auto.markupPct, (v) => patchAuto({ markupPct: v }))}
-            {moneyField("حد أدنى لسعر الشغلانة (جنيه)", auto.minPrice, (v) => patchAuto({ minPrice: v }))}
           </div>
           <label className="field">
             عمليات تشطيب مربوطة من بيانات التشطيب
@@ -982,6 +980,7 @@ export function ChoiceLibraryEditor({
   const [baseVersion, setBaseVersion] = useState(version);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string>("");
   const confirmed = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
 
@@ -1068,6 +1067,7 @@ export function ChoiceLibraryEditor({
     const id = uniqueId("choice", new Set(groups.map((group) => group.id)));
     const valueId = uniqueId("value", new Set());
     confirmed.current = false;
+    setOpenGroup(id);
     setGroups([
       ...groups,
       {
@@ -1189,16 +1189,7 @@ export function ChoiceLibraryEditor({
           </button>
         </div>
         <p>
-          دي الاختيارات البسيطة اللي العميل بيختار منها على صفحة المنتج، زي نوع
-          الورق والحماية والكمية. كل اختيار مربوط من ورا الكواليس بورق أو
-          تشطيب أو أوجه أو كمية من بياناتك الفنية، والعميل مش بيشوف الربط ده.
-          اربط المجموعات بالمنتجات من تعديل كل منتج، خطوة «اختيارات العميل».
-        </p>
-        <p className="notice">
-          إضافة السعر: سيبها فاضية لو السعر يُأكد على واتساب، واكتب 0 لو
-          الاختيار من غير إضافة، أو اكتب رقم بالجنيه بيتزود مرة واحدة على
-          إجمالي سطر الطلب. مفيش أسعار بتتخمن: أي اختيار فاضي بيحوّل السطر
-          لـ«يُأكد على واتساب» بدل ما يظهر رقم غلط.
+          الاختيارات البسيطة اللي العميل بيختار منها. افتح «تعديل» لأي مجموعة عشان تغيّر اختياراتها أو إضافة سعرها؛ الربط الفني ورا الكواليس والعميل مش بيشوفه.
         </p>
         {feedback && (
           <div
@@ -1262,6 +1253,10 @@ export function ChoiceLibraryEditor({
                     {" · "}الكود <bdi dir="ltr">{group.id}</bdi>
                   </small>
                   <div className="pm-row">
+                    <button type="button" className="button secondary" aria-expanded={openGroup === group.id}
+                      onClick={() => setOpenGroup(openGroup === group.id ? "" : group.id)}>
+                      {openGroup === group.id ? "اقفل التعديل" : `تعديل (${group.values.length} اختيار)`}
+                    </button>
                     <button
                       type="button"
                       aria-label={`تقديم ${group.name}`}
@@ -1293,6 +1288,7 @@ export function ChoiceLibraryEditor({
                     </button>
                   </div>
                 </div>
+                {openGroup === group.id && <>
                 <div className="pm-pair">
                   <label className="field">
                     اسم المجموعة كما يظهر للعميل
@@ -1562,6 +1558,7 @@ export function ChoiceLibraryEditor({
                 >
                   <Plus aria-hidden size={17} /> اختيار جديد في «{group.name}»
                 </button>
+                </>}
               </fieldset>
             );
           })}

@@ -121,6 +121,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const restoreFocus = useRef<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [menu,setMenu] = useState(false);
+  const [ordersView,setOrdersView] = useState<"whatsapp"|"orders">("whatsapp");
   const [pendingSale,setPendingSale] = useState(false);
   const [source,setSource] = useState<Data['quotations'][number]>();
   const [queueReturn,setQueueReturn] = useState<{tab:'overview'|'production'; id:string; scroll:number}>();
@@ -707,11 +708,11 @@ export function Admin({ demo }: { demo: boolean }) {
           if (section) open(section as Tab);
         }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
           {([
-            ["الطلبات",["overview","orders","quotations","production","customers","pos"]],
-            ["المنتجات",["products","choiceGroups","categories","storefront"]],
-            ["الأسعار والإنتاج",["papers","finishing","sizes","machines","simulator","shipping","discounts","history"]],
-            ["الإعدادات",["settings","staff","reports","audit"]],
-          ] as [string,Tab[]][]).map(([label,keys])=>{
+            ["شغل النهاردة",["overview","orders","quotations","production"],false],
+            ["المنتجات",["products","choiceGroups"],false],
+            ["المتجر",["storefront","settings","staff"],false],
+            ["متقدم",["categories","papers","finishing","sizes","machines","shipping","discounts","simulator","reports","history","audit","customers"],true],
+          ] as [string,Tab[],boolean][]).map(([label,keys,advanced])=>{
             const links=nav.filter(([key])=>keys.includes(key)).map(([key, name]) => (
             <button
               key={key}
@@ -723,6 +724,7 @@ export function Admin({ demo }: { demo: boolean }) {
             </button>
           ));
           if(!links.length)return null;
+          if(advanced) return <details key={label} className="admin-group admin-advanced" open={keys.includes(tab)}><summary className="admin-group-label">{label}</summary>{links}</details>;
           return <div key={label} className="admin-group"><small className="admin-group-label">{label}</small>{links}</div>;
           })}
         </nav>
@@ -750,7 +752,6 @@ export function Admin({ demo }: { demo: boolean }) {
       <main className="admin-main" id="main">
         <div className="row between">
           <div>
-            <div className="eyebrow">مساحة شغلك</div>
             <h1 tabIndex={-1}>{nav.find(([key]) => key === tab)?.[1]}</h1>
           </div>
           <button
@@ -807,7 +808,17 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
-        {tab === "orders" && <>{can("leads") && <WhatsAppLeads data={data} action={action} busy={busy} />}{(can("orders") || can("finance")) && <Orders target={target} data={data} action={action} busy={busy} />}</>}
+        {tab === "orders" && <>
+          <div className="row between orders-toolbar">
+            <div className="orders-tabs" role="tablist" aria-label="الطلبات وواتساب">
+              {can("leads") && <button type="button" role="tab" aria-selected={ordersView==="whatsapp"} className={ordersView==="whatsapp"?"active":""} onClick={()=>setOrdersView("whatsapp")}>طلبات واتساب</button>}
+              {(can("orders") || can("finance")) && <button type="button" role="tab" aria-selected={ordersView==="orders" || !can("leads")} className={ordersView==="orders" || !can("leads")?"active":""} onClick={()=>setOrdersView("orders")}>الطلبات</button>}
+            </div>
+            {can("orders") && <button type="button" className="button secondary" onClick={()=>open("pos")}>طلب سريع</button>}
+          </div>
+          {can("leads") && (ordersView==="whatsapp") && <WhatsAppLeads data={data} action={action} busy={busy} />}
+          {(can("orders") || can("finance")) && (ordersView==="orders" || !can("leads")) && <Orders target={target} data={data} action={action} busy={busy} />}
+        </>}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
           convert={q=>{if(pendingSale || source){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}

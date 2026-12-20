@@ -2,6 +2,7 @@ import { RootDocument, rootMetadata, rootViewport } from "@/components/root-docu
 import "../globals.css";
 import "../counter.css";
 import "../print-counter.css";
+import "../vistaprint-demo.css";
 
 export const viewport = rootViewport;
 export const metadata = rootMetadata;

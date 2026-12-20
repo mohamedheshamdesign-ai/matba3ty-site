@@ -141,21 +141,27 @@ function ProductCard({
       <div className="product-picture">
         <Artwork eager={eager} kind={product.artwork} color={product.color}
           image={product.image} alt={coverAlt(product)} />
+        <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
+          {saleModeLabel(product)}
+        </span>
       </div>
-      <h3>
-        <Link className="product-card-link" href={productPath(product, query)}
-          aria-describedby={priceId}>
-          {product.name}
-        </Link>
-      </h3>
-      <p className="starting-price" id={priceId} aria-live="polite">
-        {from !== null
-          ? <>ابتداءً من <bdi>{egp(from)}</bdi> · {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(fromInfo?.basis)}{fromInfo?.perPiece ? <> · <bdi>{egp(fromInfo.perPiece)}</bdi> للقطعة</> : null}{!catalog.settings.pricesVerified && <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>}</>
-          : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
-      </p>
-      <span className={instantOf(product) ? "product-badge instant" : "product-badge manual"}>
-        {saleModeLabel(product)}
-      </span>
+      <div className="product-card-body">
+        <h3>
+          <Link className="product-card-link" href={productPath(product, query)}
+            aria-describedby={priceId}>
+            {product.name}
+          </Link>
+        </h3>
+        <p className="starting-price" id={priceId} aria-live="polite">
+          {from !== null
+            ? <><span className="from-label">ابتداءً من</span> <bdi className="from-price">{egp(from)}</bdi><span className="from-basis">{searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(fromInfo?.basis)}{fromInfo?.perPiece ? <> · <bdi>{egp(fromInfo.perPiece)}</bdi> للقطعة</> : null}</span>{!catalog.settings.pricesVerified && <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>}</>
+            : saleModeOf(product) === "detailed" ? "السعر لسه بيتظبط" : "السعر يُأكد على واتساب"}
+        </p>
+        <span className="product-card-cta" aria-hidden="true">
+          {saleModeOf(product) === "detailed" ? "شوف الاختيارات والسعر" : "اطلب عرض سعر"}
+          <ChevronLeft size={17} />
+        </span>
+      </div>
     </article>
   );
 }
@@ -338,7 +344,7 @@ export function Header({
         <div className="container header-row">
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
             <Image
-              src="/shop/logo-white.svg"
+              src="/shop/logo-dark.svg"
               alt="مطبعتي"
               width={114}
               height={47}
@@ -358,10 +364,8 @@ export function Header({
             </Link>
             {catalog.requestsOpen && <Link href="/quote">طلب عرض سعر</Link>}
             <Link href="/track">تتبّع طلبك</Link>
-            <Link href="/policies">الشحن وسياسة الطلبات</Link>
             <Link href="/guide">دليل الطباعة</Link>
             <Link href="/contact">تواصل معانا</Link>
-            <Link href="/about">عن مطبعتي</Link>
           </nav>
           <div className="row">
             {catalog.checkoutOpen && (
@@ -384,6 +388,14 @@ export function Header({
             </button>
           </div>
         </div>
+        <nav className="category-strip" aria-label="تصنيفات المطبوعات">
+          <div className="container category-strip-row">
+            <Link href="/#products">كل المطبوعات</Link>
+            {catalog.categories.map((category) => (
+              <Link key={category.id} href={categoryPath(category.id)}>{category.name}</Link>
+            ))}
+          </div>
+        </nav>
       </header>
     </>
   );
@@ -684,6 +696,7 @@ export function Home({
           <div className="sample-stage">
             <section className="container hero print-counter">
               <div className="hero-copy">
+                <p className="hero-eyebrow">مطبعة أونلاين في مصر · طلبك على واتساب</p>
                 <h1>{catalog.demo ? "عايز تطبع إيه؟" : catalog.settings.headline}</h1>
                 <p>
                   {catalog.demo
@@ -699,6 +712,11 @@ export function Home({
                     <ClipboardList size={20} /> اطلب عرض سعر
                   </Link>}
                 </div>
+                <ul className="hero-points">
+                  <li>اختيارات بسيطة من غير مصطلحات</li>
+                  <li>السعر ظاهر وانت بتختار</li>
+                  <li>تأكيد نهائي على واتساب قبل التنفيذ</li>
+                </ul>
               </div>
               <Samples catalog={catalog} />
             </section>
@@ -710,13 +728,19 @@ export function Home({
             {!catalog.settings.home && <section className="section container category-nav" aria-label="تصنيفات المطبوعات">
               <h2>اتصفح حسب التصنيف</h2>
               <nav className="category-cards">
-                {categories.map((item) => (
+                {categories.map((item) => {
+                  const representative = all.find((product) => product.categoryId === item.id);
+                  return (
                   <Link key={item.id} href={categoryPath(item.id)} className="category-card" aria-label={item.name}>
-                    <strong>{item.name}</strong>
-                    <small>{all.filter((product) => product.categoryId === item.id).length} منتج</small>
-                    {item.description && <span>{item.description}</span>}
+                    {representative && <Artwork thumbnail kind={representative.artwork} color={representative.color} image={representative.image} alt="" />}
+                    <span className="category-card-text">
+                      <strong>{item.name}</strong>
+                      <small>{all.filter((product) => product.categoryId === item.id).length} منتج</small>
+                    </span>
+                    <ChevronLeft size={18} aria-hidden="true" />
                   </Link>
-                ))}
+                  );
+                })}
               </nav>
             </section>}
             {(() => { const seenInSector = new Set<string>(); return sectors.map((sector) => {
@@ -743,6 +767,21 @@ export function Home({
               );
             }); })()}
           </>
+        )}
+        {!filtered && (
+          <section className="container design-help" aria-label="مساعدة في التصميم">
+            <div>
+              <p className="hero-eyebrow">التصميم مش هيعطّلك</p>
+              <h2>عندك تصميم؟ ولا محتاج حد يظبطهولك؟</h2>
+              <p>ابعت ملفك الجاهز وهنراجعه قبل الطباعة، أو كلمنا لو محتاج ترتيب بسيط أو تصميم من الصفر. التأكيد النهائي دايمًا على واتساب قبل التنفيذ.</p>
+            </div>
+            <div className="design-help-actions">
+              <Link className="button" href="/guide">إرشادات تجهيز الملف</Link>
+              {catalog.settings.whatsapp && (
+                <a className="button secondary" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، محتاج مساعدة في تصميم مطبوعات.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "home" })}>كلمنا واتساب</a>
+              )}
+            </div>
+          </section>
         )}
         <section className="section container" id="products">
           <div className="row between section-heading">
@@ -1006,6 +1045,63 @@ function whatsappHref(catalog: PublicCatalog, text: string): string | undefined 
     : undefined;
 }
 
+
+/** Vistaprint-style quantity price table: same current selections, every
+ * quantity in the price matrix, total + per-piece. Rows are buttons that
+ * switch the quantity choice. Preliminary labelling stays with the price. */
+function QuantityPriceTable({ product, groups, line, change, preliminary }: {
+  product: PublicCatalog["products"][number];
+  groups: ReturnType<typeof resolvedChoices>;
+  line: ChoiceLine;
+  change: (next: ChoiceLine) => void;
+  preliminary: boolean;
+}) {
+  const matrixIds = new Set(product.priceMatrixGroupIds ?? []);
+  const quantityGroup = groups.find((group) => matrixIds.has(group.groupId) && group.values.some((value) => value.quantity));
+  if (!quantityGroup || !(product.combinationPrices ?? []).length) return null;
+  const picks = normalizeSelections(groups, line.selectedChoices);
+  const outsideDelta = selectionDelta(groups.filter((group) => !matrixIds.has(group.groupId)), picks);
+  if (outsideDelta === null) return null;
+  const rows = quantityGroup.values.flatMap((value) => {
+    if (!value.quantity) return [];
+    const wanted = picks
+      .filter((pick) => matrixIds.has(pick.groupId))
+      .map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId: value.id } : pick)
+      .map((pick) => `${pick.groupId}:${pick.valueId}`).sort().join("|");
+    const entry = (product.combinationPrices ?? []).find((item) =>
+      (item.selections ?? []).map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|") === wanted);
+    const price = entry && Number(entry.price) > 0 ? Number(entry.price) + outsideDelta : null;
+    return price === null ? [] : [{ value, quantity: value.quantity, price }];
+  });
+  if (rows.length < 2) return null;
+  const current = picks.find((pick) => pick.groupId === quantityGroup.groupId)?.valueId;
+  const baseUnit = rows[0].price / rows[0].quantity;
+  return (
+    <section className="quantity-table" aria-label="أسعار الكميات">
+      <div className="quantity-table-head">
+        <h2>سعر الكمية</h2>
+        {preliminary && <small>أسعار مبدئية تُأكد على واتساب</small>}
+      </div>
+      <div className="quantity-rows" role="group" aria-label="اختيار الكمية من جدول الأسعار">
+        {rows.map((row) => {
+          const unit = row.price / row.quantity;
+          const saving = baseUnit > 0 ? Math.round((1 - unit / baseUnit) * 100) : 0;
+          return (
+            <button key={row.value.id} type="button" className={row.value.id === current ? "quantity-row selected" : "quantity-row"}
+              aria-pressed={row.value.id === current}
+              onClick={() => change({ ...line, quantity: row.quantity, selectedChoices: picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId: row.value.id } : pick) })}>
+              <span className="quantity-count"><bdi>{row.quantity}</bdi> قطعة</span>
+              <span className="quantity-unit"><bdi>{egp(unit)}</bdi> للقطعة{saving > 0 && <em>وفّر {saving}%</em>}</span>
+              <bdi className="quantity-total">{egp(row.price)}</bdi>
+            </button>
+          );
+        })}
+      </div>
+      <p className="muted">كل ما الكمية تكبر، سعر القطعة بيقل. السعر النهائي بيتأكد على واتساب قبل التنفيذ.</p>
+    </section>
+  );
+}
+
 export function ProductBuilder({
   catalog,
   product,
@@ -1035,6 +1131,7 @@ export function ProductBuilder({
   const [priceError, setPriceError] = useState("");
   const [qtyNotice, setQtyNotice] = useState("");
   const [note, setNote] = useState("");
+  const [designMethod, setDesignMethod] = useState("عندي تصميم جاهز");
   const size = catalog.sizes.find((s) => s.id === line.sizeId);
   const paper = catalog.papers.find((p) => p.id === line.paperId);
   const [percent, setPercent] = useState(0);
@@ -1079,6 +1176,7 @@ export function ProductBuilder({
     quoteMode || unpriced || quote?.priceState === "quote" || (quote !== null && quote.price === null);
   const displayPrice = priceOnWhatsApp ? null : localPrice ?? serverPrice;
   const optionsText = quote?.options || choiceLabels(groups, line.selectedChoices).join(" · ");
+  const orderOptions = [optionsText, `التصميم: ${designMethod}`].filter(Boolean).join(" · ");
 
   function change(next: ChoiceLine) {
     // Optimistic calculator update: adjust the last server total by the
@@ -1173,7 +1271,7 @@ export function ProductBuilder({
   const orderWhatsApp = catalog.settings.whatsapp && !quoteMode
     ? whatsappProductUrl(catalog.settings.whatsapp, {
         productName: product.name,
-        options: optionsText,
+        options: orderOptions,
         quantity: line.quantity,
         price: displayPrice,
         preliminary: !catalog.settings.pricesVerified,
@@ -1261,6 +1359,19 @@ export function ProductBuilder({
             </details>
           )}
           <Options product={product} line={line} change={change} />
+          {!quoteMode && <QuantityPriceTable product={product} groups={groups} line={line} change={change} preliminary={!catalog.settings.pricesVerified} />}
+          <fieldset className="design-method">
+            <legend>التصميم جاهز؟</legend>
+            <div className="design-method-options">
+              {["عندي تصميم جاهز", "عندي لوجو وعايز ترتيب بسيط", "محتاج تصميم من الصفر"].map((option) => (
+                <label key={option} className={designMethod === option ? "selected" : ""}>
+                  <input type="radio" name="design-method" value={option} checked={designMethod === option} onChange={() => setDesignMethod(option)} />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </div>
+            <small className="muted">اختيارك هيروح مع رسالة الواتساب، وهنراجع الملف معاك قبل الطباعة.</small>
+          </fieldset>
           {/* Assigned customer choices replace the technical selectors:
               paper/finishing/sides/quantity mapping lives in the dashboard
               and the line still carries sensible base defaults. */}
@@ -1419,7 +1530,12 @@ export function ProductBuilder({
                   <small className="muted">
                     هنبعت اختياراتك والكمية والسعر الظاهر في رسالة جاهزة، والتأكيد النهائي على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.
                   </small>
-                  <p className="trust-line">اختيارات بسيطة · السعر ظاهر قبل الطلب · التأكيد على واتساب قبل التنفيذ · {turnaroundLabel(turnaroundFor(product, catalog.categories.find((c) => c.id === product.categoryId)))}</p>
+                  <ul className="order-benefits">
+                    <li>رسالة جاهزة فيها اختياراتك والسعر الظاهر</li>
+                    <li>مراجعة للملف وتأكيد نهائي قبل التنفيذ</li>
+                    <li>{turnaroundLabel(turnaroundFor(product, catalog.categories.find((c) => c.id === product.categoryId)))}</li>
+                    <li>مفيش دفع أونلاين ولا دفع عند الاستلام</li>
+                  </ul>
                 </>
               )}
               <div className="file-tips"><FileCheck/><p>بنراجع الملف قبل الطباعة. <Link href="/guide" className="text-link">شوف إرشادات تجهيز الملف ↖</Link></p></div>

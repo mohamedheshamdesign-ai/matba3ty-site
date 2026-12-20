@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpLeft, ClipboardList, FileCheck, ShoppingBag } from "lucide-react";
+import { ArrowUpLeft, ClipboardList, FileCheck } from "lucide-react";
 import type { adminState } from "@/lib/admin";
 import { egp } from "@/lib/client";
 import { statusLabels } from "@/lib/schema";
@@ -189,10 +189,6 @@ export function WorkQueue({ data, open, production }: { data: Data; open: Open; 
           </section>}
         </div>
       </>}
-      {!production && data.report && <button className="report-link" onClick={() => open("reports")}>
-        <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
-      </button>}
-      {!production && data.permissions.includes("catalog") && <button className="text-link" onClick={() => open("simulator")}>اختبر تكلفة الطباعة وسعر البيع في المحاكي</button>}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

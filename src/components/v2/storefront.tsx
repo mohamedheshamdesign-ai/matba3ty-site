@@ -675,12 +675,6 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       if (featured.length >= 8) break;
     }
   }
-  const steps = content && content.steps.length >= 3 ? content.steps.slice(0, 3) : [
-    "اختار منتجك واختياراتك بلغة بسيطة، والسعر بيظهر وانت بتختار.",
-    "دوس «اطلب على واتساب» — رسالة جاهزة فيها المنتج والكمية والسعر الظاهر.",
-    "بنأكد معاك السعر النهائي والتصميم والتنفيذ على واتساب قبل ما نبدأ.",
-  ];
-  const stepTitles = ["اختار منتجك", "اطلب على واتساب", "أكّد قبل التنفيذ"];
   const faq = content?.faq?.length ? content.faq : DEFAULT_FAQ;
   const designCategory = categories.find((c) => c.id === "design-services");
   const sectorCards = sectors
@@ -719,10 +713,6 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
                 </a>
               )}
             </div>
-            <p className="hero-note">
-              <BadgeCheck size={18} aria-hidden="true" />
-              اختار المواصفات وشوف التكلفة المبدئية — والسعر النهائي وطريقة الدفع بيتأكدوا على واتساب قبل التنفيذ.
-            </p>
           </div>
           <HeroVisual catalog={catalog} image={content?.heroImage || undefined} />
         </section>
@@ -738,26 +728,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
         </ul>
       </div>
 
-      {/* 3 — How ordering works, once */}
-      <section className="home-section container" aria-label="إزاي الطلب بيتم">
-        <div className="section-head">
-          <div>
-            <h2>{content?.stepsTitle || "إزاي تطلب في 3 خطوات"}</h2>
-          </div>
-          <Link className="text-link" href="/guide">دليل تجهيز التصميم ↖</Link>
-        </div>
-        <ol className="steps">
-          {steps.map((step, index) => (
-            <li key={index}>
-              <b aria-hidden="true">{index + 1}</b>
-              <h3>{stepTitles[index] ?? `خطوة ${index + 1}`}</h3>
-              <p>{step}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* 4 — Categories, compact */}
+      {/* 3 — Categories, compact */}
       <section className="home-section container" id="categories" aria-label="تصنيفات المطبوعات">
         <div className="section-head">
           <div>

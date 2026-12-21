@@ -9,13 +9,13 @@ import {
 import type { PublicCatalog } from "@/lib/pricing";
 import type { HomeContent } from "@/lib/home-content";
 import {
-  catalogFilter, description, isQuotePath, minimumQuantity, printIndex,
+  catalogFilter, isQuotePath, minimumQuantity, printIndex,
   saleModeLabel, matchesSaleMode, searchQuantity, startingPriceInfo,
   type Listing,
 } from "@/lib/discovery";
 import { categoryPath, sectors } from "@/lib/categories";
 import { imagePath, productGallery } from "@/lib/product-image";
-import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
+import { turnaroundFor } from "@/lib/turnaround";
 import { egp } from "@/lib/client";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
@@ -109,8 +109,8 @@ function coverAlt(product: Listing) {
     : "";
 }
 
-/** The one product card used everywhere: image + badge, name, one useful
- * description line, honest price block, preliminary turnaround. The whole
+/** The one product card used everywhere: image + badge, title, price line,
+ * turnaround only (owner: details live inside the product page). The whole
  * card opens the product; the link is named by the product name only. */
 export function ProductCard({
   product, catalog, query = "", eager = false,
@@ -125,7 +125,6 @@ export function ProductCard({
   const searched = instantOf(product) ? searchQuantity(query, product) : undefined;
   const category = catalog.categories.find((c) => c.id === product.categoryId);
   const turnaround = turnaroundFor(product, category);
-  const desc = product.shortDescription?.trim() || description(product, catalog);
   const quote = saleModeOf(product) === "quote";
   return (
     <article className="product-card" data-sale-mode={saleModeOf(product)}>
@@ -143,7 +142,6 @@ export function ProductCard({
             {product.name}
           </Link>
         </h3>
-        {desc && <p className="card-desc">{desc}</p>}
         <p className="starting-price" id={priceId}>
           {info ? (
             <>
@@ -153,9 +151,6 @@ export function ProductCard({
                 {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(info.basis)}
                 {info.perPiece ? <> · <bdi>{egp(info.perPiece)}</bdi> للقطعة</> : null}
               </span>
-              {!catalog.settings.pricesVerified && (
-                <small className="preliminary-note">سعر مبدئي يُأكد على واتساب</small>
-              )}
             </>
           ) : quote ? (
             <span className="basis">السعر حسب المقاس والخامة والكمية — يُأكد على واتساب</span>
@@ -165,7 +160,7 @@ export function ProductCard({
         </p>
         <p className="card-turnaround">
           <Clock3 size={16} aria-hidden="true" />
-          {isolateRanges(turnaroundLabel(turnaround))}
+          {isolateRanges(turnaround.text)}
         </p>
       </div>
     </article>
@@ -625,7 +620,7 @@ function HeroVisual({ catalog, image }: { catalog: PublicCatalog; image?: string
 const DEFAULT_FAQ = [
   {
     question: "إزاي أطلب؟",
-    answer: "اختار المنتج واختياراتك، شوف السعر، ودوس «اطلب على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.",
+    answer: "اختار المنتج واختياراتك، شوف السعر، ودوس «أكد على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.",
   },
   {
     question: "أدفع إزاي؟",
@@ -675,12 +670,6 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       if (featured.length >= 8) break;
     }
   }
-  const steps = content && content.steps.length >= 3 ? content.steps.slice(0, 3) : [
-    "اختار منتجك واختياراتك بلغة بسيطة، والسعر بيظهر وانت بتختار.",
-    "دوس «اطلب على واتساب» — رسالة جاهزة فيها المنتج والكمية والسعر الظاهر.",
-    "بنأكد معاك السعر النهائي والتصميم والتنفيذ على واتساب قبل ما نبدأ.",
-  ];
-  const stepTitles = ["اختار منتجك", "اطلب على واتساب", "أكّد قبل التنفيذ"];
   const faq = content?.faq?.length ? content.faq : DEFAULT_FAQ;
   const designCategory = categories.find((c) => c.id === "design-services");
   const sectorCards = sectors
@@ -715,14 +704,10 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
                 <a className="button secondary" href={waHref("أهلًا مطبعتي، عايز أطلب مطبوعات.")}
                   target="_blank" rel="noreferrer"
                   onClick={() => recordWhatsAppClick({ origin: "home" })}>
-                  <WhatsAppIcon size={20} /> اطلب على واتساب
+                  <WhatsAppIcon size={20} /> أكد على واتساب
                 </a>
               )}
             </div>
-            <p className="hero-note">
-              <BadgeCheck size={18} aria-hidden="true" />
-              اختار المواصفات وشوف التكلفة المبدئية — والسعر النهائي وطريقة الدفع بيتأكدوا على واتساب قبل التنفيذ.
-            </p>
           </div>
           <HeroVisual catalog={catalog} image={content?.heroImage || undefined} />
         </section>
@@ -738,26 +723,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
         </ul>
       </div>
 
-      {/* 3 — How ordering works, once */}
-      <section className="home-section container" aria-label="إزاي الطلب بيتم">
-        <div className="section-head">
-          <div>
-            <h2>{content?.stepsTitle || "إزاي تطلب في 3 خطوات"}</h2>
-          </div>
-          <Link className="text-link" href="/guide">دليل تجهيز التصميم ↖</Link>
-        </div>
-        <ol className="steps">
-          {steps.map((step, index) => (
-            <li key={index}>
-              <b aria-hidden="true">{index + 1}</b>
-              <h3>{stepTitles[index] ?? `خطوة ${index + 1}`}</h3>
-              <p>{step}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* 4 — Categories, compact */}
+      {/* 3 — Categories, compact */}
       <section className="home-section container" id="categories" aria-label="تصنيفات المطبوعات">
         <div className="section-head">
           <div>
@@ -964,7 +930,7 @@ function Listing({
         {activeCategory && (
           <p className="card-turnaround">
             <Clock3 size={16} aria-hidden="true" />
-            {isolateRanges(turnaroundLabel(turnaroundFor({ categoryId: activeCategory.id }, activeCategory)))}
+            {isolateRanges(turnaroundFor({ categoryId: activeCategory.id }, activeCategory).text)}
           </p>
         )}
       </div>

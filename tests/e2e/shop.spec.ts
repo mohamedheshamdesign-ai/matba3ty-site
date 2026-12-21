@@ -96,8 +96,8 @@ test("guest orders, owner updates paper, historical price stays fixed", async ({
       "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n",
     ),
   });
-  await expect(page.getByRole("button", { name: "أضف للسلة" })).toBeEnabled();
-  await page.getByRole("button", { name: "أضف للسلة" }).click();
+  await expect(page.getByRole("button", { name: "أضف إلى السلة" }).last()).toBeEnabled();
+  await page.getByRole("button", { name: "أضف إلى السلة" }).last().click();
   await page.getByRole("link", { name: "كمّل الطلب" }).click();
   await page.getByLabel("الاسم بالكامل").fill("عميل تجريبي");
   await page.getByLabel("رقم الموبايل").fill("01000000000");

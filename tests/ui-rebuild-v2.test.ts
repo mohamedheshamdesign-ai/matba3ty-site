@@ -52,11 +52,11 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
 });
 
 describe("ui rebuild v2: honest price and one clear path", () => {
-  it("card starting price carries basis, per-piece and preliminary label", () => {
+  it("card starting price carries basis and per-piece, no repeated preliminary line", () => {
     expect(storefront).toContain("ابتداءً من");
-    expect(storefront).toContain("سعر مبدئي يُأكد على واتساب");
+    expect(storefront).not.toContain("سعر مبدئي يُأكد على واتساب");
     expect(storefront).toContain("لقطعة".replace("لقطعة", "للقطعة"));
-    expect(storefront).toContain("turnaroundLabel(turnaround)");
+    expect(storefront).toContain("turnaround.text");
   });
 
   it("quantity table shows real per-piece saving, never a marketing number", () => {
@@ -73,15 +73,17 @@ describe("ui rebuild v2: honest price and one clear path", () => {
     expect(product).toContain("مفيش دفع أونلاين أو دفع عند الاستلام");
   });
 
-  it("home is 9 single-purpose sections without repeating the catalog", () => {
+  it("home is single-purpose sections without repeating the catalog", () => {
     for (const marker of [
-      "hero-band", "trust-strip", "إزاي تطلب في 3 خطوات", "اتصفح حسب التصنيف",
+      "hero-band", "trust-strip", "اتصفح حسب التصنيف",
       "منتجات مختارة", "بتطبع لمين؟", "التصميم مش هيعطّلك", "أسئلة شائعة",
       "مش لاقي اللي بتدور عليه؟",
     ]) {
       expect(storefront).toContain(marker);
     }
     expect(storefront).not.toContain("showAll");
+    expect(storefront).not.toContain("إزاي تطلب في 3 خطوات");
+    expect(storefront).not.toContain("اختار المواصفات وشوف التكلفة المبدئية");
   });
 });
 

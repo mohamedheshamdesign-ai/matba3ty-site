@@ -393,6 +393,42 @@ export function ProductBuilder({
   // setup — the design answer travels with the line instead.
   const canAdd =
     !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating;
+  const handleAddToCart = async () => {
+    setBusy(true);
+    try {
+      await updateCart(current => {
+        if (current.length >= 20) throw new RangeError();
+        return [...current, {
+          ...line,
+          selectedChoices: hasChoices
+            ? normalizeSelections(groups, line.selectedChoices)
+            : line.selectedChoices,
+          uploadId, artworkNote: note, key: crypto.randomUUID(),
+          name: product.name, fileName,
+          options: quote!.options || optionsText,
+          price: quote!.price!,
+          packs: 1,
+          baseQuantity: line.quantity,
+          basePrice: quote!.price!,
+          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
+          priceState: quote!.priceState ?? "confirmed",
+        }];
+      });
+    } catch (error) {
+      if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
+      setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
+      return;
+    } finally {
+      setBusy(false);
+    }
+    setError("");
+    setAdded(true);
+    debugEvent("add_to_cart");
+    setFile(undefined);
+    setNote("");
+    setUploadId(undefined);
+    setFileName("");
+  };
   const choiceStepCount = groups.filter(
     (group) => !group.values.some((value) => value.quantity),
   ).length + (quantityGroup ? 1 : 0);
@@ -408,7 +444,7 @@ export function ProductBuilder({
           ? `${egp(displayPrice / line.quantity)} للقطعة · ${line.quantity} قطعة`
           : `${line.quantity} قطعة`}
         href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
-        hrefLabel={orderWhatsApp ? "اطلب على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
+        hrefLabel={orderWhatsApp ? "أكد على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
         external={!!orderWhatsApp}
         onOrderClick={recordOrder}
       />
@@ -606,11 +642,17 @@ export function ProductBuilder({
               </Link>
             ) : orderWhatsApp ? (
               <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-                <WhatsAppIcon size={22} /> اطلب على واتساب
+                <WhatsAppIcon size={22} /> أكد على واتساب
                 {displayPrice !== null && <span aria-hidden="true">· {egp(displayPrice)}</span>}
               </a>
             ) : (
               <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
+            )}
+            {!quoteMode && catalog.cartOpen && !priceOnWhatsApp && (
+              <button className="button secondary" disabled={busy || added || !canAdd}
+                onClick={handleAddToCart}>
+                <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
+              </button>
             )}
             <small>
               هنبعت رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر،
@@ -655,7 +697,7 @@ export function ProductBuilder({
             <section className="panel stack" aria-label="إضافة للسلة">
               <h2 style={{ fontSize: 19 }}>عايز تطلب أكتر من منتج مع بعض؟</h2>
               <p className="muted">
-                ضيف المنتج للسلة وكمّل تسوّق، أو اطلب على واتساب على طول من الزرار اللي فوق. رفع التصميم اختياري دلوقتي.
+                ضيف المنتج للسلة وكمّل تسوّق، أو أكد على واتساب على طول من الزرار اللي فوق. رفع التصميم اختياري دلوقتي.
                 بنراجع الملف قبل الطباعة — <Link href="/guide" className="text-link">إرشادات تجهيز الملف ↖</Link>
               </p>
               <label
@@ -738,44 +780,9 @@ export function ProductBuilder({
                 <button
                   className="button secondary"
                   disabled={busy || !!failedFile || invalidDrop || added || !canAdd}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await updateCart(current => {
-                        if (current.length >= 20) throw new RangeError();
-                        return [...current, {
-                          ...line,
-                          selectedChoices: hasChoices
-                            ? normalizeSelections(groups, line.selectedChoices)
-                            : line.selectedChoices,
-                          uploadId, artworkNote: note, key: crypto.randomUUID(),
-                          name: product.name, fileName,
-                          options: quote!.options || optionsText,
-                          price: quote!.price!,
-                          packs: 1,
-                          baseQuantity: line.quantity,
-                          basePrice: quote!.price!,
-                          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
-                          priceState: quote!.priceState ?? "confirmed",
-                        }];
-                      });
-                    } catch (error) {
-                      if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
-                      setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
-                      return;
-                    } finally {
-                      setBusy(false);
-                    }
-                    setError("");
-                    setAdded(true);
-                    debugEvent("add_to_cart");
-                    setFile(undefined);
-                    setNote("");
-                    setUploadId(undefined);
-                    setFileName("");
-                  }}
+                  onClick={handleAddToCart}
                 >
-                  أضف للسلة
+                  أضف إلى السلة
                   {displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)}{isPrelaunch() ? " (تقديري)" : ""}</span>}
                   <ShoppingBag size={19} aria-hidden="true" />
                 </button>
@@ -886,7 +893,7 @@ export function InquiryBuilder({
           ? `${egp(combinationPrice / orderQuantity)} للقطعة · ${orderQuantity} قطعة`
           : !detailed ? "عرض سعر لاختيارك على واتساب" : `${orderQuantity} قطعة`}
         href={primaryIsWhatsApp ? orderWhatsApp ?? "#order-form" : `/quote?${query}`}
-        hrefLabel={primaryIsWhatsApp ? "اطلب على واتساب" : "اطلب عرض سعر"}
+        hrefLabel={primaryIsWhatsApp ? "أكد على واتساب" : "اطلب عرض سعر"}
         external={primaryIsWhatsApp}
         onOrderClick={recordOrder}
       />
@@ -997,7 +1004,7 @@ export function InquiryBuilder({
         {detailed ? (
           orderWhatsApp ? (
             <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-              <WhatsAppIcon size={22} /> اطلب على واتساب
+              <WhatsAppIcon size={22} /> أكد على واتساب
               {combinationPrice !== null && <span aria-hidden="true">· {egp(combinationPrice)}</span>}
             </a>
           ) : (
@@ -1016,7 +1023,7 @@ export function InquiryBuilder({
           </div>
         ) : orderWhatsApp ? (
           <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-            <WhatsAppIcon size={22} /> اطلب على واتساب
+            <WhatsAppIcon size={22} /> أكد على واتساب
           </a>
         ) : (
           <Link className="button" href="/contact">تواصل مع مطبعتي</Link>

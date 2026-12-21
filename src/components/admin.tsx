@@ -1571,7 +1571,9 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
                   <td>
                     <strong>{lead.productName || "استفسار عام"}</strong>
                     {lead.orderRef && <><br /><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></>}
-                    {lead.choices && <><br /><small>{lead.choices}</small></>}
+                    {lead.choices && (lead.origin === "cart"
+                      ? <ul className="lead-items">{lead.choices.split(" | ").map((item, i) => <li key={i}><small>{item}</small></li>)}</ul>
+                      : <><br /><small>{lead.choices}</small></>)}
                     {lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}
                     {lead.notes && <><br /><small>ملاحظات العميل: {lead.notes}</small></>}
                   </td>
@@ -1590,7 +1592,15 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
                       </>
                     ) : "الاسم والتليفون هيبانوا في واتساب"}
                     {lead.customerEmail && <><br /><small dir="ltr">{lead.customerEmail}</small></>}
-                    {lead.destination && <><br /><small>التسليم: {lead.destination}</small></>}
+                    {lead.destination && (
+                      <span className="lead-address">
+                        <small>عنوان التسليم: {lead.destination}</small>
+                        <button type="button" className="text-link"
+                          onClick={() => void navigator.clipboard?.writeText(lead.destination ?? "")}>
+                          انسخ العنوان
+                        </button>
+                      </span>
+                    )}
                   </td>
                   <td>{leadStatusLabels[lead.status]}</td>
                   <td>

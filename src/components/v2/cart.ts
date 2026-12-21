@@ -15,6 +15,13 @@ export type CartItem = ChoiceLine & {
   // "quote" lines have no confirmed price and must never check out at zero;
   // they are routed to a quote request / WhatsApp instead.
   priceState?: "quote" | "confirmed";
+  // Pack scaling for the WhatsApp cart: quantity/price are always
+  // baseQuantity/basePrice × packs, so editing packs never invents a
+  // per-piece price the owner did not set.
+  packs?: number;
+  baseQuantity?: number;
+  basePrice?: string;
+  design?: string;
 };
 
 export function cartSnapshot(): CartItem[] | null {
@@ -25,6 +32,10 @@ export function cartSnapshot(): CartItem[] | null {
       typeof i.name === "string" && typeof i.options === "string" &&
       typeof i.fileName === "string" && typeof i.price === "string" &&
       (i.confirmedIn === undefined || typeof i.confirmedIn === "string") &&
+      (i.packs === undefined || (Number.isInteger(i.packs) && i.packs >= 1 && i.packs <= 50)) &&
+      (i.baseQuantity === undefined || (typeof i.baseQuantity === "number" && i.baseQuantity > 0)) &&
+      (i.basePrice === undefined || typeof i.basePrice === "string") &&
+      (i.design === undefined || typeof i.design === "string") &&
       (i.priceState === undefined || i.priceState === "quote" || i.priceState === "confirmed") &&
       (i.selectedChoices === undefined || (Array.isArray(i.selectedChoices) &&
         i.selectedChoices.every((c: unknown) => !!c && typeof c === "object" &&

@@ -67,9 +67,9 @@ describe("quick wins 2026-12-20", () => {
     expect(entries.every((entry) => entry.lastModified instanceof Date)).toBe(true);
   });
 
-  it("header hides the cart while checkout is closed", () => {
+  it("header shows the WhatsApp cart when cartOpen (owner request 2026-12-21)", () => {
     const store = read("src/components/v2/storefront.tsx");
-    expect(store).toContain("{catalog.checkoutOpen && (");
+    expect(store).toContain("{catalog.cartOpen && (");
     expect(store).not.toContain('className="mobile-track"');
     expect(store).toContain("trust-strip-list");
     expect(store).toContain("أسرع طباعة بدون تعقيد");

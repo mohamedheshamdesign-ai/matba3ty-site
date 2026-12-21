@@ -63,6 +63,28 @@ export function whatsappOrderUrl(whatsapp: string, order: WhatsAppOrderDetails):
   return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppOrderMessage(order))}`;
 }
 
+export interface WhatsAppCustomer {
+  name?: string;
+  phone?: string;
+  governorate?: string;
+  address?: string;
+  notes?: string;
+}
+
+/** Customer block shared by single-product and cart messages. Only lines
+ * the customer actually filled in are sent — never empty placeholders. */
+export function customerLines(customer?: WhatsAppCustomer): string[] {
+  if (!customer) return [];
+  const lines: string[] = [];
+  if (customer.name?.trim()) lines.push(`• الاسم: ${customer.name.trim()}`);
+  if (customer.phone?.trim()) lines.push(`• الموبايل: ${customer.phone.trim()}`);
+  const address = [customer.governorate?.trim(), customer.address?.trim()]
+    .filter(Boolean).join(" — ");
+  if (address) lines.push(`• عنوان التسليم: ${address}`);
+  if (customer.notes?.trim()) lines.push(`• ملاحظات: ${customer.notes.trim()}`);
+  return lines.length ? ["", "*بياناتي:*", ...lines] : [];
+}
+
 export interface WhatsAppProductOrder {
   productName: string;
   options?: string;
@@ -72,6 +94,7 @@ export interface WhatsAppProductOrder {
   /** True while owner prices are unverified: say so honestly. */
   preliminary?: boolean;
   sourceRef?: string;
+  customer?: WhatsAppCustomer;
 }
 
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
@@ -103,6 +126,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
     parts.push(`*${order.preliminary ? "الإجمالي المبدئي" : "الإجمالي"}:* ${egp(String(order.price))}`);
   else parts.push("*السعر:* محتاج تأكيد على واتساب");
   parts.push(DESIGN_PLACEHOLDER);
+  parts.push(...customerLines(order.customer));
   parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
@@ -110,4 +134,53 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
 
 export function whatsappProductUrl(whatsapp: string, order: WhatsAppProductOrder): string {
   return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppProductMessage(order))}`;
+}
+
+export interface WhatsAppCartLine {
+  productName: string;
+  options?: string;
+  quantity: number;
+  /** Line total in EGP; null for quote-priced lines. */
+  price: number | null;
+  design?: string;
+}
+export interface WhatsAppCartOrder {
+  lines: WhatsAppCartLine[];
+  preliminary?: boolean;
+  customer?: WhatsAppCustomer;
+  sourceRef?: string;
+}
+
+/** One WhatsApp message for a whole cart: every item with its choices,
+ * quantity and line price, the honest total, then the customer block. */
+export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
+  const parts = ["أهلًا مطبعتي 👋", "", `عايز أطلب ${order.lines.length} ${order.lines.length === 1 ? "منتج" : "منتجات"}:`];
+  let total = 0;
+  let hasQuote = false;
+  order.lines.forEach((line, index) => {
+    parts.push("", `*${index + 1}. ${line.productName}*`);
+    const options = (line.options ?? "").split(" · ").map(tidyOption).filter(Boolean);
+    for (const opt of options) parts.push(`• ${opt}`);
+    parts.push(`• الكمية: ${line.quantity} قطعة`);
+    if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);
+    if (line.price !== null && Number.isFinite(line.price) && line.price > 0) {
+      total += line.price;
+      parts.push(`• ${order.preliminary ? "سعر البند المبدئي" : "سعر البند"}: ${egp(String(line.price))}`);
+    } else {
+      hasQuote = true;
+      parts.push("• السعر: محتاج تأكيد على واتساب");
+    }
+  });
+  parts.push("");
+  if (total > 0)
+    parts.push(`*${order.preliminary ? "الإجمالي المبدئي" : "الإجمالي"}:* ${egp(String(total))}${hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""}`);
+  else parts.push("*الإجمالي:* محتاج تأكيد على واتساب");
+  parts.push(...customerLines(order.customer));
+  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
+  return parts.join("\n");
+}
+
+export function whatsappCartUrl(whatsapp: string, order: WhatsAppCartOrder): string {
+  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppCartMessage(order))}`;
 }

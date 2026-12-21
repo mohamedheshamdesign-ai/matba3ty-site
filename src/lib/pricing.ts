@@ -561,7 +561,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     // prices stay labelled preliminary in the cart and the message. No
     // online payment and no cash on delivery are involved.
     cartOpen: requestsOpen &&
-      config.products.some(product => product.active && product.saleMode === "detailed"),
+      config.products.some(product => product.saleMode === "detailed" &&
+        (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;
       return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };

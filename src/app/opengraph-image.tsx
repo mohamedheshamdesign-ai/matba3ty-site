@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { logoWhiteSvg } from "@/lib/logo-svg";
 
-export const alt = "مطبعتي Matba3ty — اطبع كل حاجة من مكان واحد";
+export const alt = "مطبعتي Matba3ty — مطبوعات شغلك من مكان واحد";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

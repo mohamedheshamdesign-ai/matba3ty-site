@@ -271,6 +271,7 @@ export function Header({
 }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
+  const [compact, setCompact] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const all = printIndex(catalog);
@@ -291,6 +292,14 @@ export function Header({
       window.removeEventListener("storage", update);
     };
   }, []);
+  useEffect(() => {
+    // Shrink the sticky header once the visitor scrolls, with a gap between
+    // the two thresholds so it doesn't flicker at the boundary.
+    const onScroll = () => setCompact((was) => (was ? window.scrollY > 40 : window.scrollY > 120));
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const whatsapp = catalog.settings.whatsapp;
   return (
     <>
@@ -308,7 +317,7 @@ export function Header({
         </div>
       )}
       <header
-        className="site-header"
+        className={compact && !open ? "site-header compact" : "site-header"}
         onBlur={(event) => {
           if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
@@ -457,7 +466,7 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
       </div>
       <div className="container copyright">
         <span>© {new Date().getFullYear()} مطبعتي. كل الحقوق محفوظة.</span>
-        <span>الطلب والتأكيد بيكملوا على واتساب — مفيش دفع أونلاين.</span>
+        <span>الطلب والتأكيد وطريقة الدفع على واتساب +201515775759</span>
       </div>
       {whatsapp && !hideFloating && (
         <a
@@ -602,7 +611,7 @@ function HeroVisual({ catalog, image }: { catalog: PublicCatalog; image?: string
           </div>
         ))
       )}
-      <span className="hero-visual-chip">سعر فوري · طلب واتساب في دقايق</span>
+      <span className="hero-visual-chip">سعر مبدئي فوري · طلب على واتساب</span>
     </div>
   );
 }
@@ -706,7 +715,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
             </div>
             <p className="hero-note">
               <BadgeCheck size={18} aria-hidden="true" />
-              اختار في دقايق، شوف السعر فورًا، وأكّد على واتساب قبل التنفيذ — مفيش دفع أونلاين.
+              اختار المواصفات وشوف التكلفة المبدئية — والسعر النهائي وطريقة الدفع بيتأكدوا على واتساب قبل التنفيذ.
             </p>
           </div>
           <HeroVisual catalog={catalog} image={content?.heroImage || undefined} />
@@ -717,7 +726,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
       <div className="trust-strip">
         <ul className="container trust-strip-list">
           <li><Sparkles size={20} aria-hidden="true" /> اختيارات بسيطة تخلص في دقايق</li>
-          <li><BadgeCheck size={20} aria-hidden="true" /> السعر بيظهر فورًا وانت بتختار</li>
+          <li><BadgeCheck size={20} aria-hidden="true" /> تكلفة مبدئية بتظهر وانت بتختار</li>
           <li><MessageCircle size={20} aria-hidden="true" /> تأكيد سريع على واتساب قبل التنفيذ</li>
           <li><Palette size={20} aria-hidden="true" /> معندكش تصميم؟ نساعدك</li>
         </ul>
@@ -775,7 +784,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
           <div>
             <span className="eyebrow">ابدأ من هنا</span>
             <h2>{content?.featuredTitle || "منتجات مختارة"}</h2>
-            <p>سعر جاهز حسب اختيارك، أو سعر بعد مراجعة التفاصيل للشغل الخاص.</p>
+            <p>سعر حسب المواصفات للمنتجات الجاهزة، أو عرض سعر للشغل الخاص.</p>
           </div>
           <Link className="button secondary" href="/products">اعرض كل المطبوعات</Link>
         </div>
@@ -879,7 +888,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
               <WhatsAppIcon size={20} /> كلمنا على واتساب
             </a>
           ) : (
-            <Link className="button" href="/contact">تواصل مع المطبعة</Link>
+            <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
           )}
         </div>
       </section>
@@ -979,7 +988,7 @@ function Listing({
             <label>
               الترتيب
               <select aria-label="ترتيب المنتجات" value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="default">ترتيب المطبعة</option>
+                <option value="default">الترتيب المقترح</option>
                 <option value="price-asc">السعر من الأقل</option>
                 <option value="price-desc">السعر من الأعلى</option>
                 <option value="name">حسب الاسم</option>

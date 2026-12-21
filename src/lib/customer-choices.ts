@@ -73,7 +73,7 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
       defaultValueId: "paper-100",
       values: [
         { id: "paper-80", label: "80 جرام", hint: "خفيف للاستخدام اليومي", priceDelta: "", paperId: "", finishingIds: [] },
-        { id: "paper-100", label: "100 جرام", hint: "الأكثر طلبًا", priceDelta: "", paperId: "", finishingIds: [] },
+        { id: "paper-100", label: "100 جرام", hint: "اختيار مقترح", priceDelta: "", paperId: "", finishingIds: [] },
         { id: "paper-130", label: "130 جرام", hint: "أتقل وأمتن", priceDelta: "", paperId: "", finishingIds: [] },
         { id: "paper-coated", label: "كوشيه", hint: "ناعم ويبرز الألوان", priceDelta: "", paperId: "", finishingIds: [] },
       ],
@@ -109,7 +109,7 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
       defaultValueId: "rollup-85x200",
       values: [
         { id: "rollup-80x200", label: "80 × 200 سم", hint: "", priceDelta: "", paperId: "", finishingIds: [] },
-        { id: "rollup-85x200", label: "85 × 200 سم", hint: "الأكثر طلبًا", priceDelta: "", paperId: "", finishingIds: [] },
+        { id: "rollup-85x200", label: "85 × 200 سم", hint: "اختيار مقترح", priceDelta: "", paperId: "", finishingIds: [] },
         { id: "rollup-100x200", label: "100 × 200 سم", hint: "", priceDelta: "", paperId: "", finishingIds: [] },
         { id: "rollup-120x200", label: "120 × 200 سم", hint: "", priceDelta: "", paperId: "", finishingIds: [] },
         { id: "rollup-150x200", label: "150 × 200 سم", hint: "", priceDelta: "", paperId: "", finishingIds: [] },

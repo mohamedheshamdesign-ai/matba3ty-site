@@ -1,3 +1,4 @@
+import { listingCatalog } from "@/lib/pricing";
 import { Home } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
@@ -13,15 +14,15 @@ export async function generateMetadata({
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);
   const category = catalog.categories.find((c) => c.id === query.category && [...catalog.products,...catalog.inquiries].some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   const path = category ? `/categories/${category.id}` : '/';
-  const title = category?.name || 'اطبع كل حاجة من مكان واحد';
+  const title = category?.name || 'مطبوعات شغلك من مكان واحد';
   const description = category ? `مطبوعات ${category.name} — ${[...catalog.products,...catalog.inquiries].filter(p=>p.categoryId===category.id||p.otherCategories.includes(category.id)).slice(0,3).map(p=>p.name).join('، ')}. قارن المنتجات وراجع طريقة التسعير لكل اختيار.` : catalog.settings.description || `اكتشف مطبوعات ${catalog.settings.shopName} واطلب عرض سعر حسب مواصفاتك.`;
   const hero=catalog.settings.home?.heroImage;
   const base=pageInfo(path,title,description);
   return {
     ...base,
-    title: category ? title : { absolute: 'مطبعتي | طباعة أونلاين في مصر — اطبع كل حاجة من مكان واحد' },
+    title: category ? title : { absolute: 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد' },
     alternates: category ? base.alternates : { canonical: '/', languages: { 'ar-EG': '/', 'en-EG': '/en', 'x-default': '/' } },
-    openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | طباعة أونلاين في مصر — اطبع كل حاجة من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },
+    openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
   };
 }
@@ -44,7 +45,7 @@ export default async function HomePage({ searchParams }: Props) {
       />}
       <Home
         key={`${category}:${q}`}
-        catalog={catalog}
+        catalog={listingCatalog(catalog)}
         category={category}
         query={q}
       />

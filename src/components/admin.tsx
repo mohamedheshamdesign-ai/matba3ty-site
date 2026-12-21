@@ -28,6 +28,7 @@ import {
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
+import { PriceCenter } from "./price-center";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
@@ -800,6 +801,10 @@ export function Admin({ demo }: { demo: boolean }) {
             {refreshWarning}
             <button className="button secondary" disabled={busy} onClick={refreshManually}>إعادة التحديث</button>
           </div>
+        )}
+        {tab === "overview" && can("catalog") && config && (
+          <PriceCenter config={config} openProducts={() => open("products")}
+            openSettings={() => open(can("settings") ? "settings" : "products")} />
         )}
         {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
           <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} /></div>)}

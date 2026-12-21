@@ -59,7 +59,7 @@ export default async function ProductPage({
       <div className="product-media"><ProductPhotos product={inquiry}/></div>
       <section className="config">
         <div className="config-head">
-          <span className="eyebrow">{saleModeOf(inquiry) === "quote" ? "سعر بعد مراجعة التفاصيل" : "سعر جاهز حسب اختيارك"}</span>
+          <span className="eyebrow">{saleModeOf(inquiry) === "quote" ? "عرض سعر" : "سعر حسب المواصفات"}</span>
           <h1 className="page-title">{inquiry.name}</h1>
           {description(inquiry,catalog) && <p className="lead">{description(inquiry,catalog)}</p>}
         </div>
@@ -76,7 +76,7 @@ export default async function ProductPage({
           <p>ابعت طلبك على واتساب وهنأكد السعر والتنفيذ معاك هناك.</p>
           {catalog.settings.whatsapp
             ? <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أطلب ${inquiry.name}.`)}`} lead={{ origin: "product", productId: inquiry.id, productName: inquiry.name }}>اطلب على واتساب</WhatsAppLeadLink>
-            : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
+            : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>}
           <Link className="text-link" href="/track">تابع طلب سابق</Link>
         </>}
       </section>
@@ -97,7 +97,7 @@ export default async function ProductPage({
             <p>المنتج ده مش متاح للطلب من الموقع حاليًا، لكن تقدر تسألنا عنه على واتساب.</p>
             {catalog.settings.whatsapp
               ? <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(`أهلًا مطبعتي، عايز أستفسر عن ${archived.name}.`)}`} lead={{ origin: "product", productName: archived.name }}>اسأل على واتساب</WhatsAppLeadLink>
-              : <Link className="button" href="/contact">تواصل مع المطبعة</Link>}
+              : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>}
           </div>
         </div>
       </StoreFrame>

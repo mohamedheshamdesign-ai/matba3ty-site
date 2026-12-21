@@ -76,20 +76,35 @@ export interface WhatsAppProductOrder {
 
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
  * product, chosen options, quantity and the shown price. */
+export const DESIGN_PLACEHOLDER = "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).";
+
+/** Customer-friendly name for internal group labels in the message. */
+function tidyOption(text: string): string {
+  return text.replace(/وش\s*\/\s*وش وضهر\s*:/g, "الطباعة:").trim();
+}
+
 export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string {
-  const parts = ["أهلًا مطبعتي، عايز أطلب:", `المنتج: ${order.productName}`];
-  if (order.options?.trim()) parts.push(`الاختيارات: ${order.options.trim()}`);
-  if (order.quantityLabel) parts.push(`الكمية: ${order.quantityLabel}`);
-  else if (order.quantity) parts.push(`الكمية: ${order.quantity} قطعة`);
+  const parts = ["أهلًا مطبعتي 👋", "", `محتاج أطلب *${order.productName}*.`];
+  const quantityText = order.quantityLabel || (order.quantity ? `${order.quantity} قطعة` : "");
+  const quantityDigits = quantityText.replace(/[^0-9٠-٩]/g, "");
+  const options = (order.options ?? "")
+    .split(" · ")
+    .map(tidyOption)
+    .filter(Boolean)
+    // the quantity gets its own line, so drop a duplicate quantity option
+    .filter((opt) => !(quantityDigits && opt.replace(/[^0-9٠-٩]/g, "") === quantityDigits && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
+  if (options.length || quantityText) {
+    parts.push("", "*مواصفات الطلب:*");
+    for (const opt of options) parts.push(`• ${opt}`);
+    if (quantityText) parts.push(`• الكمية: ${quantityText}`);
+  }
+  parts.push("");
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
-    parts.push(
-      `السعر الظاهر: ${egp(String(order.price))}` +
-        (order.preliminary ? " (سعر مبدئي يُأكد على واتساب)" : ""),
-    );
-  else parts.push("السعر يُأكد على واتساب");
-  parts.push("التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).");
-  parts.push("برجاء تأكيد الطلب والسعر النهائي وموعد التسليم.");
-  if (order.sourceRef) parts.push(`المصدر: ${order.sourceRef}`);
+    parts.push(`*${order.preliminary ? "الإجمالي المبدئي" : "الإجمالي"}:* ${egp(String(order.price))}`);
+  else parts.push("*السعر:* محتاج تأكيد على واتساب");
+  parts.push(DESIGN_PLACEHOLDER);
+  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
 }
 

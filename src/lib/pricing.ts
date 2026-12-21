@@ -671,3 +671,16 @@ export function publicCatalogForState(state: State) {
   return publicCatalog(state.config, canAcceptRequests(state));
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;
+
+// Listing pages (home, categories, products) only render cards, search and
+// starting prices. Long product-page content and SEO/social copy are
+// dropped so the page ships a fraction of the catalog payload.
+export function listingCatalog(catalog: PublicCatalog): PublicCatalog {
+  const lean = <T extends Record<string, unknown>>(item: T): T => ({
+    ...item,
+    details: undefined, seoTitle: undefined, seoDescription: undefined,
+    socialTitle: undefined, socialDescription: undefined,
+    englishDescription: undefined, seoTitleEn: undefined, seoDescriptionEn: undefined,
+  });
+  return { ...catalog, products: catalog.products.map(lean), inquiries: catalog.inquiries.map(lean) };
+}

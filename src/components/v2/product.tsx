@@ -231,6 +231,9 @@ export function ProductBuilder({
   const [design, setDesign] = useState<DesignStateId>("ready");
   const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
+  // Optional quick-order customer details: never block the WhatsApp button,
+  // but when filled they travel in the message and the recorded lead.
+  const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "" });
   const panelRef = useRef<HTMLElement | null>(null);
   const size = catalog.sizes.find((s) => s.id === line.sizeId);
   const category = catalog.categories.find((c) => c.id === product.categoryId);
@@ -376,16 +379,20 @@ export function ProductBuilder({
         price: displayPrice,
         preliminary: !catalog.settings.pricesVerified,
         sourceRef,
+        customer,
       }, design)
     : undefined;
   const recordOrder = () => recordWhatsAppClick({
     origin: "product", productId: product.id, productName: product.name,
     choices: optionsText, quantity: line.quantity, shownPrice: displayPrice,
     preliminaryPrice: !catalog.settings.pricesVerified, notes: designNote(design, note),
+    customerName: customer.name, customerPhone: customer.phone,
+    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
+  // WhatsApp cart: adding never waits for a design upload or shipping
+  // setup — the design answer travels with the line instead.
   const canAdd =
-    !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating &&
-    !!uploadId && catalog.shipping.length > 0;
+    !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating;
   const choiceStepCount = groups.filter(
     (group) => !group.values.some((value) => value.quantity),
   ).length + (quantityGroup ? 1 : 0);
@@ -609,6 +616,30 @@ export function ProductBuilder({
               هنبعت رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر،
               والتأكيد النهائي على واتساب قبل التنفيذ. مفيش دفع أونلاين أو دفع عند الاستلام.
             </small>
+            {!quoteMode && (
+              <details className="customer-details">
+                <summary>ضيف اسمك وعنوان التسليم (اختياري — يسرّع التأكيد)</summary>
+                <div className="stack" style={{ marginTop: 12 }}>
+                  <label className="field">الاسم
+                    <input autoComplete="name" maxLength={80} value={customer.name}
+                      onChange={(e) => setCustomer({ ...customer, name: e.target.value })} />
+                  </label>
+                  <label className="field">رقم الموبايل
+                    <input autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15} value={customer.phone}
+                      onChange={(e) => setCustomer({ ...customer, phone: e.target.value })} />
+                  </label>
+                  <label className="field">المحافظة
+                    <input maxLength={40} value={customer.governorate}
+                      onChange={(e) => setCustomer({ ...customer, governorate: e.target.value })} />
+                  </label>
+                  <label className="field">عنوان التسليم بالتفصيل
+                    <textarea rows={2} maxLength={300} value={customer.address}
+                      onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
+                      placeholder="المدينة / الحي، الشارع، علامة مميزة" />
+                  </label>
+                </div>
+              </details>
+            )}
             {(hasChoices || quoteMode) && escapeWhatsApp && (
               <small>
                 عايز مواصفات مختلفة؟{" "}
@@ -620,11 +651,11 @@ export function ProductBuilder({
             )}
           </section>
 
-          {!quoteMode && catalog.checkoutOpen && (
+          {!quoteMode && catalog.cartOpen && (
             <section className="panel stack" aria-label="إضافة للسلة">
               <h2 style={{ fontSize: 19 }}>عايز تطلب أكتر من منتج مع بعض؟</h2>
               <p className="muted">
-                ارفع تصميمك وضيف المنتج للسلة، أو اطلب على واتساب على طول من الزرار اللي فوق.
+                ضيف المنتج للسلة وكمّل تسوّق، أو اطلب على واتساب على طول من الزرار اللي فوق. رفع التصميم اختياري دلوقتي.
                 بنراجع الملف قبل الطباعة — <Link href="/guide" className="text-link">إرشادات تجهيز الملف ↖</Link>
               </p>
               <label
@@ -640,7 +671,7 @@ export function ProductBuilder({
                   } else void upload(e.dataTransfer.files[0]);
                 }}
               >
-                {fileName ? "استبدال التصميم" : "ارفع تصميمك عشان تضيف المنتج للسلة"}
+                {fileName ? "استبدال التصميم" : "ارفع تصميمك (اختياري)"}
                 {size && !hasChoices && (
                   <small>
                     مقاس القص <bdi dir="ltr">{size.width} × {size.height}</bdi> مم · سيب ٣ مم زيادة من كل ناحية.
@@ -721,6 +752,10 @@ export function ProductBuilder({
                           name: product.name, fileName,
                           options: quote!.options || optionsText,
                           price: quote!.price!,
+                          packs: 1,
+                          baseQuantity: line.quantity,
+                          basePrice: quote!.price!,
+                          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
                           priceState: quote!.priceState ?? "confirmed",
                         }];
                       });

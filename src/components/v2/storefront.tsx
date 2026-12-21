@@ -357,7 +357,7 @@ export function Header({
             <Link href="/about" className="nav-extra">عن مطبعتي</Link>
           </nav>
           <div className="header-actions">
-            {catalog.checkoutOpen && (
+            {catalog.cartOpen && (
               <Link className="bag" href="/cart" aria-label={count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات"}>
                 <ShoppingBag size={21} aria-hidden="true" />
                 <span>السلة</span>

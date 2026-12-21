@@ -8,6 +8,7 @@ import { api, UnconfirmedResponse } from "@/lib/client";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
+import { AdminModal } from "./admin-modal";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
 import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
@@ -203,13 +204,9 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       {busy && <p role="status">جاري تحديث المنتجات…</p>}
       <fieldset className="pm-work" disabled={busy || !!feedback?.retry} aria-busy={busy}>
         {session ? (
-          <div className="admin-modal-backdrop">
-            <div className="admin-modal admin-modal-wide" role="dialog" aria-modal="true" aria-label="محرر المنتج">
-              <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
-                editorGuard={editorGuard} confirmed={confirmed}
-                save={save} cancel={cancel} busy={busy} />
-            </div>
-          </div>
+          <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
+            editorGuard={editorGuard} confirmed={confirmed}
+            save={save} cancel={cancel} busy={busy} />
         ) : (
           <div ref={list} className="pm-stack">
             <div className="pm-row pm-between">
@@ -624,10 +621,19 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   }
 
   return (
-    <div className="pm-stack" data-testid="product-editor">
+    <AdminModal wide label="محرر المنتج" className="pm-stack"
+      isDirty={() => changed() || uploading()}
+      onSave={() => {
+        if (!canLeaveStep()) return false;
+        if (!reviewing) { setStep(steps.length - 1); return false; }
+        if (errors.size || stale || busy) return false;
+        submit();
+        return false; // save() closes the session itself on success
+      }}
+      onClose={cancel}>
+      <div className="pm-stack" data-testid="product-editor">
       <div className="pm-row pm-between">
         <h2>{original ? "تعديل المنتج" : "إضافة منتج"}</h2>
-        <button type="button" className="text-link" onClick={leave}>رجوع للقائمة</button>
       </div>
       <small>3 خطوات بس: المنتج والصور، اختيارات العميل، التسعير والنشر.</small>
       <nav aria-label="خطوات المنتج" className="pm-steps">
@@ -803,6 +809,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </AdminModal>
   );
 }

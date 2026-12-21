@@ -625,9 +625,6 @@ export function ProductBuilder({
                     الشحن يُتفق عليه على واتساب حسب المحافظة
                   </p>
                   {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
-                  {!catalog.settings.pricesVerified && (
-                    <p><span className="preliminary-badge">سعر مبدئي يُأكد على واتساب</span></p>
-                  )}
                 </>
               ) : (
                 <p>{priceError || "جاري حساب السعر…"}</p>
@@ -880,6 +877,36 @@ export function InquiryBuilder({
     preliminaryPrice: !catalog.settings.pricesVerified,
     notes: designNote(design, ""),
   });
+  const [added, setAdded] = useState(false);
+  const [addError, setAddError] = useState("");
+  const canAddToCart = detailed && catalog.cartOpen && combinationPrice !== null;
+  const handleAddToCart = async () => {
+    if (combinationPrice === null) return;
+    try {
+      await updateCart(current => {
+        if (current.length >= 20) throw new RangeError();
+        return [...current, {
+          productId: product.id, sizeId: "pack", paperId: "pack",
+          sides: deriveLineFields(groups, picks).sides ?? 1,
+          quantity: orderQuantity, finishingIds: [],
+          selectedChoices: picks,
+          key: crypto.randomUUID(), name: product.name, fileName: "",
+          options: optionsText, price: String(combinationPrice),
+          packs: 1, baseQuantity: orderQuantity, basePrice: String(combinationPrice),
+          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
+          priceState: "confirmed" as const,
+        }];
+      });
+    } catch (error) {
+      setAddError(error instanceof RangeError
+        ? "السلة فيها ٢٠ بند. راجع السلة الأول."
+        : "تعذّر حفظ السلة. اسمح بالتخزين في المتصفح وجرّب تاني.");
+      return;
+    }
+    setAddError("");
+    setAdded(true);
+    debugEvent("add_to_cart");
+  };
   const primaryIsWhatsApp = detailed || !catalog.requestsOpen;
 
   return (
@@ -907,7 +934,7 @@ export function InquiryBuilder({
         <CustomerChoices
           groups={groups}
           selected={selected}
-          onChange={setSelected}
+          onChange={(next) => { setSelected(next); setAdded(false); }}
           numbered
           hideQuantityGroup={Boolean(quantityGroup && detailed)}
         />
@@ -921,9 +948,9 @@ export function InquiryBuilder({
             product, groups,
             picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
           )}
-          onPick={(valueId) => setSelected(
+          onPick={(valueId) => { setAdded(false); setSelected(
             picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
-          )}
+          ); }}
         />
       )}
       {packs.length > 0 && (
@@ -971,9 +998,6 @@ export function InquiryBuilder({
               {combinationPrice === null && (
                 <p className="muted">التركيبة دي سعرها لسه ما اتعتمدش — ابعتها على واتساب وهنأكد سعرها.</p>
               )}
-              {!catalog.settings.pricesVerified && combinationPrice !== null && (
-                <p><span className="preliminary-badge">سعر مبدئي يُأكد على واتساب</span></p>
-              )}
             </>
           ) : startInfo ? (
             <>
@@ -987,9 +1011,6 @@ export function InquiryBuilder({
               <p className="price-per-piece">
                 للاسترشاد فقط: الأسعار بتبدأ من <bdi>{egp(startInfo.price)}</bdi> ({startInfo.basis}) — مش بالضرورة سعر اختيارك.
               </p>
-              {!catalog.settings.pricesVerified && (
-                <p><span className="preliminary-badge">سعر مبدئي يُأكد على واتساب</span></p>
-              )}
             </>
           ) : (
             <>
@@ -1028,6 +1049,15 @@ export function InquiryBuilder({
         ) : (
           <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
         )}
+        {canAddToCart && (
+          <button className="button secondary" disabled={added} onClick={handleAddToCart}>
+            <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
+          </button>
+        )}
+        {added && (
+          <small>اتضاف. <Link className="text-link" href="/cart">شوف السلة</Link> أو كمّل واختار منتجات تانية.</small>
+        )}
+        {addError && <p className="notice" role="alert">{addError}</p>}
         <small>
           هنجهز رسالة فيها كل اختياراتك. فريق مطبعتي بيأكد معاك السعر النهائي
           وطريقة الدفع على واتساب قبل التنفيذ.

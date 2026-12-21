@@ -29,6 +29,7 @@ import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
+import { AdminModal } from "./admin-modal";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
@@ -1190,13 +1191,12 @@ function ResourceEditor({
           </div>
         )}
         {record && (!listSection || editing !== null) ? (
-          <div className={listSection ? "admin-modal-backdrop" : undefined}
-            onClick={(event) => { if (listSection && event.target === event.currentTarget) setEditing(null); }}
-            onKeyDown={(event) => { if (listSection && event.key === "Escape") setEditing(null); }}>
+          listSection ? (
+          <AdminModal label={`تعديل ${sectionNames[section]}`}
+            onSave={async () => { await action(() => api("admin", { section, value, version }, "PATCH")); }}
+            onClose={() => setEditing(null)}>
           <form
-            className={listSection ? "admin-modal stack" : "stack"}
-            role={listSection ? "dialog" : undefined} aria-modal={listSection || undefined}
-            aria-label={listSection ? `تعديل ${sectionNames[section]}` : undefined}
+            className="stack"
             onSubmit={(event) => {
               event.preventDefault();
               action(() => api("admin", { section, value, version }, "PATCH"));
@@ -1222,10 +1222,40 @@ function ResourceEditor({
               <button className="button" disabled={busy}>
                 حفظ {sectionNames[section]}
               </button>
-              {listSection && <button type="button" className="button secondary" onClick={() => setEditing(null)}>إغلاق</button>}
             </div>
           </form>
-          </div>
+          </AdminModal>
+          ) : (
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              action(() => api("admin", { section, value, version }, "PATCH"));
+            }}
+          >
+            <Editor
+              key={selected}
+              path={section==="settings" ? "operating" : "resource"}
+              config={config}
+              ownerControls={ownerControls}
+              value={record}
+              onChange={(next) =>
+                setValue(
+                  records
+                    ? records.map((item, index) =>
+                        index === selected ? next : item,
+                      )
+                    : next,
+                )
+              }
+            />
+            <div className="row">
+              <button className="button" disabled={busy}>
+                حفظ {sectionNames[section]}
+              </button>
+            </div>
+          </form>
+          )
         ) : listSection && records?.length ? (
           <form onSubmit={(event) => {
             event.preventDefault();
@@ -1708,12 +1738,12 @@ function Orders({
         )}
       </div>
       {order && (
-      <div className="admin-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setSelected(undefined); }}
-        onKeyDown={(event) => { if (event.key === "Escape") setSelected(undefined); }}>
-      <section className="admin-modal stack invoice" role="dialog" aria-modal="true" aria-label={`تفاصيل الطلب ${order.number}`} data-order-id={order.id}>
+      <AdminModal label={`تفاصيل الطلب ${order.number}`} className="stack invoice"
+        isDirty={() => false}
+        onClose={() => { setSelected(undefined); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus()); }}>
+      <section className="stack invoice" data-order-id={order.id}>
           <div className="row between">
             <h2 dir="ltr" tabIndex={-1}>{order.number}</h2>
-            <button className="text-link" onClick={() => {setSelected(undefined);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus());}}>إغلاق التفاصيل</button>
           </div>
           <div className="next-step">
             {order.sourceQuote && <p>عرض السعر المقبول <bdi>{order.sourceQuote.number}</bdi></p>}
@@ -1828,7 +1858,7 @@ function Orders({
             والتكامل المعتمد.
           </small>
         </section>
-      </div>
+      </AdminModal>
       )}
     </div>
   );
@@ -2032,14 +2062,11 @@ function StaffEditor({
           </tbody>
         </table>
         {people.filter((person) => editing === person.id || passwordFor === person.id).map((person) => (
-          <div key={person.id} className="admin-modal-backdrop"
-            onClick={(event) => { if (event.target === event.currentTarget) { setEditing(undefined); setPasswordFor(undefined); } }}
-            onKeyDown={(event) => { if (event.key === "Escape") { setEditing(undefined); setPasswordFor(undefined); } }}>
-            <div className="admin-modal stack" role="dialog" aria-modal="true"
-              aria-label={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}>
+          <AdminModal key={person.id} className="stack"
+            label={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}
+            onClose={() => { setEditing(undefined); setPasswordFor(undefined); }}>
               <div className="admin-modal-head">
                 <h2>{editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}</h2>
-                <button type="button" className="text-link" onClick={() => { setEditing(undefined); setPasswordFor(undefined); }}>إغلاق</button>
               </div>
               {editing === person.id ? (
                 <Person key={JSON.stringify(person)} person={person} busy={busy} action={action} />
@@ -2062,8 +2089,7 @@ function StaffEditor({
                   <small>سلّمها له بنفسك. النظام مش بيبعتها ولا بيخزنها ظاهرة.</small>
                 </form>
               )}
-            </div>
-          </div>
+          </AdminModal>
         ))}
         {!people.length && <p>مفيش حسابات مطابقة للبحث.</p>}
       </section>

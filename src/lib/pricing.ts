@@ -560,7 +560,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     // one WhatsApp message. Independent of price approval — preliminary
     // prices stay labelled preliminary in the cart and the message. No
     // online payment and no cash on delivery are involved.
-    cartOpen: requestsOpen && directPricesOpen &&
+    cartOpen: requestsOpen &&
       config.products.some(product => product.active && product.saleMode === "detailed"),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;

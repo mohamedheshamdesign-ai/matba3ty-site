@@ -52,11 +52,11 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
 });
 
 describe("ui rebuild v2: honest price and one clear path", () => {
-  it("card starting price carries basis, per-piece and preliminary label", () => {
+  it("card starting price carries basis and per-piece, no repeated preliminary line", () => {
     expect(storefront).toContain("ابتداءً من");
-    expect(storefront).toContain("سعر مبدئي يُأكد على واتساب");
+    expect(storefront).not.toContain("سعر مبدئي يُأكد على واتساب");
     expect(storefront).toContain("لقطعة".replace("لقطعة", "للقطعة"));
-    expect(storefront).toContain("turnaroundLabel(turnaround)");
+    expect(storefront).toContain("turnaround.text");
   });
 
   it("quantity table shows real per-piece saving, never a marketing number", () => {

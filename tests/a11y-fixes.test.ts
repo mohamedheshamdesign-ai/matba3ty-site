@@ -40,7 +40,8 @@ test("4: product card link is named by product name, details via aria-describedb
   expect(store).toContain("aria-describedby={priceId}");
   // Owner round: card is image + name + one price line + one badge.
   expect(store).not.toContain("product-cta");
-  expect(store).toContain("preliminary-note");
+  expect(store).not.toContain("preliminary-note");
+  expect(store).not.toContain("card-desc");
   expect(store).not.toContain('<Link className="product-card"');
 });
 

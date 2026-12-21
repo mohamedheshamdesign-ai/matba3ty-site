@@ -226,7 +226,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
               {orderUrl ? (
                 <a className="button whatsapp cart-order" href={orderUrl}
                   target="_blank" rel="noreferrer" onClick={record}>
-                  <WhatsAppIcon size={22} /> ابعت على واتساب
+                  <WhatsAppIcon size={22} /> أكد على واتساب
                   {total > 0 && <span aria-hidden="true">· {egp(total)}</span>}
                 </a>
               ) : (

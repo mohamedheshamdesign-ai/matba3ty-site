@@ -229,7 +229,7 @@ test("create a product, keep drafts private, feature it, publish and order it",a
   await expect(buyer.locator('.product-sample img').first()).toHaveAttribute('alt','Fictional stationery sample');
   const displayed=await buyer.locator('.price').innerText();
   await buyer.locator('input[type="file"]').setInputFiles({name:"sample.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 fictional design")});
-  await buyer.getByRole("button",{name:"أضف للسلة"}).click();
+  await buyer.getByRole("button",{name:"أضف إلى السلة"}).last().click();
   await buyer.getByRole("link",{name:"كمّل الطلب"}).click();
   await buyer.locator('[name="name"]').fill("Fictional Customer");
   await buyer.locator('[name="phone"]').fill("01000000000");

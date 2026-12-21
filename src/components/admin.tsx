@@ -1190,8 +1190,13 @@ function ResourceEditor({
           </div>
         )}
         {record && (!listSection || editing !== null) ? (
+          <div className={listSection ? "admin-modal-backdrop" : undefined}
+            onClick={(event) => { if (listSection && event.target === event.currentTarget) setEditing(null); }}
+            onKeyDown={(event) => { if (listSection && event.key === "Escape") setEditing(null); }}>
           <form
-            className="stack"
+            className={listSection ? "admin-modal stack" : "stack"}
+            role={listSection ? "dialog" : undefined} aria-modal={listSection || undefined}
+            aria-label={listSection ? `تعديل ${sectionNames[section]}` : undefined}
             onSubmit={(event) => {
               event.preventDefault();
               action(() => api("admin", { section, value, version }, "PATCH"));
@@ -1213,10 +1218,14 @@ function ResourceEditor({
                 )
               }
             />
-            <button className="button" disabled={busy}>
-              حفظ {sectionNames[section]}
-            </button>
+            <div className="row">
+              <button className="button" disabled={busy}>
+                حفظ {sectionNames[section]}
+              </button>
+              {listSection && <button type="button" className="button secondary" onClick={() => setEditing(null)}>إغلاق</button>}
+            </div>
           </form>
+          </div>
         ) : listSection && records?.length ? (
           <form onSubmit={(event) => {
             event.preventDefault();
@@ -1699,7 +1708,9 @@ function Orders({
         )}
       </div>
       {order && (
-      <section className="panel stack invoice" data-order-id={order.id}>
+      <div className="admin-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setSelected(undefined); }}
+        onKeyDown={(event) => { if (event.key === "Escape") setSelected(undefined); }}>
+      <section className="admin-modal stack invoice" role="dialog" aria-modal="true" aria-label={`تفاصيل الطلب ${order.number}`} data-order-id={order.id}>
           <div className="row between">
             <h2 dir="ltr" tabIndex={-1}>{order.number}</h2>
             <button className="text-link" onClick={() => {setSelected(undefined);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus());}}>إغلاق التفاصيل</button>
@@ -1817,6 +1828,7 @@ function Orders({
             والتكامل المعتمد.
           </small>
         </section>
+      </div>
       )}
     </div>
   );
@@ -2015,36 +2027,44 @@ function StaffEditor({
                     )}
                   </td>
                 </tr>
-                {editing === person.id && (
-                  <tr key={`${person.id}-edit`}><td colSpan={5}>
-                    <Person key={JSON.stringify(person)} person={person} busy={busy} action={action} />
-                  </td></tr>
-                )}
-                {passwordFor === person.id && (
-                  <tr key={`${person.id}-password`}><td colSpan={5}>
-                    <form className="stack" onSubmit={(event) => {
-                      event.preventDefault();
-                      const form = event.currentTarget;
-                      const password = String(new FormData(form).get("password") || "");
-                      action(async () => {
-                        await api("admin/staff/password", { id: person.id, password }, "PATCH");
-                        form.reset();
-                        setPasswordFor(undefined);
-                      });
-                    }}>
-                      <label className="field">
-                        كلمة مرور جديدة لـ{person.name} (١٢ حرف على الأقل)
-                        <input name="password" type="password" minLength={12} required autoComplete="new-password" />
-                      </label>
-                      <button className="button" disabled={busy}>حفظ كلمة المرور</button>
-                      <small>سلّمها له بنفسك. النظام مش بيبعتها ولا بيخزنها ظاهرة.</small>
-                    </form>
-                  </td></tr>
-                )}
               </Fragment>
             ))}
           </tbody>
         </table>
+        {people.filter((person) => editing === person.id || passwordFor === person.id).map((person) => (
+          <div key={person.id} className="admin-modal-backdrop"
+            onClick={(event) => { if (event.target === event.currentTarget) { setEditing(undefined); setPasswordFor(undefined); } }}
+            onKeyDown={(event) => { if (event.key === "Escape") { setEditing(undefined); setPasswordFor(undefined); } }}>
+            <div className="admin-modal stack" role="dialog" aria-modal="true"
+              aria-label={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}>
+              <div className="admin-modal-head">
+                <h2>{editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}</h2>
+                <button type="button" className="text-link" onClick={() => { setEditing(undefined); setPasswordFor(undefined); }}>إغلاق</button>
+              </div>
+              {editing === person.id ? (
+                <Person key={JSON.stringify(person)} person={person} busy={busy} action={action} />
+              ) : (
+                <form className="stack" onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const password = String(new FormData(form).get("password") || "");
+                  action(async () => {
+                    await api("admin/staff/password", { id: person.id, password }, "PATCH");
+                    form.reset();
+                    setPasswordFor(undefined);
+                  });
+                }}>
+                  <label className="field">
+                    كلمة مرور جديدة لـ{person.name} (١٢ حرف على الأقل)
+                    <input name="password" type="password" minLength={12} required autoComplete="new-password" />
+                  </label>
+                  <button className="button" disabled={busy}>حفظ كلمة المرور</button>
+                  <small>سلّمها له بنفسك. النظام مش بيبعتها ولا بيخزنها ظاهرة.</small>
+                </form>
+              )}
+            </div>
+          </div>
+        ))}
         {!people.length && <p>مفيش حسابات مطابقة للبحث.</p>}
       </section>
     </div>

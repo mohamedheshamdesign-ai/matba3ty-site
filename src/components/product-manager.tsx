@@ -203,9 +203,13 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       {busy && <p role="status">جاري تحديث المنتجات…</p>}
       <fieldset className="pm-work" disabled={busy || !!feedback?.retry} aria-busy={busy}>
         {session ? (
-          <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
-            editorGuard={editorGuard} confirmed={confirmed}
-            save={save} cancel={cancel} busy={busy} />
+          <div className="admin-modal-backdrop">
+            <div className="admin-modal admin-modal-wide" role="dialog" aria-modal="true" aria-label="محرر المنتج">
+              <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
+                editorGuard={editorGuard} confirmed={confirmed}
+                save={save} cancel={cancel} busy={busy} />
+            </div>
+          </div>
         ) : (
           <div ref={list} className="pm-stack">
             <div className="pm-row pm-between">

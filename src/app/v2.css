@@ -760,6 +760,29 @@ tbody tr:last-child td { border-bottom: 0; }
   border-radius: var(--radius-pill); padding: 2px 12px;
 }
 .invoice { display: flex; flex-direction: column; gap: 16px; }
+/* Detail-heavy dashboard views open as a popup over a clean dashboard
+   (owner: no tabs-in-tabs, dashboard stays easy to read). */
+.admin-modal-backdrop {
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto;
+  background: rgb(16 24 48 / 0.55); backdrop-filter: blur(2px);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 24px 16px 48px;
+}
+.admin-modal {
+  width: min(880px, 100%); max-height: calc(100dvh - 72px); overflow-y: auto;
+  background: var(--surface); border-radius: var(--radius-l);
+  box-shadow: 0 24px 64px rgb(16 24 48 / 0.35); padding: 24px;
+}
+.admin-modal-wide { width: min(1120px, 100%); }
+.admin-modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: 16px;
+}
+.admin-modal-head h2 { font-size: 20px; }
+@media (max-width: 640px) {
+  .admin-modal-backdrop { padding: 12px 8px 32px; }
+  .admin-modal { padding: 16px; max-height: calc(100dvh - 44px); }
+}
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .json-preview {
   direction: ltr; text-align: left; overflow-x: auto; background: var(--navy-900);

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, ClipboardList, FileCheck, ShoppingBag } from "lucide-react";
 import type { adminState } from "@/lib/admin";
 import { egp } from "@/lib/client";
-import { statusLabels } from "@/lib/schema";
+import { statusLabels, type ShopConfig } from "@/lib/schema";
+import { priceApprovalSummary } from "@/lib/price-approval";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
 type Order = Data["orders"][number];
 export type QueueTarget = { status?: string; id?: string; search?: string };
-type Open = (section: "orders" | "quotations" | "simulator" | "reports", target?: QueueTarget) => void;
+type Open = (section: "orders" | "quotations" | "simulator" | "reports" | "products", target?: QueueTarget) => void;
 
 function transferDue(order: Order) {
   return order.payment === "transfer" && order.receiptId && !order.paymentVerified &&
@@ -38,7 +39,7 @@ export function nextStep(order: Order, permissions: string[]) {
 const cairo = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
 
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
-export function WorkQueue({ data, open, production }: { data: Data; open: Open; production:boolean }) {
+export function WorkQueue({ data, open, production, config }: { data: Data; open: Open; production:boolean; config?: ShopConfig }) {
   const work = data.permissions.includes("orders");
   const finance = data.permissions.includes("finance");
   const [day,setDay] = useState(()=>dayKey.format(new Date()));
@@ -115,8 +116,43 @@ export function WorkQueue({ data, open, production }: { data: Data; open: Open; 
   const freshLeads = leads.filter((lead) => lead.status === "new");
   const todayLeads = leads.filter((lead) => dayKey.format(new Date(lead.createdAt)) === day);
   const accepted = useMemo(()=>data.quotations.filter((q) => q.status === "accepted"),[data.quotations]);
+  // Action center: the few things that need the owner now, nothing else.
+  const overdueCount = tagCounts.get('overdue') ?? 0;
+  const dueCount = tagCounts.get('due') ?? 0;
+  const priceSummary = config ? priceApprovalSummary(config) : undefined;
+  const pricesPending = Boolean(config && !config.settings.pricesVerified);
+  const actions: { key: string; count: number; label: string; hint: string; go: () => void }[] = [];
+  if (!production) {
+    if (data.permissions.includes("leads"))
+      actions.push({ key: "leads", count: freshLeads.length, label: "طلبات واتساب جديدة", hint: "تابعهم قبل ما يبردوا", go: () => open("orders") });
+    if (work)
+      actions.push({ key: "quotes", count: pending.length, label: "عروض بانتظار التسعير", hint: "جهّز السعر وابعت", go: () => open("quotations", { status: "pending" }) });
+    if (work)
+      actions.push({ key: "due", count: overdueCount + dueCount, label: "تجهيز النهاردة أو متأخر", hint: overdueCount ? `منهم ${overdueCount} متأخر` : "مواعيد التجهيز", go: () => choose(overdueCount ? 'overdue' : 'due') });
+    if (priceSummary && (priceSummary.missing.length > 0 || pricesPending))
+      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
+  }
+  const urgentActions = actions.filter((action) => action.count > 0 || action.key === "prices");
   return (
     <div className="work-board">
+      {!production && (
+        <section className="action-center" aria-labelledby="action-center-title">
+          <h2 id="action-center-title">إيه اللي محتاجك دلوقتي؟</h2>
+          {urgentActions.length ? (
+            <div className="action-cards">
+              {urgentActions.map((action) => (
+                <button key={action.key} type="button" className="action-card" onClick={action.go}>
+                  <strong>{action.count}</strong>
+                  <span>{action.label}</span>
+                  <small>{action.hint}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="muted" role="status">مفيش حاجة مستعجلة دلوقتي. كل الطلبات متابعة والأسعار معتمدة.</p>
+          )}
+        </section>
+      )}
       {!production && data.permissions.includes("leads") && (
         <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
           <div className="row between">

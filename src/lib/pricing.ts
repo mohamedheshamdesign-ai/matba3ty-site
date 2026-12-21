@@ -6,9 +6,9 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
-import { calculateAutoPrice } from "./auto-pricing";
+import { autoCombinationPrices, calculateAutoPrice, masterSheetPrice } from "./auto-pricing";
 import { visibleCategories } from "./categories";
-import { fixImageAlt, fixProductName } from "./display-text";
+import { fixImageAlt, fixProductName, fixSalesClaim } from "./display-text";
 import {
   resolveCustomerChoices,
   resolveSelectedChoices,
@@ -198,7 +198,7 @@ export function priceLine(
   // quantity from the product's technical inputs + master paper/finishing.
   // Choices outside sides/quantity (paper, cellophane) add their priced
   // delta; an unpriced one keeps the honest quote state.
-  if (product.saleMode === "detailed" && product.pricingMode === "auto" && selected.length) {
+  if (product.saleMode === "detailed" && product.pricingMode === "auto") {
     const quantity = mappedQuantity ?? line.quantity;
     const sides = (mappedSidesValue ?? line.sides) as 1 | 2;
     const options = [summary, ...extras].filter(Boolean).join(" · ");
@@ -209,11 +209,20 @@ export function priceLine(
     if (!pricingOptions.staffTechnical && outside.some(({ value }) =>
       value.priceDelta === "" && !value.paperId && !value.finishingIds.length))
       throw quoteError(options || product.name, quantity);
-    const outsideDelta = outside.reduce(
-      (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
-      new Decimal(0),
-    );
     const auto = product.autoPricing;
+    // Delta rule (same as autoCombinationPrices): a choice priced by the
+    // engine from priced master data does not also add its manual delta;
+    // the delta is only the fallback while its mapping is unpriced.
+    const outsideDelta = outside.reduce((sum, { value }) => {
+      if (value.priceDelta === "") return sum;
+      const paperPriced = value.paperId
+        ? masterSheetPrice(config.papers.find((item) => item.id === value.paperId), auto) !== null
+        : false;
+      const finishingPriced = value.finishingIds.length > 0 &&
+        value.finishingIds.every((id) =>
+          Number(config.finishing.find((item) => item.id === id)?.price ?? 0) > 0);
+      return paperPriced || finishingPriced ? sum : sum.plus(value.priceDelta);
+    }, new Decimal(0));
     const finishingIds = [...new Set([...auto.finishingIds, ...mappedFinishingIds])];
     const result = calculateAutoPrice(auto, {
       quantity, sides,
@@ -222,6 +231,7 @@ export function priceLine(
     });
     if (result.missing.length) throw quoteError(options || product.name, quantity);
     const price = new Decimal(result.total).plus(outsideDelta);
+    if (!price.greaterThan(0)) throw quoteError(options || product.name, quantity);
     return {
       productName: product.name,
       options,
@@ -509,13 +519,13 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   const publicChoices = (product: ShopConfig["products"][number]) =>
     resolveCustomerChoices(config, product).map((group) => ({
       id: group.id,
-      name: group.name,
-      description: group.description,
+      name: fixSalesClaim(group.name),
+      description: fixSalesClaim(group.description),
       defaultValueId: group.defaultValueId,
       values: group.values.map((value) => ({
         id: value.id,
-        label: value.label,
-        hint: value.hint,
+        label: fixSalesClaim(value.label),
+        hint: fixSalesClaim(value.hint),
         priceDelta: value.priceDelta,
         ...(value.sides ? { sides: value.sides } : {}),
         ...(value.quantity ? { quantity: value.quantity } : {}),
@@ -530,38 +540,13 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     if (product.saleMode !== "detailed") return [];
     if (product.pricingMode !== "auto")
       return product.combinationPrices.map((entry) => ({ selections: entry.selections, price: entry.price }));
-    const groups = resolveCustomerChoices(config, product);
-    const sidesGroup = groups.find((group) => group.id === "sides");
-    const quantityGroup = groups.find((group) => group.id === "quantity");
-    if (!quantityGroup) return [];
-    const auto = product.autoPricing;
-    const paper = config.papers.find((item) => item.id === auto.paperId);
-    const finishing = config.finishing.filter((item) => auto.finishingIds.includes(item.id));
-    const entries: { selections: { groupId: string; valueId: string }[]; price: string }[] = [];
-    for (const quantityValue of quantityGroup.values) {
-      if (!quantityValue.quantity) continue;
-      for (const sidesValue of sidesGroup?.values ?? [{ id: "one-side", sides: 1 as const }]) {
-        const result = calculateAutoPrice(auto, {
-          quantity: quantityValue.quantity,
-          sides: (sidesValue.sides ?? 1) as 1 | 2,
-          paper, finishing,
-        });
-        if (result.missing.length) continue;
-        entries.push({
-          selections: [
-            ...(sidesGroup ? [{ groupId: "sides", valueId: sidesValue.id }] : []),
-            { groupId: "quantity", valueId: quantityValue.id },
-          ],
-          price: String(result.total),
-        });
-      }
-    }
-    return entries;
+    // Automatic: price every real choice combination (paper, protection,
+    // sides, quantity) so changing any choice moves the shown price.
+    return autoCombinationPrices(config, product).entries;
   };
   const displayMatrixIds = (product: ShopConfig["products"][number]) =>
-    product.pricingMode === "auto"
-      ? ["sides", "quantity"].filter((groupId) =>
-          product.customerChoices.some((a) => a.groupId === groupId))
+    product.pricingMode === "auto" && product.saleMode === "detailed"
+      ? autoCombinationPrices(config, product).matrixGroupIds
       : product.priceMatrixGroupIds;
   const transferEnabled = !restricted && config.settings.transferEnabled && (isDemo() || config.settings.pricesVerified);
   return {
@@ -657,6 +642,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       banner:config.settings.banner,
        email:restricted ? "" : config.settings.email,
       address:config.settings.address,
+       // The number always comes from the owner's dashboard settings;
+       // DEFAULT_WHATSAPP is only the fallback while settings are empty.
        whatsapp: config.settings.whatsapp || DEFAULT_WHATSAPP,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
@@ -675,6 +662,16 @@ export type PublicCatalog = ReturnType<typeof publicCatalog>;
 // Listing pages (home, categories, products) only render cards, search and
 // starting prices. Long product-page content and SEO/social copy are
 // dropped so the page ships a fraction of the catalog payload.
+type CatalogItem = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
+/** Cards only need the cheapest combination (starting price + opening
+ * selection); the full automatic table stays on the product page. */
+function cheapestCombination<T extends CatalogItem>(item: T): T {
+  const entries = (item.combinationPrices ?? [])
+    .filter((entry) => Number(entry.price) > 0)
+    .sort((a, b) => Number(a.price) - Number(b.price));
+  return entries.length > 1 ? { ...item, combinationPrices: [entries[0]] } : item;
+}
+
 export function listingCatalog(catalog: PublicCatalog): PublicCatalog {
   const lean = <T extends Record<string, unknown>>(item: T): T => ({
     ...item,
@@ -682,5 +679,21 @@ export function listingCatalog(catalog: PublicCatalog): PublicCatalog {
     socialTitle: undefined, socialDescription: undefined,
     englishDescription: undefined, seoTitleEn: undefined, seoDescriptionEn: undefined,
   });
-  return { ...catalog, products: catalog.products.map(lean), inquiries: catalog.inquiries.map(lean) };
+  return {
+    ...catalog,
+    products: catalog.products.map((item) => cheapestCombination(lean(item))),
+    inquiries: catalog.inquiries.map((item) => cheapestCombination(lean(item))),
+  };
+}
+
+/** Product page: full combination table for the opened product only;
+ * every other product keeps just its cheapest entry for related cards. */
+export function productCatalog(catalog: PublicCatalog, slug: string): PublicCatalog {
+  const trim = <T extends CatalogItem>(item: T): T =>
+    item.slug === slug ? item : cheapestCombination(item);
+  return {
+    ...catalog,
+    products: catalog.products.map(trim),
+    inquiries: catalog.inquiries.map(trim),
+  };
 }

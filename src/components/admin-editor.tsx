@@ -1,6 +1,7 @@
 "use client";
 import type { ShopConfig } from "@/lib/schema";
 import { isPrelaunch } from "@/lib/prelaunch";
+import { priceApprovalSummary } from "@/lib/price-approval";
 
 const labels: Record<string, string> = {
   about: "عن المطبعة",
@@ -180,18 +181,32 @@ export function Editor({
         </label>
       );
   }
-  if (typeof value === "boolean")
+  if (typeof value === "boolean") {
+    // Same approval lock as the price center and the server: while a
+    // visible detailed product has no price, approval cannot be switched on.
+    const approvalLocked =
+      name === "pricesVerified" && !value && config
+        ? priceApprovalSummary(config).missing.length
+        : 0;
     return (
       <label className="row">
         <input
           aria-label={label}
           type="checkbox"
           checked={value}
+          disabled={approvalLocked > 0}
           onChange={(event) => onChange(event.target.checked)}
         />
         {label}
+        {approvalLocked > 0 && (
+          <small>
+            مقفول: لسه فيه {approvalLocked} منتج ظاهر من غير سعر. كمّلهم من
+            مركز اعتماد الأسعار في الرئيسية الأول.
+          </small>
+        )}
       </label>
     );
+  }
   if (Array.isArray(value)) {
     if (
       value.every(

@@ -17,6 +17,7 @@ import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
+import { priceApprovalSummary } from "./price-approval";
 
 export const sections = [
   "papers",
@@ -344,6 +345,22 @@ export async function updateSection(
           for (const entry of product.combinationPrices) entry.seeded = false;
         }
       }
+    }
+    // Price approval lock (same rule as the dashboard price center):
+    // prices cannot be approved while a visible detailed-price product
+    // has no valid price — automatic products count by their computed
+    // price. Un-approving is always allowed.
+    if (
+      section === "settings" &&
+      after.settings.pricesVerified &&
+      !before.settings.pricesVerified
+    ) {
+      const { missing, blocked } = priceApprovalSummary(after);
+      if (blocked)
+        throw new HttpError(
+          400,
+          `لسه فيه ${missing.length} منتج ظاهر من غير سعر (${missing.slice(0, 3).map((item) => item.product.name).join("، ")}${missing.length > 3 ? "…" : ""}). كمّل أسعارهم من مركز اعتماد الأسعار الأول، وبعدين اعتمد.`,
+        );
     }
     if (
       after.settings.transferEnabled &&

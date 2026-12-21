@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { readState } from "@/lib/storage";
-import { publicCatalogForState } from "@/lib/pricing";
+import { productCatalog, publicCatalogForState } from "@/lib/pricing";
 import { ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
 import { ProductBuilder, InquiryBuilder } from "@/components/v2/product";
 import { resolvedChoices, saleModeOf } from "@/components/options";
@@ -41,7 +41,8 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const catalog = await getCatalog();
+  const fullCatalog = await getCatalog();
+  const catalog = productCatalog(fullCatalog, slug);
   const product = catalog.products.find((item) => item.slug === slug);
   const inquiry = catalog.inquiries.find(item => item.slug === slug) || (!catalog.checkoutOpen && product);
   if (inquiry) {

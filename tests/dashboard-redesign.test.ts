@@ -165,9 +165,9 @@ describe("dashboard redesign: simple dashboard", () => {
 
   it("pricing modes are explained in one line each", () => {
     const editor = read("src/components/customer-choices-editor.tsx");
-    expect(editor).toContain("أوتوماتيك من الاختيارات");
-    expect(editor).toContain("سعر ثابت أكتبه بنفسي");
-    expect(editor).toContain("إعدادات داخلية متقدمة");
+    expect(editor).toContain("أوتوماتيك — السيستم يحسب");
+    expect(editor).toContain("سعر ثابت — أكتبه بنفسي");
+    expect(editor).toContain("متقدم — تكاليف ومقاسات داخلية");
   });
 
   it("accounts list style with manager/limited and you badge", () => {

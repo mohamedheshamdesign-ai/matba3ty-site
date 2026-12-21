@@ -14,8 +14,18 @@ const NAME_FIXES: [RegExp, string][] = [
   [/مضئ(?=\s|$)/g, "مضيء"],
 ];
 
+/** «الأكثر طلبًا» is a sales-data claim the shop cannot back up, so stored
+ * copy carrying that exact claim reads «اختيار مقترح» instead (owner
+ * decision 2026-12-21). Only the exact claim is replaced; every other word
+ * the owner wrote stays untouched. */
+export function fixSalesClaim(text: string): string {
+  return text
+    .replace(/الأكثر طلبًا/g, "اختيار مقترح")
+    .replace(/الأكثر طلبا/g, "اختيار مقترح");
+}
+
 export function fixProductName(name: string): string {
-  let fixed = name;
+  let fixed = fixSalesClaim(name);
   for (const [pattern, replacement] of NAME_FIXES) fixed = fixed.replace(pattern, replacement);
   return fixed.replace(/\s+/g, " ").trim();
 }

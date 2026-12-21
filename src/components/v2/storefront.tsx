@@ -301,6 +301,7 @@ export function Header({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const whatsapp = catalog.settings.whatsapp;
+  const stripHidden = compact && !open;
   return (
     <>
       <a className="skip" href="#main">انتقل للمحتوى</a>
@@ -388,7 +389,9 @@ export function Header({
             </button>
           </div>
         </div>
-        <div className="category-strip">
+        {/* When the shrinking header hides the strip, inert takes its links
+            out of keyboard focus and the accessibility tree too. */}
+        <div className="category-strip" inert={stripHidden} aria-hidden={stripHidden || undefined}>
           <div className="container">
             <nav aria-label="تصنيفات المطبوعات">
               {categories.map((category) => (
@@ -466,7 +469,10 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
       </div>
       <div className="container copyright">
         <span>© {new Date().getFullYear()} مطبعتي. كل الحقوق محفوظة.</span>
-        <span>الطلب والتأكيد وطريقة الدفع على واتساب +201515775759</span>
+        <span>
+          الطلب والتأكيد وطريقة الدفع على واتساب
+          {whatsapp && <> <bdi dir="ltr">+{whatsapp}</bdi></>}
+        </span>
       </div>
       {whatsapp && !hideFloating && (
         <a

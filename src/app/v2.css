@@ -1211,39 +1211,55 @@ th, td { padding: 12px 16px; line-height: 1.65; }
 
 
 /* ---------- Shrinking header ---------- */
+/* Calm MOO-like shrink: the bar gets shorter, but every touch target stays
+   at least 44px and the hidden category strip leaves keyboard/a11y too
+   (inert in the component, visibility here). */
 .site-header { transition: box-shadow 0.2s ease-out; }
 .site-header .header-row, .site-header .wordmark img, .site-header .category-strip {
-  transition: min-height 0.2s ease-out, padding 0.2s ease-out, height 0.2s ease-out, max-height 0.2s ease-out, opacity 0.15s ease-out;
+  transition: min-height 0.2s ease-out, padding 0.2s ease-out, height 0.2s ease-out, max-height 0.2s ease-out, opacity 0.15s ease-out, visibility 0.15s;
 }
 .site-header .category-strip { max-height: 80px; overflow: hidden; }
 .site-header.compact { box-shadow: 0 4px 16px rgba(16, 24, 48, 0.08); }
 .site-header.compact .header-row { min-height: 56px; padding-block: 4px; }
+.site-header.compact .wordmark { min-height: 44px; }
 .site-header.compact .wordmark img { height: 32px; }
-.site-header.compact .catalog-search input { height: 44px; min-height: 44px; }
-.site-header.compact .catalog-search > button[type="submit"] { width: 38px; height: 38px; }
-.site-header.compact .category-strip { max-height: 0; opacity: 0; border: 0; }
+.site-header.compact .catalog-search input { height: 48px; min-height: 48px; }
+.site-header.compact .catalog-search > button[type="submit"] { width: 44px; height: 44px; }
+.site-header.compact .header-whatsapp, .site-header.compact .bag,
+.site-header.compact .menu-button, .site-header.compact .nav a { min-height: 44px; }
+.site-header.compact .category-strip {
+  max-height: 0; opacity: 0; border: 0; visibility: hidden; pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .site-header, .site-header .header-row, .site-header .wordmark img, .site-header .category-strip { transition: none; }
 }
 
-/* ---------- Compact product cards and option buttons on phones ---------- */
+/* ---------- Product cards on phones: calm, readable, equal heights ---------- */
+/* MOO spirit: whitespace and readable type over cramming. The short
+   description stays visible (two lines), prices keep an honest basis line,
+   and every card in a row ends at the same height. */
+.product-grid { align-items: stretch; }
+.product-card { height: 100%; }
 @media (max-width: 599px) {
-  .product-grid { gap: 10px; }
-  .product-card-body { padding: 10px 12px 12px; gap: 6px; }
-  .product-card h3 { font-size: 15px; line-height: 1.4; min-height: calc(2 * 1.4em); }
-  .card-desc { display: none; }
-  .starting-price { font-size: 13px; padding-top: 4px; }
-  .starting-price strong { font-size: 16px; }
-  .starting-price .basis { font-size: 12.5px; }
-  .preliminary-note { font-size: 11.5px; margin-top: 4px; }
-  .card-turnaround { font-size: 12px; gap: 4px; }
-  .card-turnaround svg { width: 14px; height: 14px; margin-top: 2px; }
-  .product-badge { top: 8px; inset-inline-start: 8px; font-size: 11px; padding: 3px 8px; }
-  .choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .choice-option { min-height: 52px; padding: 10px 12px; gap: 2px; }
-  .choice-label { font-size: 14.5px; padding-inline-end: 16px; }
-  .choice-hint, .choice-delta { font-size: 12.5px; }
-  .choice-option.selected::after { top: 6px; inset-inline-end: 8px; }
+  .product-grid { gap: 14px; }
+  .product-card-body { padding: 16px; gap: 8px; }
+  .product-card h3 { font-size: 16.5px; line-height: 1.45; min-height: calc(2 * 1.45em); }
+  .card-desc {
+    display: -webkit-box; font-size: 14px; line-height: 1.65;
+    min-height: calc(2 * 1.65em);
+  }
+  .starting-price { font-size: 14.5px; padding-top: 8px; line-height: 1.55; }
+  .starting-price strong { font-size: 18px; }
+  .starting-price .basis { font-size: 13.5px; }
+  .preliminary-note { font-size: 13px; margin-top: 6px; }
+  .card-turnaround { font-size: 13px; gap: 6px; line-height: 1.6; }
+  .card-turnaround svg { width: 16px; height: 16px; margin-top: 3px; }
+  .product-badge { top: 10px; inset-inline-start: 10px; font-size: 12.5px; padding: 5px 12px; }
+  .choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .choice-option { min-height: 56px; padding: 12px 14px; gap: 3px; }
+  .choice-label { font-size: 15px; padding-inline-end: 16px; }
+  .choice-hint, .choice-delta { font-size: 13px; }
+  .choice-option.selected::after { top: 8px; inset-inline-end: 10px; }
 }
 @media (min-width: 600px) {
   .choice-option { min-height: 60px; padding: 12px 14px; }
@@ -1263,3 +1279,17 @@ th, td { padding: 12px 16px; line-height: 1.65; }
 .price-center-status { padding: 4px 12px; border-radius: var(--radius-pill); font-weight: 800; font-size: 13.5px; }
 .price-center-status.ok { background: #e6f6ec; color: #17663a; }
 .price-center-status.pending { background: #fff4de; color: var(--warning-text); }
+
+.price-center-auto { color: var(--slate-600); }
+.price-center .button[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Automatic pricing editor: calm owner levers ---------- */
+.auto-pricing-editor { gap: 20px; padding: 24px; }
+.auto-pricing-editor h4 { font-size: 19px; margin: 0; }
+.auto-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+.auto-example { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.auto-example-price { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.auto-example-price strong { font-size: 30px; font-variant-numeric: tabular-nums; }
+.auto-example-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.auto-example ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--slate-600); line-height: 1.7; }
+.auto-advanced summary { cursor: pointer; font-weight: 800; min-height: 44px; display: flex; align-items: center; }

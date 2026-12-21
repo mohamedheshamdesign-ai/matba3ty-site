@@ -7,6 +7,7 @@
 // 14% مقفولة إلا لو صاحب المطبعة فعّلها. أي مكوّن سعره ناقص يرجّع
 // missing بدل رقم مخترع.
 import type { AutoPricing, ShopConfig } from "./schema";
+import { resolveCustomerChoices } from "./customer-choices";
 
 type Paper = ShopConfig["papers"][number];
 type Finishing = ShopConfig["finishing"][number];
@@ -147,6 +148,9 @@ export function calculateAutoPrice(
   // Commercial rounding once, at the end, never below the minimum.
   const step = auto.roundingStep || 1;
   total = Math.max(Math.round(total / step) * step, Number(auto.minPrice || 0));
+  // A zero (or negative) computed price is "not priced yet", never a
+  // sellable price of 0.
+  if (!(total > 0)) missing.push("السعر المحسوب صفر — راجع تكاليف الورق والطباعة والحد الأدنى.");
 
   return {
     ups,
@@ -189,4 +193,124 @@ export function autoPriceExampleLines(
     `نسبة الربح ${auto.markupPct}٪ = ${egp(result.markup)}${auto.taxEnabled ? ` + ضريبة 14٪ = ${egp(result.tax)}` : "، والضريبة مقفولة"}.`,
     `السعر النهائي بعد التقريب لأقرب ${auto.roundingStep} جنيه: ${egp(result.total)} (القطعة ${egp(result.unitPrice)}).`,
   ];
+}
+
+type Product = ShopConfig["products"][number];
+export type AutoCombination = {
+  selections: { groupId: string; valueId: string }[];
+  price: string;
+};
+
+/**
+ * Every customer-visible price of an automatic-pricing product, computed
+ * from the real choice combination (paper, protection/finishing, sides,
+ * quantity — whatever groups the owner attached), so changing any choice
+ * moves the displayed price exactly like the server price does.
+ *
+ * Delta rule (one rule everywhere): a choice mapped to priced master data
+ * is priced by the engine from that mapping and its manual priceDelta is
+ * NOT added on top. A choice whose mapping is still unpriced (master price
+ * 0) or unmapped uses its manual priceDelta as the fallback addition; a
+ * blank delta there means that combination is not priced yet and is left
+ * out entirely (never shown as 0).
+ *
+ * When a product carries so many groups that the full table would bloat
+ * the page, only sides x quantity entries are returned (with the default
+ * outside choices baked in) and matrixGroupIds says so.
+ */
+type PickedChoice = {
+  group: ReturnType<typeof resolveCustomerChoices>[number];
+  value: ReturnType<typeof resolveCustomerChoices>[number]["values"][number];
+};
+
+/** Price one real choice combination exactly as the customer sees it:
+ * engine cost from the mapped paper/finishing, plus manual deltas only
+ * where the mapping is still unpriced. total is null while unpriced. */
+export function autoPriceForSelection(
+  config: Pick<ShopConfig, "choiceGroups" | "papers" | "finishing">,
+  product: Product,
+  picked: PickedChoice[],
+): { result: AutoPriceBreakdown; delta: number; total: number | null; quantity: number; sides: 1 | 2 } {
+  const auto = product.autoPricing;
+  const paperById = new Map(config.papers.map((paper) => [paper.id, paper]));
+  const finishingById = new Map(config.finishing.map((item) => [item.id, item]));
+  const quantity =
+    picked.map(({ value }) => value.quantity).find(Boolean) ??
+    product.quantities[0] ??
+    1;
+  const sides = (picked.map(({ value }) => value.sides).find(Boolean) ?? 1) as 1 | 2;
+  const mappedPaperId = picked.map(({ value }) => value.paperId).find(Boolean);
+  const paper = paperById.get(mappedPaperId || auto.paperId);
+  const finishingIds = [
+    ...new Set([...auto.finishingIds, ...picked.flatMap(({ value }) => value.finishingIds)]),
+  ];
+  const finishing = finishingIds
+    .map((id) => finishingById.get(id))
+    .filter((item): item is Finishing => Boolean(item));
+  const result = calculateAutoPrice(auto, { quantity, sides, paper, finishing });
+  let delta = 0;
+  let unpriced = false;
+  for (const { value } of picked) {
+    if (value.sides || value.quantity) continue;
+    const paperPriced = value.paperId
+      ? masterSheetPrice(paperById.get(value.paperId), auto) !== null
+      : false;
+    const finishingPriced =
+      value.finishingIds.length > 0 &&
+      value.finishingIds.every((id) => Number(finishingById.get(id)?.price ?? 0) > 0);
+    if (paperPriced || finishingPriced) continue;
+    if (value.priceDelta === "") { unpriced = true; break; }
+    delta += Number(value.priceDelta) || 0;
+  }
+  const total = !result.missing.length && !unpriced ? result.total + delta : null;
+  return { result, delta, total: total !== null && total > 0 ? Math.round(total * 100) / 100 : null, quantity, sides };
+}
+
+export function autoCombinationPrices(
+  config: Pick<ShopConfig, "choiceGroups" | "papers" | "finishing">,
+  product: Product,
+): { entries: AutoCombination[]; matrixGroupIds: string[] } {
+  const groups = resolveCustomerChoices(config, product);
+  const combinations = groups.reduce(
+    (total, group) => total * Math.max(1, group.values.length),
+    1,
+  );
+  const full = combinations <= 256;
+  const matrixGroups = full
+    ? groups
+    : groups.filter((group) => group.values.some((value) => value.sides || value.quantity));
+  const outsideDefaults = groups
+    .filter((group) => !matrixGroups.includes(group))
+    .map((group) => ({
+      group,
+      value: group.values.find((value) => value.id === group.defaultValueId) ?? group.values[0],
+    }));
+
+  type Picked = { group: (typeof groups)[number]; value: (typeof groups)[number]["values"][number] }[];
+  let rows: Picked[] = [[]];
+  for (const group of matrixGroups)
+    rows = rows.flatMap((row) => group.values.map((value) => [...row, { group, value }]));
+  if (!matrixGroups.length) rows = [[]];
+
+  const entries: AutoCombination[] = [];
+  for (const row of rows) {
+    const picked = [...outsideDefaults, ...row];
+    const { total } = autoPriceForSelection(config, product, picked);
+    if (total === null) continue;
+    entries.push({
+      selections: row.map(({ group, value }) => ({ groupId: group.id, valueId: value.id })),
+      price: String(total),
+    });
+  }
+  return { entries, matrixGroupIds: matrixGroups.map((group) => group.id) };
+}
+
+/** Cheapest valid automatic price of a product, or null while unpriced. */
+export function autoStartingPrice(
+  config: Pick<ShopConfig, "choiceGroups" | "papers" | "finishing">,
+  product: Product,
+): number | null {
+  const { entries } = autoCombinationPrices(config, product);
+  const prices = entries.map((entry) => Number(entry.price)).filter((price) => price > 0);
+  return prices.length ? Math.min(...prices) : null;
 }

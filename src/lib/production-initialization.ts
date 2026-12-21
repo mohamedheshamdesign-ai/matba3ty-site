@@ -22,6 +22,7 @@ import {
   vistaprintChoiceGroups, vistaprintProductSeeds, vistaprintQuantityLadders,
 } from "./vistaprint-catalog";
 import type { State } from "./storage";
+import { fixSalesClaim } from "./display-text";
 
 export const productionProject = "lzsholmnnqjuloakzzjb";
 export const productionOrigin = "https://www.matba3ty.store";
@@ -1454,9 +1455,24 @@ function sanitizeStoredProducts(
   });
 }
 
+/** Replace only the exact unbacked sales claim in stored copy, wherever it
+ * sits (choice hints, overrides, product text, settings). Every other
+ * owner edit is preserved character for character. */
+function fixStoredSalesClaim(value: unknown): unknown {
+  if (typeof value === "string") return fixSalesClaim(value);
+  if (Array.isArray(value)) return value.map(fixStoredSalesClaim);
+  if (isRecord(value))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, fixStoredSalesClaim(entry)]),
+    );
+  return value;
+}
+
 export function normalizeStoredConfig(value: unknown): ShopConfig {
   const defaults = cleanProductionState().config;
-  const stored = isRecord(value) ? value : {};
+  const stored = isRecord(value)
+    ? (fixStoredSalesClaim(value) as Record<string, unknown>)
+    : {};
   const storedSettings = isRecord(stored.settings) ? { ...stored.settings } : {};
   // An empty stored WhatsApp means "not set yet", not "hide the number":
   // fall back to the shop's real default number.

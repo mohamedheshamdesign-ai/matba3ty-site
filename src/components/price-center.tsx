@@ -1,28 +1,20 @@
 "use client";
 import type { ShopConfig } from "@/lib/schema";
-import { startingPriceInfo } from "@/lib/discovery";
+import { priceApprovalSummary } from "@/lib/price-approval";
 import { egp } from "@/lib/client";
 
-type Product = ShopConfig["products"][number];
-
 /** Owner's view of what customers see as prices: which active products show
- * a price, which are quote-only, which still lack a price, and whether the
- * store's prices are approved (otherwise every price says «مبدئي»). */
+ * a price (fixed table or automatic calculation), which are quote-only,
+ * which still lack a price, and whether the store's prices are approved
+ * (otherwise every price says «مبدئي»). Approval stays locked — here and
+ * on the server — while a visible detailed product has no price. */
 export function PriceCenter({ config, openProducts, openSettings }: {
   config: ShopConfig;
   openProducts: () => void;
   openSettings: () => void;
 }) {
-  const active = config.products.filter((p) => p.active);
-  const priced: { product: Product; price: number }[] = [];
-  const quote: Product[] = [];
-  const missing: Product[] = [];
-  for (const product of active) {
-    if (product.saleMode === "quote") { quote.push(product); continue; }
-    const info = startingPriceInfo({ ...product, customerChoices: undefined });
-    if (info) priced.push({ product, price: info.price });
-    else missing.push(product);
-  }
+  const { priced, quote, missing, blocked } = priceApprovalSummary(config);
+  const automatic = priced.filter((item) => item.automatic).length;
   const verified = Boolean(config.settings.pricesVerified);
   return (
     <section className="panel price-center" aria-labelledby="price-center-title">
@@ -42,22 +34,32 @@ export function PriceCenter({ config, openProducts, openSettings }: {
         <div><b>{quote.length}</b><span>منتج بعرض سعر</span></div>
         <div><b>{missing.length}</b><span>منتج من غير سعر</span></div>
       </div>
+      {automatic > 0 && (
+        <p className="price-center-auto">
+          منهم {automatic} منتج سعره بيتحسب أوتوماتيك من اختيارات العميل،
+          ومتحسب هنا بسعره الحقيقي الظاهر للعميل.
+        </p>
+      )}
       {missing.length > 0 && (
         <>
           <h3>منتجات محتاجة سعر قبل الاعتماد</h3>
           <ul>
-            {missing.map((p) => (
-              <li key={p.id}><span>{p.name}</span><small>مفيش سعر بداية — العميل هيشوف «اسألنا على واتساب»</small></li>
+            {missing.map(({ product, reason }) => (
+              <li key={product.id}><span>{product.name}</span><small>{reason}</small></li>
             ))}
           </ul>
+          <p>الاعتماد مقفول لحد ما كل منتج ظاهر بسعر يبقى له سعر فعلي — هنا وفي الإعدادات.</p>
         </>
       )}
       {priced.length > 0 && (
         <details>
           <summary>راجع أسعار البداية الظاهرة ({priced.length})</summary>
           <ul>
-            {priced.sort((a, b) => a.price - b.price).map(({ product, price }) => (
-              <li key={product.id}><span>{product.name}</span><bdi>يبدأ من {egp(price)}</bdi></li>
+            {[...priced].sort((a, b) => a.price - b.price).map(({ product, price, automatic: isAuto }) => (
+              <li key={product.id}>
+                <span>{product.name}{isAuto ? " (أوتوماتيك)" : ""}</span>
+                <bdi>يبدأ من {egp(price)}</bdi>
+              </li>
             ))}
           </ul>
         </details>
@@ -65,8 +67,8 @@ export function PriceCenter({ config, openProducts, openSettings }: {
       <div className="row">
         <button type="button" className="button secondary" onClick={openProducts}>عدّل أسعار المنتجات</button>
         {!verified && (
-          <button type="button" className="button" onClick={openSettings} disabled={missing.length > 0}
-            title={missing.length > 0 ? "كمّل أسعار المنتجات الناقصة الأول" : undefined}>
+          <button type="button" className="button" onClick={openSettings} disabled={blocked}
+            title={blocked ? "كمّل أسعار المنتجات الناقصة الأول" : undefined}>
             اعتمد الأسعار من الإعدادات
           </button>
         )}

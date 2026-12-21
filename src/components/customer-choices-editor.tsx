@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import { api, UnconfirmedResponse } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
-import { autoPriceExampleLines, calculateAutoPrice } from "@/lib/auto-pricing";
+import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
+import { resolveCustomerChoices } from "@/lib/customer-choices";
 import type { EditorGuard } from "./admin";
 
 export type ChoiceGroup = ShopConfig["choiceGroups"][number];
@@ -528,12 +529,19 @@ export function PricingModeEditor({
   product: Product;
   update: (values: Partial<Product>) => void;
 }) {
-  const [exampleQty, setExampleQty] = useState(500);
-  const [exampleSides, setExampleSides] = useState<1 | 2>(2);
   const auto = product.autoPricing;
-  const paper = config.papers.find((item) => item.id === auto.paperId);
-  const finishing = config.finishing.filter((item) => auto.finishingIds.includes(item.id));
-  const result = calculateAutoPrice(auto, { quantity: exampleQty, sides: exampleSides, paper, finishing });
+  const groups = resolveCustomerChoices(config, product);
+  // Live example picks: one real value per attached choice group, starting
+  // from the defaults the customer opens on.
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const picked = groups.map((group) => ({
+    group,
+    value:
+      group.values.find((value) => value.id === picks[group.id]) ??
+      group.values.find((value) => value.id === group.defaultValueId) ??
+      group.values[0],
+  }));
+  const example = autoPriceForSelection(config, product, picked);
   const patchAuto = (values: Partial<Product["autoPricing"]>) =>
     update({ autoPricing: { ...auto, ...values }, seededPrice: false });
   const numberField = (
@@ -562,6 +570,8 @@ export function PricingModeEditor({
       {hint && <small>{hint}</small>}
     </label>
   );
+  const egpText = (value: number) =>
+    `${value.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 })} جنيه`;
 
   if (product.saleMode === "quote") {
     return (
@@ -587,16 +597,16 @@ export function PricingModeEditor({
   return (
     <div className="pm-stack">
       <fieldset className="pm-modes">
-        <legend>طريقة تسعير المنتج{product.seededPrice && " — الأسعار الحالية مبدئية للمراجعة"}</legend>
+        <legend>السعر يتحسب إزاي؟{product.seededPrice && " — الأسعار الحالية مبدئية للمراجعة"}</legend>
         <label>
           <input type="radio" name="pricingMode" value="auto"
             checked={product.pricingMode === "auto"}
             onChange={() => update({ pricingMode: "auto" })} />
           <span>
-            <strong>أوتوماتيك من الاختيارات</strong>
+            <strong>أوتوماتيك — السيستم يحسب</strong>
             <small>
-              إنت تحدد اختيارات العميل بس، والسيستم يفهم الورق والتشطيب
-              ويحسب السعر لوحده زي Print Calc.
+              العميل يختار الورق والحماية والكمية، والسيستم يحسب التكلفة
+              والسعر لوحده. إنت تظبط الربح بس.
             </small>
           </span>
         </label>
@@ -605,131 +615,176 @@ export function PricingModeEditor({
             checked={product.pricingMode === "fixed"}
             onChange={() => update({ pricingMode: "fixed" })} />
           <span>
-            <strong>سعر ثابت أكتبه بنفسي</strong>
+            <strong>سعر ثابت — أكتبه بنفسي</strong>
             <small>
-              تكتب سعر كل تركيبة بنفسك في جدول بسيط، والسعر ده هو اللي
-              العميل يشوفه بالظبط.
+              تكتب سعر كل تركيبة بنفسك في جدول بسيط تحت، وهو ده اللي العميل
+              يشوفه بالظبط.
             </small>
           </span>
         </label>
       </fieldset>
+      <small>التبديل بين الطريقتين مش بيضيّع أي إعدادات — كل طريقة محفوظة زي ما هي.</small>
 
       {product.pricingMode === "auto" && (
-        <div className="cc-card pm-stack" aria-label="مدخلات التسعير الأوتوماتيك">
-          <h4>الأوتوماتيك شغال من اختيارات العميل</h4>
-          <small>
-            الورق والحماية والوش والكمية اللي العميل يختارها بتتحول داخليًا
-            لتكلفة ورق وطباعة وتشطيب. إنت بس ظبط نسبة الربح والحد الأدنى،
-            وباقي الإعدادات الداخلية تحت لو احتجتها.
-          </small>
-          <div className="pm-pair">
-            {numberField("نسبة الربح ٪", auto.markupPct, (v) => patchAuto({ markupPct: v }))}
-            {moneyField("حد أدنى لسعر الشغلانة (جنيه)", auto.minPrice, (v) => patchAuto({ minPrice: v }))}
+        <div className="cc-card pm-stack auto-pricing-editor" aria-label="التسعير الأوتوماتيك">
+          <div className="pm-stack">
+            <h4>ظبط 3 حاجات بس</h4>
+            <small>
+              الورق والحماية والوش والكمية اللي العميل يختارها بتتحول لوحدها
+              لتكلفة. دي المفاتيح اللي تهمك كل يوم، والباقي تحت «متقدم».
+            </small>
           </div>
-          <label className="cc-check">
-            <input type="checkbox" checked={auto.sharedSheet}
-              onChange={(event) => patchAuto({ sharedSheet: event.target.checked })} />
-            شغل مجمّع على فرخ مشترك (زي الكروت والفلايرات — سعر أهدى للكميات الصغيرة)
-          </label>
-          <details>
-            <summary>إعدادات داخلية متقدمة (مش محتاجها كل يوم)</summary>
-            <div className="pm-stack">
-          <div className="pm-pair">
-            {numberField("عرض المنتج (مم)", auto.itemW, (v) => patchAuto({ itemW: v }))}
-            {numberField("طول المنتج (مم)", auto.itemH, (v) => patchAuto({ itemH: v }))}
-            {numberField("عرض الفرخ (مم)", auto.sheetW, (v) => patchAuto({ sheetW: v }))}
-            {numberField("طول الفرخ (مم)", auto.sheetH, (v) => patchAuto({ sheetH: v }))}
-          </div>
-          <label className="field">
-            الورق من بيانات الورق
-            <select value={auto.paperId} onChange={(event) => patchAuto({ paperId: event.target.value })}>
-              <option value="">من غير ربط — استخدم سعر الفرخ تحت</option>
-              {config.papers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}{Number(item.pricePerUnit) > 0 ? ` — ${item.pricePerUnit} جنيه` : " — لسه ما اتسعّرش"}
-                </option>
-              ))}
-            </select>
-            <small>لو الورق متسعّر في بيانات الورق، سعره هو اللي يتحسب. غير كده بيتحسب سعر الفرخ المكتوب هنا.</small>
-          </label>
-          <div className="pm-pair">
-            {moneyField("سعر فرخ الورق (جنيه)", auto.paperSheetPrice, (v) => patchAuto({ paperSheetPrice: v }))}
-            {moneyField("سعر نقرة الطباعة للفرخ للوش (جنيه)", auto.clickCost, (v) => patchAuto({ clickCost: v }))}
-            {moneyField("تجهيز الطباعة (جنيه)", auto.setupCost, (v) => patchAuto({ setupCost: v }))}
-            {moneyField("تشطيب لكل فرخ (جنيه)", auto.finishingPerSheet, (v) => patchAuto({ finishingPerSheet: v }),
-              "بيتستخدم لو عمليات التشطيب المربوطة لسه ما اتسعّرتش.")}
-            {numberField("أفرخ تجهيز (هالك ثابت)", auto.setupSheets, (v) => patchAuto({ setupSheets: Math.max(0, Math.floor(v)) }))}
-            {numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
-            {numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
-            {numberField("مصاريف عامة ٪", auto.overheadPct, (v) => patchAuto({ overheadPct: v }))}
-            {numberField("نسبة الربح ٪", auto.markupPct, (v) => patchAuto({ markupPct: v }))}
-            {moneyField("حد أدنى لسعر الشغلانة (جنيه)", auto.minPrice, (v) => patchAuto({ minPrice: v }))}
-          </div>
-          <label className="field">
-            عمليات تشطيب مربوطة من بيانات التشطيب
-            <select multiple value={auto.finishingIds}
-              onChange={(event) => patchAuto({
-                finishingIds: [...event.target.selectedOptions].map((option) => option.value),
-              })}>
-              {config.finishing.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}{Number(item.price) > 0 ? ` — ${item.price} جنيه` : " — لسه ما اتسعّرش"}
-                </option>
-              ))}
-            </select>
-            <small>اختار بCtrl. لو العملية متسعّرة في بيانات التشطيب تكلفتها بتتحسب منها.</small>
-          </label>
-          <div className="pm-pair">
+          <div className="auto-levers">
+            {numberField("نسبة الربح ٪", auto.markupPct,
+              (v) => patchAuto({ markupPct: v }), "بتتزود على التكلفة كلها.")}
+            {moneyField("أقل سعر للشغلانة (جنيه)", auto.minPrice,
+              (v) => patchAuto({ minPrice: v }), "السعر عمره ما ينزل عن الرقم ده.")}
             <label className="field">
-              التقريب التجاري
+              تقريب السعر
               <select value={auto.roundingStep}
                 onChange={(event) => patchAuto({ roundingStep: Number(event.target.value) as Product["autoPricing"]["roundingStep"] })}>
                 {[1, 5, 10, 25, 50, 100].map((step) => (
                   <option key={step} value={step}>لأقرب {step} جنيه</option>
                 ))}
               </select>
-            </label>
-            <label className="cc-check">
-              <input type="checkbox" checked={auto.taxEnabled}
-                onChange={(event) => patchAuto({ taxEnabled: event.target.checked })} />
-              ضريبة قيمة مضافة 14٪ (مقفولة افتراضيًا)
+              <small>السعر النهائي بيتقرب للرقم ده.</small>
             </label>
           </div>
+          <label className="cc-check">
+            <input type="checkbox" checked={auto.sharedSheet}
+              onChange={(event) => patchAuto({ sharedSheet: event.target.checked })} />
+            شغل مجمّع على فرخ مشترك — أرخص للكميات الصغيرة (زي الكروت والفلايرات)
+          </label>
 
+          <section className="auto-example" aria-label="مثال حي بسعر العميل">
+            <h4>جرّب بنفسك — ده السعر اللي العميل هيشوفه</h4>
+            {groups.length ? (
+              <div className="auto-example-choices">
+                {picked.map(({ group, value }) => (
+                  <label className="field" key={group.id}>
+                    {group.name}
+                    <select value={value.id}
+                      onChange={(event) =>
+                        setPicks((current) => ({ ...current, [group.id]: event.target.value }))}>
+                      {group.values.map((option) => (
+                        <option key={option.id} value={option.id}>{option.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <small>
+                المنتج ده لسه من غير اختيارات عميل، فالمثال على كمية{" "}
+                {example.quantity} قطعة. اربط اختيارات من خطوة «اختيارات العميل»
+                عشان تجرب الورق والحماية هنا.
+              </small>
+            )}
+            {example.total !== null ? (
+              <>
+                <div className="auto-example-price" aria-live="polite">
+                  <span>
+                    سعر العميل لـ{example.quantity} قطعة
+                    {example.quantity > 1 && (
+                      <> · {egpText(Math.round((example.total / example.quantity) * 100) / 100)} للقطعة</>
+                    )}
+                  </span>
+                  <strong>{egpText(example.total)}</strong>
+                </div>
+                <small>
+                  التكلفة {egpText(example.result.cost)} + ربحك{" "}
+                  {egpText(Math.max(0, Math.round((example.total - example.result.cost) * 100) / 100))}
+                  {example.delta > 0 && <> (منهم {egpText(example.delta)} إضافة اختيار لسه مش متسعّر في بياناته)</>}.
+                  غيّر أي اختيار أو نسبة الربح والسعر هيتحرك قدامك على طول.
+                </small>
+                <details>
+                  <summary>إزاي اتحسب؟</summary>
+                  <ol>
+                    {autoPriceExampleLines(auto, {
+                      quantity: example.quantity,
+                      sides: example.sides,
+                      paperName: config.papers.find(
+                        (item) => item.id === (picked.map(({ value }) => value.paperId).find(Boolean) || auto.paperId),
+                      )?.name,
+                    }, example.result).map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ol>
+                </details>
+              </>
+            ) : (
+              <p role="alert" className="error">
+                التركيبة دي لسه من غير سعر
+                {example.result.missing.length ? `: ${example.result.missing.join(" ")}` : " — فيه اختيار إضافته فاضية ولسه مش مربوط ببيانات متسعّرة."}
+                {" "}العميل هيشوف «يُأكد على واتساب» بدل رقم غلط.
+              </p>
+            )}
+          </section>
+
+          <details className="auto-advanced">
+            <summary>متقدم — تكاليف ومقاسات داخلية (مش محتاجها كل يوم)</summary>
+            <div className="pm-stack">
+              <small>
+                دي التكاليف اللي السيستم بيحسب منها. الورق والتشطيب المتسعّرين
+                في بياناتهم بيتحسبوا منها على طول، والأرقام اللي هنا بديل بس
+                لحد ما تسعّرهم هناك.
+              </small>
+              <div className="pm-pair">
+                {numberField("عرض المنتج (مم)", auto.itemW, (v) => patchAuto({ itemW: v }))}
+                {numberField("طول المنتج (مم)", auto.itemH, (v) => patchAuto({ itemH: v }))}
+                {numberField("عرض الفرخ (مم)", auto.sheetW, (v) => patchAuto({ sheetW: v }))}
+                {numberField("طول الفرخ (مم)", auto.sheetH, (v) => patchAuto({ sheetH: v }))}
+              </div>
+              <label className="field">
+                الورق الأساسي من بيانات الورق
+                <select value={auto.paperId} onChange={(event) => patchAuto({ paperId: event.target.value })}>
+                  <option value="">من غير ربط — استخدم سعر الفرخ تحت</option>
+                  {config.papers.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}{Number(item.pricePerUnit) > 0 ? ` — ${item.pricePerUnit} جنيه` : " — لسه ما اتسعّرش"}
+                    </option>
+                  ))}
+                </select>
+                <small>اختيار العميل لنوع الورق بيغلب الورق الأساسي ده.</small>
+              </label>
+              <div className="pm-pair">
+                {moneyField("سعر فرخ الورق (جنيه)", auto.paperSheetPrice, (v) => patchAuto({ paperSheetPrice: v }))}
+                {moneyField("سعر نقرة الطباعة للفرخ للوش (جنيه)", auto.clickCost, (v) => patchAuto({ clickCost: v }))}
+                {moneyField("تجهيز الطباعة (جنيه)", auto.setupCost, (v) => patchAuto({ setupCost: v }))}
+                {moneyField("تشطيب لكل فرخ (جنيه)", auto.finishingPerSheet, (v) => patchAuto({ finishingPerSheet: v }),
+                  "بديل بس لو التشطيب المربوط لسه ما اتسعّرش في بياناته.")}
+                {numberField("أفرخ تجهيز (هالك ثابت)", auto.setupSheets, (v) => patchAuto({ setupSheets: Math.max(0, Math.floor(v)) }))}
+                {numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
+                {numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
+                {numberField("مصاريف عامة ٪", auto.overheadPct, (v) => patchAuto({ overheadPct: v }))}
+              </div>
+              <label className="field">
+                تشطيب أساسي مربوط من بيانات التشطيب
+                <select multiple value={auto.finishingIds}
+                  onChange={(event) => patchAuto({
+                    finishingIds: [...event.target.selectedOptions].map((option) => option.value),
+                  })}>
+                  {config.finishing.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}{Number(item.price) > 0 ? ` — ${item.price} جنيه` : " — لسه ما اتسعّرش"}
+                    </option>
+                  ))}
+                </select>
+                <small>اختار بCtrl. اختيار العميل للحماية بيتزود على الأساسي ده.</small>
+              </label>
+              <label className="cc-check">
+                <input type="checkbox" checked={auto.taxEnabled}
+                  onChange={(event) => patchAuto({ taxEnabled: event.target.checked })} />
+                ضريبة قيمة مضافة 14٪ (مقفولة افتراضيًا)
+              </label>
             </div>
           </details>
-          <div className="pm-stack" aria-label="مثال حساب حي">
-            <h4>مثال حساب حي — السعر اتكوّن إزاي؟</h4>
-            <div className="pm-pair">
-              <label className="field">
-                كمية المثال
-                <select value={exampleQty} onChange={(event) => setExampleQty(Number(event.target.value))}>
-                  {[100, 200, 500, 1000].map((qty) => <option key={qty} value={qty}>{qty}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                طباعة المثال
-                <select value={exampleSides} onChange={(event) => setExampleSides(Number(event.target.value) as 1 | 2)}>
-                  <option value={1}>وش واحد</option>
-                  <option value={2}>وش وضهر</option>
-                </select>
-              </label>
-            </div>
-            {result.missing.length ? (
-              <p role="alert" className="error">{result.missing.join(" ")}</p>
-            ) : (
-              <ol>
-                {autoPriceExampleLines(auto, { quantity: exampleQty, sides: exampleSides, paperName: paper?.name }, result)
-                  .map((line, index) => <li key={index}>{line}</li>)}
-              </ol>
-            )}
-            <small>العميل يشوف السعر النهائي بس؛ التفاصيل دي ليك إنت في الداشبورد.</small>
-          </div>
         </div>
       )}
     </div>
   );
 }
+
 
 // ---------------------------------------------------------------------------
 // Combination price matrix (detailed-price products)
@@ -1410,7 +1465,7 @@ export function ChoiceLibraryEditor({
                           <input
                             maxLength={200}
                             value={value.hint}
-                            placeholder="زي: الأكثر طلبًا"
+                            placeholder="زي: اختيار مقترح"
                             onChange={(event) =>
                               patchValue(groupIndex, valueIndex, {
                                 hint: event.target.value,

@@ -802,12 +802,12 @@ export function Admin({ demo }: { demo: boolean }) {
             <button className="button secondary" disabled={busy} onClick={refreshManually}>إعادة التحديث</button>
           </div>
         )}
+        {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
+          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined} /></div>)}
         {tab === "overview" && can("catalog") && config && (
           <PriceCenter config={config} openProducts={() => open("products")}
             openSettings={() => open(can("settings") ? "settings" : "products")} />
         )}
-        {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
-          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} /></div>)}
         {tab==='orders' && queueReturn && <button className="text-link" onClick={()=>{
           open(queueReturn.tab);
           requestAnimationFrame(()=>{
@@ -1554,73 +1554,52 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
       {!leads.length ? (
         <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا بكل تفاصيله.</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>الوقت والمصدر</th><th>المنتج والاختيارات</th><th>السعر الظاهر</th><th>العميل</th><th>الحالة</th><th>إجراء</th></tr>
-            </thead>
-            <tbody>
-              {leads.map((lead) => (
-                <tr key={lead.id}>
-                  <td>
-                    {new Date(lead.createdAt).toLocaleString("ar-EG")}
-                    <br /><small>{leadOriginLabels[lead.origin] ?? lead.origin}{lead.page ? ` · ${lead.page}` : ""}</small>
-                    {lead.source && <><br /><small dir="ltr">{lead.source}</small></>}
-                    {lead.referrer && <><br /><small>جاي من: <span dir="ltr">{lead.referrer}</span></small></>}
-                  </td>
-                  <td>
-                    <strong>{lead.productName || "استفسار عام"}</strong>
-                    {lead.orderRef && <><br /><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></>}
-                    {lead.choices && (lead.origin === "cart"
-                      ? <ul className="lead-items">{lead.choices.split(" | ").map((item, i) => <li key={i}><small>{item}</small></li>)}</ul>
-                      : <><br /><small>{lead.choices}</small></>)}
-                    {lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}
-                    {lead.notes && <><br /><small>ملاحظات العميل: {lead.notes}</small></>}
-                  </td>
-                  <td>{lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <><br /><small>سعر مبدئي يُأكد على واتساب</small></>}</> : "يُأكد على واتساب"}</td>
-                  <td>
-                    {lead.customerName || lead.customerPhone ? (
-                      <>
-                        {lead.customerName || "الاسم هيبان في واتساب"}
-                        {lead.customerPhone && (
-                          <><br />
-                            {waLink(lead.customerPhone)
-                              ? <a className="text-link" href={waLink(lead.customerPhone)} target="_blank" rel="noreferrer"><small dir="ltr">{lead.customerPhone}</small></a>
-                              : <small dir="ltr">{lead.customerPhone}</small>}
-                          </>
-                        )}
-                      </>
-                    ) : "الاسم والتليفون هيبانوا في واتساب"}
-                    {lead.customerEmail && <><br /><small dir="ltr">{lead.customerEmail}</small></>}
-                    {lead.destination && (
-                      <span className="lead-address">
-                        <small>عنوان التسليم: {lead.destination}</small>
-                        <button type="button" className="text-link"
-                          onClick={() => void navigator.clipboard?.writeText(lead.destination ?? "")}>
-                          انسخ العنوان
-                        </button>
-                      </span>
-                    )}
-                  </td>
-                  <td>{leadStatusLabels[lead.status]}</td>
-                  <td>
-                    {lead.status === "new" && (
-                      <button className="button secondary" disabled={busy}
-                        onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: "contacted" }, "PATCH"))}>
-                        تم التواصل
-                      </button>
-                    )}
-                    {lead.status === "contacted" && (
-                      <button className="button secondary" disabled={busy}
-                        onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: "done" }, "PATCH"))}>
-                        خلص
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="lead-cards">
+          {leads.map((lead) => (
+            <article key={lead.id} className="lead-card" data-status={lead.status}>
+              <div className="row between lead-card-head">
+                <strong>{lead.productName || "استفسار عام"}</strong>
+                <span className="job-status">{leadStatusLabels[lead.status]}</span>
+              </div>
+              <p className="lead-card-price">
+                {lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <small> · سعر مبدئي يُأكد على واتساب</small>}</> : "السعر يُأكد على واتساب"}
+                {lead.quantity ? <small> · الكمية {lead.quantity}</small> : null}
+              </p>
+              <p className="lead-card-customer">
+                {lead.customerName || (lead.customerPhone ? "الاسم هيبان في واتساب" : "الاسم والتليفون هيبانوا في واتساب")}
+                {lead.customerPhone && (waLink(lead.customerPhone)
+                  ? <> · <a className="text-link" href={waLink(lead.customerPhone)} target="_blank" rel="noreferrer"><span dir="ltr">{lead.customerPhone}</span></a></>
+                  : <> · <span dir="ltr">{lead.customerPhone}</span></>)}
+                {lead.customerEmail && <> · <span dir="ltr">{lead.customerEmail}</span></>}
+              </p>
+              {lead.destination && (
+                <span className="lead-address">
+                  <small>عنوان التسليم: {lead.destination}</small>
+                  <button type="button" className="text-link"
+                    onClick={() => void navigator.clipboard?.writeText(lead.destination ?? "")}>
+                    انسخ العنوان
+                  </button>
+                </span>
+              )}
+              <details className="lead-details">
+                <summary>تفاصيل الطلب والمصدر</summary>
+                <p><small>{new Date(lead.createdAt).toLocaleString("ar-EG")} · {leadOriginLabels[lead.origin] ?? lead.origin}{lead.page ? ` · ${lead.page}` : ""}</small></p>
+                {lead.orderRef && <p><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></p>}
+                {lead.choices && (lead.origin === "cart"
+                  ? <ul className="lead-items">{lead.choices.split(" | ").map((item, i) => <li key={i}><small>{item}</small></li>)}</ul>
+                  : <p><small>{lead.choices}</small></p>)}
+                {lead.notes && <p><small>ملاحظات العميل: {lead.notes}</small></p>}
+                {lead.source && <p><small dir="ltr">{lead.source}</small></p>}
+                {lead.referrer && <p><small>جاي من: <span dir="ltr">{lead.referrer}</span></small></p>}
+              </details>
+              {lead.status !== "done" && (
+                <button className="button secondary lead-action" disabled={busy}
+                  onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: lead.status === "new" ? "contacted" : "done" }, "PATCH"))}>
+                  {lead.status === "new" ? "تم التواصل" : "خلص"}
+                </button>
+              )}
+            </article>
+          ))}
         </div>
       )}
     </section>
@@ -1693,44 +1672,27 @@ function Orders({
       {matches.length > 4 && <button type="button" className="text-link expand-orders" aria-expanded={expanded} aria-controls="order-list" onClick={()=>setExpanded(!expanded)}>
         {expanded ? "اختصر القائمة" : `اعرض كل الطلبات (${matches.length}) بدون تمرير داخل القائمة`}
       </button>}
-      <div id="order-list" className="panel table-wrap order-list" data-expanded={expanded} tabIndex={0} aria-label="قائمة الطلبات" role="region">
-        <table>
-          <thead>
-            <tr>
-              <th>الطلب</th>
-              {data.permissions.includes("orders") && <th>العميل</th>}
-              <th>الحالة</th>
-              <th>الإجمالي</th>
-              <th>التاريخ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(oldest ? matches : matches.slice().reverse())
-              .map((item) => (
-                <tr key={item.id} aria-current={selected === item.id ? "true" : undefined}>
-                  <td>
-                    <button
-                      data-job={item.id}
-                      className="text-link"
-                      onClick={() => {
-                          setSelected(item.id);
-                          setExpanded(false);
-                        requestAnimationFrame(() => document.querySelector<HTMLElement>(".invoice h2")?.focus());
-                      }}
-                    >
-                      {item.number}
-                    </button>
-                  </td>
-                  {item.customer && <td>{item.customer.name}</td>}
-                  <td><span className="job-status">{statusLabels[item.status]}</span></td>
-                  <td>{egp(item.total)}</td>
-                  <td>
-                    {new Date(item.createdAt).toLocaleDateString("ar-EG")}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+      <div id="order-list" className="order-cards" data-expanded={expanded} aria-label="قائمة الطلبات" role="region">
+        {(oldest ? matches : matches.slice().reverse()).map((item) => (
+          <button key={item.id} type="button" data-job={item.id}
+            className="order-card" aria-current={selected === item.id ? "true" : undefined}
+            onClick={() => {
+              setSelected(item.id);
+              setExpanded(false);
+              requestAnimationFrame(() => document.querySelector<HTMLElement>(".invoice h2")?.focus());
+            }}>
+            <span className="row between">
+              <strong dir="ltr">{item.number}</strong>
+              <span className="job-status">{statusLabels[item.status]}</span>
+            </span>
+            <span className="order-card-meta">
+              {item.customer && <span>{item.customer.name}</span>}
+              <span>{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</span>
+              <span>{new Date(item.createdAt).toLocaleDateString("ar-EG")}</span>
+            </span>
+            <strong className="order-card-total">{egp(item.total)}</strong>
+          </button>
+        ))}
         {!data.orders.length && <p>لسه مفيش طلبات.</p>}
         {!!data.orders.length && !matches.length && (
           <p role="status">مفيش طلبات مطابقة. غيّر البحث أو الحالة.</p>
@@ -1836,6 +1798,8 @@ function Orders({
               )}
             </>
           )}
+          <details className="production-details">
+            <summary>تفاصيل الإنتاج والطباعة</summary>
           {data.permissions.includes("orders") && <JobEditor locked={!!order.paymentReversed || ['ready','shipped','delivered','cancelled'].includes(order.status)} key={`${order.id}-${order.job?.version}-${order.status}-${!!order.paymentReversed}`} number={order.number} initial={order.job} refresh={action}
             printing={order.status==='production' && !order.paymentReversed} lines={order.lines.map(line=>`${line.productName} · ${line.options} × ${line.quantity}`)}/>}
           <PrintOrder order={order} />
@@ -1847,6 +1811,7 @@ function Orders({
               </li>
             ))}
           </ol>
+          </details>
           <small>
             بيان طلب تجاري. إصدار فاتورة ضريبية إلكترونية محتاج بيانات التسجيل
             والتكامل المعتمد.

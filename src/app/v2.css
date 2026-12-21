@@ -1330,3 +1330,71 @@ th, td { padding: 12px 16px; line-height: 1.65; }
 .lead-items { margin: 6px 0 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
 .lead-address { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .lead-address .text-link { align-self: flex-start; min-height: 36px; font-weight: 700; }
+
+/* ---------- Dashboard action center + clean cards (2026-12-21) ---------- */
+.action-center { display: flex; flex-direction: column; gap: 14px; }
+.action-center h2 { font-size: clamp(21px, 3vw, 26px); line-height: 1.45; }
+.action-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.action-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 18px; text-align: start; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-l); min-height: 112px;
+}
+.action-card:hover { border-color: var(--navy-600); }
+.action-card strong { font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--navy-900); }
+.action-card span { font-weight: 800; line-height: 1.5; }
+.action-card small { color: var(--slate-600); line-height: 1.55; }
+.lead-cards, .order-cards { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .lead-cards, .order-cards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); } }
+.lead-card, .order-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 20px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l);
+  text-align: start; line-height: 1.65;
+}
+.lead-card[data-status="new"] { border-color: var(--gold-500); }
+.lead-card-head strong { font-size: 18px; line-height: 1.5; }
+.lead-card-price { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lead-card-price small, .lead-card-customer { color: var(--slate-600); font-weight: 600; }
+.lead-details { border: 0; padding: 0; background: transparent; }
+.lead-details > summary { min-height: 44px; color: var(--navy-800); }
+.lead-action { align-self: flex-start; }
+.order-card { cursor: pointer; font: inherit; color: inherit; }
+.order-card:hover { border-color: var(--navy-600); }
+.order-card[aria-current="true"] { border-color: var(--magenta-600); outline: 2px solid var(--magenta-600); outline-offset: -2px; }
+.order-card-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--slate-600); font-weight: 600; }
+.order-card-total { font-size: 20px; font-variant-numeric: tabular-nums; }
+.production-details { margin-top: 8px; }
+.production-details > summary { font-size: 17px; }
+
+/* ---------- Price review one by one ---------- */
+.price-review { display: flex; flex-direction: column; gap: 12px; }
+.price-progress { height: 10px; border-radius: var(--radius-pill); background: var(--paper); border: 1px solid var(--line); overflow: hidden; }
+.price-progress > span { display: block; height: 100%; background: var(--whatsapp); border-radius: inherit; transition: width 0.25s ease; }
+.price-review-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 22px;
+  border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--paper);
+}
+.price-review-card h3 { font-size: 22px; line-height: 1.5; }
+.price-review-card > small { color: var(--slate-600); font-weight: 700; }
+.price-review-price { font-size: 19px; line-height: 1.65; }
+.price-review-price strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.price-review-missing { color: var(--warning-text); font-weight: 800; line-height: 1.65; }
+.price-review-actions { flex-wrap: wrap; gap: 10px; }
+.price-review-actions .button { min-height: 52px; }
+@media (prefers-reduced-motion: reduce) { .price-progress > span { transition: none; } }
+
+/* ---------- Floating WhatsApp never covers content / cart ---------- */
+.floating-whatsapp { bottom: calc(20px + env(safe-area-inset-bottom)); }
+body:has(.cart-page) .floating-whatsapp { display: none; }
+@media (max-width: 1023px) {
+  .footer { padding-bottom: 104px; }
+  .cart-page { padding-bottom: 40px; }
+}
+
+/* ---------- Cart send button: one clean line ---------- */
+.cart-order {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: nowrap; white-space: nowrap; width: 100%;
+  padding-inline: 16px; font-size: clamp(16px, 4.6vw, 18px); line-height: 1.4;
+}
+.cart-order svg { flex: none; }

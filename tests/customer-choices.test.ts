@@ -145,7 +145,7 @@ describe("seed library", () => {
 
     const clean = cleanProductionState().config;
     // Same groups/labels/deltas, with exact-match master mappings filled in.
-    expect(clean.choiceGroups.map((g) => g.id)).toEqual([...groups.map((g) => g.id), "quantity-mid", "apparel-size"]);
+    expect(clean.choiceGroups.map((g) => g.id)).toEqual([...groups.map((g) => g.id), "quantity-mid", "apparel-size", "size-banner", "sign-size", "banner-material", "sticker-material", "book-pages", "bag-size"]);
     expect(
       clean.choiceGroups[0].values.find((v) => v.id === "paper-100")?.paperId,
     ).toBe("tba-slym-100");
@@ -222,7 +222,7 @@ describe("normalization", () => {
     }
     products[0].inquiries = true;
     const config = normalizeStoredConfig(legacy);
-    expect(config.choiceGroups.map((g) => g.id)).toEqual([...defaultChoiceGroups().map((g) => g.id), "quantity-mid", "apparel-size"]);
+    expect(config.choiceGroups.map((g) => g.id)).toEqual([...defaultChoiceGroups().map((g) => g.id), "quantity-mid", "apparel-size", "size-banner", "sign-size", "banner-material", "sticker-material", "book-pages", "bag-size"]);
     expect(config.choiceLibraryInitialized).toBe(true);
     expect(config.products[0].saleMode).toBe("detailed");
     expect(config.products[1].saleMode).toBe("detailed");

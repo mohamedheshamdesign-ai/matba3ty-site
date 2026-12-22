@@ -19,6 +19,13 @@ function liveShapedConfig() {
     (group) => !["quantity-mid", "apparel-size"].includes(group.id),
   );
   config.vistaprintCatalogInitialized = false;
+  // The priced-workbook round already ran in the clean state; simulate
+  // the pre-Vistaprint assignments for the two products it moved onto
+  // the quantity-mid/apparel groups this fixture removes.
+  for (const id of ["tote-bags", "uniforms"]) {
+    const product = config.products.find((item) => item.id === id);
+    if (product) product.customerChoices = [{ groupId: "quantity-small", valueOverrides: [] }];
+  }
   const cards = config.products.find((product) => product.id === "business-cards")!;
   cards.name = "كروت محمد الخاصة";
   cards.startingPrice = "999";
@@ -111,7 +118,7 @@ describe("vistaprint catalog seeding", () => {
       sides: 1, finishingIds: [], quantity: 10,
       selectedChoices: [{ groupId: "quantity-mid", valueId: "qty-mid-10" }],
     }, false);
-    expect(quote.price).toBe("900");
+    expect(quote.price).toBe("1050");
 
     const shirts = publicQuote(config, {
       productId: "printed-tshirts", sizeId: "size-1", paperId: "paper-1",
@@ -121,6 +128,6 @@ describe("vistaprint catalog seeding", () => {
         { groupId: "quantity-mid", valueId: "qty-mid-25" },
       ],
     }, false);
-    expect(shirts.price).toBe("5500");
+    expect(shirts.price).toBe("4805");
   });
 });

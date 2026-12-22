@@ -806,8 +806,11 @@ export function Admin({ demo }: { demo: boolean }) {
         {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
           <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined} /></div>)}
         {tab === "overview" && can("catalog") && config && (
-          <PriceCenter config={config} openProducts={() => open("products")}
-            openSettings={() => open(can("settings") ? "settings" : "products")} />
+          <details key={String(config.settings.pricesVerified)} className="overview-price-center" open={!config.settings.pricesVerified || undefined}>
+            <summary>{config.settings.pricesVerified ? "الأسعار معتمدة" : "الأسعار لسه مبدئية — راجعها"}</summary>
+            <PriceCenter config={config} openProducts={() => open("products")}
+              openSettings={() => open(can("settings") ? "settings" : "products")} />
+          </details>
         )}
         {tab==='orders' && queueReturn && <button className="text-link" onClick={()=>{
           open(queueReturn.tab);

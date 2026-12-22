@@ -1079,6 +1079,57 @@ export function applyVistaprintCatalogSeeding(config: ShopConfig): ShopConfig {
   return seeded;
 }
 
+/**
+ * One-time owner-approved market re-pricing (2026-12-22): business cards
+ * and flyers move to the Egyptian market average the owner approved
+ * ("اعتمد الكروت والفلاير الاتنين"). Only entries still carrying the old
+ * seeded price are updated; a product with any owner-entered price is
+ * left completely alone, and the flag makes it run exactly once.
+ */
+const marketPriceUpdate20261222: Record<string, {
+  old: { oneSide: number[]; twoSides: number[] };
+  next: { oneSide: number[]; twoSides: number[] };
+}> = {
+  "business-cards": {
+    old: { oneSide: [150, 200, 300, 400], twoSides: [180, 240, 360, 480] },
+    next: { oneSide: [200, 280, 450, 630], twoSides: [240, 336, 540, 756] },
+  },
+  "printing-business-cards": {
+    old: { oneSide: [150, 200, 300, 400], twoSides: [180, 240, 360, 480] },
+    next: { oneSide: [200, 280, 450, 630], twoSides: [240, 336, 540, 756] },
+  },
+  flyers: {
+    old: { oneSide: [400, 600, 1100, 1700], twoSides: [500, 750, 1400, 2100] },
+    next: { oneSide: [250, 380, 700, 1080], twoSides: [300, 456, 840, 1296] },
+  },
+  "printing-flyers": {
+    old: { oneSide: [400, 600, 1100, 1700], twoSides: [500, 750, 1400, 2100] },
+    next: { oneSide: [250, 380, 700, 1080], twoSides: [300, 456, 840, 1296] },
+  },
+};
+
+export function applyMarketPriceUpdate20261222(config: ShopConfig): ShopConfig {
+  if (config.marketPrices20261222Applied) return config;
+  const updated = structuredClone(config);
+  for (const product of updated.products) {
+    const table = marketPriceUpdate20261222[product.id];
+    if (!table || product.saleMode !== "detailed") continue;
+    if (product.combinationPrices.some((entry) => entry.price && !entry.seeded)) continue;
+    for (const entry of product.combinationPrices) {
+      if (!entry.seeded) continue;
+      const sides = entry.selections.find((sel) => sel.groupId === "sides")?.valueId;
+      const quantity = entry.selections.find((sel) => sel.groupId === "quantity")?.valueId;
+      const index = seededQuantities.findIndex((qty) => `qty-${qty}` === quantity);
+      if (index < 0 || (sides !== "one-side" && sides !== "two-sides")) continue;
+      const key = sides === "one-side" ? "oneSide" : "twoSides";
+      if (Number(entry.price) === table.old[key][index])
+        entry.price = String(table.next[key][index]);
+    }
+  }
+  updated.marketPrices20261222Applied = true;
+  return updated;
+}
+
 export function cleanProductionState(): State {
   // Preserve source product identities and copy, but never publish demo-era
   // pricing inputs, materials, machinery, finishing, shipping or minimums.
@@ -1086,7 +1137,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -1149,6 +1200,7 @@ export function cleanProductionState(): State {
     launchPricesSeeded: false,
     productImagesV4Seeded: false,
     vistaprintCatalogInitialized: false,
+    marketPrices20261222Applied: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -1170,7 +1222,7 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  }))))));
+  })))))));
   if (config.products.length !== 46 + vistaprintProductSeeds.length ||
       !config.vistaprintCatalogInitialized || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
@@ -1531,6 +1583,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     launchPricesSeeded: stored.launchPricesSeeded === true,
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
+    marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1542,7 +1595,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)))));
+    const seeded = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))))));
     const reseeded = configSchema.safeParse(seeded);
     return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
   }
@@ -1578,6 +1631,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     launchPricesSeeded: stored.launchPricesSeeded === true,
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
+    marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1648,7 +1702,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)))));
+  const seededRepaired = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

@@ -6,6 +6,10 @@
 // the dashboard), and seeding runs once behind launchPricesSeeded, so an
 // owner edit is never overwritten by a re-seed.
 //
+// Business cards and flyers were re-priced to the Egyptian market average
+// and approved by the owner on 2026-12-22 (cards up, flyers down); the
+// one-time marketPrices20261222Applied migration carries those two tables
+// into already-stored configs without touching owner edits.
 // Detailed products: total per combination in EGP for quantities
 // 100 / 200 / 500 / 1000, one side and (where applicable) two sides.
 // Quote products: a "يبدأ من" starting price with its unit.
@@ -19,10 +23,10 @@ export interface SeededCombinationPrices {
 export const seededQuantities = [100, 200, 500, 1000] as const;
 
 export const seededCombinationPrices: Record<string, SeededCombinationPrices> = {
-  "printing-business-cards": { oneSide: [150, 200, 300, 400], twoSides: [180, 240, 360, 480] },
-  "business-cards": { oneSide: [150, 200, 300, 400], twoSides: [180, 240, 360, 480] },
-  "printing-flyers": { oneSide: [400, 600, 1100, 1700], twoSides: [500, 750, 1400, 2100] },
-  flyers: { oneSide: [400, 600, 1100, 1700], twoSides: [500, 750, 1400, 2100] },
+  "printing-business-cards": { oneSide: [200, 280, 450, 630], twoSides: [240, 336, 540, 756] },
+  "business-cards": { oneSide: [200, 280, 450, 630], twoSides: [240, 336, 540, 756] },
+  "printing-flyers": { oneSide: [250, 380, 700, 1080], twoSides: [300, 456, 840, 1296] },
+  flyers: { oneSide: [250, 380, 700, 1080], twoSides: [300, 456, 840, 1296] },
   "thank-you-cards": { oneSide: [200, 300, 500, 750], twoSides: [250, 380, 620, 900] },
   "thank-you": { oneSide: [200, 300, 500, 750], twoSides: [250, 380, 620, 900] },
   "appointment-cards": { oneSide: [150, 200, 300, 450], twoSides: [180, 250, 380, 550] },

@@ -48,8 +48,8 @@ describe("launch price seeding", () => {
       cards.combinationPrices.find((e) =>
         e.selections.some((s) => s.groupId === "sides" && s.valueId === sides) &&
         e.selections.some((s) => s.groupId === "quantity" && s.valueId === qty))?.price;
-    expect(priceAt("one-side", "qty-100")).toBe("150");
-    expect(priceAt("two-sides", "qty-1000")).toBe("480");
+    expect(priceAt("one-side", "qty-100")).toBe("200");
+    expect(priceAt("two-sides", "qty-1000")).toBe("756");
   });
 
   test("prices display while intake stays closed", () => {
@@ -58,7 +58,7 @@ describe("launch price seeding", () => {
     expect(catalog.requestsOpen).toBe(false);
     expect(catalog.checkoutOpen).toBe(false);
     const cards = catalog.inquiries.find((i) => i.id === "business-cards")!;
-    expect(cards.combinationPrices.some((e) => e.price === "150")).toBe(true);
+    expect(cards.combinationPrices.some((e) => e.price === "200")).toBe(true);
     const rollUp = catalog.inquiries.find((i) => i.id === "printing-roll-up")!;
     expect(rollUp.startingPrice).toBe("1250");
     const quote = publicQuote(config, {
@@ -71,7 +71,7 @@ describe("launch price seeding", () => {
         { groupId: "quantity", valueId: "qty-100" },
       ],
     }, false);
-    expect(quote.price).toBe("150");
+    expect(quote.price).toBe("200");
   });
 
   test("re-seeding never overwrites owner edits", () => {
@@ -98,6 +98,53 @@ describe("launch price seeding", () => {
     expect(reseeded.products.find((p) => p.id === "business-cards")!
       .combinationPrices.every((e) => e.price === "999")).toBe(true);
     expect(reseeded.products.find((p) => p.id === "printing-roll-up")!.startingPrice).toBe("2000");
+  });
+
+  test("2026-12-22 market prices update stored seeded cards/flyers once, owner edits survive", () => {
+    const stored = cleanProductionState().config;
+    // Simulate the pre-approval stored config: old seeded tables, flag unset.
+    const oldTables: Record<string, [string[], string[]]> = {
+      "business-cards": [["150", "200", "300", "400"], ["180", "240", "360", "480"]],
+      flyers: [["400", "600",  "1100", "1700"], ["500", "750", "1400", "2100"]],
+    };
+    stored.marketPrices20261222Applied = false;
+    for (const [id, [one, two]] of Object.entries(oldTables)) {
+      const product = stored.products.find((p) => p.id === id)!;
+      for (const entry of product.combinationPrices) {
+        const sides = entry.selections.find((sel) => sel.groupId === "sides")!.valueId;
+        const qty = entry.selections.find((sel) => sel.groupId === "quantity")!.valueId;
+        const index = ["qty-100", "qty-200", "qty-500", "qty-1000"].indexOf(qty);
+        entry.price = (sides === "one-side" ? one : two)[index];
+        entry.seeded = true;
+      }
+    }
+    // Owner already re-priced flyers by hand: migration must not touch them.
+    const flyers = stored.products.find((p) => p.id === "flyers")!;
+    flyers.combinationPrices[0] = { ...flyers.combinationPrices[0], price: "999", seeded: false };
+    const migrated = normalizeStoredConfig(stored);
+    expect(migrated.marketPrices20261222Applied).toBe(true);
+    const cards = migrated.products.find((p) => p.id === "business-cards")!;
+    const cardPrice = (sides: string, qty: string) => cards.combinationPrices.find((e) =>
+      e.selections.some((sel) => sel.groupId === "sides" && sel.valueId === sides) &&
+      e.selections.some((sel) => sel.groupId === "quantity" && sel.valueId === qty))?.price;
+    expect(cardPrice("one-side", "qty-100")).toBe("200");
+    expect(cardPrice("one-side", "qty-500")).toBe("450");
+    expect(cardPrice("two-sides", "qty-1000")).toBe("756");
+    const flyersAfter = migrated.products.find((p) => p.id === "flyers")!;
+    expect(flyersAfter.combinationPrices[0].price).toBe("999");
+    expect(flyersAfter.combinationPrices.some((e) => e.price === "700")).toBe(false);
+    // Untouched stored flyers (no owner edit) do move to the market table.
+    const stored2 = structuredClone(stored);
+    const flyers2 = stored2.products.find((p) => p.id === "flyers")!;
+    flyers2.combinationPrices[0] = { ...flyers2.combinationPrices[0], price: "400", seeded: true };
+    const migrated2 = normalizeStoredConfig(stored2);
+    const flyerPrice = (sides: string, qty: string) =>
+      migrated2.products.find((p) => p.id === "flyers")!.combinationPrices.find((e) =>
+        e.selections.some((sel) => sel.groupId === "sides" && sel.valueId === sides) &&
+        e.selections.some((sel) => sel.groupId === "quantity" && sel.valueId === qty))?.price;
+    expect(flyerPrice("one-side", "qty-100")).toBe("250");
+    expect(flyerPrice("one-side", "qty-500")).toBe("700");
+    expect(flyerPrice("two-sides", "qty-1000")).toBe("1296");
   });
 });
 
@@ -176,7 +223,7 @@ describe("SEO on in prelaunch production", () => {
     const verified = JSON.parse(
       productData(listing as never, listing.description, false, undefined, true).__html,
     )["@graph"][0];
-    expect(verified.offers).toMatchObject({ priceCurrency: "EGP", lowPrice: 150 });
+    expect(verified.offers).toMatchObject({ priceCurrency: "EGP", lowPrice: 200 });
   });
 });
 

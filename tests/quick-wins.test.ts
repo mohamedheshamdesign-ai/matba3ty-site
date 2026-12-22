@@ -111,17 +111,17 @@ describe("quick wins 2026-12-20", () => {
 import { turnaroundFor, turnaroundLabel, SEEDED_TURNAROUND } from "../src/lib/turnaround";
 describe("audit round 2", () => {
   it("seeded turnaround is preliminary and owner text wins", () => {
-    expect(SEEDED_TURNAROUND.cards).toBe("2–3 أيام عمل");
+    expect(SEEDED_TURNAROUND.cards).toBe("24–48 ساعة");
     expect(SEEDED_TURNAROUND.packaging).toBe("5–7 أيام عمل");
     const seeded = turnaroundFor({ categoryId: "cards" });
     expect(seeded.preliminary).toBe(true);
     expect(turnaroundLabel(seeded)).toContain("وقت تنفيذ مبدئي");
-    expect(turnaroundLabel(seeded)).toContain("يُأكد على واتساب");
+    expect(turnaroundLabel(seeded)).toContain("يُؤكد على واتساب");
     const own = turnaroundFor({ categoryId: "cards", turnaroundText: "يومين" });
     expect(own).toEqual({ text: "يومين", preliminary: false });
     const categoryOwn = turnaroundFor({ categoryId: "cards" }, { turnaroundText: "أسبوع" });
     expect(categoryOwn.preliminary).toBe(false);
-    expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُأكد على واتساب");
+    expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُؤكد على واتساب");
   });
   it("add-on delta states its unit and offline bar never mentions payment", () => {
     expect(read("src/components/v2/choices.tsx")).toContain("جنيه على إجمالي الطلب");

@@ -112,16 +112,19 @@ describe("clean default catalog", () => {
     expect(groupsOf("thank-you")).toEqual(groupsOf("business-cards"));
     expect(groupsOf("appointment")).toEqual(groupsOf("business-cards"));
     expect(groupsOf("printing-presentation-folders")).toEqual(groupsOf("business-cards"));
-    expect(groupsOf("printing-stickers")).toEqual(["protection", "quantity"]);
+    expect(groupsOf("printing-stickers")).toEqual(["sticker-material", "protection", "quantity"]);
     expect(groupsOf("printing-letterheads")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("printing-prescriptions")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("certificates-printing")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("notebook-covers-printing")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("educational-notes-printing")).toEqual(["paper-type", "sides", "quantity"]);
-    expect(groupsOf("rubber-stamps")).toEqual(["quantity"]);
-    for (const id of ["printing-canvas", "printing-seethrough", "printing-banners", "printing-flex", "printing-vinyl"])
-      expect(groupsOf(id)).toEqual(["protection", "quantity"]);
-    for (const id of ["logo-design", "visual-identity", "facebook-design", "instagram-design", "catalogue-design", "bag-design", "custom-boxes-design", "print-design"])
+    expect(groupsOf("rubber-stamps")).toEqual(["quantity-small"]);
+    expect(groupsOf("printing-canvas")).toEqual(["size-banner", "quantity-small"]);
+    expect(groupsOf("printing-seethrough")).toEqual(["banner-material", "size-banner", "quantity-small"]);
+    expect(groupsOf("printing-banners")).toEqual(["banner-material", "size-banner", "quantity-small"]);
+    expect(groupsOf("printing-flex")).toEqual(["banner-material", "size-banner", "quantity-small"]);
+    expect(groupsOf("printing-vinyl")).toEqual(["sticker-material", "size-banner", "quantity-small"]);
+    for (const id of ["logo-design", "visual-identity", "facebook-design", "instagram-design", "bag-design", "custom-boxes-design", "print-design"])
       expect(groupsOf(id)).toEqual([]);
     expect(groupsOf("printing-roll-up")).toEqual(["roll-up-size", "quantity-small"]);
     expect(groupsOf("printing-brochures")).toEqual(groupsOf("business-cards"));
@@ -132,18 +135,17 @@ describe("clean default catalog", () => {
     const appointment = config.products.find((product) => product.id === "appointment")!;
     expect(appointment.image).toBe("appointment-cards-printing-egypt-main");
     expect(appointment.imageAlt).toContain("كروت مواعيد");
-    // Per-product overrides are only the seeded launch additions
-    // (paper/protection deltas) and disabling two-sides where it
-    // does not apply.
+    // Per-product overrides are only seeded additions (launch
+    // paper/protection deltas, the owner priced workbook's deltas)
+    // and disabling values where they do not apply.
     expect(
       config.products.every((product) =>
         product.customerChoices.every(
           (assignment) =>
             assignment.valueOverrides.every(
               (override) =>
-                (override.valueId === "two-sides" && override.enabled === false) ||
-                (["paper-type", "protection"].includes(assignment.groupId) &&
-                  override.enabled && override.priceDelta !== undefined),
+                override.enabled === false ||
+                (override.enabled && override.priceDelta !== undefined),
             ),
         ),
       ),

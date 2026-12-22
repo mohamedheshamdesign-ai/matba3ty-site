@@ -60,7 +60,7 @@ describe("launch price seeding", () => {
     const cards = catalog.inquiries.find((i) => i.id === "business-cards")!;
     expect(cards.combinationPrices.some((e) => e.price === "200")).toBe(true);
     const rollUp = catalog.inquiries.find((i) => i.id === "printing-roll-up")!;
-    expect(rollUp.startingPrice).toBe("1250");
+    expect(rollUp.startingPrice).toBe("1200");
     const quote = publicQuote(config, {
       productId: "business-cards", sizeId: "size-9x5", paperId: "paper-350",
       sides: 1, finishingIds: [], quantity: 100,

@@ -329,6 +329,7 @@ export const configSchema = z
     // Set once the owner-approved 2026-12-22 market prices for business
     // cards and flyers have been applied to a stored config.
     marketPrices20261222Applied: z.boolean().default(false),
+    pricedExcel20261222Applied: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

@@ -23,6 +23,7 @@ import {
 } from "./vistaprint-catalog";
 import type { State } from "./storage";
 import { fixSalesClaim } from "./display-text";
+import { pricedExcelNewChoiceGroups, pricedExcelUpdate } from "./priced-excel-20261222-data";
 
 export const productionProject = "lzsholmnnqjuloakzzjb";
 export const productionOrigin = "https://www.matba3ty.store";
@@ -1130,6 +1131,62 @@ export function applyMarketPriceUpdate20261222(config: ShopConfig): ShopConfig {
   return updated;
 }
 
+/**
+ * One-time owner-supplied priced workbook (2026-12-22, «ظبط ده بقا وارفعه»):
+ * market-reviewed combination/starting prices and customer choices for
+ * 140 products. Business cards and flyers are excluded on purpose — the
+ * workbook carried older tables that would revert the market prices the
+ * owner approved earlier that day. A product is only touched while it
+ * still carries the exact seeded prices/choices; any owner-entered price
+ * or edited choice assignment leaves that part completely alone.
+ */
+export function applyPricedExcel20261222(config: ShopConfig): ShopConfig {
+  if (config.pricedExcel20261222Applied) return config;
+  const updated = structuredClone(config);
+  // An owner-emptied choice library stays empty; never resurrect it.
+  for (const group of pricedExcelNewChoiceGroups)
+    if (updated.choiceGroups.length &&
+        !updated.choiceGroups.some((item) => item.id === group.id))
+      updated.choiceGroups.push(structuredClone(group) as unknown as ShopConfig["choiceGroups"][number]);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const groupIds = new Set(updated.choiceGroups.map((group) => group.id));
+  for (const product of updated.products) {
+    const update = pricedExcelUpdate[product.id];
+    if (!update) continue;
+    const newChoiceGroups = (update.newChoices as { groupId: string }[] | undefined) ?? [];
+    if (update.newChoices && newChoiceGroups.every((a) => groupIds.has(a.groupId)) &&
+        same(product.customerChoices, update.oldChoices) &&
+        same(product.priceMatrixGroupIds, update.oldMatrix)) {
+      product.customerChoices = structuredClone(update.newChoices) as ShopConfig["products"][number]["customerChoices"];
+      product.priceMatrixGroupIds = [...(update.newMatrix ?? [])];
+    }
+    const ownerPriced = product.combinationPrices.some((entry) => entry.price && !entry.seeded);
+    // Only replace combinations whose selection groups are all in the
+    // product's (possibly just updated) price matrix, so a damaged or
+    // customised choice library can never make the config invalid.
+    const matrix = new Set(product.priceMatrixGroupIds);
+    if (update.newCombos && update.oldCombos && !ownerPriced &&
+        update.newCombos.every((entry) =>
+          entry.selections.length === matrix.size &&
+          entry.selections.every((sel) => matrix.has(sel.groupId)))) {
+      const current = product.combinationPrices.map((entry) => ({
+        selections: entry.selections, price: String(entry.price),
+      }));
+      if (same(current, update.oldCombos))
+        product.combinationPrices = update.newCombos.map((entry) => ({
+          selections: entry.selections, price: entry.price, cost: "", seeded: true,
+        }));
+    }
+    if (update.starting && String(product.startingPrice) === update.starting.old &&
+        product.startingPriceUnit === update.starting.oldUnit) {
+      product.startingPrice = update.starting.next;
+      product.startingPriceUnit = update.starting.nextUnit;
+    }
+  }
+  updated.pricedExcel20261222Applied = true;
+  return updated;
+}
+
 export function cleanProductionState(): State {
   // Preserve source product identities and copy, but never publish demo-era
   // pricing inputs, materials, machinery, finishing, shipping or minimums.
@@ -1137,7 +1194,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -1201,6 +1258,7 @@ export function cleanProductionState(): State {
     productImagesV4Seeded: false,
     vistaprintCatalogInitialized: false,
     marketPrices20261222Applied: false,
+    pricedExcel20261222Applied: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -1222,7 +1280,7 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  })))))));
+  }))))))));
   if (config.products.length !== 46 + vistaprintProductSeeds.length ||
       !config.vistaprintCatalogInitialized || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
@@ -1584,6 +1642,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
+    pricedExcel20261222Applied: stored.pricedExcel20261222Applied === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1595,7 +1654,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))))));
+    const seeded = applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)))))));
     const reseeded = configSchema.safeParse(seeded);
     return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
   }
@@ -1632,6 +1691,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     productImagesV4Seeded: stored.productImagesV4Seeded === true,
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
+    pricedExcel20261222Applied: stored.pricedExcel20261222Applied === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1702,7 +1762,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))))));
+  const seededRepaired = applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)))))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

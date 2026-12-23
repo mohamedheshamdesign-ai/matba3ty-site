@@ -152,7 +152,7 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
     <div className="work-board">
       {!production && (
         <section className="action-center" aria-labelledby="action-center-title">
-          <h2 id="action-center-title">محتاج تدخل منك الآن</h2>
+          <h2 id="action-center-title">إيه اللي محتاجك دلوقتي؟</h2>
           {urgentActions.length ? (
             <div className="action-cards">
               {urgentActions.map((action) => (

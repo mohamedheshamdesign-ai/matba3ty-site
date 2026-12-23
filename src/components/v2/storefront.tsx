@@ -673,7 +673,7 @@ const DEFAULT_FAQ = [
   },
   {
     question: "السعر اللي شايفه نهائي؟",
-    answer: "الأسعار الظاهرة مبدئية لحد ما نأكدها معاك على واتساب قبل التنفيذ، ووقت التنفيذ كمان مبدئي وبيتأكد حسب الشغل.",
+    answer: "سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية دي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت 24–48 ساعة.",
   },
   {
     question: "معنديش تصميم جاهز، أعمل إيه؟",
@@ -681,7 +681,7 @@ const DEFAULT_FAQ = [
   },
   {
     question: "التنفيذ والتوصيل بياخدوا قد إيه؟",
-    answer: "وقت التنفيذ المبدئي مكتوب على كل منتج وبيتحسب من اعتماد التصميم. التوصيل وموعد التسليم بيتأكدوا على واتساب حسب المحافظة والطلب.",
+    answer: "الكروت تنفيذها 24–48 ساعة من اعتماد التصميم. باقي المنتجات وقت تنفيذها المبدئي مكتوب عليها وبيتأكد على واتساب حسب الشغل، والتوصيل وموعد التسليم بيتأكدوا حسب المحافظة والطلب.",
   },
 ];
 
@@ -718,7 +718,7 @@ function HomeSections({ catalog, content, slice }: {
         <section className="container hero">
           <div className="hero-copy">
             <h1>أسرع طباعة <span className="gold">بدون تعقيد</span></h1>
-            {headline !== "أسرع طباعة بدون تعقيد" && <p className="hero-headline">{headline}</p>}
+            {headline !== "أسرع طباعة بدون تعقيد" && headline !== "اطبع كل حاجة من مكان واحد" && <p className="hero-headline">{headline}</p>}
             <p>{lead}</p>
             <div className="hero-actions">
               <Link href={content ? safe(content.link) : "/products"} className="button">
@@ -736,6 +736,7 @@ function HomeSections({ catalog, content, slice }: {
                 </a>
               )}
             </div>
+            <p className="hero-price-anchor">كروت شخصية من <strong>200 جنيه للمية</strong> · فلاير من <strong>250 جنيه للمية</strong></p>
           </div>
           <HeroVisual pieces={slice.heroPieces} image={content?.heroImage || undefined} />
         </section>
@@ -744,8 +745,8 @@ function HomeSections({ catalog, content, slice }: {
       {/* 2 — Trust strip: facts only */}
       <div className="trust-strip">
         <ul className="container trust-strip-list">
-          <li><Sparkles size={20} aria-hidden="true" /> اختيارات بسيطة تخلص في دقايق</li>
-          <li><BadgeCheck size={20} aria-hidden="true" /> إجمالي الطباعة بيظهر وانت بتختار، قبل الشحن</li>
+          <li><Sparkles size={20} aria-hidden="true" /> اختيارات بسيطة بلغة واضحة</li>
+          <li><BadgeCheck size={20} aria-hidden="true" /> سعر المنتجات الجاهزة بيظهر وانت بتختار، قبل الشحن</li>
           <li><MessageCircle size={20} aria-hidden="true" /> تأكيد سريع على واتساب قبل التنفيذ</li>
           <li><Palette size={20} aria-hidden="true" /> معندكش تصميم؟ نساعدك</li>
         </ul>
@@ -994,7 +995,7 @@ function Listing({
         {activeCategory && (
           <p className="card-turnaround">
             <Clock3 size={16} aria-hidden="true" />
-            {isolateRanges(turnaroundFor({ categoryId: activeCategory.id }, activeCategory).text)}
+            {isolateRanges(activeCategory.id === "flyers-brochures" ? "وقت التنفيذ يُؤكد على واتساب حسب الشغل" : turnaroundFor({ categoryId: activeCategory.id }, activeCategory).text)}
           </p>
         )}
       </div>
@@ -1110,7 +1111,7 @@ function Listing({
                 <a className="button whatsapp" target="_blank" rel="noreferrer"
                   href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef(query ? `أهلًا مطبعتي، بدور على «${query}» ومش لاقيه في الموقع.` : "أهلًا مطبعتي، محتاج مساعدة في اختيار مطبوعات.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
                   onClick={() => recordWhatsAppClick({ origin: "home", notes: query ? `بحث بلا نتائج: ${query}` : "قائمة فاضية" })}>
-                  <WhatsAppIcon size={20} /> اطلب على واتساب وهنساعدك
+                  <WhatsAppIcon size={20} /> أكد على واتساب وهنساعدك
                 </a>
               )}
             </div>

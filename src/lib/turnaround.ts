@@ -19,8 +19,18 @@ export type TurnaroundDisplay = { text: string; preliminary: boolean };
 /** Resolve the turnaround line for a product: owner product text, then
  * owner category text, then the seeded category value (preliminary), then
  * quote/special work confirmed on WhatsApp. */
+// Owner-approved 2026-12-22: business cards 24-48h is a real promise.
+// Flyer turnaround was never approved, so flyers confirm on WhatsApp
+// instead of showing the seeded category estimate as their own.
+const APPROVED_TURNAROUND: Record<string, string> = {
+  "business-cards": "24–48 ساعة",
+  "printing-business-cards": "24–48 ساعة",
+};
+const CONFIRM_ON_WHATSAPP = new Set(["flyers", "printing-flyers"]);
+
 export function turnaroundFor(product: {
   categoryId: string;
+  slug?: string;
   saleMode?: string;
   turnaroundText?: string;
 }, category?: { turnaroundText?: string }): TurnaroundDisplay {
@@ -28,6 +38,10 @@ export function turnaroundFor(product: {
   if (own) return { text: own, preliminary: false };
   const categoryOwn = category?.turnaroundText?.trim();
   if (categoryOwn) return { text: categoryOwn, preliminary: false };
+  const approved = product.slug ? APPROVED_TURNAROUND[product.slug] : undefined;
+  if (approved) return { text: approved, preliminary: false };
+  if (product.slug && CONFIRM_ON_WHATSAPP.has(product.slug))
+    return { text: "يُؤكد على واتساب حسب الشغل", preliminary: true };
   const seeded = SEEDED_TURNAROUND[product.categoryId];
   if (seeded) return { text: seeded, preliminary: true };
   return { text: "يُؤكد على واتساب حسب الشغل", preliminary: true };

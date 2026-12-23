@@ -102,6 +102,7 @@ test("CMP-07 starting price always carries quantity/unit basis", () => {
 
 test("BIZ-01 structured data omits offers until prices are verified", () => {
   const item = publicCatalog(demoConfig).products[0];
+  item.slug = "stickers";
   item.startingPrice = "150";
   item.startingPriceUnit = "لـ100 قطعة";
   const unverified = JSON.parse(productData(item, item.description).__html)["@graph"][0];
@@ -109,7 +110,6 @@ test("BIZ-01 structured data omits offers until prices are verified", () => {
   const verified = JSON.parse(
     productData(item, item.description, false, undefined, true).__html,
   )["@graph"][0];
-  expect(verified.offers).toMatchObject({
-    priceCurrency: "EGP", price: 150, availability: "https://schema.org/InStock",
-  });
+  expect(verified.offers).toMatchObject({ priceCurrency: "EGP", price: 150 });
+  expect(verified.offers).not.toHaveProperty("availability");
 });

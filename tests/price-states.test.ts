@@ -107,7 +107,7 @@ describe("dashboard wording and home order", () => {
   const center = read("src/components/price-center.tsx");
 
   it("home order: intervention, readiness, price centre, today queue, reports", () => {
-    const order = ["محتاج تدخل منك الآن", "جاهزية البيع", "{!production && children}", "طابور التشغيل اليوم", "home-reports"];
+    const order = ["إيه اللي محتاجك دلوقتي؟", "جاهزية البيع", "{!production && children}", "طابور التشغيل اليوم", "home-reports"];
     const positions = order.map((text) => queue.indexOf(text));
     expect(positions.every((pos) => pos >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);

@@ -60,7 +60,18 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     });
   };
 
-  const preliminary = !catalog.settings.pricesVerified;
+  // Approved bases only (owner 2026-12-22): cards 100 = 200, flyers
+  // 100 = 250. Every other line, tier or surcharge is preliminary and
+  // the cart is the one place that label belongs.
+  const approvedLine = (item: CartItem) => {
+    const slug = catalog.products.find((product) => product.id === item.productId)?.slug
+      ?? catalog.inquiries.find((product) => product.id === item.productId)?.slug;
+    return (item.packs ?? 1) === 1 && item.quantity === 100 &&
+      ((slug === "business-cards" || slug === "printing-business-cards") && Number(item.price) === 200 ||
+       (slug === "flyers" || slug === "printing-flyers") && Number(item.price) === 250);
+  };
+  const preliminary = !catalog.settings.pricesVerified &&
+    items.some((item) => linePrice(item) !== null && !approvedLine(item));
   const total = useMemo(
     () => items.reduce((sum, item) => sum + (linePrice(item) ?? 0), 0),
     [items],
@@ -136,7 +147,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
           <div className="panel stack cart-empty">
             <ShoppingBag size={36} aria-hidden="true" />
             <h2>السلّة فاضية</h2>
-            <p className="muted">اختار منتج، ظبط اختياراته، ودوس «أضف للسلة».</p>
+            <p className="muted">اختار منتج، ظبط اختياراته، ودوس «أضف إلى السلة».</p>
             <Link className="button" href="/products">اتفرج على المطبوعات</Link>
           </div>
         ) : (
@@ -164,7 +175,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         </button>
                         <strong><bdi>{item.quantity}</bdi> قطعة</strong>
                         <button type="button" onClick={() => void changePacks(item, 1)}
-                          disabled={(item.packs ?? 1) >= 50} aria-label={`زوّد كمية ${item.name}`}>
+                          disabled title="الكمية الأكبر اختارها من صفحة المنتج عشان تاخد سعر الكمية الصح"
+                          aria-label={`زوّد كمية ${item.name} من صفحة المنتج`}>
                           <Plus size={18} aria-hidden="true" />
                         </button>
                       </span>
@@ -188,7 +200,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   onChange={(e) => setField("name", e.target.value)} placeholder="اسمك" />
               </label>
               <label className="field">رقم الموبايل
-                <input autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15}
+                <input type="tel" autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15}
                   value={customer.phone}
                   onChange={(e) => setField("phone", e.target.value)} placeholder="01xxxxxxxxx" />
               </label>
@@ -213,14 +225,16 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <span>{items.length} {items.length === 1 ? "منتج" : "منتجات"} · <bdi>{pieces}</bdi> قطعة</span>
                 <strong>
                   {total > 0
-                    ? <>إجمالي الطباعة: <bdi>{egp(total)}</bdi></>
+                    ? <>{preliminary ? "إجمالي مبدئي" : "إجمالي الطباعة"}: <bdi>{egp(total)}</bdi></>
                     : "الإجمالي بيتأكد على واتساب"}
                 </strong>
                 {hasQuote && total > 0 && (
                   <small className="muted">من غير البنود اللي سعرها بيتأكد على واتساب.</small>
                 )}
                 {total > 0 && (
-                  <small className="muted">إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب.</small>
+                  <small className="muted">{preliminary
+                    ? "بيتأكد على واتساب قبل التنفيذ. سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية معتمد، وأي كمية أو إضافة تانية مبدئية. الإجمالي قبل الشحن."
+                    : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
                 )}
                 <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>
               </div>

@@ -15,17 +15,17 @@ const answers = [
     'How big a flyer and how many copies?','Print a sample at actual size. If the headline or phone number is hard to read, cut copy or increase the size. Five locations taking 50 copies each need 250 flyers. Compare your count with the listed runs.'],
   ['إمتى أطلب عرض سعر؟','لو محتاج مقاس خاص أو تغليف، ابعت الاستخدام والكمية والأبعاد بعد التجميع. للعلب وضّح وزن المحتوى وطريقة الغلق. الفريق يراجع الخامة والتكلفة وموعد التسليم. قبول العرض لوحده ما بيسجّلش طلب؛ تأكيد الطلب بيتم مع خدمة العملاء على واتساب ومفيش دفع أونلاين.',
     'When should I ask for a quote?','For custom sizes or packaging, send the intended use, quantity and assembled dimensions. For boxes, add the contents’ weight and closure. Staff check materials, cost and timing. Accepting a quote alone creates no order or charge.'],
-  ['إزاي أعرف التكلفة؟','للمنتجات المُسعّرة، اختار الخامة والمقاس والأوجه والكمية أو الباقة. راجع إجمالي المطبوعات والشحن وأي خصم قبل التأكيد. لو عندك موعد ثابت، اتأكد من ميعاد التسليم مع الفريق الأول.',
-    'How much will my print run cost?','Select the listed stock, size, sides and quantity or a pack. Review the current print total, delivery and any discount in EGP before confirming. Check a fixed deadline with the team first.'],
+  ['إزاي أعرف التكلفة؟','للمنتجات المُسعّرة، اختار الخامة والمقاس والأوجه والكمية أو الباقة. هيظهر إجمالي الطباعة قبل الشحن، والشحن والسعر النهائي بيتأكدوا على واتساب قبل التنفيذ. لو عندك موعد ثابت، اتأكد من ميعاد التسليم مع الفريق الأول.',
+    'How much will my print run cost?','Select the listed stock, size, sides and quantity or a pack. You will see the print total before shipping; shipping and the final price are confirmed on WhatsApp before production. Check a fixed deadline with the team first.'],
 ] as const;
 const artwork = [
   ['ليه مقاس الملف أكبر من مقاس القص؟','زيادة القص هي امتداد الخلفية برّه المقاس النهائي عشان ما يظهرش طرف أبيض بعد القص. لو الكارت ٩٠ × ٥٠ مم والمطلوب ٣ مم من كل ناحية، المساحة بالزيادة ٩٦ × ٥٦ مم. راجع أبعاد القص في الملف قبل ما تغيّر حجمه. اتأكد من الزيادة ومسافة الأمان مع المطبعة حسب المنتج.',
     'Why is my PDF larger than the finished piece?','Bleed extends the background past the cut to avoid white edges. A 90 × 50 mm card with 3 mm requested on each edge covers 96 × 56 mm. Check the trim box before resizing. Confirm the bleed and safe area for the job.'],
   ['أرفع التصميم بأي صيغة؟','يفضّل ملف PDF بخطوط مضمّنة وصفحة لكل وجه بالترتيب. بنقبل كمان PNG وJPG وPSD وملفات AI المتوافقة مع PDF أو PostScript. الحد الأقصى ٢٠ ميجابايت للملف. اتأكد من جودة الصور بالحجم الفعلي واسأل عن إعدادات اللون قبل التصدير.',
     'Which file should I upload?','Use a PDF with embedded fonts and one page per side in print order. PNG, JPG, PSD and PDF or PostScript compatible AI designs are also supported, up to 20 MiB per file. Check image quality at final size and confirm colour settings before export.'],
-  ['لو الضهر غلط أعمل إيه؟','قبل إضافة المنتج للسلة، صحّح الصفحة التانية، وارفع الملف كامل تاني وراجع الوجهين والكمية. بعد الطلب، اطلب تعديل من صفحة التتبّع قبل اعتماد النسخة. ألوان الشاشة ممكن تختلف عن الطباعة.',
+  ['لو الضهر غلط أعمل إيه؟','صحّح الصفحة التانية وراجع الوجهين والكمية قبل ما تبعت. لو طلبك اتسجل من الموقع برقم طلب، تقدر تطلب تعديل النسخة من صفحة التتبّع قبل اعتمادها؛ ولو طلبت على واتساب، التعديل بيتم على واتساب قبل التنفيذ. ألوان الشاشة ممكن تختلف عن الطباعة.',
     'What if the back is wrong?','Before adding to the cart, correct page two, replace the complete file and check both sides and quantity again. After ordering, request a revision in tracking before approving the latest proof. Screen and print colours can differ.'],
-  ['ينفع أكرّر الطلب؟','افتح التتبّع واختار الطلب السابق. لو متاح تكراره، راجع الملف والمواصفات والسعر الحالي وتكلفة الشحن. اعتمد نسخة الطباعة الجديدة حتى لو التصميم ما اتغيّرش.',
+  ['ينفع أكرّر الطلب؟','لو طلبك السابق اتسجل من الموقع برقم طلب، افتح التتبّع واختاره وراجع الملف والمواصفات والسعر الحالي. ولو طلبت على واتساب، ابعتلنا من نفس الرقم وهنراجع معاك تكرار نفس الطلب بسعر اليوم قبل التنفيذ.',
     'Can I reorder?','Open the previous job in tracking. If repeat ordering is available, check the file, specifications, current price and shipping. Approve the new proof even when the artwork is unchanged.'],
 ] as const;
 const pausedCatalogAr = [

@@ -88,10 +88,15 @@ export function productData(product:Listing,copy:string,english=false,category?:
       // BIZ-01: preliminary (unverified) prices never enter structured
       // data as exact offers or InStock claims; only owner-verified
       // prices may be published to search engines.
-      ...(pricesVerified && product.startingPrice && Number(product.startingPrice)>0
-        ? {offers:{'@type':'Offer',priceCurrency:'EGP',price:Number(product.startingPrice),url,availability:'https://schema.org/InStock'}}
-        : pricesVerified ? (()=>{const prices=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
-            return prices.length?{offers:{'@type':'AggregateOffer',priceCurrency:'EGP',lowPrice:Math.min(...prices),highPrice:Math.max(...prices),offerCount:prices.length,url}}:{};})() : {})},
+      // Only owner-approved bases enter structured data (cards 200/100,
+      // flyers 250/100, approved 2026-12-22) or prices Mohamed verified
+      // globally; preliminary tiers never publish as exact offers and no
+      // availability is claimed.
+      ...(()=>{const approved=['business-cards','printing-business-cards','flyers','printing-flyers'].includes(product.slug);
+        if(!pricesVerified && !approved) return {};
+        const combos=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
+        const price=Number(product.startingPrice)>0?Number(product.startingPrice):(combos.length?Math.min(...combos):0);
+        return price>0?{offers:{'@type':'Offer',priceCurrency:'EGP',price,url}}:{};})()},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
     ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
     ...(video?[{'@type':'VideoObject',name:video.alt,description:video.alt,contentUrl:new URL(video.src,site).href,...(video.poster?{thumbnailUrl:new URL(video.poster,site).href}:{})}]:[]),

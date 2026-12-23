@@ -122,9 +122,14 @@ describe("audit round 2", () => {
     const categoryOwn = turnaroundFor({ categoryId: "cards" }, { turnaroundText: "أسبوع" });
     expect(categoryOwn.preliminary).toBe(false);
     expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُؤكد على واتساب");
+    // Owner-approved 2026-12-22: cards 24-48h is a promise, flyers confirm.
+    expect(turnaroundFor({ categoryId: "cards", slug: "business-cards" }))
+      .toEqual({ text: "24–48 ساعة", preliminary: false });
+    expect(turnaroundFor({ categoryId: "flyers-brochures", slug: "flyers" }).text)
+      .toContain("يُؤكد على واتساب");
   });
   it("add-on delta states its unit and offline bar never mentions payment", () => {
-    expect(read("src/components/v2/choices.tsx")).toContain("جنيه على إجمالي الطلب");
+    expect(read("src/components/v2/choices.tsx")).toContain("جنيه تقريبًا على إجمالي الطلب");
     const status = read("src/components/app-status.tsx");
     expect(status).toContain("النت فصل");
     expect(status).not.toContain("حالة الطلب والدفع");

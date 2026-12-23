@@ -1453,3 +1453,110 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
   padding: 24px; width: min(440px, 100%);
 }
 .admin-modal-prompt-card .row { flex-wrap: wrap; }
+
+/* Motion/3D studio round (2026-12-23): calm tokens from the design
+   audit — transform/opacity only, 120/240/360ms, reduced-motion safe
+   via the global rule above. */
+:root {
+  --ease-calm: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+.product-motion { display: grid; gap: 16px; margin-top: 16px; }
+.product-video, .product-3d { margin: 0; display: grid; gap: 8px; }
+.product-video video {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;
+  border-radius: var(--radius-xl); border: 1px solid var(--line);
+  background: var(--paper);
+}
+.product-video figcaption, .product-3d figcaption, .product-3d-teaser p {
+  color: var(--slate-600); font-size: 14px; margin: 0;
+}
+.product-video-play { justify-self: start; min-height: 48px; }
+.product-3d-teaser { display: grid; gap: 12px; justify-items: start; }
+.product-3d-teaser img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;
+  border-radius: var(--radius-xl); border: 1px solid var(--line);
+}
+.product-3d-canvas {
+  border-radius: var(--radius-xl); border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface), var(--paper));
+  overflow: hidden; cursor: grab;
+}
+.product-3d-canvas:active { cursor: grabbing; }
+.product-3d-canvas canvas { display: block; width: 100%; }
+.explainer-grid { display: grid; gap: 24px; margin-top: 24px; }
+.explainer-grid .product-video video { aspect-ratio: 16 / 9; }
+@media (min-width: 900px) { .explainer-grid { grid-template-columns: repeat(3, 1fr); } }
+/* Calm micro-motion: press settle + add-to-cart confirmation. */
+.button { transition: transform 120ms var(--ease-calm), box-shadow 240ms var(--ease-calm), background-color 240ms var(--ease-calm); }
+.button:active { transform: scale(0.98); }
+.add-to-cart-added { animation: added-settle 240ms var(--ease-enter); }
+@keyframes added-settle {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+.product-card { transition: transform 240ms var(--ease-calm), box-shadow 240ms var(--ease-calm), border-color 240ms var(--ease-calm); }
+@media (hover: hover) {
+  .product-card:hover { transform: translateY(-2px); }
+}
+.admin-modal { animation: modal-enter 320ms var(--ease-enter); }
+@keyframes modal-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.admin-modal-close { width: 48px; height: 48px; min-height: 48px; }
+
+/* Audit safe fixes (2026-12-23): 48px targets, progress identity,
+   sticky-bar entrance without display toggling. */
+.search-submit, .overview-price-center > summary, .auto-advanced summary,
+.cart-remove, .packs-control button, .customer-details summary,
+.lead-details > summary, .lead-address .text-link {
+  min-height: 48px;
+}
+.packs-control button { min-width: 48px; }
+.price-progress span {
+  background: var(--magenta-600);
+  transform-origin: right;
+  transition: transform 240ms var(--ease-calm);
+  width: 100% !important;
+}
+@media (max-width: 1023px) {
+  .sticky-order-bar {
+    display: flex;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(100%);
+    pointer-events: none;
+    transition: transform 280ms var(--ease-enter), opacity 200ms var(--ease-calm), visibility 0s linear 280ms;
+  }
+  .sticky-order-bar.visible {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition: transform 280ms var(--ease-enter), opacity 200ms var(--ease-calm);
+  }
+}
+
+/* Surfaces audit safe fixes (2026-12-23). */
+.catalog-search > button[type="submit"],
+.site-header.compact .catalog-search > button[type="submit"] {
+  width: 48px; height: 48px; min-height: 48px;
+}
+.cc-check, .history-row, label.row:has(> input[type="checkbox"]) {
+  min-height: 48px; display: flex; align-items: center; gap: 8px;
+}
+.job-status {
+  display: inline-flex; align-items: center; min-height: 32px;
+  padding: 2px 12px; border-radius: var(--radius-pill);
+  background: var(--paper); color: var(--navy-800);
+  border: 1px solid var(--line); font-weight: 700; font-size: 14px;
+}
+
+/* Orders expand toggle wired: list scrolls until expanded */
+.order-cards { max-height: 70vh; overflow-y: auto; padding-inline-end: 4px; }
+.order-cards[data-expanded="true"] { max-height: none; overflow: visible; }
+/* Floating WhatsApp clearance in footer at all widths */
+.footer .copyright { padding-bottom: 96px; }

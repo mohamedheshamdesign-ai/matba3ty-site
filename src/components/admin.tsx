@@ -1732,7 +1732,7 @@ function Orders({
               <span>{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</span>
               <span>{new Date(item.createdAt).toLocaleDateString("ar-EG")}</span>
             </span>
-            <strong className="order-card-total">{egp(item.total)}</strong>
+            <strong className="order-card-total"><bdi>{egp(item.total)}</bdi></strong>
           </button>
         ))}
         {!data.orders.length && <p>لسه مفيش طلبات.</p>}
@@ -1742,7 +1742,6 @@ function Orders({
       </div>
       {order && (
       <AdminModal label={`تفاصيل الطلب ${order.number}`} className="stack invoice"
-        isDirty={() => false}
         onClose={() => { setSelected(undefined); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus()); }}>
       <section className="stack invoice" data-order-id={order.id}>
           <div className="row between">

@@ -12,6 +12,7 @@ import { AdminModal } from "./admin-modal";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
 import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
+import { bundledVideos, MAX_VIDEO_BYTES } from "@/lib/product-video";
 
 type Product = ShopConfig["products"][number];
 type ManagerProps = {
@@ -55,6 +56,84 @@ function newProduct(config: ShopConfig): Product {
     sides: [1], quantities: [1], overheadPct: 0, priceBreaks: [],
     pricing: { method: "markup", markupPct: 0 },
   };
+}
+
+
+/** Owner product-motion field: bundled illustrative loop by default;
+ * upload a replacement (MP4/WebM, <=1MB), set poster/alt, or disable. */
+function ProductVideoField({ product, update }: {
+  product: Product;
+  update: (patch: Partial<Product>) => void;
+}) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const video = product.video ?? { src: "", poster: "", alt: "", enabled: true };
+  const bundled = bundledVideos[product.id] ?? bundledVideos[product.slug];
+  const set = (patch: Partial<typeof video>) => update({ video: { ...video, ...patch } });
+  async function upload(file: File) {
+    setError("");
+    if (!["video/mp4", "video/webm"].includes(file.type))
+      return setError("اختار فيديو MP4 أو WebM.");
+    if (file.size > MAX_VIDEO_BYTES)
+      return setError("الفيديو أكبر من ١ ميجابايت. اختار Loop قصير مضغوط.");
+    setBusy(true);
+    try {
+      const params = new URLSearchParams({ scope: "catalog", slug: product.slug, name: product.name });
+      const response = await fetch(`/api/v1/admin/media?${params}`, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "تعذّر رفع الفيديو.");
+      set({ src: result.url, alt: video.alt || result.alt || "", enabled: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذّر رفع الفيديو.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <fieldset className="pm-video">
+      <legend>فيديو المنتج</legend>
+      <p>
+        {video.src
+          ? "في فيديو مرفوع منك هيظهر في صفحة المنتج."
+          : bundled
+            ? "في فيديو توضيحي جاهز للمنتج ده هيظهر في صفحته. ارفع فيديو من عندك لو عايز تبدّله."
+            : "مفيش فيديو للمنتج ده. ارفع Loop قصير لو عايز يظهر في صفحته."}
+      </p>
+      <label className="field">
+        <input type="checkbox" checked={video.enabled !== false}
+          onChange={(e) => set({ enabled: e.target.checked })} />
+        إظهار فيديو المنتج في صفحته
+      </label>
+      <label className="field">رفع أو استبدال الفيديو (MP4 أو WebM، لحد ١ ميجابايت)
+        <input type="file" accept="video/mp4,video/webm" disabled={busy}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
+      </label>
+      {busy && <p role="status">بيترفع…</p>}
+      {error && <p role="alert">{error}</p>}
+      {video.src && (
+        <>
+          <video src={video.src} poster={video.poster || undefined} muted loop playsInline controls
+            style={{ width: "100%", maxWidth: 360, borderRadius: 12 }} />
+          <button type="button" className="button secondary" onClick={() => set({ src: "", poster: "" })}>
+            حذف الفيديو المرفوع
+          </button>
+        </>
+      )}
+      <label className="field">رابط صورة ثابتة للفيديو (اختياري)
+        <input dir="ltr" value={video.poster || ""} maxLength={500}
+          onChange={(e) => set({ poster: e.target.value })} />
+      </label>
+      <label className="field">وصف الفيديو للقارئ الصوتي
+        <input value={video.alt || ""} maxLength={170}
+          onChange={(e) => set({ alt: e.target.value })} />
+        <small>اوصف اللي بيحصل في الفيديو، زي كارت بيتقلب وش وضهر.</small>
+      </label>
+    </fieldset>
+  );
 }
 
 function Photo({ product, image = productImage(product.id, product.image), large = false }: {
@@ -718,6 +797,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               <input name="imageAlt" value={product.imageAlt || ''} maxLength={170} onChange={e=>update({imageAlt:e.target.value})}/>
               <small>اوصف اللي ظاهر في الصورة، زي شكل الحواف وترتيب الوش والضهر.</small>
             </label>
+            <ProductVideoField product={product} update={update} />
             <details>
               <summary>استخدام صورة من ملفات المتجر</summary>
               <form className="pm-stack" onSubmit={(event) => {

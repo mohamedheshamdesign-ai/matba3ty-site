@@ -41,7 +41,7 @@ export default async function Policies() {
           <ul>
             {catalog.shipping.map((item) => (
               <li key={item.id}>
-                {item.name}: {item.fee} جنيه.
+                {item.name}: <bdi>{item.fee} جنيه</bdi>.
               </li>
             ))}
           </ul>
@@ -61,7 +61,7 @@ export default async function Policies() {
         </p>
         {catalog.settings.whatsapp && (
           <div className="row">
-            <WhatsAppLeadLink className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent("أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")}`} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
+            <WhatsAppLeadLink className="button whatsapp" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent("أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")}`} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
             <Link className="button secondary" href="/track">تتبع طلبك</Link>
           </div>
         )}

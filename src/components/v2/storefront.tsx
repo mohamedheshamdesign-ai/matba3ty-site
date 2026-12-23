@@ -22,6 +22,9 @@ import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { saleModeOf } from "../options";
 import { readCart } from "./cart";
 import { StagingMessage } from "../staging-message";
+import { resolveProductVideo, resolveRotation } from "@/lib/product-video";
+import { ProductVideo } from "../product-video";
+import { Product3D } from "../product-3d";
 
 // Matba3ty storefront v2 (from scratch, 2026-12-20): same routes, same
 // PublicCatalog contract, same WhatsApp recording at every entry point.
@@ -454,7 +457,7 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
             </a>
           )}
           {catalog.settings.email && (
-            <a href={`mailto:${catalog.settings.email}`}>{catalog.settings.email}</a>
+            <a href={`mailto:${catalog.settings.email}`}><bdi dir="ltr">{catalog.settings.email}</bdi></a>
           )}
           <Link href="/contact">طرق التواصل</Link>
           <Link href="/en" lang="en">English</Link>
@@ -585,7 +588,29 @@ export function ProductPhotos({ product }: { product: Listing }) {
           ))}
         </div>
       )}
+      <ProductMotion product={product} />
     </div>
+  );
+}
+
+/** Illustrative motion under the gallery: short loop, Blender rotation
+ * where one exists, and a tap-to-load 3D viewer for selected products.
+ * Product pages only — cards stay image/title/price/turnaround. */
+export function ProductMotion({ product }: { product: Listing }) {
+  const video = resolveProductVideo(product);
+  const rotation = resolveRotation(product);
+  const model = video?.model3d ?? rotation?.model3d;
+  if (!video && !rotation && !model) return null;
+  return (
+    <section className="product-motion" aria-label={`فيديو ومعاينة ${product.name}`}>
+      {video && <ProductVideo video={video} productName={product.name} />}
+      {rotation && rotation.src !== video?.src && (
+        <ProductVideo video={rotation} productName={product.name} />
+      )}
+      {model && (
+        <Product3D kind={model} poster={video?.poster || rotation?.poster} productName={product.name} />
+      )}
+    </section>
   );
 }
 
@@ -900,8 +925,14 @@ function Listing({
   items = items.filter(catalogFilter(query));
   if (sort === "name") items = [...items].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   if (sort === "price-asc" || sort === "price-desc") {
-    const price = (item: Item) => startingPriceInfo(item)?.price ?? Number.MAX_SAFE_INTEGER;
-    items = [...items].sort((a, b) => sort === "price-asc" ? price(a) - price(b) : price(b) - price(a));
+    const price = (item: Item) => startingPriceInfo(item)?.price;
+    items = [...items].sort((a, b) => {
+      const pa = price(a); const pb = price(b);
+      if (pa === undefined && pb === undefined) return 0;
+      if (pa === undefined) return 1; // no price always last, both directions
+      if (pb === undefined) return -1;
+      return sort === "price-asc" ? pa - pb : pb - pa;
+    });
   }
   if (sort === "minimum") {
     items = [...items].sort((a, b) =>

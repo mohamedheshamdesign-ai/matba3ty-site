@@ -130,7 +130,7 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
     if (work)
       actions.push({ key: "due", count: overdueCount + dueCount, label: "تجهيز النهاردة أو متأخر", hint: overdueCount ? `منهم ${overdueCount} متأخر` : "مواعيد التجهيز", go: () => choose(overdueCount ? 'overdue' : 'due') });
     if (priceSummary && (priceSummary.missing.length > 0 || pricesPending))
-      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
+      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) });
   }
   const urgentActions = actions.filter((action) => action.count > 0 || action.key === "prices");
   return (

@@ -1,6 +1,6 @@
 import { handle, json } from "@/lib/http";
 import { guardOrigin, HttpError, rateLimit, staff } from "@/lib/security";
-import { saveStoreMedia } from "@/lib/store-media";
+import { saveStoreMedia, saveStoreVideo } from "@/lib/store-media";
 
 const maxBytes = 3 * 1024 * 1024;
 
@@ -45,9 +45,20 @@ export async function POST(request: Request) {
       ?.split(";")[0]
       .trim()
       .toLowerCase();
-    if (!mime || !["image/jpeg", "image/png", "image/webp"].includes(mime))
-      throw new HttpError(415, "اختار صورة JPEG أو PNG أو WebP.");
+    if (!mime || !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(mime))
+      throw new HttpError(415, "اختار صورة JPEG أو PNG أو WebP، أو فيديو MP4 أو WebM.");
     const bytes = await readImage(request);
+    if (mime.startsWith("video/")) {
+      if (scope !== "catalog")
+        throw new HttpError(400, "الفيديو للمنتجات بس.");
+      const slug = (new URL(request.url).searchParams.get("slug") ?? "").slice(0, 70);
+      const name = (new URL(request.url).searchParams.get("name") ?? "").slice(0, 120);
+      const saved = await saveStoreVideo(actor, bytes, mime, {
+        slug: /^[a-z0-9-]{1,70}$/.test(slug) ? slug : undefined,
+        name: name || undefined,
+      });
+      return json({ id: saved.id, alt: saved.alt, filename: saved.filename, url: `/api/v1/media/${saved.id}` }, saved.created ? 201 : 200);
+    }
     const params = new URL(request.url).searchParams;
     const slug = (params.get("slug") ?? "").slice(0, 70);
     const name = (params.get("name") ?? "").slice(0, 120);

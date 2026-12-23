@@ -1,0 +1,9 @@
+{
+  "name": "matba3ty-motion-assets",
+  "private": true,
+  "type": "module",
+  "description": "Matba3ty motion assets — Remotion loops, ad template, explainers",
+  "scripts": {
+    "render": "node render-all.mjs"
+  }
+}

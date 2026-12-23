@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {Artwork,StoreFrame} from './v2/storefront';
 import type {PublicCatalog} from '@/lib/pricing';
 import {structured,translated} from '@/lib/discoverability';
+import {ProductVideo} from './product-video';
 
 const answers = [
   ['إيه الورق المناسب للكارت؟','لو الكارت هيتكتب عليه، اسأل عن خامة تقبل الكتابة وجرّب القلم على عيّنة. لو فيه صورة كبيرة، قارن انعكاس الضوء على العيّنة قبل ما تختار التشطيب.',
@@ -90,6 +91,14 @@ export function PrintGuide({catalog,en=false}:{catalog:PublicCatalog;en?:boolean
           <Artwork image={p.image} kind={p.artwork} eager={p===samples[0]} alt={en?'':p.imageAlt}/><strong>{en?`${p.englishName || (p.id.includes('cards')?'Business cards':'Flyers')}${translated(p)?'':' (Arabic)'}`:p.name}</strong>
         </Link>)}<Link className="text-link" href="/#products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
       </div>
+      {!en && <section aria-label="شرح بالفيديو">
+        <h2>شرح سريع بالفيديو</h2>
+        <div className="explainer-grid">
+          <ProductVideo productName="إزاي تطلب" video={{src:'/shop/motion/explainer-how-to-order.mp4',poster:'/shop/motion/explainer-how-to-order-poster.webp',alt:'فيديو شرح: إزاي تطلب من مطبعتي في خطوات بسيطة'}} />
+          <ProductVideo productName="تجهيز ملف الطباعة" video={{src:'/shop/motion/explainer-prepare-file.mp4',poster:'/shop/motion/explainer-prepare-file-poster.webp',alt:'فيديو شرح: إزاي تجهز ملفك للطباعة'}} />
+          <ProductVideo productName="الفرق بين التشطيبات" video={{src:'/shop/motion/explainer-finishing.mp4',poster:'/shop/motion/explainer-finishing-poster.webp',alt:'فيديو شرح: الفرق بين المطفي واللامع والسوفت تاتش'}} />
+        </div>
+      </section>}
     </article>
   </StoreFrame>;
 }

@@ -13,6 +13,7 @@ import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { debugEvent } from "@/lib/staging";
+import { trackConversion } from "@/lib/analytics-events";
 import {
   choiceLabels, defaultSelections, deriveLineFields, firstLine,
   normalizeSelections, resolvedChoices, saleModeOf, selectionDelta,
@@ -101,9 +102,9 @@ function StickyOrderBar({ priceText, unitText, href, hrefLabel, external, onOrde
     return () => observer.disconnect();
   }, [panelRef]);
   return (
-    <div className={`sticky-order-bar${visible ? " visible" : ""}`} role="region" aria-label="ملخص الطلب">
+    <div className={`sticky-order-bar${visible ? " visible" : ""}`} role="region" aria-label="ملخص الطلب" aria-hidden={!visible} {...(!visible ? { inert: true } as Record<string, unknown> : {})}>
       <span className="sticky-price">
-        <strong aria-live="polite">{priceText}</strong>
+        <strong aria-live="polite"><bdi>{priceText}</bdi></strong>
         {unitText && <small>{unitText}</small>}
       </span>
       {external ? (
@@ -424,6 +425,7 @@ export function ProductBuilder({
     setError("");
     setAdded(true);
     debugEvent("add_to_cart");
+    trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
     setFile(undefined);
     setNote("");
     setUploadId(undefined);
@@ -646,7 +648,7 @@ export function ProductBuilder({
               <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
             )}
             {!quoteMode && catalog.cartOpen && !priceOnWhatsApp && (
-              <button className="button secondary" disabled={busy || added || !canAdd}
+              <button className={`button secondary${added ? " add-to-cart-added" : ""}`} disabled={busy || added || !canAdd}
                 onClick={handleAddToCart}>
                 <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
               </button>
@@ -906,6 +908,7 @@ export function InquiryBuilder({
     setAddError("");
     setAdded(true);
     debugEvent("add_to_cart");
+    trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
   };
   const primaryIsWhatsApp = detailed || !catalog.requestsOpen;
 

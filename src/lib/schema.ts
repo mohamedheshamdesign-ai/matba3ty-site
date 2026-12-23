@@ -148,6 +148,15 @@ export const productSchema = z.object({
   seoTitle: z.string().trim().max(120).optional(),
   seoDescription: z.string().trim().max(300).optional(),
   imageAlt: z.string().trim().max(170).optional(),
+  // Owner-controlled product motion: uploaded loop URL/path + poster.
+  // enabled:false hides even the bundled illustrative loop for this
+  // product; empty src falls back to the bundled loop when one exists.
+  video: z.object({
+    src: z.string().trim().max(500).default(""),
+    poster: z.string().trim().max(500).default(""),
+    alt: z.string().trim().max(170).default(""),
+    enabled: z.boolean().default(true),
+  }).optional(),
   socialTitle: z.string().trim().max(120).optional(),
   socialDescription: z.string().trim().max(300).optional(),
   englishDescription: z.string().trim().max(800).optional(),

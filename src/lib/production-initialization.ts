@@ -540,6 +540,7 @@ export function enrichSeededChoiceMappings(
     // the box; the owner can remap in the advanced internal area anytime.
     "paper-130": "kwshyh-slym-130",
     "paper-coated": "kwshyh-slym-150",
+    "card-paper-300": "kwshyh-slym-300",
   };
   const finishingMapping: Record<string, string[]> = {
     "matte-lamination": ["سلوفان مطفي", "سيلوفان مطفي"],
@@ -1141,7 +1142,7 @@ export function applyMarketPriceUpdate20261222(config: ShopConfig): ShopConfig {
  * or edited choice assignment leaves that part completely alone.
  */
 export function applyPricedExcel20261222(config: ShopConfig): ShopConfig {
-  if (config.pricedExcel20261222Applied) return config;
+  if (config.pricedExcel20261222Applied) return applyCardPaper20261223(config);
   const updated = structuredClone(config);
   // An owner-emptied choice library stays empty; never resurrect it.
   for (const group of pricedExcelNewChoiceGroups)
@@ -1184,6 +1185,50 @@ export function applyPricedExcel20261222(config: ShopConfig): ShopConfig {
     }
   }
   updated.pricedExcel20261222Applied = true;
+  return applyCardPaper20261223(updated);
+}
+
+/**
+ * One-time owner-directed card paper (2026-12-23, «اعمل مجموعة ورق كروت
+ * 300 و350 جرام»): business-card products get the dedicated card-paper
+ * group (كوشيه 300 جرام recommended at the approved base price, 350 جرام
+ * honestly unpriced until the owner sets its delta in the dashboard)
+ * instead of the generic 80/100/130g paper-type group. Runs once; an
+ * assignment the owner edited beyond the seeded deltas is left alone.
+ */
+const cardPaperProductIds = new Set([
+  "business-cards", "printing-business-cards", "square-business-cards",
+  "folded-business-cards", "qr-code-cards",
+]);
+export function applyCardPaper20261223(config: ShopConfig): ShopConfig {
+  if (config.cardPaper20261223Applied) return config;
+  const updated = structuredClone(config);
+  if (updated.choiceGroups.length &&
+      !updated.choiceGroups.some((group) => group.id === "card-paper")) {
+    const group = defaultChoiceGroups().find((item) => item.id === "card-paper");
+    if (group) updated.choiceGroups.push(group);
+  }
+  enrichSeededChoiceMappings(updated);
+  if (updated.choiceGroups.some((group) => group.id === "card-paper")) {
+    for (const product of updated.products) {
+      if (!cardPaperProductIds.has(product.id)) continue;
+      if (product.customerChoices.some((a) => a.groupId === "card-paper")) continue;
+      const index = product.customerChoices.findIndex((a) => a.groupId === "paper-type");
+      if (index >= 0) {
+        const assignment = product.customerChoices[index];
+        // Workbook-seeded deltas are superseded by the owner's new card
+        // paper decision; only a custom label/hint or a disabled value
+        // counts as a manual edit worth preserving.
+        const ownerEdited = assignment.valueOverrides.some((o) =>
+          o.label || o.hint || o.enabled === false);
+        if (ownerEdited) continue;
+        product.customerChoices[index] = {
+          groupId: "card-paper", valueOverrides: [], defaultValueId: "card-paper-300",
+        };
+      }
+    }
+  }
+  updated.cardPaper20261223Applied = true;
   return updated;
 }
 
@@ -1259,6 +1304,7 @@ export function cleanProductionState(): State {
     vistaprintCatalogInitialized: false,
     marketPrices20261222Applied: false,
     pricedExcel20261222Applied: false,
+    cardPaper20261223Applied: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -1643,6 +1689,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
     pricedExcel20261222Applied: stored.pricedExcel20261222Applied === true,
+    cardPaper20261223Applied: stored.cardPaper20261223Applied === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1692,6 +1739,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     vistaprintCatalogInitialized: stored.vistaprintCatalogInitialized === true,
     marketPrices20261222Applied: stored.marketPrices20261222Applied === true,
     pricedExcel20261222Applied: stored.pricedExcel20261222Applied === true,
+    cardPaper20261223Applied: stored.cardPaper20261223Applied === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },

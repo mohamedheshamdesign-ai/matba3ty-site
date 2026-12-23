@@ -107,11 +107,11 @@ describe("clean default catalog", () => {
         .find((product) => product.id === id)!
         .customerChoices.map((assignment) => assignment.groupId);
     expect(groupsOf("business-cards")).toEqual([
-      "paper-type", "protection", "sides", "quantity",
+      "card-paper", "protection", "sides", "quantity",
     ]);
-    expect(groupsOf("thank-you")).toEqual(groupsOf("business-cards"));
-    expect(groupsOf("appointment")).toEqual(groupsOf("business-cards"));
-    expect(groupsOf("printing-presentation-folders")).toEqual(groupsOf("business-cards"));
+    expect(groupsOf("thank-you")).toEqual(["paper-type", "protection", "sides", "quantity"]);
+    expect(groupsOf("appointment")).toEqual(["paper-type", "protection", "sides", "quantity"]);
+    expect(groupsOf("printing-presentation-folders")).toEqual(["paper-type", "protection", "sides", "quantity"]);
     expect(groupsOf("printing-stickers")).toEqual(["sticker-material", "protection", "quantity"]);
     expect(groupsOf("printing-letterheads")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("printing-prescriptions")).toEqual(["paper-type", "sides", "quantity"]);
@@ -127,7 +127,7 @@ describe("clean default catalog", () => {
     for (const id of ["logo-design", "visual-identity", "facebook-design", "instagram-design", "bag-design", "custom-boxes-design", "print-design"])
       expect(groupsOf(id)).toEqual([]);
     expect(groupsOf("printing-roll-up")).toEqual(["roll-up-size", "quantity-small"]);
-    expect(groupsOf("printing-brochures")).toEqual(groupsOf("business-cards"));
+    expect(groupsOf("printing-brochures")).toEqual(["paper-type", "protection", "sides", "quantity"]);
 
     const thankYou = config.products.find((product) => product.id === "thank-you")!;
     expect(thankYou.image).toBe("thank-you-cards-printing-egypt-main");
@@ -312,8 +312,8 @@ describe("dashboard choice logic", () => {
     const cards = config.products.find((product) => product.id === "business-cards")!;
     const lines = productChoiceSummary(config, cards);
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toContain("نوع الورق");
-    expect(lines[0]).toContain("الافتراضي: 100 جرام (من غير إضافة)");
+    expect(lines[0]).toContain("ورق الكروت");
+    expect(lines[0]).toContain("الافتراضي: كوشيه 300 جرام (من غير إضافة)");
     expect(lines[1]).toContain("الافتراضي: بدون سيلوفان (من غير إضافة)");
   });
 
@@ -368,7 +368,7 @@ describe("dashboard choice logic", () => {
     ).toBe(true);
     const cards = saved.products.find((product) => product.id === "business-cards")!;
     expect(cards.customerChoices.map((a) => a.groupId)).toEqual([
-      "protection", "sides", "quantity",
+      "card-paper", "protection", "sides", "quantity",
     ]);
     expect(cards.customerChoicesInitialized).toBe(true);
 

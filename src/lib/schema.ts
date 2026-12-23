@@ -339,6 +339,9 @@ export const configSchema = z
     // cards and flyers have been applied to a stored config.
     marketPrices20261222Applied: z.boolean().default(false),
     pricedExcel20261222Applied: z.boolean().default(false),
+    // Set once the owner-directed 2026-12-23 card-paper group (300/350g)
+    // has replaced the generic paper group on business-card products.
+    cardPaper20261223Applied: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

@@ -120,6 +120,7 @@ describe("seed library", () => {
     const groups = defaultChoiceGroups();
     expect(groups.map((g) => g.name)).toEqual([
       "نوع الورق",
+      "ورق الكروت",
       "الحماية",
       "وش / وش وضهر",
       "المقاس",
@@ -133,15 +134,15 @@ describe("seed library", () => {
       "كوشيه",
     ]);
     expect(groups[0].values.every((v) => v.priceDelta === "" && !v.paperId)).toBe(true);
-    expect(groups[1].values.map((v) => [v.label, v.priceDelta])).toEqual([
+    expect(groups[2].values.map((v) => [v.label, v.priceDelta])).toEqual([
       ["بدون سيلوفان", "0"],
       ["سيلوفان مطفي", ""],
       ["سيلوفان لامع", ""],
     ]);
-    expect(groups[2].values.map((v) => v.sides)).toEqual([1, 2]);
-    expect(groups[3].values.map((v) => v.label)).toContain("85 × 200 سم");
-    expect(groups[4].values.map((v) => v.quantity)).toEqual([1, 2, 5, 10]);
-    expect(groups[5].values.map((v) => v.quantity)).toEqual([100, 200, 500, 1000]);
+    expect(groups[3].values.map((v) => v.sides)).toEqual([1, 2]);
+    expect(groups[4].values.map((v) => v.label)).toContain("85 × 200 سم");
+    expect(groups[5].values.map((v) => v.quantity)).toEqual([1, 2, 5, 10]);
+    expect(groups[6].values.map((v) => v.quantity)).toEqual([100, 200, 500, 1000]);
 
     const clean = cleanProductionState().config;
     // Same groups/labels/deltas, with exact-match master mappings filled in.
@@ -159,7 +160,7 @@ describe("seed library", () => {
     expect(
       clean.products.find((p) => p.id === "business-cards")?.customerChoices
         .map((a) => a.groupId),
-    ).toEqual(["paper-type", "protection", "sides", "quantity"]);
+    ).toEqual(["card-paper", "protection", "sides", "quantity"]);
     // Fresh copies: mutating one seed never leaks into the next.
     groups[0].values[0].label = "changed";
     expect(defaultChoiceGroups()[0].values[0].label).toBe("80 جرام");
@@ -229,7 +230,7 @@ describe("normalization", () => {
     // Default assignments are seeded for the known demo products, and the
     // competitor quote products are appended once.
     expect(config.products[0].customerChoices.map((a) => a.groupId)).toEqual([
-      "paper-type", "protection", "sides", "quantity",
+      "card-paper", "protection", "sides", "quantity",
     ]);
     expect(config.products).toHaveLength(demoConfig.products.length + 110);
     expect(config.defaultCatalogInitialized).toBe(true);

@@ -1,4 +1,4 @@
-import { listingCatalog } from "@/lib/pricing";
+import { listingPage, shellCatalog } from "@/lib/listing";
 import { Home } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
@@ -37,11 +37,12 @@ export default async function ProductsPage({ searchParams }: Props) {
   return (
     <Home
       key={`${category}:${sector}:${q}`}
-      catalog={listingCatalog(catalog)}
+      catalog={shellCatalog(catalog)}
       category={category}
       sector={sector}
       query={q}
       allProducts
+      initial={listingPage(catalog, { q: q || undefined, category, sector })}
     />
   );
 }

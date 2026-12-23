@@ -4,6 +4,7 @@ import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
 import { previewOnly, site } from "@/lib/discoverability";
 import { Analytics } from "@/components/analytics";
+import { FontPreloads } from "@/components/font-preloads";
 
 export const rootViewport: Viewport = {
   themeColor: "#172039",
@@ -14,6 +15,7 @@ export const rootViewport: Viewport = {
 
 export const rootMetadata: Metadata = {
   metadataBase: site,
+  manifest: "/manifest.webmanifest",
   robots: previewOnly ? { index: false } : undefined,
   appleWebApp: { capable: true, title: isStaging() ? "مطبعتي تجريبي" : "مطبعتي", statusBarStyle: "default" },
   icons: { icon: [{ url: "/shop/logo-dark.svg", type: "image/svg+xml" }, { url: "/shop/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/shop/icon-180.png" },
@@ -50,24 +52,8 @@ export function RootDocument({
 }: Readonly<{ lang: "ar" | "en"; dir: "rtl" | "ltr"; children: React.ReactNode }>) {
   return (
     <html lang={lang} dir={dir} data-scroll-behavior="smooth">
-      <head>
-        <link rel="manifest" href="/manifest.webmanifest" />
-        <link
-          rel="preload"
-          href="/fonts/arabic-bold.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/arabic-regular.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-      </head>
       <body className={isStaging() ? "private-preview" : undefined}>
+        <FontPreloads />
         {isStaging() && <StagingBanner />}
         <AppStatus />
         <Analytics enabled={!isStaging()} />

@@ -666,9 +666,9 @@ export function publicCatalogForState(state: State) {
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;
 
-// Listing pages (home, categories, products) only render cards, search and
-// starting prices. Long product-page content and SEO/social copy are
-// dropped so the page ships a fraction of the catalog payload.
+// Listing pages (home, categories, products) ship server-sliced cards
+// only (lib/listing.ts cardItem/homeSlice/listingPage, I-1); the full
+// catalog stays on the server behind /api/v1/listing.
 type CatalogItem = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
 /** Cards only need the cheapest combination (starting price + opening
  * selection); the full automatic table stays on the product page. */
@@ -677,20 +677,6 @@ function cheapestCombination<T extends CatalogItem>(item: T): T {
     .filter((entry) => Number(entry.price) > 0)
     .sort((a, b) => Number(a.price) - Number(b.price));
   return entries.length > 1 ? { ...item, combinationPrices: [entries[0]] } : item;
-}
-
-export function listingCatalog(catalog: PublicCatalog): PublicCatalog {
-  const lean = <T extends Record<string, unknown>>(item: T): T => ({
-    ...item,
-    details: undefined, seoTitle: undefined, seoDescription: undefined,
-    socialTitle: undefined, socialDescription: undefined,
-    englishDescription: undefined, seoTitleEn: undefined, seoDescriptionEn: undefined,
-  });
-  return {
-    ...catalog,
-    products: catalog.products.map((item) => cheapestCombination(lean(item))),
-    inquiries: catalog.inquiries.map((item) => cheapestCombination(lean(item))),
-  };
 }
 
 /** Product page: full combination table for the opened product only;

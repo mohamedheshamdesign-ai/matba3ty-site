@@ -10,8 +10,6 @@ export interface ProductVideo {
   src: string;
   poster: string;
   alt: string;
-  /** Interactive 3D model kind, when this product has a tap-to-load viewer. */
-  model3d?: "box" | "bag" | "mug" | "roll-up";
 }
 
 export interface OwnerVideo {
@@ -21,11 +19,10 @@ export interface OwnerVideo {
   enabled?: boolean;
 }
 
-const motion = (name: string, alt: string, model3d?: ProductVideo["model3d"]): ProductVideo => ({
+const motion = (name: string, alt: string): ProductVideo => ({
   src: `/shop/motion/${name}.mp4`,
   poster: `/shop/motion/${name}-poster.webp`,
   alt,
-  ...(model3d ? { model3d } : {}),
 });
 
 /** Bundled loops keyed by product id (and slug aliases where they differ). */
@@ -36,23 +33,23 @@ export const bundledVideos: Record<string, ProductVideo> = {
   "printing-flyers": motion("flyers-loop", "فيديو توضيحي لفلاير مطبوع بيتفتح من مطبعتي"),
   "printing-stickers": motion("stickers-loop", "فيديو توضيحي لاستيكر مطبوع بيتقشر من مطبعتي"),
   "die-cut-stickers": motion("stickers-loop", "فيديو توضيحي لاستيكر مطبوع بيتقشر من مطبعتي"),
-  "printing-roll-up": motion("roll-up-loop", "فيديو توضيحي لرول أب بيتركب من مطبعتي", "roll-up"),
-  "tabletop-rollup": motion("roll-up-loop", "فيديو توضيحي لرول أب بيتركب من مطبعتي", "roll-up"),
-  "printing-paper-bags": motion("bags-loop", "فيديو توضيحي لكيس ورقي مطبوع من مطبعتي", "bag"),
-  "takeaway-bags": motion("bags-loop", "فيديو توضيحي لكيس مطبوع من مطبعتي", "bag"),
-  "non-woven-bags": motion("bags-loop", "فيديو توضيحي لكيس مطبوع من مطبعتي", "bag"),
-  "printed-mugs": motion("mugs-loop", "فيديو توضيحي لمج مطبوع بيلف من مطبعتي", "mug"),
-  "printing-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي", "box"),
-  "mailer-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي", "box"),
-  "rigid-gift-boxes": motion("box-rotation", "فيديو توضيحي لعلبة هدايا مطبوعة بتلف من مطبعتي", "box"),
-  "food-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي", "box"),
+  "printing-roll-up": motion("roll-up-loop", "فيديو توضيحي لرول أب بيتركب من مطبعتي"),
+  "tabletop-rollup": motion("roll-up-loop", "فيديو توضيحي لرول أب بيتركب من مطبعتي"),
+  "printing-paper-bags": motion("bags-loop", "فيديو توضيحي لكيس ورقي مطبوع من مطبعتي"),
+  "takeaway-bags": motion("bags-loop", "فيديو توضيحي لكيس مطبوع من مطبعتي"),
+  "non-woven-bags": motion("bags-loop", "فيديو توضيحي لكيس مطبوع من مطبعتي"),
+  "printed-mugs": motion("mugs-loop", "فيديو توضيحي لمج مطبوع بيلف من مطبعتي"),
+  "printing-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي"),
+  "mailer-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي"),
+  "rigid-gift-boxes": motion("box-rotation", "فيديو توضيحي لعلبة هدايا مطبوعة بتلف من مطبعتي"),
+  "food-boxes": motion("box-rotation", "فيديو توضيحي لعلبة مطبوعة بتلف من مطبعتي"),
 };
 
 /** Blender rotation renders used where they exist for packaging products. */
 export const bundledRotations: Record<string, ProductVideo> = {
-  "printing-paper-bags": motion("bag-rotation", "فيديو توضيحي لكيس ورقي مطبوع بيلف من مطبعتي", "bag"),
-  "printed-mugs": motion("mug-rotation", "فيديو توضيحي لمج مطبوع بيلف من مطبعتي", "mug"),
-  "printing-roll-up": motion("roll-up-rotation", "فيديو توضيحي لرول أب بيلف من مطبعتي", "roll-up"),
+  "printing-paper-bags": motion("bag-rotation", "فيديو توضيحي لكيس ورقي مطبوع بيلف من مطبعتي"),
+  "printed-mugs": motion("mug-rotation", "فيديو توضيحي لمج مطبوع بيلف من مطبعتي"),
+  "printing-roll-up": motion("roll-up-rotation", "فيديو توضيحي لرول أب بيلف من مطبعتي"),
 };
 
 export function resolveProductVideo(product: {

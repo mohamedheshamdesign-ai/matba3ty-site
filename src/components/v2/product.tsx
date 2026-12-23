@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, Clock3, FileCheck, ShoppingBag } from "lucide-react";
+import { ClipboardList, Clock3, ShoppingBag } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import { description, saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
 import { categoryPath } from "@/lib/categories";
-import { egp, uploadFile } from "@/lib/client";
+import { egp } from "@/lib/client";
 import { quoteLink } from "@/lib/quote-handoff";
 import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
@@ -22,7 +22,6 @@ import {
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./choices";
 import { isolateRanges, ProductPhotos, RelatedProducts, StoreFrame, WhatsAppIcon } from "./storefront";
 import { updateCart } from "./cart";
-import { ArtworkCheck } from "../artwork-check";
 import { ProductDetailsSection } from "../product-details";
 
 // Product configurator v2. Pricing authority is unchanged: instant display
@@ -221,22 +220,14 @@ export function ProductBuilder({
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [fileName, setFileName] = useState("");
-  const [uploadId, setUploadId] = useState<string>();
-  const [file, setFile] = useState<File>();
-  const [failedFile, setFailedFile] = useState<File>();
-  const [invalidDrop, setInvalidDrop] = useState(false);
   const [priceError, setPriceError] = useState("");
   const [qtyNotice, setQtyNotice] = useState("");
-  const [note, setNote] = useState("");
   const [design, setDesign] = useState<DesignStateId>("ready");
-  const [percent, setPercent] = useState(0);
   const [added, setAdded] = useState(false);
   // Optional quick-order customer details: never block the WhatsApp button,
   // but when filled they travel in the message and the recorded lead.
   const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "" });
   const panelRef = useRef<HTMLElement | null>(null);
-  const size = catalog.sizes.find((s) => s.id === line.sizeId);
   const category = catalog.categories.find((c) => c.id === product.categoryId);
   const turnaround = turnaroundFor(product, category);
 
@@ -343,27 +334,6 @@ export function ProductBuilder({
     };
   }, [line, refresh, quoteMode]);
 
-  async function upload(file?: File) {
-    if (!file || busy) return;
-    setInvalidDrop(false);
-    setFailedFile(undefined);
-    setBusy(true);
-    setError("");
-    try {
-      setAdded(false);
-      setPercent(0);
-      const result = await uploadFile(file, "design", setPercent);
-      setUploadId(result.id);
-      setFile(file);
-      setFileName(result.name);
-    } catch (error) {
-      setFailedFile(file);
-      setError((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const sourceRef = typeof window !== "undefined" ? storedAttributionRef() : undefined;
   const escapeWhatsApp = whatsappHref(
     catalog,
@@ -386,7 +356,7 @@ export function ProductBuilder({
   const recordOrder = () => recordWhatsAppClick({
     origin: "product", productId: product.id, productName: product.name,
     choices: optionsText, quantity: line.quantity, shownPrice: displayPrice,
-    preliminaryPrice: !catalog.settings.pricesVerified, notes: designNote(design, note),
+    preliminaryPrice: !catalog.settings.pricesVerified, notes: designNote(design, ""),
     customerName: customer.name, customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
@@ -404,8 +374,8 @@ export function ProductBuilder({
           selectedChoices: hasChoices
             ? normalizeSelections(groups, line.selectedChoices)
             : line.selectedChoices,
-          uploadId, artworkNote: note, key: crypto.randomUUID(),
-          name: product.name, fileName,
+          key: crypto.randomUUID(),
+          name: product.name, fileName: "",
           options: quote!.options || optionsText,
           price: quote!.price!,
           packs: 1,
@@ -426,10 +396,6 @@ export function ProductBuilder({
     setAdded(true);
     debugEvent("add_to_cart");
     trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
-    setFile(undefined);
-    setNote("");
-    setUploadId(undefined);
-    setFileName("");
   };
   const choiceStepCount = groups.filter(
     (group) => !group.values.some((value) => value.quantity),
@@ -653,6 +619,12 @@ export function ProductBuilder({
                 <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
               </button>
             )}
+            {error && <p role="alert" className="error">{error}</p>}
+            {added && (
+              <p role="status" className="notice">
+                اتضاف للسلة. <Link className="text-link" href="/cart">كمّل الطلب ↖</Link>
+              </p>
+            )}
             <small>
               هنبعت رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر،
               والتأكيد النهائي على واتساب قبل التنفيذ. مفيش دفع أونلاين أو دفع عند الاستلام.
@@ -692,111 +664,6 @@ export function ProductBuilder({
             )}
           </section>
 
-          {!quoteMode && catalog.cartOpen && (
-            <section className="panel stack" aria-label="إضافة للسلة">
-              <h2 style={{ fontSize: 19 }}>عايز تطلب أكتر من منتج مع بعض؟</h2>
-              <p className="muted">
-                ضيف المنتج للسلة وكمّل تسوّق، أو أكد على واتساب على طول من الزرار اللي فوق. رفع التصميم اختياري دلوقتي.
-                بنراجع الملف قبل الطباعة — <Link href="/guide" className="text-link">إرشادات تجهيز الملف ↖</Link>
-              </p>
-              <label
-                className="upload-box"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (busy) return;
-                  if (e.dataTransfer.files.length !== 1) {
-                    setFailedFile(undefined);
-                    setInvalidDrop(true);
-                    setError("اختار ملف واحد للبند. للوجهين اجمع الصفحتين في PDF واحد.");
-                  } else void upload(e.dataTransfer.files[0]);
-                }}
-              >
-                {fileName ? "استبدال التصميم" : "ارفع تصميمك (اختياري)"}
-                {size && !hasChoices && (
-                  <small>
-                    مقاس القص <bdi dir="ltr">{size.width} × {size.height}</bdi> مم · سيب ٣ مم زيادة من كل ناحية.
-                    {line.sides === 2 && " اجمع الوجهين في ملف واحد."}
-                  </small>
-                )}
-                <input
-                  className="picker-input"
-                  type="file"
-                  accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
-                  disabled={busy}
-                  onChange={(event) => {
-                    upload(event.target.files?.[0]);
-                    event.target.value = "";
-                  }}
-                />
-                <span className="picker-action">{fileName ? "اختار ملف بديل" : "اختار ملف"}</span>
-                {busy && <progress aria-label="تقدم رفع التصميم" max={100} value={percent}>{percent}%</progress>}
-                <small>
-                  {fileName
-                    ? <>تم الرفع · <bdi>{fileName}</bdi> · في انتظار المراجعة</>
-                    : "PDF / AI / PSD / PNG / JPG — بحد أقصى ٢٠ ميجا"}
-                </small>
-              </label>
-              {fileName && file && /\.pdf$/i.test(file.name) && (
-                <ArtworkCheck key={uploadId} file={file} size={size} sides={line.sides} />
-              )}
-              {fileName && !failedFile && !invalidDrop && (
-                <button disabled={busy} className="text-link"
-                  onClick={() => { setFile(undefined); setFileName(""); setUploadId(undefined); }}>
-                  إزالة الملف
-                </button>
-              )}
-              {(failedFile || invalidDrop) && (
-                <div className="stack notice">
-                  <p role="alert">
-                    {failedFile && <><bdi>{failedFile.name}</bdi> · </>}
-                    {error}
-                  </p>
-                  {fileName && (
-                    <button className="button" onClick={() => { setFailedFile(undefined); setInvalidDrop(false); setError(""); }}>
-                      استخدم الملف السابق <bdi>{fileName}</bdi>
-                    </button>
-                  )}
-                  {failedFile && (
-                    <button className="button secondary" onClick={() => upload(failedFile)}>
-                      إعادة محاولة الرفع
-                    </button>
-                  )}
-                </div>
-              )}
-              <label className="field">
-                ملاحظات على التصميم (اختياري)
-                <textarea maxLength={500} rows={2} disabled={busy} value={note}
-                  onChange={(e) => setNote(e.target.value)} />
-              </label>
-              {error && !failedFile && !invalidDrop && <p role="alert" className="error">{error}</p>}
-              {priceOnWhatsApp ? (
-                <>
-                  <button className="button secondary" disabled>سعر التركيبة لسه بيتظبط</button>
-                  <small className="muted">اختار تركيبة تانية أو كلمنا واتساب، والمنتج مش هيتضاف للسلة بسعر صفر.</small>
-                </>
-              ) : (
-                <button
-                  className="button secondary"
-                  disabled={busy || !!failedFile || invalidDrop || added || !canAdd}
-                  onClick={handleAddToCart}
-                >
-                  أضف إلى السلة
-                  {displayPrice !== null && <span aria-hidden="true"> · {egp(displayPrice)}{isPrelaunch() ? " (تقديري)" : ""}</span>}
-                  <ShoppingBag size={19} aria-hidden="true" />
-                </button>
-              )}
-              {!catalog.shipping.length && <p className="notice">الشحن يُتفق عليه على واتساب.</p>}
-              {added && (
-                <p role="status" className="notice">
-                  اتضاف للسلة. <Link className="text-link" href="/cart">كمّل الطلب ↖</Link>
-                </p>
-              )}
-              <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <FileCheck size={18} aria-hidden="true" /> بنراجع الملف قبل الطباعة.
-              </p>
-            </section>
-          )}
         </div>
       </div>
       <ProductDetailsSection product={product} />

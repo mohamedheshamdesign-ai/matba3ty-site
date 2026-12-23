@@ -2,7 +2,7 @@
 import { isPrelaunch } from "@/lib/prelaunch";
 import { StagingMessage } from "./staging-message";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { api, uploadFile, normalizePhone } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -17,6 +17,7 @@ import {
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
+import { catalogFilter } from "@/lib/discovery";
 
 type Attachment = { id: string; name: string };
 export const GOVERNORATES = [
@@ -39,6 +40,143 @@ function blank(id: string, product = "") {
   };
 }
 type Item = ReturnType<typeof blank>;
+
+
+type QuoteProduct = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
+
+/** Searchable, category-grouped product picker (I-6) replacing the one
+ * huge <select> over the whole catalog. Typing filters with the same
+ * synonyms/normalization as storefront search; «طلب مخصص» stays first. */
+function ProductPicker({
+  products, categories, value, onChange,
+}: {
+  products: QuoteProduct[];
+  categories: PublicCatalog["categories"];
+  value: string;
+  onChange: (productId: string) => void;
+}) {
+  const selected = products.find((product) => product.id === value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const term = draft?.trim() ?? "";
+  const visible = term && term !== selected?.name
+    ? products.filter(catalogFilter(term))
+    : products;
+  const groups = categories
+    .map((category) => ({
+      category,
+      items: visible.filter((product) => product.categoryId === category.id),
+    }))
+    .filter((group) => group.items.length);
+  const ungrouped = visible.filter(
+    (product) => !categories.some((category) => category.id === product.categoryId),
+  );
+  function pick(productId: string) {
+    onChange(productId);
+    setDraft(null);
+    setOpen(false);
+    input.current?.focus();
+  }
+  const option = (productId: string, label: string) => (
+    <li key={productId || "custom"} role="presentation">
+      <button
+        type="button"
+        role="option"
+        aria-selected={value === productId}
+        className={value === productId ? "quote-picker-option selected" : "quote-picker-option"}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => pick(productId)}
+      >
+        {label}
+      </button>
+    </li>
+  );
+  return (
+    <div
+      className="quote-picker"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+          setDraft(null);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          setOpen(false);
+          setDraft(null);
+          input.current?.focus();
+          return;
+        }
+        if (!open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+        const buttons = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(".quote-picker-option"),
+        );
+        const index = buttons.findIndex((button) => button === event.target);
+        if (index < 0 && event.target !== input.current) return;
+        event.preventDefault();
+        const next = event.key === "ArrowDown"
+          ? index + 1
+          : index < 0 ? buttons.length - 1 : index - 1;
+        (buttons[next] ?? input.current)?.focus();
+      }}
+    >
+      <input type="hidden" name="product" value={value} />
+      <input
+        ref={input}
+        type="search"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label="نوع المنتج — ابحث واختار"
+        autoComplete="off"
+        placeholder="ابحث: كروت، فلاير، علب…"
+        value={draft ?? selected?.name ?? ""}
+        onFocus={() => setOpen(true)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          if (visible.length === 1) pick(visible[0].id);
+          else setOpen(true);
+        }}
+      />
+      {open && (
+        <ul id={listId} role="listbox" aria-label="منتجات مطبعتي" className="quote-picker-list">
+          {option("", "طلب مخصص أو محتاج مساعدة")}
+          {groups.map(({ category, items }) => (
+            <li key={category.id} role="presentation">
+              <span className="quote-picker-group">{category.name}</span>
+              <ul role="presentation">
+                {items.map((product) => option(product.id, product.name))}
+              </ul>
+            </li>
+          ))}
+          {ungrouped.length > 0 && (
+            <li role="presentation">
+              <span className="quote-picker-group">منتجات تانية</span>
+              <ul role="presentation">
+                {ungrouped.map((product) => option(product.id, product.name))}
+              </ul>
+            </li>
+          )}
+          {!visible.length && (
+            <li role="presentation">
+              <span className="quote-picker-empty">
+                مفيش منتج بالاسم ده — اختار «طلب مخصص» واوصف اللي محتاجه في الملاحظات.
+              </span>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function QuoteRequest({
   catalog,
@@ -301,13 +439,13 @@ export function QuoteRequest({
                         </p>
                       )}
                       <div className="grid two">
-                        <label>
-                          نوع المنتج
-                          <select
-                            name="product"
+                        <div className="field">
+                          <span>نوع المنتج</span>
+                          <ProductPicker
+                            products={products}
+                            categories={catalog.categories}
                             value={i.product}
-                            onChange={(e) => {
-                              const product = e.target.value;
+                            onChange={(product) => {
                               const groups = resolvedChoices(
                                 products.find((p) => p.id === product),
                               );
@@ -334,15 +472,8 @@ export function QuoteRequest({
                                 });
                               } else change(i.id, patch);
                             }}
-                          >
-                            <option value="">طلب مخصص أو محتاج مساعدة</option>
-                            {products.map((p) => (
-                              <option value={p.id} key={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                          />
+                        </div>
                         <label>
                           الكمية المطلوبة
                           <input

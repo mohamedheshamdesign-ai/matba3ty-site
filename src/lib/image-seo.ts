@@ -30,8 +30,8 @@ export function arabicImageAlt(productName: string, kind: ImageKind = "main"): s
   // Grammar by product kind: design services are not «مطبوعة», and a name
   // that already says مطبوعة/مطبوع must not repeat it («علب مطبوعة مطبوعة»).
   if (name.startsWith("تصميم")) return `${name} من مطبعتي في مصر`;
-  if (/مطبو(عة|ع|عات)/.test(name)) return `${name} بجودة عالية من مطبعتي في مصر`;
-  return `${name} مطبوعة بجودة عالية من مطبعتي في مصر`;
+  if (/مطبو(عة|ع|عات)/.test(name)) return `${name} من مطبعتي في مصر`;
+  return `${name} مطبوعة من مطبعتي في مصر`;
 }
 
 /** Full SEO media id: descriptive base + kind + short content hash, so

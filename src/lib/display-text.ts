@@ -2,7 +2,7 @@
 // and image alt text. Slugs and dashboard records are untouched; this only
 // fixes how names read on the storefront (owner catalog, 2026-12-20 review:
 // روشيتات/استكرات/اغلفة/فيليكس/اكلاشيهات and templated alt text such as
-// «علب مطبوعة مطبوعة» / «تصميم لوجو مطبوعة»).
+// «علب مطبوعة مطبوعة» / «تصميم لوجو مطبوعة» / «بجودة عالية»).
 const NAME_FIXES: [RegExp, string][] = [
   [/روشيتات/g, "روشتات"],
   [/استيكرات/g, "استيكر"],
@@ -34,6 +34,9 @@ export function fixImageAlt(alt: string | undefined): string | undefined {
   if (!alt) return alt;
   let fixed = fixProductName(alt);
   fixed = fixed.replace(/مطبوعة مطبوعة/g, "مطبوعة").replace(/مطبوع مطبوع/g, "مطبوع");
+  // «بجودة عالية» is an unproven templated claim (I-24): drop it from
+  // stored alt text at display time; the rest of the alt stays as written.
+  fixed = fixed.replace(/\s*بجودة عالية(?=\s|$)/g, "");
   // Design services are not «مطبوعة»: «تصميم لوجو مطبوعة بجودة عالية» reads wrong.
   fixed = fixed.replace(/^(تصميم [^—]*?)\s+مطبوعة(?=\s|—|$)/, "$1");
   return fixed;

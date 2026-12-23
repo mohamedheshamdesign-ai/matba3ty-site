@@ -16,7 +16,7 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 /** Last storefront content revision; bump when page content/structure
  * changes so sitemap lastmod stays honest instead of claiming daily edits. */
-export const CONTENT_LAST_MODIFIED = new Date('2026-12-20T00:00:00Z');
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-23T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {

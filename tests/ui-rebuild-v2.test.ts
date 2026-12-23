@@ -16,7 +16,13 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
     expect(product.match(/onOrderClick=\{recordOrder\}/g)).toHaveLength(2);
     expect(product).toContain("shownPrice: displayPrice");
     expect(product).toContain("preliminaryPrice: !catalog.settings.pricesVerified");
-    expect(product).toContain("notes: designNote(design, note)");
+    expect(product).toContain('notes: designNote(design, "")');
+    // Owner edit 2026-12-23: the multi-product/upload block is removed;
+    // cart + WhatsApp actions stay in the price panel.
+    expect(product).not.toContain("عايز تطلب أكتر من منتج مع بعض؟");
+    expect(product).not.toContain("ارفع تصميمك");
+    expect(product).toContain("أضف إلى السلة");
+    expect(product).toContain("أكد على واتساب");
   });
 
   it("shell, home, listing, quote, cart, tracking, contact, policies, EN and 404 record", () => {

@@ -9,10 +9,14 @@ import {
 import type { PublicCatalog } from "@/lib/pricing";
 import type { HomeContent } from "@/lib/home-content";
 import {
-  catalogFilter, isQuotePath, minimumQuantity, printIndex,
-  saleModeLabel, matchesSaleMode, searchQuantity, startingPriceInfo,
+  isQuotePath, printIndex, saleModeLabel, startingPriceInfo,
   type Listing,
 } from "@/lib/discovery";
+import {
+  cardItem, homeSlice, listingQueryParams,
+  type CardItem, type HomeSlice, type ListingMode, type ListingPage,
+  type ListingQuantity, type ListingSort,
+} from "@/lib/listing";
 import { categoryPath, sectors } from "@/lib/categories";
 import { imagePath, productGallery } from "@/lib/product-image";
 import { turnaroundFor } from "@/lib/turnaround";
@@ -24,14 +28,25 @@ import { readCart } from "./cart";
 import { StagingMessage } from "../staging-message";
 import { resolveProductVideo, resolveRotation } from "@/lib/product-video";
 import { ProductVideo } from "../product-video";
-import { Product3D } from "../product-3d";
 
 // Matba3ty storefront v2 (from scratch, 2026-12-20): same routes, same
-// PublicCatalog contract, same WhatsApp recording at every entry point.
-// One primary action per page, no dead ends, honest preliminary prices.
+// WhatsApp recording at every entry point. One primary action per page,
+// no dead ends, honest preliminary prices. Home/listing receive a shell
+// catalog plus server-sliced cards (I-1); the full catalog never rides
+// in their HTML — search/filter/fetch-more go through /api/v1/listing.
 
-type SearchItems = ReturnType<typeof printIndex>;
-type Item = SearchItems[number];
+type Item = ReturnType<typeof printIndex>[number];
+
+/** Categories that actually have products. A shell catalog (home/listing)
+ * arrives pre-filtered with empty product arrays; a full catalog (product
+ * page, cart, quote) is filtered here as before. */
+function visibleCategoryList(catalog: PublicCatalog) {
+  const all = printIndex(catalog);
+  if (!all.length) return catalog.categories;
+  return catalog.categories.filter((c) =>
+    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
+  );
+}
 
 export function WhatsAppIcon({ size = 22 }: { size?: number }) {
   return (
@@ -41,11 +56,23 @@ export function WhatsAppIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-const instantOf = (item: { instant: boolean }) =>
+const instantOf = (item: { instant: boolean; saleMode?: string }) =>
   item.instant && saleModeOf(item) !== "quote";
 
-function productPath(item: Item, query = "") {
-  const quantity = instantOf(item) && searchQuantity(query, item);
+/** A searched quantity the product actually offers rides to its page. */
+function searchedQuantity(query: string, item: CardItem): number | undefined {
+  const values = query
+    .replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15))
+    .trim()
+    .split(/\s+/)
+    .filter((term) => /^\d+$/.test(term));
+  if (values.length !== 1) return undefined;
+  const quantity = Number(values[0]);
+  return item.quantities.includes(quantity) ? quantity : undefined;
+}
+
+function productPath(item: CardItem, query = "") {
+  const quantity = instantOf(item) && searchedQuantity(query, item);
   return `/products/${item.slug}${quantity ? `?qty=${quantity}` : ""}`;
 }
 
@@ -106,28 +133,27 @@ export function isolateRanges(text: string): string {
   return text.replace(/(\d+)–(\d+)/g, "\u2066$1–$2\u2069");
 }
 
-function coverAlt(product: Listing) {
-  return "imageAlt" in product && typeof product.imageAlt === "string"
-    ? product.imageAlt.trim()
-    : "";
+/** Meaningful Arabic alt for every cover (I-24): the owner's alt when he
+ * wrote one, otherwise the product name — never an empty alt and never a
+ * templated quality claim. */
+function coverAlt(product: CardItem) {
+  return product.imageAlt?.trim() || `صورة ${product.name} من مطبعتي`;
 }
 
 /** The one product card used everywhere: image + badge, title, price line,
  * turnaround only (owner: details live inside the product page). The whole
  * card opens the product; the link is named by the product name only. */
 export function ProductCard({
-  product, catalog, query = "", eager = false,
+  product, query = "", eager = false,
 }: {
-  product: Item;
-  catalog: PublicCatalog;
+  product: CardItem;
   query?: string;
   eager?: boolean;
 }) {
-  const info = startingPriceInfo(product);
+  const info = product.price;
   const priceId = useId();
-  const searched = instantOf(product) ? searchQuantity(query, product) : undefined;
-  const category = catalog.categories.find((c) => c.id === product.categoryId);
-  const turnaround = turnaroundFor(product, category);
+  const searched = instantOf(product) ? searchedQuantity(query, product) : undefined;
+  const turnaround = { text: product.turnaround };
   const quote = saleModeOf(product) === "quote";
   return (
     <article className="product-card" data-sale-mode={saleModeOf(product)}>
@@ -170,24 +196,35 @@ export function ProductCard({
   );
 }
 
-function CatalogSearch({
-  catalog, query, items,
-}: {
-  catalog: PublicCatalog;
-  query: string;
-  items?: SearchItems;
-}) {
+function CatalogSearch({ query }: { query: string }) {
   const [draft, setDraft] = useState("");
+  const [suggestions, setSuggestions] = useState<CardItem[]>([]);
+  const [searched, setSearched] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const requestSeq = useRef(0);
   const id = useId();
-  const suggestions: SearchItems = [];
-  if (draft.trim().length >= 2) {
-    const include = catalogFilter(draft);
-    for (const item of items ?? printIndex(catalog)) {
-      if (include(item)) suggestions.push(item);
-      if (suggestions.length === 5) break;
-    }
-  }
+  // Suggestions search the full catalog on the server (I-1); the form
+  // itself still submits to /products?q= with no JavaScript at all.
+  useEffect(() => {
+    const term = draft.trim();
+    if (term.length < 2) return;
+    const seq = ++requestSeq.current;
+    const timer = window.setTimeout(() => {
+      fetch(`/api/v1/listing?${new URLSearchParams({ q: term, limit: "5" })}`)
+        .then((response) => (response.ok ? response.json() : Promise.reject()))
+        .then((page: ListingPage) => {
+          if (requestSeq.current !== seq) return;
+          setSuggestions(page.items);
+          setSearched(term);
+        })
+        .catch(() => {
+          if (requestSeq.current !== seq) return;
+          setSuggestions([]);
+          setSearched(term);
+        });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
   return (
     <form
       role="search"
@@ -235,12 +272,12 @@ function CatalogSearch({
         {suggestions.length > 0 &&
           `اقتراحات البحث: ${suggestions.length}. استخدم السهم لأسفل للتنقل بينها.`}
       </span>
-      {draft.trim().length >= 2 && suggestions.length === 0 && (
+      {searched && searched === draft.trim() && suggestions.length === 0 && (
         <ul id={id} aria-label="اقتراحات البحث" className="search-suggestions">
           <li><span>مفيش اقتراحات — دوس بحث وجرّب كلمة أقصر</span></li>
         </ul>
       )}
-      {suggestions.length > 0 && (
+      {draft.trim().length >= 2 && suggestions.length > 0 && (
         <ul id={id} aria-label="اقتراحات البحث" className="search-suggestions">
           {suggestions.map((item) => (
             <li key={item.id}>
@@ -260,11 +297,10 @@ function CatalogSearch({
 }
 
 export function Header({
-  catalog, query = "", searchItems, activeCategory,
+  catalog, query = "", activeCategory,
 }: {
   catalog: PublicCatalog;
   query?: string;
-  searchItems?: SearchItems;
   activeCategory?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -272,10 +308,7 @@ export function Header({
   const [compact, setCompact] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
-  const all = printIndex(catalog);
-  const categories = catalog.categories.filter((c) =>
-    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
-  );
+  const categories = visibleCategoryList(catalog);
   useEffect(() => {
     if (open) navigation.current?.querySelector("a")?.focus();
   }, [open]);
@@ -331,7 +364,7 @@ export function Header({
           <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
             <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} priority />
           </Link>
-          <CatalogSearch catalog={catalog} query={query} items={searchItems} />
+          <CatalogSearch query={query} />
           <nav
             ref={navigation}
             id="shop-menu"
@@ -414,10 +447,7 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
   locale?: "ar" | "en";
   hideFloating?: boolean;
 }) {
-  const all = printIndex(catalog);
-  const categories = catalog.categories.filter((c) =>
-    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
-  );
+  const categories = visibleCategoryList(catalog);
   const whatsapp = catalog.settings.whatsapp;
   return (
     <footer className="footer">
@@ -522,7 +552,7 @@ export function RelatedProducts({ catalog, product }: {
       <h2>ممكن يعجبك كمان</h2>
       <div className="product-grid">
         {related.map((item) => (
-          <ProductCard key={item.id} product={item} catalog={catalog} />
+          <ProductCard key={item.id} product={cardItem(item, catalog)} />
         ))}
       </div>
     </section>
@@ -593,36 +623,26 @@ export function ProductPhotos({ product }: { product: Listing }) {
   );
 }
 
-/** Illustrative motion under the gallery: short loop, Blender rotation
- * where one exists, and a tap-to-load 3D viewer for selected products.
- * Product pages only — cards stay image/title/price/turnaround. */
+/** Illustrative motion under the gallery: short loop and Blender
+ * rotation where one exists. Product pages only — cards stay
+ * image/title/price/turnaround. (Interactive 3D viewer removed
+ * 2026-12-23 at the owner's direction.) */
 export function ProductMotion({ product }: { product: Listing }) {
   const video = resolveProductVideo(product);
   const rotation = resolveRotation(product);
-  const model = video?.model3d ?? rotation?.model3d;
-  if (!video && !rotation && !model) return null;
+  if (!video && !rotation) return null;
   return (
     <section className="product-motion" aria-label={`فيديو ومعاينة ${product.name}`}>
       {video && <ProductVideo video={video} productName={product.name} />}
       {rotation && rotation.src !== video?.src && (
         <ProductVideo video={rotation} productName={product.name} />
       )}
-      {model && (
-        <Product3D kind={model} poster={video?.poster || rotation?.poster} productName={product.name} />
-      )}
     </section>
   );
 }
 
 /* ---------- Home: 9 single-purpose sections, no card repetition ---------- */
-function HeroVisual({ catalog, image }: { catalog: PublicCatalog; image?: string }) {
-  const items = printIndex(catalog);
-  const pick = (ids: string[]) => ids.flatMap((id) => items.filter((p) => p.id === id))[0];
-  const pieces = [
-    pick(["business-cards", "printing-business-cards"]),
-    pick(["flyers", "printing-flyers"]),
-    pick(["printing-stickers"]),
-  ].filter(Boolean);
+function HeroVisual({ pieces, image }: { pieces: CardItem[]; image?: string }) {
   return (
     <div className="hero-visual" aria-hidden="true">
       <span className="hero-visual-glow" />
@@ -665,44 +685,27 @@ const DEFAULT_FAQ = [
   },
 ];
 
-function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: HomeContent }) {
-  const all = printIndex(catalog);
-  const categories = catalog.categories.filter((c) =>
-    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
-  );
+function HomeSections({ catalog, content, slice }: {
+  catalog: PublicCatalog;
+  content?: HomeContent;
+  slice: HomeSlice;
+}) {
+  const categories = visibleCategoryList(catalog);
   const whatsapp = catalog.settings.whatsapp;
   const safe = (href: string) =>
     (!catalog.requestsOpen && isQuotePath(href)) ||
-    (href.startsWith("/products/") && !all.some((p) => href === `/products/${p.slug}`))
+    (href.startsWith("/products/") && !slice.slugs.some((slug) => href === `/products/${slug}`))
       ? "/products"
       : href === "/#products" ? "/products" : href;
   const headline = content?.headline || (catalog.demo ? "عايز تطبع إيه؟" : catalog.settings.headline || "اطبع كل حاجة من مكان واحد");
   const lead = content?.description || catalog.settings.description ||
     "اختار مطبوعاتك، شوف السعر وانت بتختار، واطلب على واتساب. شغل خاص؟ اطلب عرض سعر وهنأكد معاك كل حاجة قبل التنفيذ.";
-  const featuredIds = content?.featured?.length
-    ? content.featured
-    : ["printing-business-cards", "business-cards", "printing-flyers", "flyers",
-       "printing-stickers", "printing-menus", "printing-boxes", "printing-roll-up"];
-  const featured: Item[] = [];
-  for (const id of featuredIds) {
-    const item = all.find((p) => p.id === id && !featured.some((f) => f.id === p.id));
-    if (item) featured.push(item);
-    if (featured.length >= 8) break;
-  }
-  if (featured.length < 8) {
-    for (const item of all) {
-      if (!featured.some((f) => f.id === item.id)) featured.push(item);
-      if (featured.length >= 8) break;
-    }
-  }
+  const featured = slice.featured;
   const faq = content?.faq?.length ? content.faq : DEFAULT_FAQ;
   const designCategory = categories.find((c) => c.id === "design-services");
   const sectorCards = sectors
-    .map((sector) => ({
-      ...sector,
-      items: sector.productIds.flatMap((id) => all.filter((p) => p.id === id)),
-    }))
-    .filter((sector) => sector.items.length >= 3)
+    .map((sector) => ({ ...sector, count: slice.sectorCounts[sector.id] ?? 0 }))
+    .filter((sector) => sector.count >= 3)
     .slice(0, 6);
   const waHref = (text: string) => whatsapp
     ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef(text, typeof window !== "undefined" ? storedAttributionRef() : undefined))}`
@@ -734,7 +737,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
               )}
             </div>
           </div>
-          <HeroVisual catalog={catalog} image={content?.heroImage || undefined} />
+          <HeroVisual pieces={slice.heroPieces} image={content?.heroImage || undefined} />
         </section>
       </div>
 
@@ -755,19 +758,19 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
             <span className="eyebrow">اتصفح بسرعة</span>
             <h2>{content?.categoryTitle || "اتصفح حسب التصنيف"}</h2>
           </div>
-          <Link className="text-link" href="/products">كل المطبوعات ({all.length}) ↖</Link>
+          <Link className="text-link" href="/products">كل المطبوعات ({slice.total}) ↖</Link>
         </div>
         <nav className="category-cards">
           {categories.map((category) => {
-            const items = all.filter((p) => p.categoryId === category.id);
-            const cover = items.find((p) => p.image);
+            const count = slice.categoryCounts[category.id] ?? 0;
+            const cover = slice.categoryCovers[category.id];
             return (
               <Link key={category.id} href={categoryPath(category.id)} className="category-card"
-                aria-label={`${category.name} — ${items.length} منتج`}>
+                aria-label={`${category.name} — ${count} منتج`}>
                 {cover && <Artwork thumbnail kind={cover.artwork} color={cover.color} image={cover.image} alt="" />}
                 <span className="category-card-body">
                   <strong>{category.name}</strong>
-                  <span className="count">{items.length} منتج</span>
+                  <span className="count">{count} منتج</span>
                 </span>
               </Link>
             );
@@ -787,7 +790,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
         </div>
         <div className="product-grid">
           {featured.map((product, index) => (
-            <ProductCard key={product.id} product={product} catalog={catalog} eager={index < 2} />
+            <ProductCard key={product.id} product={product} eager={index < 2} />
           ))}
         </div>
       </section>
@@ -808,7 +811,7 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
                 <h3>{sector.name}</h3>
                 <p>{sector.description}</p>
                 <span className="sector-link">
-                  شوف {sector.items.length} منتج <ArrowUpLeft size={18} aria-hidden="true" />
+                  شوف {sector.count} منتج <ArrowUpLeft size={18} aria-hidden="true" />
                 </span>
               </Link>
             ))}
@@ -895,49 +898,78 @@ function HomeSections({ catalog, content }: { catalog: PublicCatalog; content?: 
 
 /** Owner home-editor preview: the exact v2 home with draft content. */
 export function HomePreview({ catalog, content }: { catalog: PublicCatalog; content: HomeContent }) {
-  return <HomeSections catalog={catalog} content={content} />;
+  return (
+    <HomeSections
+      catalog={catalog}
+      content={content}
+      slice={homeSlice(catalog, content.featured)}
+    />
+  );
 }
 
 /* ---------- Listing: category / search / sector / all products ---------- */
 function Listing({
-  catalog, category, query, sector, allProducts,
+  catalog, category, query, sector, allProducts, initial,
 }: {
   catalog: PublicCatalog;
   category?: string;
   query: string;
   sector?: string;
   allProducts?: boolean;
+  /** First card page, sliced on the server (I-1). */
+  initial: ListingPage;
 }) {
-  const [mode, setMode] = useState("all");
-  const [sort, setSort] = useState("default");
-  const [shown, setShown] = useState(24);
-  const all = printIndex(catalog);
-  const categories = catalog.categories.filter((c) =>
-    all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
-  );
+  const [mode, setMode] = useState<ListingMode>("all");
+  const [sort, setSort] = useState<ListingSort>("default");
+  const [sectorId, setSectorId] = useState(sector ?? "");
+  const [days, setDays] = useState("");
+  const [quantity, setQuantity] = useState<ListingQuantity>("all");
+  const [items, setItems] = useState<CardItem[]>(initial.items);
+  const [total, setTotal] = useState(initial.total);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const requestSeq = useRef(0);
+  const categories = visibleCategoryList(catalog);
   const activeCategory = categories.find((c) => c.id === category);
-  const activeSector = sectors.find((s) => s.id === sector);
-  let items = all.filter((item) =>
-    (!category || item.categoryId === category || item.otherCategories.includes(category)) &&
-    (!activeSector || activeSector.productIds.includes(item.id)) &&
-    matchesSaleMode(item, mode),
-  );
-  items = items.filter(catalogFilter(query));
-  if (sort === "name") items = [...items].sort((a, b) => a.name.localeCompare(b.name, "ar"));
-  if (sort === "price-asc" || sort === "price-desc") {
-    const price = (item: Item) => startingPriceInfo(item)?.price;
-    items = [...items].sort((a, b) => {
-      const pa = price(a); const pb = price(b);
-      if (pa === undefined && pb === undefined) return 0;
-      if (pa === undefined) return 1; // no price always last, both directions
-      if (pb === undefined) return -1;
-      return sort === "price-asc" ? pa - pb : pb - pa;
-    });
+  const activeSector = sectors.find((s) => s.id === sectorId);
+  const filters = {
+    q: query || undefined,
+    category,
+    sector: sectorId || undefined,
+    mode,
+    sort,
+    maxDays: days ? Number(days) : undefined,
+    quantity,
+  };
+  async function load(offset: number, append: boolean) {
+    const seq = ++requestSeq.current;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const params = listingQueryParams({ ...filters, offset });
+      const response = await fetch(`/api/v1/listing?${params}`);
+      if (!response.ok) throw new Error("listing");
+      const page = (await response.json()) as ListingPage;
+      if (requestSeq.current !== seq) return;
+      setTotal(page.total);
+      setItems((previous) => (append ? [...previous, ...page.items] : page.items));
+    } catch {
+      if (requestSeq.current === seq) setFailed(true);
+    } finally {
+      if (requestSeq.current === seq) setBusy(false);
+    }
   }
-  if (sort === "minimum") {
-    items = [...items].sort((a, b) =>
-      (minimumQuantity(a) ?? Number.MAX_SAFE_INTEGER) - (minimumQuantity(b) ?? Number.MAX_SAFE_INTEGER));
-  }
+  // Filter/sort changes refetch from the server, which searches the full
+  // catalog; the first render already carries the server-sliced page.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    void load(0, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, sort, sectorId, days, quantity]);
   const title = query
     ? <>نتائج البحث عن «<bdi>{query}</bdi>»</>
     : activeSector ? activeSector.name
@@ -947,6 +979,7 @@ function Listing({
     (query ? "لو ملقيتش اللي بتدور عليه، جرّب كلمة أقصر أو كلمنا واتساب وهنساعدك."
       : "اختار منتج عشان تشوف اختياراته وسعره، أو اطلب عرض سعر لشغل خاص.");
   const whatsapp = catalog.settings.whatsapp;
+  const filtered = mode !== "all" || sectorId !== (sector ?? "") || days !== "" || quantity !== "all";
   return (
     <>
       <div className="container listing-head">
@@ -967,7 +1000,7 @@ function Listing({
       </div>
       <div className="container">
         <nav className="chip-row" aria-label="تصنيفات المطبوعات">
-          <Link className="chip" href="/products" aria-current={allProducts && !category && !sector ? "page" : undefined}>
+          <Link className="chip" href="/products" aria-current={allProducts && !category && !sectorId ? "page" : undefined}>
             الكل
           </Link>
           {categories.map((item) => (
@@ -978,19 +1011,52 @@ function Listing({
           ))}
         </nav>
         <div className="listing-tools">
-          <p className="result-count" role="status">{items.length} منتج</p>
+          <p className="result-count" role="status">
+            {busy ? "جاري التحميل…" : `${total} منتج`}
+          </p>
           <div className="filters">
             <label>
+              حسب شغلك
+              <select aria-label="تصفية حسب القطاع" value={sectorId}
+                onChange={(e) => setSectorId(e.target.value)}>
+                <option value="">كل القطاعات</option>
+                {sectors.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
               طريقة التسعير
-              <select aria-label="طريقة عرض السعر" value={mode} onChange={(e) => { setMode(e.target.value); setShown(24); }}>
+              <select aria-label="طريقة عرض السعر" value={mode}
+                onChange={(e) => setMode(e.target.value as ListingMode)}>
                 <option value="all">كل المنتجات</option>
                 <option value="detailed">سعر جاهز حسب اختيارك</option>
                 <option value="quote">سعر بعد مراجعة التفاصيل</option>
               </select>
             </label>
             <label>
+              وقت التنفيذ
+              <select aria-label="تصفية حسب وقت التنفيذ" value={days}
+                onChange={(e) => setDays(e.target.value)}>
+                <option value="">كل الأوقات</option>
+                <option value="2">يومين أو أقل</option>
+                <option value="3">3 أيام أو أقل</option>
+                <option value="7">أسبوع أو أقل</option>
+              </select>
+            </label>
+            <label>
+              الكمية
+              <select aria-label="تصفية حسب الكمية" value={quantity}
+                onChange={(e) => setQuantity(e.target.value as ListingQuantity)}>
+                <option value="all">كل الكميات</option>
+                <option value="small">كميات صغيرة متاحة</option>
+                <option value="large">كميات كبيرة متاحة</option>
+              </select>
+            </label>
+            <label>
               الترتيب
-              <select aria-label="ترتيب المنتجات" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <select aria-label="ترتيب المنتجات" value={sort}
+                onChange={(e) => setSort(e.target.value as ListingSort)}>
                 <option value="default">الترتيب المقترح</option>
                 <option value="price-asc">السعر من الأقل</option>
                 <option value="price-desc">السعر من الأعلى</option>
@@ -1000,28 +1066,44 @@ function Listing({
             </label>
           </div>
         </div>
-        {items.length ? (
+        {failed && (
+          <div className="panel stack no-results" role="alert">
+            <h2>حصلت مشكلة في تحميل المنتجات</h2>
+            <p className="muted">اتأكد من النت وجرّب تاني.</p>
+            <div className="row" style={{ justifyContent: "center" }}>
+              <button type="button" className="button secondary" onClick={() => void load(0, false)}>
+                جرّب تاني
+              </button>
+            </div>
+          </div>
+        )}
+        {!failed && items.length ? (
           <>
-            <div className="product-grid">
-              {items.slice(0, shown).map((product, index) => (
-                <ProductCard key={product.id} product={product} catalog={catalog}
+            <div className="product-grid" aria-busy={busy}>
+              {items.map((product, index) => (
+                <ProductCard key={product.id} product={product}
                   query={query} eager={index === 0} />
               ))}
             </div>
-            {items.length > shown && (
+            {total > items.length && (
               <p className="show-more">
-                <button type="button" className="button secondary" onClick={() => setShown((value) => value + 24)}>
-                  اعرض منتجات أكتر ({items.length - shown} فاضل)
+                <button type="button" className="button secondary" disabled={busy}
+                  onClick={() => void load(items.length, true)}>
+                  {busy ? "جاري التحميل…" : `اعرض منتجات أكتر (${total - items.length} فاضل)`}
                 </button>
               </p>
             )}
           </>
-        ) : (
+        ) : !failed && !busy ? (
           <div className="panel stack no-results">
             <h2>{query ? <>ملقيناش «<bdi>{query}</bdi>»</> : "مفيش منتجات هنا دلوقتي"}</h2>
-            <p className="muted">جرّب كلمة أقصر أو غيّر التصنيف، أو ابعتلنا اللي محتاجه على واتساب وهنساعدك.</p>
+            <p className="muted">
+              {filtered
+                ? "جرّب تخفف الفلاتر أو تغيّر التصنيف، أو ابعتلنا اللي محتاجه على واتساب وهنساعدك."
+                : "جرّب كلمة أقصر أو غيّر التصنيف، أو ابعتلنا اللي محتاجه على واتساب وهنساعدك."}
+            </p>
             <div className="row" style={{ justifyContent: "center" }}>
-              <Link href="/products" className="button secondary" onClick={() => setMode("all")}>
+              <Link href="/products" className="button secondary">
                 شوف كل المطبوعات
               </Link>
               {whatsapp && (
@@ -1033,7 +1115,7 @@ function Listing({
               )}
             </div>
           </div>
-        )}
+        ) : null}
         {activeCategory?.description && (
           <section className="reading" style={{ paddingTop: 48 }} aria-label={`عن ${activeCategory.name}`}>
             <h2 style={{ fontSize: 22, marginBottom: 12 }}>طباعة {activeCategory.name} في مصر</h2>
@@ -1050,14 +1132,17 @@ function Listing({
 }
 
 export function Home({
-  catalog, category, query, categoryPage = false, sector, allProducts = false,
+  catalog, category, query, categoryPage = false, sector, allProducts = false, slice, initial,
 }: {
+  /** Shell catalog on home/listing pages (see lib/listing shellCatalog). */
   catalog: PublicCatalog;
   category?: string;
   query: string;
   categoryPage?: boolean;
   sector?: string;
   allProducts?: boolean;
+  slice?: HomeSlice;
+  initial?: ListingPage;
 }) {
   void categoryPage;
   const listing = Boolean(category || query || sector || allProducts);
@@ -1067,10 +1152,21 @@ export function Home({
       <main id="main">
         {listing ? (
           <div style={{ paddingBottom: 72 }}>
-            <Listing catalog={catalog} category={category} query={query} sector={sector} allProducts={allProducts} />
+            <Listing
+              catalog={catalog}
+              category={category}
+              query={query}
+              sector={sector}
+              allProducts={allProducts}
+              initial={initial ?? { items: [], total: 0 }}
+            />
           </div>
         ) : (
-          <HomeSections catalog={catalog} content={catalog.settings.home} />
+          <HomeSections
+            catalog={catalog}
+            content={catalog.settings.home}
+            slice={slice ?? homeSlice(catalog)}
+          />
         )}
       </main>
       <Footer catalog={catalog} />

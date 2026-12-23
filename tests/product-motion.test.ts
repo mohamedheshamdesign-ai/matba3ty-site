@@ -49,8 +49,8 @@ test("motion stays off cards and respects performance contract in code", () => {
   expect(player).toContain('preload="none"');
   expect(player).toContain("prefers-reduced-motion");
   expect(player).toContain("IntersectionObserver");
-  const viewer = read("src/components/product-3d.tsx");
-  expect(viewer).toContain('await import("three")');
+  // Interactive 3D viewer removed 2026-12-23 at the owner's direction.
+  expect(storefront).not.toContain("Product3D");
   expect(Object.keys(bundledVideos).length).toBeGreaterThanOrEqual(10);
 });
 

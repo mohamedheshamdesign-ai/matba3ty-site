@@ -70,7 +70,7 @@ describe("product details seeding", () => {
       expect(product.details?.about, product.id).toBeTruthy();
     const cards = listed.find((p) => p.id === "business-cards");
     const groupNames = (cards?.customerChoices ?? []).map((g) => g.name);
-    expect(groupNames).toContain("نوع الورق");
+    expect(groupNames).toContain("ورق الكروت");
     expect(groupNames).toContain("الكمية");
   });
 

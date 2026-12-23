@@ -65,7 +65,7 @@ describe("launch price seeding", () => {
       productId: "business-cards", sizeId: "size-9x5", paperId: "paper-350",
       sides: 1, finishingIds: [], quantity: 100,
       selectedChoices: [
-        { groupId: "paper-type", valueId: "paper-100" },
+        { groupId: "card-paper", valueId: "card-paper-300" },
         { groupId: "protection", valueId: "no-lamination" },
         { groupId: "sides", valueId: "one-side" },
         { groupId: "quantity", valueId: "qty-100" },

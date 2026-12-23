@@ -79,6 +79,17 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
       ],
     },
     {
+      id: "card-paper",
+      name: "ورق الكروت",
+      description: "",
+      active: true,
+      defaultValueId: "card-paper-300",
+      values: [
+        { id: "card-paper-300", label: "كوشيه 300 جرام", hint: "اختيار مقترح", priceDelta: "0", paperId: "", finishingIds: [] },
+        { id: "card-paper-350", label: "350 جرام", hint: "أتقل وأفخم — السعر يُأكد على واتساب", priceDelta: "", paperId: "", finishingIds: [] },
+      ],
+    },
+    {
       id: "protection",
       name: "الحماية",
       description: "",

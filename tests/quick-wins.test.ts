@@ -104,7 +104,7 @@ describe("quick wins 2026-12-20", () => {
   it("dashboard home shows the WhatsApp leads queue", () => {
     const queue = read("src/components/work-queue.tsx");
     expect(queue).toContain("whatsapp-queue");
-    expect(queue).toContain("ضغطة واتساب جديدة");
+    expect(queue).toContain("جديد لسه ما اتابعتش");
   });
 });
 

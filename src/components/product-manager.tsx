@@ -4,7 +4,8 @@ import {
   Archive, ArrowLeft, ArrowRight, Calculator, Check, ChevronDown, Copy,
   FilePenLine, MessageSquare, Pencil, Plus, Star,
 } from "lucide-react";
-import { api, UnconfirmedResponse } from "@/lib/client";
+import { api, egp, UnconfirmedResponse } from "@/lib/client";
+import { priceApprovalSummary } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
@@ -161,7 +162,7 @@ function confirmArchive(product: Product) {
 
 export function ProductManager({ config, version, editorGuard, refresh, featured }: ManagerProps) {
   const [session, setSession] = useState<Session>();
-  const [filters, setFilters] = useState({ query: "", status: "", sort: "catalog" });
+  const [filters, setFilters] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
   const [feedback, report] = useState<Feedback>();
   const [busy, setBusy] = useState(false);
   const confirmed = useRef(false);
@@ -251,9 +252,33 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   }
 
   const categories = new Map(config.categories.map((item) => [item.id, item.name]));
+  // One price-state name per product, from the same summary the home
+  // action card and price centre use.
+  const priceSummary = priceApprovalSummary(config);
+  const priceById = new Map(priceSummary.priced.map(({ product, price }) => [product.id, price]));
+  const missingIds = new Set(priceSummary.missing.map(({ product }) => product.id));
+  const priceState = (p: Product): { label: string; price?: number } => {
+    if (!p.active && !p.inquiries) return { label: "مخفي من المتجر" };
+    if (p.saleMode === "quote") return { label: "عرض سعر على واتساب" };
+    if (missingIds.has(p.id) || !priceById.has(p.id)) return { label: "من غير سعر" };
+    return {
+      price: priceById.get(p.id),
+      label: p.seededPrice && !config.settings.pricesVerified
+        ? "سعر أساسي مبدئي"
+        : "سعر أساسي معتمد",
+    };
+  };
+  const hasVideo = (p: Product) =>
+    Boolean(p.video?.src) || Boolean((bundledVideos as Record<string, unknown>)[p.id]);
   const query = filters.query.trim().toLowerCase();
   const results = session ? [] : config.products.filter((p) =>
     (!filters.status || filters.status === mode(p)) &&
+    (!filters.category || p.categoryId === filters.category || p.otherCategories.includes(filters.category)) &&
+    (!filters.quick ||
+      (filters.quick === "no-price" && priceState(p).label === "من غير سعر") ||
+      (filters.quick === "no-video" && !hasVideo(p)) ||
+      (filters.quick === "hidden" && mode(p) === "draft") ||
+      (filters.quick === "quote" && p.saleMode === "quote")) &&
     (!query || [p.name, p.englishName, p.id, p.slug, categories.get(p.categoryId),
       ...p.otherCategories.map((id) => categories.get(id))].some((s) => s?.toLowerCase().includes(query))),
   );
@@ -305,6 +330,21 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                   {Object.entries(modes).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
                 </select>
               </label>
+              <label className="field">التصنيف
+                <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+                  <option value="">كل التصنيفات</option>
+                  {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="field">فلتر سريع
+                <select value={filters.quick} onChange={(e) => setFilters({ ...filters, quick: e.target.value })}>
+                  <option value="">الكل</option>
+                  <option value="no-price">من غير سعر</option>
+                  <option value="no-video">من غير فيديو</option>
+                  <option value="hidden">مخفي</option>
+                  <option value="quote">بعرض سعر</option>
+                </select>
+              </label>
               <label className="field">ترتيب حسب
                 <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
                   <option value="catalog">ترتيب المتجر</option>
@@ -314,9 +354,9 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 </select>
               </label>
             </div>
-            {(query || filters.status) && <div className="pm-row pm-between">
+            {(query || filters.status || filters.quick || filters.category) && <div className="pm-row pm-between">
               <span role="status">{results.length ? `نتائج البحث (${results.length})` : "مفيش منتجات مطابقة."}</span>
-              <button className="text-link" type="button" onClick={() => setFilters({ ...filters, query: "", status: "" })}>عرض الكل</button>
+              <button className="text-link" type="button" onClick={() => setFilters({ ...filters, query: "", status: "", quick: "", category: "" })}>عرض الكل</button>
             </div>}
             <ul className="pm-list">
               {results.map((p) => (
@@ -327,17 +367,30 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                     <small>{categories.get(p.categoryId)} · <bdi dir="ltr">{p.id}</bdi></small>
                     {featured.includes(p.id) && <small><Star size={15} aria-hidden /> مختار للرئيسية</small>}
                   </div>
-                  <div className="pm-state"><Status product={p} /><small>{p.saleMode === "quote" ? "طلب عرض سعر" : p.listed ? "سعر مفصل · باقات" : "سعر مفصل · حسب المواصفات"} · اختيارات العميل: {p.customerChoices.length}</small></div>
+                  <div className="pm-state">
+                    <Status product={p} />
+                    <span className="pm-price-state" data-state={priceState(p).label}>
+                      {priceState(p).price !== undefined
+                        ? <>يبدأ من <bdi>{egp(priceState(p).price!)}</bdi> · {priceState(p).label}</>
+                        : priceState(p).label}
+                    </span>
+                    <small>اختيارات العميل: {p.customerChoices.length}</small>
+                  </div>
                   <div className="pm-row pm-actions">
-                    <button type="button" className="button secondary" aria-label={`تعديل ${p.name}`} data-action="edit" onClick={() => open(p)}>
-                      <Pencil size={16} aria-hidden />تعديل
+                    <button type="button" className="button" aria-label={`تعديل ${p.name}`} data-action="edit" onClick={() => open(p)}>
+                      <Pencil size={18} aria-hidden />تعديل
                     </button>
-                    <button type="button" aria-label={`نسخ ${p.name} كمسودة`} data-action="duplicate" onClick={() => duplicate(p)}>
-                      <Copy size={16} aria-hidden />نسخ
-                    </button>
-                    {mode(p) !== "draft" && <button type="button" aria-label={`أرشفة ${p.name}`} data-action="archive" onClick={() => archive(p)}>
-                      <Archive size={16} aria-hidden />أرشفة
-                    </button>}
+                    <details className="pm-more">
+                      <summary aria-label={`إجراءات تانية ل${p.name}`}>⋯</summary>
+                      <div className="pm-more-menu">
+                        <button type="button" aria-label={`نسخ ${p.name} كمسودة`} data-action="duplicate" onClick={() => duplicate(p)}>
+                          <Copy size={16} aria-hidden />نسخ كمسودة
+                        </button>
+                        {mode(p) !== "draft" && <button type="button" aria-label={`أرشفة ${p.name}`} data-action="archive" onClick={() => archive(p)}>
+                          <Archive size={16} aria-hidden />أرشفة
+                        </button>}
+                      </div>
+                    </details>
                   </div>
                 </li>
               ))}
@@ -700,7 +753,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   }
 
   return (
-    <AdminModal wide label="محرر المنتج" className="pm-stack"
+    <AdminModal wide label="محرر المنتج" className="pm-stack product-editor-modal"
       isDirty={() => changed() || uploading()}
       onSave={() => {
         if (!canLeaveStep()) return false;
@@ -711,10 +764,11 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
       }}
       onClose={cancel}>
       <div className="pm-stack" data-testid="product-editor">
-      <div className="pm-row pm-between">
-        <h2>{original ? "تعديل المنتج" : "إضافة منتج"}</h2>
+      <div className="pm-editor-head">
+        <h2>{original ? `تعديل: ${product.name.trim() || original.name}` : "إضافة منتج"}</h2>
+        <span className="pm-status">{modes[mode(product)].label}{product.seededPrice && !config.settings.pricesVerified ? " · سعر أساسي مبدئي" : ""}</span>
+        <p>3 خطوات بس: المنتج والصور، اختيارات العميل، التسعير والنشر. كل خطوة مجموعات واضحة، واحفظ من آخر خطوة.</p>
       </div>
-      <small>3 خطوات بس: المنتج والصور، اختيارات العميل، التسعير والنشر.</small>
       <nav aria-label="خطوات المنتج" className="pm-steps">
         {steps.map((label, index) => (
           <button type="button" key={label} onClick={() => changeStep(index)} aria-current={step === index ? "step" : undefined}>
@@ -731,7 +785,6 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             ملخص المنتج <Status product={product} /><ChevronDown aria-hidden size={18} />
           </button>
           <div id="pm-summary-body" className="pm-summary-body" data-expanded={expanded}>
-            <h3>ملخص المنتج</h3>
             {!original && !product.image ? <div className="pm-empty-photo">اختار صورة الغلاف تحت</div> : <Photo product={product} large />}
             <div>
               <strong><bdi>{product.name.trim() || "منتج جديد"}</bdi></strong>
@@ -748,6 +801,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
         <div className="pm-sheet pm-stack" data-step={step + 1}>
           <h3 tabIndex={-1} ref={heading}>الخطوة {step + 1} من {steps.length} · {steps[step]}</h3>
           {step === 0 && <>
+            <h4 className="pm-group-title">بيانات المنتج</h4>
             <div className="pm-pair">
               <label className="field">اسم المنتج بالعربي
                 <input name="name" required maxLength={120} value={product.name} onChange={(e) => update({ name: e.target.value })} />
@@ -787,7 +841,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               </div>
               <small>{original ? "الكود ثابت بعد الحفظ. تغيير الرابط ممكن يعطّل الروابط القديمة." : "الرابط والكود بيتولّدوا تلقائيًا. لو هتعدّلهم استخدم حروف إنجليزية صغيرة وأرقام وشرطات."}</small>
             </details>
-          <h4>صور المنتج</h4>
+          <h4 className="pm-group-title">صور المنتج</h4>
             <p>أول صورة هي الغلاف. أضف لحد ٥ صور إضافية توضّح الورق والمقاس والتشطيب.</p>
             <MediaPicker scope="catalog" values={images}
               seoSlug={product.slug} seoName={product.name}
@@ -849,12 +903,17 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               <input name="turnaroundText" maxLength={120} placeholder="فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب" value={product.turnaroundText || ""} onChange={(e) => update({ turnaroundText: e.target.value })} />
               <small>اكتبه بصياغتك زي «2–3 أيام عمل». طول ما هو فاضي العميل هيشوف الوقت المبدئي للتصنيف موسوم إنه يُأكد على واتساب.</small>
             </label>
-            <label className="field">عنوان محركات البحث (اختياري)
-              <input name="seoTitle" maxLength={120} value={product.seoTitle || ""} onChange={(e) => update({ seoTitle: e.target.value })} />
-            </label>
-            <label className="field">وصف محركات البحث (اختياري)
-              <textarea name="seoDescription" rows={3} maxLength={300} value={product.seoDescription || ""} onChange={(e) => update({ seoDescription: e.target.value })} />
-            </label>
+            <details>
+              <summary>محركات البحث (اختياري — سيبها فاضية وهنستخدم اسم المنتج)</summary>
+              <div className="pm-stack">
+                <label className="field">عنوان محركات البحث
+                  <input name="seoTitle" maxLength={120} value={product.seoTitle || ""} onChange={(e) => update({ seoTitle: e.target.value })} />
+                </label>
+                <label className="field">وصف محركات البحث
+                  <textarea name="seoDescription" rows={3} maxLength={300} value={product.seoDescription || ""} onChange={(e) => update({ seoDescription: e.target.value })} />
+                </label>
+              </div>
+            </details>
             <details><summary>المشاركة والنسخة الإنجليزية</summary>
               <p>صفحة المنتج الإنجليزية بتظهر لما تضيف الاسم بالإنجليزية في الخطوة الأولى والوصف هنا. اختيار المواصفات والطلب بالعربي.</p>
               {([['socialTitle','عنوان المشاركة',120],['socialDescription','وصف المشاركة',300],['englishDescription','وصف المنتج بالإنجليزية',800],['seoTitleEn','عنوان البحث بالإنجليزية',120],['seoDescriptionEn','وصف البحث بالإنجليزية',300]] as const).map(([key,label,max])=><label className="field" key={key}>{label}
@@ -879,8 +938,10 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <ProductReview product={product} config={config} />
           </>}
           <div className="pm-row pm-between pm-footer">
-            {step > 0 ? <button type="button" className="text-link" onClick={() => changeStep(step - 1)}><ArrowRight size={17} aria-hidden />السابق</button>
-              : <button type="button" className="text-link" onClick={leave}>إلغاء</button>}
+            <span className="pm-row">
+              {step > 0 && <button type="button" className="button secondary" onClick={() => changeStep(step - 1)}><ArrowRight size={17} aria-hidden />السابق</button>}
+              <button type="button" className="button secondary" onClick={leave}>إلغاء من غير حفظ</button>
+            </span>
             {reviewing ? <button key="save" type="button" className="button" data-action="save" onClick={submit} disabled={!!errors.size || stale || busy}>
               <Check size={18} aria-hidden />{busy ? "جاري الحفظ…" : archiving ? "تأكيد الأرشفة" : mode(product) === "draft" ? "حفظ كمسودة" : "حفظ ونشر المنتج"}
             </button> : <button key="next" className="button" type="button" data-action="next" onClick={() => changeStep(step + 1)}>

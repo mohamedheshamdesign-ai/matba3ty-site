@@ -8,6 +8,18 @@
 // - fixed pricing: a priced combination, pack, or declared starting price.
 // Quote-mode products never block approval. While any visible detailed
 // product is unpriced, prices cannot be approved (server-enforced).
+//
+// Three price states, counted the same way everywhere in the dashboard
+// (owner review 2026-12-23 — the old top card counted missing-price
+// products but labelled them «أسعار لسه مبدئية», so it could read
+// «0 أسعار لسه مبدئية» while the centre showed 0/0/0):
+// (a) base price shown to the customer — approved once the owner has
+//     reviewed it (seededPrice cleared) or the display policy is on;
+// (b) technical add-ons (paper/finishing master data) not priced yet —
+//     they limit automatic-pricing accuracy, they do not make the
+//     shown base price preliminary;
+// (c) final price needs a human on WhatsApp — quote products, products
+//     with no price yet, and shipping while no zone is enabled.
 import type { ShopConfig } from "./schema";
 import { autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
@@ -15,19 +27,51 @@ import { startingPriceInfo } from "./discovery";
 
 type Product = ShopConfig["products"][number];
 
+export interface PriceStates {
+  /** Visible (active) products — the denominator every count shares. */
+  activeProducts: number;
+  /** (a) Base price the customer sees. */
+  base: { shown: number; approved: number; preliminary: number };
+  /** (b) Technical add-ons whose master data is not priced yet. */
+  technical: {
+    papersUnpriced: number;
+    papersTotal: number;
+    finishingUnpriced: number;
+    finishingTotal: number;
+    /** Paper + finishing rows still unpriced (empty lists count as gaps). */
+    unapproved: number;
+    sizesMissing: boolean;
+    machinesMissing: boolean;
+  };
+  /** (c) Final confirmation stays with a human on WhatsApp. */
+  confirmation: {
+    quote: number;
+    missing: number;
+    shippingUnconfirmed: boolean;
+    /** Products whose final price a human must confirm. */
+    products: number;
+  };
+  /** Global display policy («اعتماد سياسة ظهور السعر»). */
+  policyApproved: boolean;
+  /** Products needing a price decision: missing + preliminary base. */
+  needsAttention: number;
+}
+
 export interface PriceApprovalSummary {
   priced: { product: Product; price: number; automatic: boolean }[];
   quote: Product[];
   missing: { product: Product; reason: string }[];
   /** True while approval must stay locked. */
   blocked: boolean;
+  states: PriceStates;
 }
 
 export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const priced: PriceApprovalSummary["priced"] = [];
   const quote: Product[] = [];
   const missing: PriceApprovalSummary["missing"] = [];
-  for (const product of config.products.filter((item) => item.active)) {
+  const active = config.products.filter((item) => item.active);
+  for (const product of active) {
     if (product.saleMode === "quote") {
       quote.push(product);
       continue;
@@ -53,5 +97,61 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
         reason: "مفيش سعر بداية — العميل هيشوف «اسألنا على واتساب».",
       });
   }
-  return { priced, quote, missing, blocked: missing.length > 0 };
+  const policyApproved = Boolean(config.settings.pricesVerified);
+  const preliminary = policyApproved
+    ? 0
+    : priced.filter(({ product }) => product.seededPrice).length;
+  const papersUnpriced = config.papers.filter(
+    (paper) => Number(paper.pricePerUnit) <= 0,
+  ).length;
+  const finishingUnpriced = config.finishing.filter(
+    (item) => Number(item.price) <= 0,
+  ).length;
+  const states: PriceStates = {
+    activeProducts: active.length,
+    base: {
+      shown: priced.length,
+      approved: priced.length - preliminary,
+      preliminary,
+    },
+    technical: {
+      papersUnpriced,
+      papersTotal: config.papers.length,
+      finishingUnpriced,
+      finishingTotal: config.finishing.length,
+      // An empty master list is a gap too, not «كله متسعّر».
+      unapproved:
+        papersUnpriced +
+        finishingUnpriced +
+        (config.papers.length === 0 ? 1 : 0) +
+        (config.finishing.length === 0 ? 1 : 0),
+      sizesMissing: config.sizes.length === 0,
+      machinesMissing: config.machines.length === 0,
+    },
+    confirmation: {
+      quote: quote.length,
+      missing: missing.length,
+      shippingUnconfirmed: !config.shipping.some((zone) => zone.enabled),
+      products: quote.length + missing.length,
+    },
+    policyApproved,
+    needsAttention: missing.length + preliminary,
+  };
+  return { priced, quote, missing, blocked: missing.length > 0, states };
+}
+
+/** One headline for the price state, identical on the home action card,
+ * the price-centre summary and the centre itself — never a count whose
+ * label describes a different set of products. */
+export function priceStateHeadline(states: PriceStates): string {
+  if (states.activeProducts === 0) return "مفيش منتجات ظاهرة لسه";
+  if (states.confirmation.missing > 0)
+    return `${states.confirmation.missing >= 3 && states.confirmation.missing <= 10 ? `${states.confirmation.missing} منتجات` : `${states.confirmation.missing} منتج`} من غير سعر`;
+  if (states.base.preliminary > 0)
+    return `${states.base.preliminary} سعر أساسي لسه مبدئي`;
+  if (!states.policyApproved && states.base.shown > 0)
+    return "الأسعار الأساسية جاهزة — اعتماد سياسة الظهور لسه";
+  if (states.base.shown === 0)
+    return "كل المنتجات الظاهرة بعرض سعر على واتساب";
+  return "الأسعار الأساسية معتمدة";
 }

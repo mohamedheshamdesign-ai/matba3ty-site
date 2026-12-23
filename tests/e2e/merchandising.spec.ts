@@ -39,6 +39,7 @@ test('product edits stay locked if a recovery refresh is superseded and its repl
   await section(page, 'products');
   const duplicate = page.locator('[data-action=duplicate]').first();
   const retry = page.locator('.product-manager [role=alert] button');
+  await page.locator('.pm-more > summary').first().click();
   await duplicate.click();
   await expect(duplicate).toBeDisabled();
   const started = page.waitForRequest('**/api/v1/admin');
@@ -267,7 +268,7 @@ test("create a product, keep drafts private, feature it, publish and order it",a
   const beforeCopy = await state();
   const source:Product = beforeCopy.config.products.find((p:Product)=>p.id===id);
   const readers = Promise.all(Array.from({length:11},()=>buyer.request.get(`/api/v1/media/${image}`)));
-  await write("admin",()=>find.locator('[data-action="duplicate"]').click());
+  await write("admin",async()=>{await find.locator('.pm-more > summary').click();await find.locator('[data-action="duplicate"]').click();});
   for (const response of await readers) expect(response.status()).toBe(200);
   await expect(page.locator('.pm-list li').filter({hasText:edited}).locator('[data-mode="draft"]')).toHaveCount(1);
   const notice=page.locator('.product-manager [role=status].pm-row');
@@ -295,7 +296,7 @@ test("create a product, keep drafts private, feature it, publish and order it",a
   const editedCopy=editedProducts.find(p=>p.id===copy.id);
   expect(editedCopy).toMatchObject({name:draftName,active:false,image:source.image,pricing:source.pricing});
   page.once("dialog",dialog=>dialog.accept());
-  await write("admin",()=>find.locator('[data-action="archive"]').click());
+  await write("admin",async()=>{await find.locator('.pm-more > summary').click();await find.locator('[data-action="archive"]').click();});
   await expect(find.locator('[data-mode=draft]')).toBeVisible();
   expect((await state()).config.products.find((p:Product)=>p.id===copy.id)).toEqual(editedCopy);
   await privateProduct();

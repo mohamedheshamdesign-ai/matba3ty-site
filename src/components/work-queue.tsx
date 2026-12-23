@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, ClipboardList, FileCheck, ShoppingBag } from "lucide-react";
 import type { adminState } from "@/lib/admin";
-import { egp } from "@/lib/client";
+import { egp, productsCount } from "@/lib/client";
 import { statusLabels, type ShopConfig } from "@/lib/schema";
-import { priceApprovalSummary } from "@/lib/price-approval";
+import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
+import type { ReactNode } from "react";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
 type Order = Data["orders"][number];
 export type QueueTarget = { status?: string; id?: string; search?: string };
-type Open = (section: "orders" | "quotations" | "simulator" | "reports" | "products" | "papers" | "finishing" | "sizes" | "machines" | "shipping", target?: QueueTarget) => void;
+type Open = (section: "orders" | "quotations" | "production" | "simulator" | "reports" | "products" | "papers" | "finishing" | "sizes" | "machines" | "shipping", target?: QueueTarget) => void;
 
 function transferDue(order: Order) {
   return order.payment === "transfer" && order.receiptId && !order.paymentVerified &&
@@ -39,7 +40,7 @@ export function nextStep(order: Order, permissions: string[]) {
 const cairo = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
 
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
-export function WorkQueue({ data, open, production, config }: { data: Data; open: Open; production:boolean; config?: ShopConfig }) {
+export function WorkQueue({ data, open, production, config, children }: { data: Data; open: Open; production:boolean; config?: ShopConfig; children?: ReactNode }) {
   const work = data.permissions.includes("orders");
   const finance = data.permissions.includes("finance");
   const [day,setDay] = useState(()=>dayKey.format(new Date()));
@@ -128,16 +129,30 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
     if (work)
       actions.push({ key: "quotes", count: pending.length, label: "عروض بانتظار التسعير", hint: "جهّز السعر وابعت", go: () => open("quotations", { status: "pending" }) });
     if (work)
-      actions.push({ key: "due", count: overdueCount + dueCount, label: "تجهيز النهاردة أو متأخر", hint: overdueCount ? `منهم ${overdueCount} متأخر` : "مواعيد التجهيز", go: () => choose(overdueCount ? 'overdue' : 'due') });
-    if (priceSummary && (priceSummary.missing.length > 0 || pricesPending))
-      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) });
+      actions.push({ key: "due", count: overdueCount + dueCount, label: "تجهيز النهاردة أو متأخر", hint: overdueCount ? `منهم ${overdueCount} متأخر — افتح الإنتاج` : "مواعيد التجهيز في شاشة الإنتاج", go: () => open("production") });
+    // Count and label describe the same products (price-approval states):
+    // missing + preliminary base prices, or the one policy decision left.
+    if (priceSummary && priceSummary.states.activeProducts > 0 &&
+        (priceSummary.states.needsAttention > 0 ||
+         (pricesPending && priceSummary.states.base.shown > 0)))
+      actions.push({
+        key: "prices",
+        count: priceSummary.states.needsAttention > 0 ? priceSummary.states.needsAttention : 1,
+        label: priceSummary.states.confirmation.missing > 0
+          ? "منتجات من غير سعر"
+          : priceSummary.states.base.preliminary > 0
+            ? "سعر أساسي لسه مبدئي"
+            : priceStateHeadline(priceSummary.states),
+        hint: "راجعها واحد واحد في مركز اعتماد الأسعار تحت",
+        go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
+      });
   }
-  const urgentActions = actions.filter((action) => action.count > 0 || action.key === "prices");
+  const urgentActions = actions.filter((action) => action.count > 0);
   return (
     <div className="work-board">
       {!production && (
         <section className="action-center" aria-labelledby="action-center-title">
-          <h2 id="action-center-title">إيه اللي محتاجك دلوقتي؟</h2>
+          <h2 id="action-center-title">محتاج تدخل منك الآن</h2>
           {urgentActions.length ? (
             <div className="action-cards">
               {urgentActions.map((action) => (
@@ -149,46 +164,87 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
               ))}
             </div>
           ) : (
-            <p className="muted" role="status">مفيش حاجة مستعجلة دلوقتي. كل الطلبات متابعة والأسعار معتمدة.</p>
+            <p className="muted" role="status">مفيش حاجة مستعجلة دلوقتي. كل الطلبات متابعة، ومفيش أسعار مستنية قرارك.</p>
           )}
         </section>
       )}
-      {!production && config && (() => {
-        const unpricedPapers = config.papers.filter((paper) => Number(paper.pricePerUnit) <= 0).length;
-        const unpricedFinishing = config.finishing.filter((item) => Number(item.price) <= 0).length;
-        const shippingOn = config.shipping.filter((zone) => zone.enabled).length;
-        const rows: { label: string; state: string; section: Parameters<Open>[0] }[] = [
-          { label: "الورق", state: unpricedPapers ? `${unpricedPapers} من ${config.papers.length} لسه مش متسعّر` : "كله متسعّر", section: "papers" },
-          { label: "التشطيب", state: unpricedFinishing ? `${unpricedFinishing} من ${config.finishing.length} لسه مش متسعّر` : "كله متسعّر", section: "finishing" },
-          { label: "المقاسات", state: config.sizes.length ? `${config.sizes.length} مقاس` : "فاضية — التسعير الأوتوماتيك محتاج مقاسات", section: "sizes" },
-          { label: "الماكينات والتكاليف", state: config.machines.length ? `${config.machines.length} ماكينة` : "فاضية — تكلفة الطباعة مش هتتحسب بدقة", section: "machines" },
-          { label: "الشحن", state: shippingOn ? `${shippingOn} منطقة مفعّلة` : "مفيش منطقة شحن مفعّلة — الشحن بيُتفق عليه واتساب", section: "shipping" },
-          { label: "المنتجات", state: priceSummary?.missing.length ? `${priceSummary.missing.length} منتج من غير سعر` : "كل المنتجات ليها سعر", section: "products" },
+      {!production && config && priceSummary && (() => {
+        // Readiness, grouped by consequence. Counts come from the same
+        // price-approval states as the action card and price centre, and
+        // an empty master list is a gap — never «كله متسعّر».
+        const t = priceSummary.states.technical;
+        type Row = { label: string; state: string; ok: boolean; section: Parameters<Open>[0] };
+        const blocking: Row[] = [
+          { label: "الورق", ok: t.papersTotal > 0 && t.papersUnpriced === 0,
+            state: t.papersTotal === 0 ? "فاضي — مفيش ورق متسعّر" : t.papersUnpriced ? `${t.papersUnpriced} من ${t.papersTotal} لسه مش متسعّر` : "كله متسعّر", section: "papers" },
+          { label: "التشطيب", ok: t.finishingTotal > 0 && t.finishingUnpriced === 0,
+            state: t.finishingTotal === 0 ? "فاضي — مفيش تشطيب متسعّر" : t.finishingUnpriced ? `${t.finishingUnpriced} من ${t.finishingTotal} لسه مش متسعّر` : "كله متسعّر", section: "finishing" },
+          { label: "المقاسات", ok: !t.sizesMissing,
+            state: t.sizesMissing ? "فاضية — التسعير الأوتوماتيك محتاج مقاسات" : `${config.sizes.length} مقاس`, section: "sizes" },
+          { label: "الماكينات والتكاليف", ok: !t.machinesMissing,
+            state: t.machinesMissing ? "فاضية — تكلفة الطباعة مش هتتحسب بدقة" : `${config.machines.length} ماكينة`, section: "machines" },
         ];
-        const gaps = rows.filter((row) => /لسه|فاضية|مفيش|من غير/.test(row.state)).length;
+        const improving: Row[] = [
+          { label: "الشحن", ok: !priceSummary.states.confirmation.shippingUnconfirmed,
+            state: priceSummary.states.confirmation.shippingUnconfirmed
+              ? "مفيش منطقة شحن مفعّلة — الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب"
+              : `${config.shipping.filter((zone) => zone.enabled).length} منطقة مفعّلة`, section: "shipping" },
+        ];
+        const productsOk = priceSummary.missing.length === 0 && priceSummary.states.activeProducts > 0;
+        const gaps = [...blocking, ...improving].filter((row) => !row.ok).length + (productsOk ? 0 : 1) + (priceSummary.states.needsAttention > 0 ? 1 : 0);
+        const rowButton = (row: Row) => (
+          <button className="work-row" key={row.label} onClick={() => open(row.section)}>
+            <span><strong>{row.label}</strong></span>
+            <span>{row.state}</span>
+            <small>افتح القسم وصلّح</small>
+          </button>
+        );
+        const group = (title: string, rows: Row[], note: string) => {
+          const openRows = rows.filter((row) => !row.ok);
+          const doneRows = rows.filter((row) => row.ok);
+          return (
+            <div className="readiness-group" key={title}>
+              <h3>{title}</h3>
+              <p className="muted">{note}</p>
+              {openRows.map(rowButton)}
+              {doneRows.length > 0 && (
+                <details className="readiness-done">
+                  <summary>اللي جاهز هنا ({doneRows.length})</summary>
+                  <div className="readiness-done-rows">{doneRows.map(rowButton)}</div>
+                </details>
+              )}
+            </div>
+          );
+        };
         return (
-          <section className="work-sheet" aria-label="جاهزية التسعير والبيع">
-            <h2>جاهزية التسعير والبيع{gaps ? ` — ${gaps} حاجة ناقصة` : " — كله جاهز"}</h2>
-            <p className="muted">دي البيانات الفنية اللي التسعير الأوتوماتيك بيبني عليها. الناقص منها مش بيوقف البيع بسعر صفر — التركيبة بتروح «يُأكد على واتساب» — بس كل ما تكمل، السعر يبقى أدق.</p>
-            {rows.map((row) => (
-              <button className="work-row" key={row.label} onClick={() => open(row.section)}>
-                <span><strong>{row.label}</strong></span>
-                <span>{row.state}</span>
+          <section className="work-sheet" aria-label="جاهزية البيع">
+            <h2>جاهزية البيع{gaps ? ` — ${gaps} حاجة ناقصة` : " — كله جاهز"}</h2>
+            <p className="muted">الناقص مش بيوقف البيع بسعر صفر — التركيبة بتروح «يُأكد على واتساب» — بس كل ما تكمل، السعر يبقى أدق.{priceSummary.states.needsAttention > 0 ? " والأسعار اللي مستنية قرارك في مركز اعتماد الأسعار تحت." : ""}</p>
+            {productsOk ? (
+              <p className="readiness-success" role="status">
+                ✓ المنتجات جاهزة: كل منتج ظاهر له سعر أو بيتباع بعرض سعر على واتساب ({productsCount(priceSummary.states.activeProducts)} ظاهر).
+              </p>
+            ) : (
+              <button className="work-row" onClick={() => open("products")}>
+                <span><strong>المنتجات</strong></span>
+                <span>{priceSummary.states.activeProducts === 0 ? "مفيش منتجات ظاهرة لسه" : `${productsCount(priceSummary.missing.length)} من غير سعر`}</span>
                 <small>افتح القسم وصلّح</small>
               </button>
-            ))}
+            )}
+            {group("يمنع التسعير الدقيق", blocking, "البيانات الفنية اللي التسعير الأوتوماتيك بيبني عليها.")}
+            {group("يحسن التشغيل", improving, "مش بيمنع البيع، بس بيخلي التأكيد أسرع وأوضح للعميل.")}
           </section>
         );
       })()}
+      {!production && children}
       {!production && data.permissions.includes("leads") && (
-        <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
-          <div className="row between">
-            <h2>طلبات واتساب{freshLeads.length ? ` — ${freshLeads.length} جديد` : ""}</h2>
-            <button className="text-link" onClick={() => open("orders")}>عرض كل طلبات واتساب</button>
-          </div>
-          <p className="muted" role="status">
-            {freshLeads.length} ضغطة واتساب جديدة لسه ما اتابعتش · {todayLeads.length} النهاردة · {leads.length} إجمالي المسجل
-          </p>
+        <details className="work-sheet whatsapp-queue home-details" aria-label="طلبات واتساب">
+          <summary>
+            <span>طلبات واتساب{freshLeads.length ? ` — ${freshLeads.length} جديد لسه ما اتابعتش` : ""}</span>
+            <small>{todayLeads.length} النهاردة · {leads.length} إجمالي المسجل</small>
+          </summary>
+          <div className="home-details-body">
+          <button className="text-link" onClick={() => open("orders")}>عرض كل طلبات واتساب بالتفاصيل الكاملة</button>
           {!leads.length && <p role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا.</p>}
           {leads.slice(0, 3).map((lead) => (
             <button className="work-row" key={lead.id} onClick={() => open("orders")}>
@@ -197,22 +253,21 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
               <small>{lead.status === "new" ? "جديد — الرسالة غير مؤكدة" : lead.status === "contacted" ? "تم التواصل" : "انتهت المتابعة"} · {cairo.format(new Date(lead.createdAt))}{lead.source ? ` · ${lead.source}` : ""}</small>
             </button>
           ))}
-        </section>
+          </div>
+        </details>
       )}
       {(work || finance) && <>
-        {work && <div className="queue-links">
-          {(production ? [['overdue','متأخر'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['quality','مراجعة الجودة'],['eligible','جاهز للطباعة']] :
-            [['incoming','جديدة اليوم'],['artwork','مراجعة التصميم'],['production','في الطباعة'],['overdue','متأخر'],['due','تجهيز اليوم']]).map(([key,title])=>
+        {work && production && <div className="queue-links">
+          {[['overdue','متأخر'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['quality','مراجعة الجودة'],['eligible','جاهز للطباعة']].map(([key,title])=>
               <button key={key} data-queue={key} aria-pressed={group===key && !query && !assigned} onClick={()=>choose(key)}>{title} <strong>{tagCounts.get(key) ?? 0}</strong></button>)}
-          {!production && <button className="pending-quotes" onClick={() => open("quotations", { status: "pending" })}>بانتظار التسعير <strong>{pending.length}</strong></button>}
         </div>}
         <div className="work-columns daily-work">
           <section className="work-sheet">
             <div className="row between">
-              <h2><FileCheck aria-hidden="true" />{work ? production ? 'مواعيد التجهيز' : "متابعة التنفيذ" : "مدفوعات للمراجعة"}</h2>
+              <h2><FileCheck aria-hidden="true" />{work ? production ? 'مواعيد التجهيز' : "طابور التشغيل اليوم" : "مدفوعات للمراجعة"}</h2>
               <button className="text-link" onClick={() => open("orders")}>عرض كل الطلبات</button>
             </div>
-            {work && <div className="queue-filters">
+            {work && production && <div className="queue-filters">
               <label>بحث<input type="search" placeholder="طلب، عميل، منتج أو مسؤول" value={query} onChange={event=>{setQuery(event.target.value);setLimit(6);}}/></label>
               <label className="work-filter">قائمة العمل
               <select value={activeGroup} onChange={(event) => { setGroup(event.target.value); setLimit(6); }}>
@@ -221,11 +276,11 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
                 ))}
               </select>
               </label>
-              {production && <label>المسؤول<select value={assigned} onChange={event=>{setAssigned(event.target.value);setLimit(6);}}><option value="">الكل</option>{staff.map(name=><option key={name}>{name}</option>)}</select></label>}
+              <label>المسؤول<select value={assigned} onChange={event=>{setAssigned(event.target.value);setLimit(6);}}><option value="">الكل</option>{staff.map(name=><option key={name}>{name}</option>)}</select></label>
               <button className="text-link" onClick={()=>choose('all')}>عرض الكل</button>
             </div>}
-            <small className="muted" role="status">{visible.length} نتيجة · {today} بتوقيت القاهرة</small>
-            {!visible.length && <p role="status">مفيش طلبات في القائمة دي حاليًا.</p>}
+            <small className="muted" role="status">{production ? `${visible.length} نتيجة` : `${visible.length} طلب مفتوح، المتأخر واللي تجهيزه النهاردة الأول`} · {today} بتوقيت القاهرة</small>
+            {!visible.length && <p role="status">{production ? "مفيش طلبات في القائمة دي حاليًا." : "مفيش طلبات مفتوحة دلوقتي."}</p>}
             {visible.slice(0, shown).map((task) => (
               <button className="work-row task-row" data-work-id={task.id} key={task.id} onClick={() => {setLastOpened(task.id);open("orders", { id: task.id });}}>
                 <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due || 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
@@ -252,10 +307,15 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           </section>}
         </div>
       </>}
-      {!production && data.report && <button className="report-link" onClick={() => open("reports")}>
-        <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
-      </button>}
       {!production && data.permissions.includes("catalog") && <button className="text-link" onClick={() => open("simulator")}>اختبر تكلفة الطباعة وسعر البيع في المحاكي</button>}
+      {!production && data.report && (
+        <section className="work-sheet home-reports" aria-label="التقارير">
+          <h2>التقارير</h2>
+          <button className="report-link" onClick={() => open("reports")}>
+            <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
+          </button>
+        </section>
+      )}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

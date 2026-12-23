@@ -375,6 +375,7 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   expect(created.status()).toBe(201);
   const {number}=await created.json();
   await page.goto("/admin");
+  await page.locator('#admin-navigation button[data-section="production"]').click();
   await page.locator(".work-filter select").selectOption("new");
   const more=page.getByRole("button",{name:"عرض طلبات أكتر"});
   while(await more.isVisible())await more.click();
@@ -400,6 +401,7 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   await page.getByRole("button",{name:"إغلاق التفاصيل"}).click();
   await expect(page.locator(".order-list button").filter({hasText:number})).toBeFocused();
   await page.reload();
+  await page.locator('#admin-navigation button[data-section="production"]').click();
   for (const group of ['urgent','overdue']) {
     await page.locator('.work-filter select').selectOption(group);
     while(await more.isVisible())await more.click();

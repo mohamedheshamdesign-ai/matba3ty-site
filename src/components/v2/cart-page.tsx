@@ -169,7 +169,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         </button>
                       </span>
                       <strong className="cart-line-price">
-                        {price ? <><bdi>{egp(price)}</bdi>{preliminary && <small> مبدئي</small>}</>
+                        {price ? <bdi>{egp(price)}</bdi>
                           : "السعر بيتأكد على واتساب"}
                       </strong>
                     </div>
@@ -213,15 +213,16 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <span>{items.length} {items.length === 1 ? "منتج" : "منتجات"} · <bdi>{pieces}</bdi> قطعة</span>
                 <strong>
                   {total > 0
-                    ? <>{preliminary ? "الإجمالي المبدئي" : "الإجمالي"}: <bdi>{egp(total)}</bdi></>
+                    ? <>إجمالي الطباعة: <bdi>{egp(total)}</bdi></>
                     : "الإجمالي بيتأكد على واتساب"}
                 </strong>
                 {hasQuote && total > 0 && (
                   <small className="muted">من غير البنود اللي سعرها بيتأكد على واتساب.</small>
                 )}
-                {preliminary && total > 0 && (
-                  <small className="muted">سعر مبدئي يُأكد على واتساب قبل التنفيذ.</small>
+                {total > 0 && (
+                  <small className="muted">إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب.</small>
                 )}
+                <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>
               </div>
 
               {orderUrl ? (

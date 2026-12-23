@@ -55,7 +55,7 @@ export function quoteMessage(quote: Quote, phone: string) {
         `${i.title} × ${i.quantity}${i.width ? ` — ${i.width} × ${i.height} مم` : ""}`,
     ),
     quote.offer
-      ? `شامل التسليم ${egp(quote.offer.total)}`
+      ? `الإجمالي المؤكد شامل التسليم: ${egp(quote.offer.total)}`
       : "برجاء مراجعة المواصفات والتسليم",
   ].join("\n");
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;

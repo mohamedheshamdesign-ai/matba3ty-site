@@ -20,7 +20,7 @@ import {
 import { categoryPath, sectors } from "@/lib/categories";
 import { imagePath, productGallery } from "@/lib/product-image";
 import { turnaroundFor } from "@/lib/turnaround";
-import { egp } from "@/lib/client";
+import { egp, productsCount } from "@/lib/client";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { saleModeOf } from "../options";
@@ -657,7 +657,7 @@ function HeroVisual({ pieces, image }: { pieces: CardItem[]; image?: string }) {
           </div>
         ))
       )}
-      <span className="hero-visual-chip">سعر مبدئي فوري · طلب على واتساب</span>
+      <span className="hero-visual-chip">إجمالي الطباعة ظاهر قبل الطلب · أكد على واتساب</span>
     </div>
   );
 }
@@ -745,7 +745,7 @@ function HomeSections({ catalog, content, slice }: {
       <div className="trust-strip">
         <ul className="container trust-strip-list">
           <li><Sparkles size={20} aria-hidden="true" /> اختيارات بسيطة تخلص في دقايق</li>
-          <li><BadgeCheck size={20} aria-hidden="true" /> تكلفة مبدئية بتظهر وانت بتختار</li>
+          <li><BadgeCheck size={20} aria-hidden="true" /> إجمالي الطباعة بيظهر وانت بتختار، قبل الشحن</li>
           <li><MessageCircle size={20} aria-hidden="true" /> تأكيد سريع على واتساب قبل التنفيذ</li>
           <li><Palette size={20} aria-hidden="true" /> معندكش تصميم؟ نساعدك</li>
         </ul>
@@ -766,11 +766,11 @@ function HomeSections({ catalog, content, slice }: {
             const cover = slice.categoryCovers[category.id];
             return (
               <Link key={category.id} href={categoryPath(category.id)} className="category-card"
-                aria-label={`${category.name} — ${count} منتج`}>
+                aria-label={`${category.name} — ${productsCount(count)}`}>
                 {cover && <Artwork thumbnail kind={cover.artwork} color={cover.color} image={cover.image} alt="" />}
                 <span className="category-card-body">
                   <strong>{category.name}</strong>
-                  <span className="count">{count} منتج</span>
+                  <span className="count">{productsCount(count)}</span>
                 </span>
               </Link>
             );
@@ -811,7 +811,7 @@ function HomeSections({ catalog, content, slice }: {
                 <h3>{sector.name}</h3>
                 <p>{sector.description}</p>
                 <span className="sector-link">
-                  شوف {sector.count} منتج <ArrowUpLeft size={18} aria-hidden="true" />
+                  شوف {productsCount(sector.count)} <ArrowUpLeft size={18} aria-hidden="true" />
                 </span>
               </Link>
             ))}
@@ -1012,7 +1012,7 @@ function Listing({
         </nav>
         <div className="listing-tools">
           <p className="result-count" role="status">
-            {busy ? "جاري التحميل…" : `${total} منتج`}
+            {busy ? "جاري التحميل…" : productsCount(total)}
           </p>
           <div className="filters">
             <label>

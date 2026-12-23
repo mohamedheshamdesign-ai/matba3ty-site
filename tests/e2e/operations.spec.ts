@@ -37,6 +37,8 @@ test('convert one accepted brief, keep the exact price, and return to the same q
     const guestAttempt=await page.request.post('/api/v1/orders',{headers,data});
     expect(guestAttempt.status()).toBe(403);
     await staff.reload();
+    // Production filters live on the production screen, not home.
+    await staff.locator('#admin-navigation button[data-section="production"]').click();
     await staff.locator('.work-filter select').selectOption('new');
     await staff.locator('.queue-filters input').fill(order);
     const row=staff.locator('[data-work-id]');

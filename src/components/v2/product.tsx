@@ -590,8 +590,9 @@ export function ProductBuilder({
                   </div>
                   <p className="price-per-piece">
                     {line.quantity > 1 && <><bdi>{egp(displayPrice / line.quantity)}</bdi> للقطعة · </>}
-                    الشحن يُتفق عليه على واتساب حسب المحافظة
+                    إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب
                   </p>
+                  <p className="price-shipping-note">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب</p>
                   {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
                 </>
               ) : (
@@ -862,8 +863,14 @@ export function InquiryBuilder({
                 <strong>إجمالي {orderQuantity} قطعة</strong>
                 <bdi className="price">{combinationPrice !== null ? egp(combinationPrice) : "يُأكد على واتساب"}</bdi>
               </div>
-              {combinationPrice !== null && orderQuantity > 1 && (
-                <p className="price-per-piece"><bdi>{egp(combinationPrice / orderQuantity)}</bdi> للقطعة · الشحن يُتفق عليه على واتساب</p>
+              {combinationPrice !== null && (
+                <>
+                  <p className="price-per-piece">
+                    {orderQuantity > 1 && <><bdi>{egp(combinationPrice / orderQuantity)}</bdi> للقطعة · </>}
+                    إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب
+                  </p>
+                  <p className="price-shipping-note">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب</p>
+                </>
               )}
               {combinationPrice === null && (
                 <p className="muted">التركيبة دي سعرها لسه ما اتعتمدش — ابعتها على واتساب وهنأكد سعرها.</p>

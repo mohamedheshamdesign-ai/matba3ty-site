@@ -340,7 +340,7 @@ export function QuoteDesk({
             target="_blank"
             rel="noreferrer"
           >
-            متابعة مع العميل على واتساب
+            {q.offer ? "ابعت عرض السعر على واتساب" : "متابعة مع العميل على واتساب"}
           </a>}
         </article>
       ))}

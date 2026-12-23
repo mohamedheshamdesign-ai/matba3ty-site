@@ -36,8 +36,8 @@ export function ProductDetailsSection({ product }: { product: DetailedProduct })
         </div>
       )}
       {(groups.length > 0 || specsNote) && (
-        <div className="product-details-block">
-          <h2>المواصفات والاختيارات</h2>
+        <details className="product-details-block product-specs-details">
+          <summary><h2>المواصفات والاختيارات</h2></summary>
           {groups.length > 0 && (
             <dl className="product-specs">
               {groups.map((group) => (
@@ -58,7 +58,7 @@ export function ProductDetailsSection({ product }: { product: DetailedProduct })
             specsNote.split(/\n+/).map((paragraph, index) => (
               <p key={index}>{paragraph}</p>
             ))}
-        </div>
+        </details>
       )}
       {included && (
         <div className="product-details-block">

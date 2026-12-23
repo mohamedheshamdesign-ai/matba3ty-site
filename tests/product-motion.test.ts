@@ -18,7 +18,8 @@ test("bundled loops resolve for pilot + category representatives", () => {
     expect(video?.poster).toMatch(/-poster\.webp$/);
     expect(video?.alt).toContain("توضيحي");
   }
-  expect(resolveRotation({ id: "printed-mugs" })?.src).toContain("mug-rotation");
+  // Reworked archetype loop replaces the old rotation render.
+  expect(resolveRotation({ id: "printed-mugs" })).toBeUndefined();
 });
 
 test("owner video wins, disable hides bundled, unknown product has none", () => {
@@ -51,7 +52,7 @@ test("motion stays off cards and respects performance contract in code", () => {
   expect(player).toContain("IntersectionObserver");
   // Interactive 3D viewer removed 2026-12-23 at the owner's direction.
   expect(storefront).not.toContain("Product3D");
-  expect(Object.keys(bundledVideos).length).toBeGreaterThanOrEqual(10);
+  expect(Object.keys(bundledVideos).length).toBeGreaterThanOrEqual(147);
 });
 
 test("images serve originals directly (no Vercel transformation quota)", () => {

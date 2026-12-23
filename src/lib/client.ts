@@ -55,6 +55,12 @@ export async function api<T>(
 }
 // Money is always shown in Egyptian pounds (never piastres, no trailing
 // zeros) with Latin digits, matching quantities, sizes and phone numbers.
+/** Arabic product count: 1 منتج، 2 منتجان، 3–10 منتجات، 11+ منتج. */
+export const productsCount = (count: number) =>
+  count === 1 ? "منتج واحد"
+  : count === 2 ? "منتجان"
+  : count >= 3 && count <= 10 ? `${count} منتجات`
+  : `${count} منتج`;
 export const egp = (amount: string | number) =>
   new Intl.NumberFormat("ar-EG-u-nu-latn", {
     style: "currency",

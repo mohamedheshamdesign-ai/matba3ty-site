@@ -84,12 +84,12 @@ export const seededStartingPrices: Record<string, { price: number; unit: string 
   "bag-design": { price: 1000, unit: "للتصميم الواحد" },
   "printing-roll-up": { price: 1250, unit: "للوحدة 80×200 سم" },
   "printing-paper-bags": { price: 12, unit: "للكيس عند كميات كبيرة" },
-  "printing-boxes": { price: 12, unit: "للعلبة عند كميات" },
+  "printing-boxes": { price: 12, unit: "للعلبة عند كميات كبيرة" },
   "tote-bags": { price: 85, unit: "للقطعة" },
   "x-banner": { price: 850, unit: "للوحدة" },
   "light-box": { price: 3500, unit: "للوحدة" },
   "pop-up-stand": { price: 10500, unit: "للوحدة" },
-  "pizza-boxes": { price: 16, unit: "للعلبة عند كميات" },
+  "pizza-boxes": { price: 16, unit: "للعلبة عند كميات كبيرة" },
   uniforms: { price: 300, unit: "للقطعة" },
 };
 

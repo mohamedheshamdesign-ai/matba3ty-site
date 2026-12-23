@@ -29,6 +29,7 @@ import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
+import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { AdminModal } from "./admin-modal";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
@@ -124,6 +125,7 @@ export function Admin({ demo }: { demo: boolean }) {
   const restoreFocus = useRef<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [menu,setMenu] = useState(false);
+  const [jump,setJump] = useState("");
   const [pendingSale,setPendingSale] = useState(false);
   const [source,setSource] = useState<Data['quotations'][number]>();
   const [queueReturn,setQueueReturn] = useState<{tab:'overview'|'production'; id:string; scroll:number}>();
@@ -670,6 +672,21 @@ export function Admin({ demo }: { demo: boolean }) {
   if (!data) return blockedPanel;
   const can = (permission: string) => data.permissions.includes(permission);
   const config = data.config as ShopConfig | undefined;
+  const dataVersion = data.version;
+  const homePriceSummary = config && can("catalog") ? priceApprovalSummary(config) : undefined;
+  function approveBasePrice(productId: string) {
+    if (!config) return;
+    void action(
+      () => api("admin", {
+        section: "products",
+        value: config.products.map((product) => product.id === productId
+          ? { ...product, seededPrice: false, combinationPrices: product.combinationPrices.map((entry) => ({ ...entry, seeded: false })) }
+          : product),
+        version: dataVersion,
+      }, "PATCH"),
+      "اتعتمد السعر الأساسي للمنتج ده.",
+    );
+  }
   const nav: [Tab, string][] = [["overview", "الرئيسية"]];
   if (can("orders") || can("leads") || can("finance"))
     nav.push(["orders", can("leads") && !can("orders") ? "تواصل واتساب" : "الطلبات"]);
@@ -773,13 +790,37 @@ export function Admin({ demo }: { demo: boolean }) {
             <div className="eyebrow">مساحة شغلك</div>
             <h1 tabIndex={-1}>{nav.find(([key]) => key === tab)?.[1]}</h1>
           </div>
-          <button
-            className="text-link refresh-data"
-            disabled={busy}
-            onClick={refreshManually}
-          >
-            تحديث البيانات
-          </button>
+          <div className="admin-head-tools">
+            <div className="admin-jump">
+              <label className="sr-only" htmlFor="admin-jump-input">روّح بسرعة لقسم</label>
+              <input id="admin-jump-input" type="search" value={jump} autoComplete="off"
+                placeholder="روّح بسرعة لقسم… (منتجات، طلبات، ورق)"
+                onChange={(event) => setJump(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  const match = nav.find(([, name]) => name.includes(jump.trim()));
+                  if (match && jump.trim()) { open(match[0]); setJump(""); }
+                }} />
+              {jump.trim() && (
+                <div className="admin-jump-list" role="listbox" aria-label="أقسام مطابقة">
+                  {nav.filter(([, name]) => name.includes(jump.trim())).map(([key, name]) => (
+                    <button key={key} type="button" role="option" aria-selected={tab === key}
+                      onClick={() => { open(key); setJump(""); }}>{name}</button>
+                  ))}
+                  {!nav.some(([, name]) => name.includes(jump.trim())) && (
+                    <p className="muted">مفيش قسم بالاسم ده.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <button
+              className="text-link refresh-data"
+              disabled={busy}
+              onClick={refreshManually}
+            >
+              تحديث البيانات
+            </button>
+          </div>
         </div>
         {data.demo && (
           <p className="notice">
@@ -804,14 +845,22 @@ export function Admin({ demo }: { demo: boolean }) {
           </div>
         )}
         {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
-          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}><WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined} /></div>)}
-        {tab === "overview" && can("catalog") && config && (
-          <details key={String(config.settings.pricesVerified)} className="overview-price-center" open={!config.settings.pricesVerified || undefined}>
-            <summary>{config.settings.pricesVerified ? "الأسعار معتمدة" : "الأسعار لسه مبدئية — راجعها"}</summary>
-            <PriceCenter config={config} openProducts={() => open("products")}
-              openSettings={() => open(can("settings") ? "settings" : "products")} />
-          </details>
-        )}
+          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}>
+            <WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined}>
+              {/* Home order: intervention → readiness → price centre →
+                  today's queue → reports (inside WorkQueue). */}
+              {section === "overview" && can("catalog") && config && homePriceSummary && (
+                <details key={String(config.settings.pricesVerified)} className="overview-price-center"
+                  open={homePriceSummary.states.needsAttention > 0 || !config.settings.pricesVerified || undefined}>
+                  <summary>{priceStateHeadline(homePriceSummary.states)}</summary>
+                  <PriceCenter config={config} openProducts={() => open("products")}
+                    openSettings={() => open(can("settings") ? "settings" : "products")}
+                    openSection={(target) => open(target)}
+                    approveBasePrice={approveBasePrice} />
+                </details>
+              )}
+            </WorkQueue>
+          </div>)}
         {tab==='orders' && queueReturn && <button className="text-link" onClick={()=>{
           open(queueReturn.tab);
           requestAnimationFrame(()=>{
@@ -852,28 +901,38 @@ export function Admin({ demo }: { demo: boolean }) {
             <p>
               الأرقام لكل الفترة. قيمة المطبوعات المسلّمة بعد الخصم من غير الشحن. بنستبعد الطلبات اللي اتلغى دفعها أو اتردّ، وبنحتفظ بتكلفة إنتاجها لو اتسلّمت. الأرقام تقديرية ومش إثبات تحصيل أو صافي ربح.
             </p>
-            <div className="stats">
-              {Object.entries({
-                "طلبات مفتوحة ومسلّمة": String(data.report.orders),
-                "طلبات مسلّمة": String(data.report.delivered),
-                "طلبات محجوزة بالشحن": egp(data.report.booked),
-                "مبيعات مسلّمة": egp(data.report.revenue),
-                "تكلفة إنتاج مسلّمة": egp(data.report.cost),
-                "المبيعات ناقص تكلفة الإنتاج": egp(data.report.profit),
-                "متوسط قيمة المطبوعات المسلّمة": data.report.average ? egp(data.report.average) : '—',
-                "طلبات قيد التنفيذ والمتابعة": String(data.report.outstanding),
-                "أرقام موبايل لها أكتر من طلب مسلّم": String(data.report.repeatPhones),
-                "طلبات بدفع ملغي أو مسترد": String(data.report.reversed),
-                "قيمة الطلبات دي بالشحن": egp(data.report.reversedValue),
-                "شحن الطلبات المسلّمة": egp(data.report.shipping),
-                "خصومات المسلّم": egp(data.report.discounts),
-              }).map(([name, value]) => (
+            {(() => {
+              const all: [string, string][] = [
+                ["مبيعات مسلّمة", egp(data.report.revenue)],
+                ["طلبات مسلّمة", String(data.report.delivered)],
+                ["طلبات قيد التنفيذ والمتابعة", String(data.report.outstanding)],
+                ["المبيعات ناقص تكلفة الإنتاج", egp(data.report.profit)],
+                ["طلبات مفتوحة ومسلّمة", String(data.report.orders)],
+                ["طلبات محجوزة بالشحن", egp(data.report.booked)],
+                ["تكلفة إنتاج مسلّمة", egp(data.report.cost)],
+                ["متوسط قيمة المطبوعات المسلّمة", data.report.average ? egp(data.report.average) : '—'],
+                ["أرقام موبايل لها أكتر من طلب مسلّم", String(data.report.repeatPhones)],
+                ["طلبات بدفع ملغي أو مسترد", String(data.report.reversed)],
+                ["قيمة الطلبات دي بالشحن", egp(data.report.reversedValue)],
+                ["شحن الطلبات المسلّمة", egp(data.report.shipping)],
+                ["خصومات المسلّم", egp(data.report.discounts)],
+              ];
+              const card = ([name, value]: [string, string]) => (
                 <div className="panel" key={name}>
                   <small>{name}</small>
                   <strong>{value}</strong>
                 </div>
-              ))}
-            </div>
+              );
+              return (
+                <>
+                  <div className="stats">{all.slice(0, 4).map(card)}</div>
+                  <details className="home-details">
+                    <summary><span>أرقام تانية ({all.length - 4})</span></summary>
+                    <div className="stats home-details-body">{all.slice(4).map(card)}</div>
+                  </details>
+                </>
+              );
+            })()}
             <h2>متابعة عروض الأسعار</h2>
             <p>في انتظار التسعير {data.report.pending} · في انتظار الرد {data.report.offered} · قبول {data.report.accepted} من {data.report.decisions} قرار {data.report.acceptance && <bdi>({data.report.acceptance}%)</bdi>}</p>
             <p>القبول مش عملية بيع. تكرار رقم الموبايل مؤشر تقريبي، لأن أكتر من عميل ممكن يستخدموا نفس الرقم.</p>

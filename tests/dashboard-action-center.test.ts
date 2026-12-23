@@ -9,7 +9,7 @@ const css = read("src/app/v2.css");
 
 describe("dashboard action center round", () => {
   it("overview leads with what needs action now", () => {
-    expect(queue).toContain("إيه اللي محتاجك دلوقتي؟");
+    expect(queue).toContain("محتاج تدخل منك الآن");
     expect(queue).toContain("طلبات واتساب جديدة");
     expect(queue).toContain("عروض بانتظار التسعير");
     expect(admin.indexOf("<WorkQueue")).toBeLessThan(admin.indexOf("<PriceCenter"));

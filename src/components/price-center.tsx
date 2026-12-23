@@ -1,64 +1,107 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
-import { priceApprovalSummary } from "@/lib/price-approval";
-import { egp } from "@/lib/client";
+import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
+import { egp, productsCount } from "@/lib/client";
 
 /** Owner's price review, one product at a time so it never feels like a
  * wall of numbers: missing prices first (they lock approval), then every
  * visible starting price. Progress is explicit — «راجعت X من Y» — and the
  * approve action stays locked (here and on the server) while a visible
- * detailed product has no price. */
-export function PriceCenter({ config, openProducts, openSettings }: {
+ * detailed product has no price.
+ *
+ * The three price states are shown with the same counts the home action
+ * card uses (priceApprovalSummary().states): (a) base price shown /
+ * approved, (b) technical paper/finishing add-ons not priced yet,
+ * (c) final price a human confirms on WhatsApp. */
+export function PriceCenter({ config, openProducts, openSettings, openSection, approveBasePrice }: {
   config: ShopConfig;
   openProducts: () => void;
   openSettings: () => void;
+  /** Open the papers/finishing master-data section that still has gaps. */
+  openSection?: (section: "papers" | "finishing") => void;
+  /** Mark one product's shown base price owner-approved (clears seeded). */
+  approveBasePrice?: (productId: string) => void;
 }) {
-  const { priced, quote, missing, blocked } = priceApprovalSummary(config);
-  const verified = Boolean(config.settings.pricesVerified);
+  const summary = useMemo(() => priceApprovalSummary(config), [config]);
+  const { priced, missing, blocked, states } = summary;
+  const verified = states.policyApproved;
 
   type Item =
     | { kind: "missing"; id: string; name: string; reason: string }
-    | { kind: "priced"; id: string; name: string; price: number; automatic: boolean };
+    | { kind: "priced"; id: string; name: string; price: number; automatic: boolean; seeded: boolean };
   const items = useMemo<Item[]>(() => [
     ...missing.map(({ product, reason }) => ({ kind: "missing" as const, id: product.id, name: product.name, reason })),
     ...[...priced].sort((a, b) => a.price - b.price)
-      .map(({ product, price, automatic }) => ({ kind: "priced" as const, id: product.id, name: product.name, price, automatic })),
+      .map(({ product, price, automatic }) => ({ kind: "priced" as const, id: product.id, name: product.name, price, automatic, seeded: product.seededPrice })),
   ], [missing, priced]);
 
   const [index, setIndex] = useState(0);
   const [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
-  const current = items[Math.min(index, Math.max(items.length - 1, 0))];
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const currentItem = items[Math.min(index, Math.max(items.length - 1, 0))];
   const doneCount = items.filter((item) => reviewed.has(item.id)).length;
   const allReviewed = items.length > 0 && doneCount === items.length;
+  const currentSeeded = currentItem?.kind === "priced" && currentItem.seeded && !verified;
+  const technicalGap = states.technical.unapproved > 0;
 
   function markAndNext() {
-    if (!current) return;
-    setReviewed((prev) => new Set(prev).add(current.id));
+    if (!currentItem) return;
+    setReviewed((prev) => new Set(prev).add(currentItem.id));
     setIndex((value) => Math.min(value + 1, items.length - 1));
+  }
+
+  function startReview() {
+    setIndex(0);
+    reviewRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+    reviewRef.current?.querySelector<HTMLElement>("h3, button")?.focus({ preventScroll: true });
   }
 
   return (
     <section className="panel price-center" aria-labelledby="price-center-title">
       <div className="row between">
         <h2 id="price-center-title">مركز اعتماد الأسعار</h2>
-        <span className={verified ? "price-center-status ok" : "price-center-status pending"}>
-          {verified ? "الأسعار معتمدة" : "الأسعار لسه مبدئية"}
+        <span className={states.needsAttention === 0 && (verified || states.base.shown === 0) ? "price-center-status ok" : "price-center-status pending"}>
+          {priceStateHeadline(states)}
         </span>
       </div>
       <p>
-        {verified
-          ? "العملاء بيشوفوا الأسعار كأسعار نهائية. لو غيّرت التسعير راجعه هنا قبل ما يظهر."
-          : "كل الأسعار بتظهر للعميل «سعر مبدئي يُأكد على واتساب». راجع منتج منتج تحت، وبعدها اعتمد الأسعار."}
+        {states.activeProducts === 0
+          ? "لسه مفيش منتجات ظاهرة في المتجر، فمفيش أسعار تتراجع. فعّل منتج من قسم المنتجات وهيظهر هنا."
+          : "السعر اللي العميل بيشوفه حاجة، والإضافات الفنية حاجة، والتأكيد النهائي على واتساب حاجة تالتة — دي حالة كل واحدة فيهم:"}
       </p>
       <div className="price-center-stats">
-        <div><b>{priced.length}</b><span>منتج سعره ظاهر</span></div>
-        <div><b>{quote.length}</b><span>منتج بعرض سعر</span></div>
-        <div><b>{missing.length}</b><span>منتج من غير سعر</span></div>
+        <div>
+          <b>{states.base.shown}</b>
+          <span>سعر أساسي ظاهر للعميل</span>
+          <small>
+            {states.base.approved} معتمد
+            {states.base.preliminary > 0 ? ` · ${states.base.preliminary} لسه مبدئي` : ""}
+          </small>
+        </div>
+        <div>
+          <b>{states.technical.unapproved}</b>
+          <span>إضافة فنية لسه مش متسعّرة</span>
+          <small>
+            ورق {states.technical.papersUnpriced} من {states.technical.papersTotal}
+            {" · "}تشطيب {states.technical.finishingUnpriced} من {states.technical.finishingTotal}
+          </small>
+        </div>
+        <div>
+          <b>{states.confirmation.products}</b>
+          <span>منتج تأكيده النهائي على واتساب</span>
+          <small>
+            {states.confirmation.quote} بعرض سعر · {states.confirmation.missing} من غير سعر
+            {states.confirmation.shippingUnconfirmed ? " · والشحن بيُتفق عليه حسب المحافظة" : ""}
+          </small>
+        </div>
       </div>
 
-      {items.length > 0 && current && (
-        <div className="price-review">
+      {items.length > 0 && currentItem && (
+        <div className="price-review" ref={reviewRef}>
           <div className="row between">
             <strong>راجع واحد واحد</strong>
             <span role="status">راجعت {doneCount} من {items.length}</span>
@@ -69,24 +112,26 @@ export function PriceCenter({ config, openProducts, openSettings }: {
           </div>
           <article className="price-review-card" aria-live="polite">
             <small>منتج {Math.min(index + 1, items.length)} من {items.length}
-              {reviewed.has(current.id) ? " · اتراجع ✓" : ""}</small>
-            <h3>{current.name}</h3>
-            {current.kind === "missing" ? (
+              {reviewed.has(currentItem.id) ? " · اتراجع ✓" : ""}</small>
+            <h3>{currentItem.name}</h3>
+            {currentItem.kind === "missing" ? (
               <>
-                <p className="price-review-missing">من غير سعر — {current.reason}</p>
-                <p className="muted">الاعتماد مقفول لحد ما المنتج ده يبقى له سعر فعلي.</p>
+                <p className="price-review-missing">من غير سعر — {currentItem.reason}</p>
+                <p className="muted">اعتماد سياسة ظهور السعر مقفول لحد ما المنتج ده يبقى له سعر فعلي.</p>
               </>
             ) : (
               <p className="price-review-price">
-                يبدأ من <strong><bdi>{egp(current.price)}</bdi></strong>
-                {current.automatic ? " · بيتحسب أوتوماتيك من اختيارات العميل" : ""}
-                {!verified && <small> · مبدئي لحد الاعتماد</small>}
+                يبدأ من <strong><bdi>{egp(currentItem.price)}</bdi></strong>
+                {currentItem.automatic ? " · بيتحسب أوتوماتيك من اختيارات العميل" : ""}
+                {currentItem.seeded && !verified
+                  ? <small> · سعر أساسي مبدئي لسه ما اعتمدتوش</small>
+                  : <small> · سعر أساسي معتمد</small>}
               </p>
             )}
             <div className="row price-review-actions">
               <button type="button" className="button secondary"
                 disabled={index === 0} onClick={() => setIndex(index - 1)}>اللي قبله</button>
-              {current.kind === "missing" && (
+              {currentItem.kind === "missing" && (
                 <button type="button" className="button secondary" onClick={openProducts}>حط سعره</button>
               )}
               <button type="button" className="button" onClick={markAndNext}
@@ -96,23 +141,59 @@ export function PriceCenter({ config, openProducts, openSettings }: {
             </div>
           </article>
           {allReviewed && !blocked && !verified && (
-            <p className="notice" role="status">خلّصت مراجعة كل الأسعار الظاهرة. تقدر تعتمدها دلوقتي.</p>
+            <p className="notice" role="status">خلّصت مراجعة كل الأسعار الظاهرة. تقدر تعتمد سياسة ظهور السعر دلوقتي.</p>
           )}
           {blocked && (
-            <p className="muted">فيه {missing.length} منتج من غير سعر، فالاعتماد مقفول هنا وفي الإعدادات لحد ما تكملهم.</p>
+            <p className="muted">فيه {productsCount(missing.length)} من غير سعر، فاعتماد سياسة ظهور السعر مقفول هنا وفي الإعدادات لحد ما تكملهم.</p>
           )}
         </div>
       )}
 
-      <div className="row">
-        <button type="button" className="button secondary" onClick={openProducts}>عدّل أسعار المنتجات</button>
-        {!verified && (
-          <button type="button" className="button" onClick={openSettings} disabled={blocked}
-            title={blocked ? "كمّل أسعار المنتجات الناقصة الأول" : undefined}>
-            اعتمد الأسعار من الإعدادات
+      <div className="price-actions" aria-label="إجراءات اعتماد الأسعار">
+        <div className="price-action">
+          <button type="button" className="button secondary" onClick={startReview}
+            disabled={items.length === 0}
+            title={items.length === 0 ? "مفيش منتجات ظاهرة تراجع أسعارها" : undefined}>
+            مراجعة الأسعار منتجًا منتجًا
           </button>
-        )}
+          <small>شوف كل سعر ظاهر لوحده، واحد ورا التاني، من غير زحمة أرقام.</small>
+        </div>
+        <div className="price-action">
+          <button type="button" className="button secondary"
+            onClick={() => { if (currentItem) approveBasePrice?.(currentItem.id); }}
+            disabled={!currentSeeded || !approveBasePrice}
+            title={!currentSeeded ? "السعر الأساسي للمنتج المعروض معتمد أصلًا أو لسه من غير سعر" : undefined}>
+            اعتماد السعر الأساسي
+          </button>
+          <small>{currentSeeded
+            ? `بيعتمد سعر «${currentItem.name}» المعروض فوق كسعر أساسي منك، من غير ما يغيّر الرقم.`
+            : "لما المنتج المعروض فوق يكون سعره لسه مبدئي، الزر ده يعتمده كسعر أساسي منك."}</small>
+        </div>
+        <div className="price-action">
+          <button type="button" className={verified ? "button secondary" : "button"}
+            onClick={openSettings} disabled={verified || blocked}
+            title={blocked ? "كمّل أسعار المنتجات الناقصة الأول" : undefined}>
+            اعتماد سياسة ظهور السعر
+          </button>
+          <small>{verified
+            ? "معتمدة: العميل بيشوف الأسعار الظاهرة كأسعار نهائية للطباعة قبل الشحن."
+            : "يخلي الأسعار الظاهرة نهائية قدام العميل بدل «تُأكد على واتساب» — من إعدادات المتجر."}</small>
+        </div>
+        <div className="price-action">
+          <button type="button" className="button secondary" disabled={!openSection}
+            onClick={() => openSection?.(
+              states.technical.papersTotal === 0 || states.technical.papersUnpriced > 0
+                ? "papers"
+                : "finishing",
+            )}>
+            فتح بيانات الورق والتشطيب الناقصة
+          </button>
+          <small>{technicalGap
+            ? "الإضافات الفنية اللي لسه مش متسعّرة، عشان التسعير الأوتوماتيك يبقى دقيق."
+            : "كل الورق والتشطيب متسعّر — تقدر تراجعهم من هنا برضه."}</small>
+        </div>
       </div>
+      <button type="button" className="text-link" onClick={openProducts}>عدّل أسعار المنتجات من قسم المنتجات</button>
     </section>
   );
 }

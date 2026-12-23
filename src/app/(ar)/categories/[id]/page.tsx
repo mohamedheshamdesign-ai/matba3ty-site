@@ -1,4 +1,4 @@
-import { listingCatalog } from "@/lib/pricing";
+import { listingPage, shellCatalog } from "@/lib/listing";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -99,7 +99,13 @@ export default async function CategoryPage({
           ],
         })}
       />
-      <Home catalog={listingCatalog(catalog)} category={category.id} query="" categoryPage />
+      <Home
+        catalog={shellCatalog(catalog)}
+        category={category.id}
+        query=""
+        categoryPage
+        initial={listingPage(catalog, { category: category.id })}
+      />
     </>
   );
 }

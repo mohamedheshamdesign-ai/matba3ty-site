@@ -1,4 +1,5 @@
 import { debugEvent, outcomes } from "./staging";
+import { trackConversion } from "./analytics-events";
 
 export function normalizePhone(value: string) {
   return value
@@ -44,7 +45,7 @@ export async function api<T>(
   if (!response.ok) throw new Error(result.error || "حصل خطأ. جرّب تاني.");
   if (response.status === 201 && !result?.existing) {
     if (url === "orders") debugEvent("demo_order_created");
-    if (url === "quotations") debugEvent("quotation_submitted");
+    if (url === "quotations") { debugEvent("quotation_submitted"); trackConversion("quote_submit"); }
   }
   if (url === "staging/payment") {
     const outcome = outcomes.find(value => value === result?.outcome);

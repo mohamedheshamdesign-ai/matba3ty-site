@@ -39,9 +39,9 @@ describe("quick wins 2026-12-20", () => {
     expect(fixProductName("فيليكس ( بانر مضئ )")).toBe("فليكس (بانر مضيء)");
     expect(fixProductName("اكلاشيهات (أختام)")).toBe("أكلاشيهات (أختام)");
     expect(fixImageAlt("علب مطبوعة مطبوعة بجودة عالية من مطبعتي في مصر"))
-      .toBe("علب مطبوعة بجودة عالية من مطبعتي في مصر");
+      .toBe("علب مطبوعة من مطبعتي في مصر");
     expect(arabicImageAlt("تصميم لوجو")).not.toContain("مطبوعة");
-    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة بجودة عالية من مطبعتي في مصر");
+    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة من مطبعتي في مصر");
   });
 
   it("WhatsApp product message asks about the artwork", () => {

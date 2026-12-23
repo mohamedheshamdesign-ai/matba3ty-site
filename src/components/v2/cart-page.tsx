@@ -6,6 +6,7 @@ import type { PublicCatalog } from "@/lib/pricing";
 import { egp } from "@/lib/client";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
+import { trackConversion } from "@/lib/analytics-events";
 import { storedAttributionRef } from "@/lib/attribution";
 import { readCart, updateCart, type CartItem } from "./cart";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
@@ -105,7 +106,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       })
     : undefined;
 
-  const record = () => recordWhatsAppClick({
+  const record = () => { trackConversion("cart_send", { items: items.length, value: total > 0 ? total : undefined }); recordWhatsAppClick({
     origin: "cart",
     productName: items.map((item) => item.name).join(" + "),
     choices: items.map((item) =>
@@ -118,7 +119,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
     notes: customer.notes,
-  });
+  }); };
 
   return (
     <StoreFrame catalog={catalog}>
@@ -156,19 +157,19 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                     {item.options && <p className="muted">{item.options}</p>}
                     {item.design && <p className="muted">التصميم: {item.design}</p>}
                     <div className="cart-line-foot">
-                      <span className="packs-control" aria-label="عدد مرات الكمية">
+                      <span className="packs-control" role="group" aria-label={`كمية ${item.name}`}>
                         <button type="button" onClick={() => void changePacks(item, -1)}
-                          disabled={(item.packs ?? 1) <= 1} aria-label="قلّل الكمية">
+                          disabled={(item.packs ?? 1) <= 1} aria-label={`قلّل كمية ${item.name}`}>
                           <Minus size={18} aria-hidden="true" />
                         </button>
                         <strong><bdi>{item.quantity}</bdi> قطعة</strong>
                         <button type="button" onClick={() => void changePacks(item, 1)}
-                          disabled={(item.packs ?? 1) >= 50} aria-label="زوّد الكمية">
+                          disabled={(item.packs ?? 1) >= 50} aria-label={`زوّد كمية ${item.name}`}>
                           <Plus size={18} aria-hidden="true" />
                         </button>
                       </span>
                       <strong className="cart-line-price">
-                        {price ? <>{egp(price)}{preliminary && <small> مبدئي</small>}</>
+                        {price ? <><bdi>{egp(price)}</bdi>{preliminary && <small> مبدئي</small>}</>
                           : "السعر بيتأكد على واتساب"}
                       </strong>
                     </div>
@@ -212,7 +213,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <span>{items.length} {items.length === 1 ? "منتج" : "منتجات"} · <bdi>{pieces}</bdi> قطعة</span>
                 <strong>
                   {total > 0
-                    ? <>{preliminary ? "الإجمالي المبدئي" : "الإجمالي"}: {egp(total)}</>
+                    ? <>{preliminary ? "الإجمالي المبدئي" : "الإجمالي"}: <bdi>{egp(total)}</bdi></>
                     : "الإجمالي بيتأكد على واتساب"}
                 </strong>
                 {hasQuote && total > 0 && (

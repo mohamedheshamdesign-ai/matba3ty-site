@@ -9,6 +9,9 @@ export type StoreMedia = {
   id: string;
   scope: "settings" | "catalog";
   data: string;
+  /** Absent = image (legacy records). Videos are short product loops. */
+  kind?: "image" | "video";
+  mime?: string;
   /** Automatic image SEO, filled at upload: descriptive filename is the
    * id itself; alt is generated Arabic; width/height describe the stored
    * WebP so responsive variants can be derived without decoding. */
@@ -18,6 +21,7 @@ export type StoreMedia = {
 };
 
 const maxWebpBytes = 200 * 1024;
+export const maxVideoBytes = 1024 * 1024;
 const maxRegistryBytes = 4 * 1024 * 1024;
 
 // Bundled public/shop/*.webp basenames are shared between scopes.
@@ -137,12 +141,52 @@ export async function saveStoreMedia(
   });
 }
 
+/** Owner-uploaded product loop: MP4/WebM only, magic-byte checked,
+ * hard 1MB budget so the state registry stays lean. */
+export async function saveStoreVideo(
+  actor: Staff,
+  bytes: Buffer,
+  mime: string,
+  seo: MediaSeoHint = {},
+) {
+  const isMp4 = mime === "video/mp4" &&
+    bytes.subarray(4, 8).toString("latin1") === "ftyp";
+  const isWebm = mime === "video/webm" &&
+    bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (!isMp4 && !isWebm)
+    throw new HttpError(415, "اختار فيديو MP4 أو WebM.");
+  if (bytes.length > maxVideoBytes)
+    throw new HttpError(413, "الفيديو أكبر من ١ ميجابايت. اختار Loop قصير مضغوط.");
+  const data = bytes.toString("base64");
+  const id = seo.slug
+    ? `${seo.slug}-printing-egypt-video-${digest(`catalog:${data}`).slice(0, 8)}`
+    : mediaId("catalog", data);
+  const alt = seo.name ? `فيديو توضيحي ل${seo.name} من مطبعتي` : undefined;
+  return mutate((state) => {
+    const current = currentStaff(state.staff, actor, "catalog", state.authChanges);
+    const registry = state.media ?? [];
+    const existing = registry.find((item) => item.id === id);
+    if (existing) {
+      if (existing.data !== data) throw new HttpError(409, "راجع سجل وسائط المتجر.");
+      return { id, created: false, alt: existing.alt ?? alt, filename: `${id}.${isWebm ? "webm" : "mp4"}` };
+    }
+    const next = [...registry, { id, scope: "catalog" as const, data, kind: "video" as const, mime, alt }];
+    if (Buffer.byteLength(JSON.stringify(next)) > maxRegistryBytes)
+      throw new HttpError(409, "مساحة وسائط المتجر ممتلئة.");
+    state.media = next;
+    audit(state, current.name, "media.video_uploaded", id);
+    return { id, created: true, alt, filename: `${id}.${isWebm ? "webm" : "mp4"}` };
+  });
+}
+
 export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
   if (scope === "catalog")
     return config.products.some(
       (product) =>
         (product.active || product.inquiries) &&
-        (product.image === id || product.gallery?.includes(id)),
+        (product.image === id || product.gallery?.includes(id) ||
+          product.video?.src === `/api/v1/media/${id}` ||
+          product.video?.poster === `/api/v1/media/${id}`),
     );
   const home = config.settings.home;
   return (
@@ -158,7 +202,7 @@ export function readStoreMedia(state: State, id: string) {
     (item.scope !== "settings" && item.scope !== "catalog") ||
     typeof item.data !== "string" ||
     !item.data ||
-    Buffer.byteLength(item.data, "base64") > maxWebpBytes ||
+    Buffer.byteLength(item.data, "base64") > (item.kind === "video" ? maxVideoBytes : maxWebpBytes) ||
     (mediaId(item.scope, item.data) !== id &&
       !id.endsWith(`-${digest(`${item.scope}:${item.data}`).slice(0, 8)}`))
   )

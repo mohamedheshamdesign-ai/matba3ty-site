@@ -19,3 +19,6 @@ reference/server/runtime/cloudflared.exe
 public/shop/*-egypt-*.webp
 public/shop/*-detail.webp
 public/shop/*-size.webp
+
+# Generated at build from assets/product-videos/*.b64
+public/shop/motion/

@@ -65,7 +65,7 @@ export function PriceCenter({ config, openProducts, openSettings }: {
           </div>
           <div className="price-progress" role="progressbar" aria-label="تقدم مراجعة الأسعار"
             aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={doneCount}>
-            <span style={{ width: `${items.length ? (doneCount / items.length) * 100 : 0}%` }} />
+            <span style={{ transform: `scaleX(${items.length ? doneCount / items.length : 0})` }} />
           </div>
           <article className="price-review-card" aria-live="polite">
             <small>منتج {Math.min(index + 1, items.length)} من {items.length}
@@ -78,7 +78,7 @@ export function PriceCenter({ config, openProducts, openSettings }: {
               </>
             ) : (
               <p className="price-review-price">
-                يبدأ من <strong>{egp(current.price)}</strong>
+                يبدأ من <strong><bdi>{egp(current.price)}</bdi></strong>
                 {current.automatic ? " · بيتحسب أوتوماتيك من اختيارات العميل" : ""}
                 {!verified && <small> · مبدئي لحد الاعتماد</small>}
               </p>

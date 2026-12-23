@@ -4,6 +4,7 @@ import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
 import { imagePath, productImage, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
+import { resolveProductVideo } from './product-video';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -15,7 +16,7 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 /** Last storefront content revision; bump when page content/structure
  * changes so sitemap lastmod stays honest instead of claiming daily edits. */
-export const CONTENT_LAST_MODIFIED = new Date('2026-12-20T00:00:00Z');
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-23T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
@@ -80,6 +81,7 @@ export function productData(product:Listing,copy:string,english=false,category?:
     {'@type':'ListItem',position:!english&&category?3:2,name,item:url},
   ];
   const faqs=!english?product.details?.faqs?.filter(f=>f.question?.trim()&&f.answer?.trim()):undefined;
+  const video=resolveProductVideo(product);
   return structured({'@context':'https://schema.org','@graph':[
     {'@type':'Product',name,description:copy||undefined,url,image:images.length?images:undefined,
       brand:{'@type':'Brand',name:'مطبعتي',alternateName:'Matba3ty'},
@@ -92,6 +94,7 @@ export function productData(product:Listing,copy:string,english=false,category?:
             return prices.length?{offers:{'@type':'AggregateOffer',priceCurrency:'EGP',lowPrice:Math.min(...prices),highPrice:Math.max(...prices),offerCount:prices.length,url}}:{};})() : {})},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
     ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
+    ...(video?[{'@type':'VideoObject',name:video.alt,description:video.alt,contentUrl:new URL(video.src,site).href,...(video.poster?{thumbnailUrl:new URL(video.poster,site).href}:{})}]:[]),
   ]});
 }
 

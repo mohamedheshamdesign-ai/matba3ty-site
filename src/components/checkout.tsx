@@ -1215,10 +1215,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             {order.lines.map((line, index) => (
               <p key={index}>
                 {line.productName} — {line.options} · الكمية {line.quantity} ·{" "}
-                {egp(line.price)}
+                <bdi>{egp(line.price)}</bdi>
               </p>
             ))}
-            <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: {egp(order.total)}</strong>
+            <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: <bdi>{egp(order.total)}</bdi></strong>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.

@@ -12,7 +12,7 @@ export async function GET(
     const missing = new HttpError(404, "الصورة مش متاحة.");
     // Served under its descriptive SEO filename (<name>.webp); the legacy
     // media-<hash> id keeps working for older stored configs.
-    const id = rawId.replace(/\.webp$/, "");
+    const id = rawId.replace(/\.(webp|mp4|webm)$/, "");
     if (!/^(media-[a-f0-9]{64}|[a-z0-9-]{1,70})$/.test(id)) throw missing;
     const state = await readState();
     const item = readStoreMedia(state, id);
@@ -27,6 +27,18 @@ export async function GET(
       }
     }
     let bytes = Buffer.from(item.data, "base64");
+    if (item.kind === "video") {
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",
+          "Cache-Control": publishedMedia(state, item)
+            ? "public, max-age=86400, stale-while-revalidate=604800"
+            : "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
+      });
+    }
     // Responsive variant on demand (?w=400|800|1200), derived from the
     // stored original so uploads need no manual resizing step.
     const width = Number(new URL(request.url).searchParams.get("w"));

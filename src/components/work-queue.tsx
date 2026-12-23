@@ -8,7 +8,7 @@ import { priceApprovalSummary } from "@/lib/price-approval";
 type Data = Awaited<ReturnType<typeof adminState>>;
 type Order = Data["orders"][number];
 export type QueueTarget = { status?: string; id?: string; search?: string };
-type Open = (section: "orders" | "quotations" | "simulator" | "reports" | "products", target?: QueueTarget) => void;
+type Open = (section: "orders" | "quotations" | "simulator" | "reports" | "products" | "papers" | "finishing" | "sizes" | "machines" | "shipping", target?: QueueTarget) => void;
 
 function transferDue(order: Order) {
   return order.payment === "transfer" && order.receiptId && !order.paymentVerified &&
@@ -130,7 +130,7 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
     if (work)
       actions.push({ key: "due", count: overdueCount + dueCount, label: "تجهيز النهاردة أو متأخر", hint: overdueCount ? `منهم ${overdueCount} متأخر` : "مواعيد التجهيز", go: () => choose(overdueCount ? 'overdue' : 'due') });
     if (priceSummary && (priceSummary.missing.length > 0 || pricesPending))
-      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
+      actions.push({ key: "prices", count: priceSummary.missing.length, label: priceSummary.missing.length ? "منتجات من غير سعر" : "أسعار لسه مبدئية", hint: "راجعها واحد واحد تحت", go: () => document.getElementById("price-center-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) });
   }
   const urgentActions = actions.filter((action) => action.count > 0 || action.key === "prices");
   return (
@@ -153,6 +153,33 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           )}
         </section>
       )}
+      {!production && config && (() => {
+        const unpricedPapers = config.papers.filter((paper) => Number(paper.pricePerUnit) <= 0).length;
+        const unpricedFinishing = config.finishing.filter((item) => Number(item.price) <= 0).length;
+        const shippingOn = config.shipping.filter((zone) => zone.enabled).length;
+        const rows: { label: string; state: string; section: Parameters<Open>[0] }[] = [
+          { label: "الورق", state: unpricedPapers ? `${unpricedPapers} من ${config.papers.length} لسه مش متسعّر` : "كله متسعّر", section: "papers" },
+          { label: "التشطيب", state: unpricedFinishing ? `${unpricedFinishing} من ${config.finishing.length} لسه مش متسعّر` : "كله متسعّر", section: "finishing" },
+          { label: "المقاسات", state: config.sizes.length ? `${config.sizes.length} مقاس` : "فاضية — التسعير الأوتوماتيك محتاج مقاسات", section: "sizes" },
+          { label: "الماكينات والتكاليف", state: config.machines.length ? `${config.machines.length} ماكينة` : "فاضية — تكلفة الطباعة مش هتتحسب بدقة", section: "machines" },
+          { label: "الشحن", state: shippingOn ? `${shippingOn} منطقة مفعّلة` : "مفيش منطقة شحن مفعّلة — الشحن بيُتفق عليه واتساب", section: "shipping" },
+          { label: "المنتجات", state: priceSummary?.missing.length ? `${priceSummary.missing.length} منتج من غير سعر` : "كل المنتجات ليها سعر", section: "products" },
+        ];
+        const gaps = rows.filter((row) => /لسه|فاضية|مفيش|من غير/.test(row.state)).length;
+        return (
+          <section className="work-sheet" aria-label="جاهزية التسعير والبيع">
+            <h2>جاهزية التسعير والبيع{gaps ? ` — ${gaps} حاجة ناقصة` : " — كله جاهز"}</h2>
+            <p className="muted">دي البيانات الفنية اللي التسعير الأوتوماتيك بيبني عليها. الناقص منها مش بيوقف البيع بسعر صفر — التركيبة بتروح «يُأكد على واتساب» — بس كل ما تكمل، السعر يبقى أدق.</p>
+            {rows.map((row) => (
+              <button className="work-row" key={row.label} onClick={() => open(row.section)}>
+                <span><strong>{row.label}</strong></span>
+                <span>{row.state}</span>
+                <small>افتح القسم وصلّح</small>
+              </button>
+            ))}
+          </section>
+        );
+      })()}
       {!production && data.permissions.includes("leads") && (
         <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
           <div className="row between">

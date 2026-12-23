@@ -8,10 +8,25 @@ const aliases = new Map([
   ['business-cards','visiting cards بيزنس كارد'],['printing-business-cards','visiting cards بيزنس كارد'],
   ['thank-you','thank you cards'],['appointment','appointment cards'],['flyers','brochures leaflets'],
   ['printing-flyers','leaflets'],['printing-stickers','labels ستيكر ملصقات'],
+  ['printing-menus','menu قائمة طعام'],['printing-paper-bags','شنط أكياس bags'],
+  ['printing-boxes','علب بوكس boxes packaging'],['printing-roll-up','رولاب rollup ستاند'],
+  ['printed-mugs','مج كوب mugs'],['printing-brochures','فلاير brochures'],
+  ['rubber-stamps','ختم أختام stamp'],['printing-letterheads','ورق رسمي letterhead'],
+  ['tote-bags','شنطة قماش tote'],['printing-prescriptions','روشتة prescriptions'],
 ]);
 function pieceQuantities(item:SearchProduct) {
   // Pack counts are not piece quantities.
-  return 'quantities' in item && !item.listed ? item.quantities : [];
+  if ('quantities' in item && item.quantities?.length)
+    return item.listed ? [] : item.quantities;
+  // Inquiry/quote listings carry quantities only as customer-choice values.
+  const fromChoices = (item.customerChoices ?? [])
+    .flatMap((group) => group.values.map((value) => value.quantity))
+    .filter((quantity): quantity is number => !!quantity && quantity > 0);
+  return [...new Set(fromChoices)].sort((a, b) => a - b);
+}
+/** Every piece quantity a customer can pick, for listing filters/sort. */
+export function quantityOptions(item: SearchProduct): number[] {
+  return pieceQuantities(item);
 }
 export function minimumQuantity(item:SearchProduct) {
   const quantities=pieceQuantities(item);
@@ -116,13 +131,72 @@ export function printIndex(catalog: PublicCatalog) {
     ...catalog.inquiries.map((p) => ({ ...p, instant: false })),
   ];
 }
-function fold(text: string) {
+/** Arabic-insensitive folding for search: hamza/alef forms, ة/ه, ى/ي,
+ * ؤ/و, ئ/ي, diacritics, tatweel and Arabic-Indic digits all collapse so
+ * «استيكر»/«ستيكر»-style spelling variants and «٢٥٠» find the same items. */
+export function foldSearchText(text: string) {
   return text
     .toLowerCase()
-    .replace(/[أآإ]/g, "ا")
+    .replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15))
+    .replace(/[أآإٱ]/g, "ا")
     .replace(/ة/g, "ه")
-    .replace(/[ً-ْـ]/g, "")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[ً-ْٰـ]/g, "")
     .replaceAll("-", " ");
+}
+const fold = foldSearchText;
+
+// Customer vocabulary -> catalog vocabulary (I-4). Keys and values are
+// written naturally and folded once below; a query word matches when the
+// word itself or any of its synonyms appears in the item text.
+const SYNONYM_GROUPS: string[][] = [
+  ["فلاير", "فلايرات", "بروشور", "بروشورات", "منشور", "منشورات", "flyer", "flyers", "brochure", "brochures", "leaflet", "leaflets"],
+  ["استيكر", "ستيكر", "استيكرات", "ستيكرات", "استكر", "ملصق", "ملصقات", "لاصق", "sticker", "stickers", "label", "labels"],
+  ["كروت", "كارت", "بطاقات", "بطاقة", "card", "cards"],
+  ["شنط", "شنطة", "أكياس", "كيس", "حقيبة", "حقائب", "bag", "bags"],
+  ["مج", "مجات", "كوب", "أكواب", "mug", "mugs", "cup"],
+  ["منيو", "قائمة", "menu", "menus"],
+  ["رولاب", "رول", "رول أب", "rollup", "roll up", "ستاند"],
+  ["بانر", "بنر", "لافتة", "لافتات", "يافطة", "يفط", "banner", "banners", "sign"],
+  ["علب", "علبة", "بوكس", "box", "boxes"],
+  ["تغليف", "packaging", "package"],
+  ["نوت بوك", "نوت", "دفتر", "دفاتر", "كراسة", "notebook", "notebooks"],
+  ["روشتات", "روشتة", "prescription", "prescriptions"],
+  ["ليترهيد", "letterhead", "letterheads"],
+  ["ختم", "أختام", "stamp", "stamps"],
+  ["دعوات", "دعوة", "invitation", "invitations"],
+  ["شهادات", "شهادة", "certificate", "certificates"],
+  ["أظرف", "ظرف", "envelope", "envelopes"],
+  ["فواتير", "فاتورة", "invoice", "invoices"],
+  ["كارنيه", "كارنيهات"],
+  ["لانيارد", "lanyard", "lanyards"],
+  ["يونيفورم", "تيشيرت", "تيشرت", "uniform", "uniforms"],
+  ["كانفس", "كانفاس", "canvas"],
+  ["بوستر", "بوسترات", "poster", "posters"],
+  ["كتالوج", "كتيب", "catalog", "catalogue", "booklet"],
+  ["تقويم", "نتيجة", "calendar", "calendars"],
+  ["فولدر", "فولدرات", "ملف", "folder", "folders"],
+  ["لوجو", "شعار", "logo"],
+  ["تصميم", "design"],
+  ["هدايا", "هدية", "gift", "gifts"],
+  ["مذكرات", "مذكرة"],
+  ["أغلفة", "غلاف", "cover", "covers"],
+  ["فليكس", "فيليكس", "flex"],
+  ["فينيل", "vinyl"],
+  ["سي ثرو", "see through", "seethrough"],
+  ["تيكيت", "تذاكر", "تذكرة", "ticket", "tickets"],
+  ["كوبون", "كوبونات", "coupon", "coupons"],
+];
+const synonyms = new Map<string, string[]>();
+for (const group of SYNONYM_GROUPS) {
+  const folded = [...new Set(group.map(fold))];
+  for (const word of folded)
+    synonyms.set(word, [...new Set([...(synonyms.get(word) ?? []), ...folded])]);
+}
+function wordVariants(word: string): string[] {
+  return synonyms.get(word) ?? [word];
 }
 export function matches(item: Listing, query: string) {
   const text = fold(
@@ -145,7 +219,8 @@ export function matches(item: Listing, query: string) {
   return fold(query)
     .trim()
     .split(/\s+/)
-    .every((word) => text.includes(word));
+    .filter(Boolean)
+    .every((word) => wordVariants(word).some((variant) => text.includes(variant)));
 }
 
 // Two customer sale-mode labels only (UX-04): internal instant/detailed/

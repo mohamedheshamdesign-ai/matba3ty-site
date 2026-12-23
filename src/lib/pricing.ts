@@ -564,15 +564,15 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       config.products.some(product => product.saleMode === "detailed" &&
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
-      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {
         const {
-          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,
@@ -595,7 +595,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           saleMode,
         } = product;
         return {
-          details, gallery, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name: fixProductName(name),
@@ -666,9 +666,9 @@ export function publicCatalogForState(state: State) {
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;
 
-// Listing pages (home, categories, products) only render cards, search and
-// starting prices. Long product-page content and SEO/social copy are
-// dropped so the page ships a fraction of the catalog payload.
+// Listing pages (home, categories, products) ship server-sliced cards
+// only (lib/listing.ts cardItem/homeSlice/listingPage, I-1); the full
+// catalog stays on the server behind /api/v1/listing.
 type CatalogItem = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
 /** Cards only need the cheapest combination (starting price + opening
  * selection); the full automatic table stays on the product page. */
@@ -677,20 +677,6 @@ function cheapestCombination<T extends CatalogItem>(item: T): T {
     .filter((entry) => Number(entry.price) > 0)
     .sort((a, b) => Number(a.price) - Number(b.price));
   return entries.length > 1 ? { ...item, combinationPrices: [entries[0]] } : item;
-}
-
-export function listingCatalog(catalog: PublicCatalog): PublicCatalog {
-  const lean = <T extends Record<string, unknown>>(item: T): T => ({
-    ...item,
-    details: undefined, seoTitle: undefined, seoDescription: undefined,
-    socialTitle: undefined, socialDescription: undefined,
-    englishDescription: undefined, seoTitleEn: undefined, seoDescriptionEn: undefined,
-  });
-  return {
-    ...catalog,
-    products: catalog.products.map((item) => cheapestCombination(lean(item))),
-    inquiries: catalog.inquiries.map((item) => cheapestCombination(lean(item))),
-  };
 }
 
 /** Product page: full combination table for the opened product only;

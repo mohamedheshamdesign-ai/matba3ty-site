@@ -37,14 +37,40 @@ export function AdminModal({
   });
 
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const box = boxRef.current;
+    const focusables = () =>
+      box ? [...box.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((el) => el.offsetParent !== null) : [];
+    // Initial focus inside the popup (first field, else the close X).
+    (focusables().find((el) => el.tagName === "INPUT" || el.tagName === "TEXTAREA") ??
+      focusables()[0])?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        const items = focusables();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (event.key !== "Escape") return;
       event.stopPropagation();
       if (promptRef.current) setPrompt(false);
       else requestCloseRef.current();
     };
     document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      opener?.focus?.();
+    };
   }, []);
 
   async function saveAndClose() {
@@ -86,13 +112,13 @@ export function AdminModal({
               <h2>حفظ التغييرات؟</h2>
               <p>غيّرت حاجات ولسه ما اتحفظتش. تحفظ اللي اتعمل ولا تخرج من غير حفظ؟</p>
               <div className="row">
-                <button type="button" className="button" disabled={saving} autoFocus onClick={saveAndClose}>
+                <button type="button" className="button" disabled={saving} onClick={saveAndClose}>
                   {saving ? "جاري الحفظ…" : "حفظ"}
                 </button>
                 <button type="button" className="button secondary" disabled={saving} onClick={onClose}>
                   خروج من غير حفظ
                 </button>
-                <button type="button" className="button secondary" disabled={saving} onClick={() => setPrompt(false)}>
+                <button type="button" className="button secondary" disabled={saving} autoFocus onClick={() => setPrompt(false)}>
                   إلغاء
                 </button>
               </div>

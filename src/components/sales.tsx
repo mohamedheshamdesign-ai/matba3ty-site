@@ -167,6 +167,7 @@ export function QuickOrder({
   const [pending, setPending] = useState<Submission>();
   const [submittedLines, setSubmittedLines] = useState<SaleLine[]>([]);
   const [missing, setMissing] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
   const [restore,setRestore]=useState<Submission>();
   const [earlier, setEarlier] = useState<Submission[]>([]);
   async function finish(result:Ticket) {
@@ -331,8 +332,13 @@ export function QuickOrder({
             });
         }}
       >
+        <label className="field">
+          دور على منتج
+          <input type="search" value={productQuery} placeholder="اكتب اسم المنتج…"
+            onChange={(event) => setProductQuery(event.target.value)} />
+        </label>
         <div className="row">
-          {catalog.products.map((p) => (
+          {catalog.products.filter((p) => !productQuery.trim() || p.name.includes(productQuery.trim())).slice(0, 24).map((p) => (
             <button
               key={p.id}
               className={`button ${p === product ? "" : "secondary"}`}

@@ -66,7 +66,7 @@ describe("ui rebuild v2: honest price and one clear path", () => {
   });
 
   it("quantity table shows real per-piece saving, never a marketing number", () => {
-    expect(product).toContain('وفّر <bdi dir="ltr">{saving}%</bdi> في سعر القطعة');
+    expect(product).toContain('سعر القطعة بيقل كل ما الكمية تكبر');
     expect(product).toContain("combinationPriceFor");
   });
 
@@ -103,12 +103,11 @@ describe("ui rebuild v2: design tokens and dashboard shape", () => {
     expect(css).not.toMatch(/\.button \{[^}]*background: var\(--gold/);
   });
 
-  it("dashboard shows daily sections and collapses the rest behind متقدم", () => {
+  it("dashboard navigation is four calm groups, nothing behind متقدم", () => {
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("شغل كل يوم");
-    expect(admin).toContain('className="admin-advanced"');
-    expect(admin).toContain("<summary>متقدم</summary>");
-    expect(admin).toContain('"overview", "orders", "quotations", "products", "choiceGroups", "storefront", "pos"');
+    for (const group of ["شغل كل يوم", "المنتجات والأسعار", "الإنتاج والتسليم", "المتجر والحسابات"])
+      expect(admin).toContain(group);
+    expect(admin).not.toContain('className="admin-advanced"');
     // Product editor stays 3 steps with no specs step.
     const manager = read("src/components/product-manager.tsx");
     expect(manager).toContain('const steps = ["المنتج والصور", "اختيارات العميل", "التسعير والنشر"]');

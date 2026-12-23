@@ -39,10 +39,13 @@ export function AdminModal({
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const box = boxRef.current;
-    const focusables = () =>
-      box ? [...box.querySelectorAll<HTMLElement>(
+    const focusables = () => {
+      const promptBox = box?.querySelector<HTMLElement>(".admin-modal-prompt-card");
+      const root = promptRef.current && promptBox ? promptBox : box;
+      return root ? [...root.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )].filter((el) => el.offsetParent !== null) : [];
+    };
     // Initial focus inside the popup (first field, else the close X).
     (focusables().find((el) => el.tagName === "INPUT" || el.tagName === "TEXTAREA") ??
       focusables()[0])?.focus();
@@ -67,8 +70,11 @@ export function AdminModal({
       else requestCloseRef.current();
     };
     document.addEventListener("keydown", onKey, true);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey, true);
+      document.body.style.overflow = previousOverflow;
       opener?.focus?.();
     };
   }, []);

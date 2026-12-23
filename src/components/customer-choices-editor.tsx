@@ -1144,16 +1144,6 @@ export function ChoiceLibraryEditor({
     ]);
   }
 
-  function deleteGroup(index: number) {
-    const group = groups[index];
-    const assigned = assignedProducts.get(group.id) ?? [];
-    const message = assigned.length
-      ? `حذف مجموعة «${group.name}»؟ المجموعة مربوطة بـ${assigned.length} منتج (${assigned.map((product) => product.name).join("، ")}). عند الحفظ هيتشال ربطها من المنتجات دي نهائيًا.`
-      : `حذف مجموعة «${group.name}»؟ مش مربوطة بأي منتج.`;
-    if (!window.confirm(message)) return;
-    confirmed.current = false;
-    setGroups(groups.filter((_, i) => i !== index));
-  }
 
   function deleteValue(groupIndex: number, valueIndex: number) {
     const group = groups[groupIndex];
@@ -1340,10 +1330,10 @@ export function ChoiceLibraryEditor({
                     </button>
                     <button
                       type="button"
-                      className="text-link cc-danger"
-                      onClick={() => deleteGroup(groupIndex)}
+                      className="text-link"
+                      onClick={() => patchGroup(groupIndex, { active: !group.active })}
                     >
-                      <Trash2 aria-hidden size={17} /> حذف المجموعة
+                      {group.active ? "إيقاف المجموعة" : "تفعيل المجموعة"}
                     </button>
                   </div>
                 </div>

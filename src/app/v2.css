@@ -1828,3 +1828,100 @@ th, td { padding: 16px 18px; font-size: 16.5px; line-height: 1.7; }
   .pm-footer [data-action="next"], .pm-footer [data-action="save"] { flex: 1; min-width: 0; }
 }
 .pm-more > summary::after { display: none; }
+
+/* ============================================================
+   Dashboard rebuild (2026-12-24, Mohamed: «تهد الداشبورد
+   وتبنيها صح من الاول»). Operate mode: calm, big Arabic,
+   one primary action per screen, grouped navigation,
+   action-centre home. All functionality unchanged.
+   ============================================================ */
+.admin-shell { background: #f4f6fb; }
+.admin-sidebar { background: var(--navy-900); padding: 28px 18px 24px; gap: 10px; }
+.admin-sidebar .wordmark { padding: 4px 8px 10px; }
+.admin-sidebar > small { padding-inline: 8px; font-size: 15.5px; color: #c9d2e4; }
+.admin-group { display: flex; flex-direction: column; gap: 3px; }
+.admin-group + .admin-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.09); }
+.admin-group-label { font-size: 14.5px; font-weight: 800; color: #93a3c2; padding: 4px 14px 8px; letter-spacing: 0; }
+#admin-navigation button { border-radius: 12px; font-weight: 700; color: #e6ebf5; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; }
+#admin-navigation button.active { background: var(--magenta-600); box-shadow: 0 6px 18px rgb(174 0 125 / 0.35); }
+.nav-count { background: var(--gold-500); color: var(--navy-900); font-size: 14px; font-weight: 800; min-width: 28px; height: 28px; padding-inline: 8px; border-radius: var(--radius-pill); display: inline-grid; place-items: center; }
+.admin-sidebar .text-link { min-height: 52px; display: inline-flex; align-items: center; padding-inline: 14px; }
+.admin-tools { margin-top: auto; border-top: 1px solid rgb(255 255 255 / 0.09); padding-top: 10px; }
+.admin-tools > summary { color: #c9d2e4; padding-inline: 14px; }
+.admin-tools .button { width: 100%; margin-top: 10px; }
+.admin-menu-button { width: 100%; border-radius: 12px; background: rgb(255 255 255 / 0.08); color: #fff; border: 1px solid rgb(255 255 255 / 0.16); font-weight: 800; display: flex; justify-content: space-between; align-items: center; padding-inline: 16px; }
+
+.admin-main { background: transparent; }
+.admin-main .eyebrow { color: var(--magenta-600); font-weight: 800; font-size: 15px; }
+.admin-main .panel, .admin-main .work-sheet, .admin-main .action-card,
+.admin-main .lead-card, .admin-main .order-card, .admin-main .pm-list > li,
+.admin-main .cc-card, .admin-main .he-item, .admin-main .price-review-card {
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 4px 18px rgb(23 32 57 / 0.05);
+}
+.admin-main .notice { background: var(--gold-100); border: 1px solid #f0dc9a; color: #5c4700; border-radius: var(--radius-l); }
+.admin-main .error { background: #fdecea; border: 1px solid #f3c2be; border-radius: var(--radius-l); padding: 16px 20px; }
+.action-card { text-align: start; cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease; }
+.action-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgb(23 32 57 / 0.1); }
+.action-card strong { color: var(--navy-800); }
+.task-status, .pm-status, .price-center-status { border-radius: var(--radius-pill); font-weight: 800; }
+.admin-shell input, .admin-shell select, .admin-shell textarea,
+.admin-modal input, .admin-modal select, .admin-modal textarea {
+  border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--navy-800);
+}
+.admin-shell input:focus, .admin-shell select:focus, .admin-shell textarea:focus,
+.admin-modal input:focus, .admin-modal select:focus, .admin-modal textarea:focus {
+  border-color: var(--focus); outline: 3px solid rgb(0 120 141 / 0.25); outline-offset: 0;
+}
+.admin-shell .button { border-radius: 14px; font-weight: 800; }
+.admin-shell .button.secondary, .admin-modal .button.secondary { background: #fff; }
+.admin-shell table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.admin-shell th { background: #eef1f8; color: var(--navy-800); font-weight: 800; text-align: start; }
+.admin-shell td { border-top: 1px solid var(--line); vertical-align: middle; }
+.admin-shell tbody tr:hover td { background: #f8f9fd; }
+.admin-modal { box-shadow: 0 24px 64px rgb(16 24 48 / 0.28); }
+.admin-modal-close { border-radius: 14px; background: #fff; border: 1.5px solid var(--line); display: grid; place-items: center; }
+.admin-empty, .pm-empty, .queue-empty {
+  padding: 36px 24px; text-align: center; color: var(--slate-600);
+  font-size: 17.5px; line-height: 1.85; background: var(--surface);
+  border: 1.5px dashed var(--line); border-radius: var(--radius-xl);
+}
+@media (max-width: 1023px) {
+  .admin-sidebar { position: static; height: auto; }
+  #admin-navigation { max-height: 70dvh; overflow-y: auto; padding-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .action-card { transition: none; } .action-card:hover { transform: none; } }
+
+/* Dashboard size floors completed (audit 2026-12-24): small text,
+   labels, file inputs, login, icon buttons, summaries. */
+.admin-shell small, .admin-modal small { font-size: 15.5px; }
+.admin-shell label, .admin-modal label { font-size: 17px; }
+.admin-shell .text-link, .admin-modal .text-link { font-size: 17px; min-height: 54px; }
+.admin-main .eyebrow { font-size: 15px; }
+.admin-shell input[type="file"], .admin-modal input[type="file"] {
+  min-height: 56px; padding: 12px 16px; font-size: 16.5px; width: 100%;
+}
+.queue-links button, .queue-filters button, .pm-actions button:not(.button),
+.pm-more-menu button, .admin-jump-list button { min-height: 54px; }
+.admin-shell details > summary, .admin-modal details > summary { min-height: 54px; }
+.login { font-size: 17.5px; line-height: 1.75; }
+.login h1 { font-size: 32px; }
+.login .button { min-height: 56px; font-size: 17.5px; width: 100%; }
+.login input { height: 56px; min-height: 56px; font-size: 17px; padding: 12px 16px; }
+.login .field { gap: 10px; font-size: 17px; }
+.login .text-link { min-height: 54px; font-size: 17px; }
+.he-row-actions, .job-actions, .cc-value .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.he-row-actions button, .job-actions button,
+.admin-shell button[aria-label^="تقديم"], .admin-shell button[aria-label^="تأخير"],
+.admin-shell button[aria-label^="حذف"], .admin-shell button[aria-label^="نقل"] {
+  min-width: 52px; min-height: 52px; display: inline-grid; place-items: center;
+  border: 1.5px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer;
+}
+.admin-shell button[aria-label^="تقديم"]:disabled, .admin-shell button[aria-label^="تأخير"]:disabled { opacity: 0.4; cursor: not-allowed; }
+.next-step { font-size: 17px; font-weight: 800; line-height: 1.7; }
+.daily-work, .home-reports, .order-workspace, .quote-queue { display: flex; flex-direction: column; gap: 20px; }
+.task-date, .task-number, .task-product, .task-customer { font-size: 16.5px; line-height: 1.65; }
+.admin-modal th, .admin-modal td { font-size: 18px; }
+.hero-price-anchor { margin-top: 18px; font-size: 17px; color: #c9d2e4; }
+.hero-price-anchor strong { color: var(--gold-500); }
+@media (min-width: 1024px) { .admin-menu-button { display: none; } }

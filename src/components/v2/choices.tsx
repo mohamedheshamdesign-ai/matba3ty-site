@@ -23,7 +23,7 @@ function deltaText(value: CustomerChoiceValue): string {
   const amount = Math.abs(delta).toLocaleString("ar-EG-u-nu-latn", {
     maximumFractionDigits: 2,
   });
-  return `${delta > 0 ? "+" : "−"}${amount} جنيه على إجمالي الطلب`;
+  return `${delta > 0 ? "+" : "−"}${amount} جنيه تقريبًا على إجمالي الطلب`;
 }
 
 export function CustomerChoices({
@@ -85,7 +85,7 @@ export function CustomerChoices({
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
                   {deltaText(value) && (
                     <small className="choice-delta">
-                      <bdi dir="ltr">{deltaText(value).split(" جنيه")[0]}</bdi> جنيه على إجمالي الطلب
+                      <bdi dir="ltr">{deltaText(value).split(" جنيه")[0]}</bdi> جنيه تقريبًا على إجمالي الطلب
                     </small>
                   )}
                 </label>

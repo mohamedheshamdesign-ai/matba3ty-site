@@ -169,7 +169,7 @@ function QuantityTable({
                   <td>{price !== null ? <bdi>{egp(price)}</bdi> : "يُأكد على واتساب"}</td>
                   <td>
                     {unit !== null ? <><bdi>{egp(unit)}</bdi> للقطعة</> : "—"}
-                    {saving > 0 && <span className="save"> · وفّر <bdi dir="ltr">{saving}%</bdi> في سعر القطعة</span>}
+                    {saving > 0 && <span className="save"> · سعر القطعة بيقل كل ما الكمية تكبر</span>}
                   </td>
                 </tr>
               );

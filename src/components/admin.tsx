@@ -730,7 +730,6 @@ export function Admin({ demo }: { demo: boolean }) {
             // Daily work first (orders/leads, products, choices, storefront);
             // everything else lives behind collapsed «متقدم». Sections the
             // account has no permission for never render at all.
-            const primary: Tab[] = ["overview", "orders", "quotations", "products", "choiceGroups", "storefront", "pos"];
             const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
             const renderLink = ([key, name]: [Tab, string]) => (
               <button
@@ -745,19 +744,34 @@ export function Admin({ demo }: { demo: boolean }) {
                 )}
               </button>
             );
-            const primaryLinks = nav.filter(([key]) => primary.includes(key));
-            const advancedLinks = nav.filter(([key]) => !primary.includes(key));
+            // Rebuilt navigation (2026-12-24): four calm groups, daily
+            // work first, nothing hidden behind a vague «متقدم». Every
+            // permitted section stays one tap away.
+            const groups: [string, Tab[]][] = [
+              ["شغل كل يوم", ["overview", "orders", "quotations", "pos"]],
+              ["المنتجات والأسعار", ["products", "choiceGroups", "categories", "simulator", "history"]],
+              ["الإنتاج والتسليم", ["production", "customers", "papers", "finishing", "sizes", "machines", "shipping", "discounts"]],
+              ["المتجر والحسابات", ["storefront", "settings", "reports", "staff", "audit"]],
+            ];
+            const grouped = new Set(groups.flatMap(([, keys]) => keys));
+            const rest = nav.filter(([key]) => !grouped.has(key));
             return (
               <>
-                <div className="admin-group">
-                  <small className="admin-group-label">شغل كل يوم</small>
-                  {primaryLinks.map(renderLink)}
-                </div>
-                {advancedLinks.length > 0 && (
-                  <details className="admin-advanced" open={advancedLinks.some(([key]) => key === tab) || undefined}>
-                    <summary>متقدم</summary>
-                    <div>{advancedLinks.map(renderLink)}</div>
-                  </details>
+                {groups.map(([label, keys]) => {
+                  const links = nav.filter(([key]) => keys.includes(key));
+                  if (!links.length) return null;
+                  return (
+                    <div className="admin-group" key={label}>
+                      <small className="admin-group-label">{label}</small>
+                      {links.map(renderLink)}
+                    </div>
+                  );
+                })}
+                {rest.length > 0 && (
+                  <div className="admin-group">
+                    <small className="admin-group-label">أقسام تانية</small>
+                    {rest.map(renderLink)}
+                  </div>
                 )}
               </>
             );
@@ -997,6 +1011,7 @@ export function Admin({ demo }: { demo: boolean }) {
                 ))}
               </tbody>
             </table>
+            {!data.audit.length && <p className="admin-empty">لسه مفيش نشاط متسجل. أي تعديل أو دخول هيظهر هنا.</p>}
           </section>
         )}
       </main>

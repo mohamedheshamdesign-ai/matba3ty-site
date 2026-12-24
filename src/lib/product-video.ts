@@ -42,7 +42,7 @@ export const bundledVideos: Record<string, ProductVideo> = {
   "branded-pencils": motion("promo-loop", "فيديو توضيحي لمنتجات دعائية مطبوعة من مطبعتي"),
   "branded-tech": motion("promo-loop", "فيديو توضيحي لمنتجات دعائية مطبوعة من مطبعتي"),
   "bubble-mailers": motion("envelope-mailer-loop", "فيديو توضيحي لظرف ومغلف مطبوع من مطبعتي"),
-  "business-cards": motion("business-cards-loop", "فيديو توضيحي لكارت مطبوع بيتقلب وش وضهر من مطبعتي"),
+  "business-cards": motion("business-cards-flow-loop", "فيديو توضيحي لكارت مطبوع بيتقلب وش وضهر من مطبعتي"),
   "car-magnets-decals": motion("stickers-loop", "فيديو توضيحي لاستيكر مطبوع بيتقشر من مطبعتي"),
   "coasters": motion("promo-loop", "فيديو توضيحي لمنتجات دعائية مطبوعة من مطبعتي"),
   "desk-calendars": motion("notebook-calendar-loop", "فيديو توضيحي لنوت بوك وتقويم مطبوع من مطبعتي"),
@@ -174,7 +174,7 @@ export const bundledVideos: Record<string, ProductVideo> = {
   "wrapping-paper": motion("wrap-tape-loop", "فيديو توضيحي لورق تغليف وشريط مطبوع من مطبعتي"),
   "x-banner": motion("roll-up-loop", "فيديو توضيحي لرول أب مطبوع من مطبعتي"),
   "yard-signs": motion("sign-board-loop", "فيديو توضيحي للافتة مطبوعة من مطبعتي"),
-  "printing-business-cards": motion("business-cards-loop", "فيديو توضيحي لكارت مطبوع بيتقلب وش وضهر من مطبعتي"),
+  "printing-business-cards": motion("business-cards-flow-loop", "فيديو توضيحي لكارت مطبوع بيتقلب وش وضهر من مطبعتي"),
   "printing-flyers": motion("flyers-loop", "فيديو توضيحي لفلاير مطبوع من مطبعتي"),
   "printing-stickers": motion("stickers-loop", "فيديو توضيحي لاستيكر مطبوع بيتقشر من مطبعتي"),
 };

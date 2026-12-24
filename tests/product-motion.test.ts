@@ -68,3 +68,14 @@ test("conversion events are env-gated, no fake IDs", () => {
   expect(read("src/components/v2/cart-page.tsx")).toContain('trackConversion("cart_send"');
   expect(read("src/lib/client.ts")).toContain('trackConversion("quote_submit")');
 });
+
+test("video is a gallery slide beside images, Flow loop for business cards", () => {
+  const storefront = read("src/components/v2/storefront.tsx");
+  const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home:"));
+  expect(photos).toContain('label: "فيديو توضيحي"');
+  expect(photos).toContain("gallery-video-thumb");
+  expect(photos).toContain("inGallery");
+  expect(photos).not.toContain("<ProductMotion");
+  expect(resolveProductVideo({ id: "business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-flow-loop.mp4");
+  expect(resolveProductVideo({ id: "printing-business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-flow-loop.mp4");
+});

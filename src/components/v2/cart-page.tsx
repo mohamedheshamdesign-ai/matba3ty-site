@@ -9,6 +9,10 @@ import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { trackConversion } from "@/lib/analytics-events";
 import { storedAttributionRef } from "@/lib/attribution";
 import { readCart, updateCart, type CartItem } from "./cart";
+import { isApprovedBaseLine } from "@/lib/approved-prices";
+import {
+  canStepCartTier, stepCartTier, type CartTierProduct,
+} from "@/lib/cart-tiers";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
 
 // WhatsApp cart (owner request 2026-12-21): collect several products, then
@@ -37,6 +41,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   const [loaded, setLoaded] = useState(false);
   const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "", notes: "" });
   const [error, setError] = useState("");
+  const [tiers, setTiers] = useState<Record<string, CartTierProduct>>({});
 
   useEffect(() => {
     const load = () => { setItems(readCart()); setLoaded(true); };
@@ -52,6 +57,22 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     return () => { window.clearTimeout(timer); window.removeEventListener("cart-change", load); };
   }, []);
 
+  const tierIds = [...new Set(items.map((item) => item.productId))].join(",");
+  useEffect(() => {
+    if (!tierIds) return;
+    const controller = new AbortController();
+    fetch(`/api/v1/cart-tiers?ids=${encodeURIComponent(tierIds)}`, {
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { tiers?: CartTierProduct[] } | null) => {
+        if (data?.tiers)
+          setTiers(Object.fromEntries(data.tiers.map((tier) => [tier.id, tier])));
+      })
+      .catch(() => { /* pack scaling still works without tiers */ });
+    return () => controller.abort();
+  }, [tierIds]);
+
   const setField = (field: keyof typeof customer, value: string) => {
     setCustomer((current) => {
       const next = { ...current, [field]: value };
@@ -64,11 +85,11 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   // 100 = 250. Every other line, tier or surcharge is preliminary and
   // the cart is the one place that label belongs.
   const approvedLine = (item: CartItem) => {
-    const slug = catalog.products.find((product) => product.id === item.productId)?.slug
+    const slug = tiers[item.productId]?.slug
+      ?? catalog.products.find((product) => product.id === item.productId)?.slug
       ?? catalog.inquiries.find((product) => product.id === item.productId)?.slug;
-    return (item.packs ?? 1) === 1 && item.quantity === 100 &&
-      ((slug === "business-cards" || slug === "printing-business-cards") && Number(item.price) === 200 ||
-       (slug === "flyers" || slug === "printing-flyers") && Number(item.price) === 250);
+    return (item.packs ?? 1) === 1 &&
+      isApprovedBaseLine(slug, item.quantity, Number(item.price));
   };
   const preliminary = !catalog.settings.pricesVerified &&
     items.some((item) => linePrice(item) !== null && !approvedLine(item));
@@ -90,6 +111,25 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
           ? { ...entry, packs, baseQuantity, basePrice,
               quantity: baseQuantity * packs,
               price: String(Math.round(Number(basePrice) * packs * 100) / 100) }
+          : entry));
+      setItems(next);
+    } catch { setError("تعذّر تعديل السلة. حدّث الصفحة وجرّب تاني."); }
+  }
+
+  // Real tiers first: 100 -> 200 cards re-prices to the 200-tier price.
+  // Lines without a priced tier fall back to pack scaling (minus) or
+  // stay put — the + control is never a dead button.
+  async function stepQuantity(item: CartItem, delta: 1 | -1) {
+    const stepped = stepCartTier(item, tiers[item.productId], delta);
+    if (!stepped) {
+      if (delta === -1 && (item.packs ?? 1) > 1) await changePacks(item, -1);
+      return;
+    }
+    try {
+      const next = await updateCart((current) => current.map((entry) =>
+        entry.key === item.key
+          ? { ...entry, ...stepped, packs: 1,
+              baseQuantity: stepped.quantity, basePrice: stepped.price }
           : entry));
       setItems(next);
     } catch { setError("تعذّر تعديل السلة. حدّث الصفحة وجرّب تاني."); }
@@ -138,7 +178,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
         <h1 id="cart-title">سلة الطلب</h1>
         <p className="muted">
           اجمع أكتر من منتج وابعت طلبك كله في رسالة واتساب واحدة.
-          السعر النهائي وطريقة الدفع وموعد التسليم بيتأكدوا على واتساب قبل التنفيذ.
+          السعر النهائي وموعد التسليم بيتأكدوا على واتساب قبل التنفيذ.
         </p>
 
         {!loaded ? (
@@ -169,14 +209,18 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                     {item.design && <p className="muted">التصميم: {item.design}</p>}
                     <div className="cart-line-foot">
                       <span className="packs-control" role="group" aria-label={`كمية ${item.name}`}>
-                        <button type="button" onClick={() => void changePacks(item, -1)}
-                          disabled={(item.packs ?? 1) <= 1} aria-label={`قلّل كمية ${item.name}`}>
+                        <button type="button" onClick={() => void stepQuantity(item, -1)}
+                          disabled={!canStepCartTier(item, tiers[item.productId], -1) && (item.packs ?? 1) <= 1}
+                          aria-label={`قلّل كمية ${item.name}`}>
                           <Minus size={18} aria-hidden="true" />
                         </button>
                         <strong><bdi>{item.quantity}</bdi> قطعة</strong>
-                        <button type="button" onClick={() => void changePacks(item, 1)}
-                          disabled title="الكمية الأكبر اختارها من صفحة المنتج عشان تاخد سعر الكمية الصح"
-                          aria-label={`زوّد كمية ${item.name} من صفحة المنتج`}>
+                        <button type="button" onClick={() => void stepQuantity(item, 1)}
+                          disabled={!canStepCartTier(item, tiers[item.productId], 1)}
+                          title={canStepCartTier(item, tiers[item.productId], 1)
+                            ? "زوّد للكمية اللي بعدها بسعرها الحقيقي"
+                            : "دي أكبر كمية مسعّرة — كمية أكبر اختارها من صفحة المنتج أو أكدها على واتساب"}
+                          aria-label={`زوّد كمية ${item.name}`}>
                           <Plus size={18} aria-hidden="true" />
                         </button>
                       </span>

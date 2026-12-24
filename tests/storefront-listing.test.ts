@@ -197,7 +197,7 @@ describe("I-2/I-6/I-24: head, quote picker, alt and sitemap", () => {
       .not.toContain("السعر مبدئي يُأكد على واتساب");
   });
 
-  it("sitemap lastmod reflects the 2026-12-23 content change", () => {
-    expect(CONTENT_LAST_MODIFIED.toISOString()).toBe("2026-12-23T00:00:00.000Z");
+  it("sitemap lastmod reflects the 2026-12-24 content change", () => {
+    expect(CONTENT_LAST_MODIFIED.toISOString()).toBe("2026-12-24T00:00:00.000Z");
   });
 });

@@ -30,6 +30,7 @@ import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
 import type { EditorGuard } from "./admin";
+import { AdminModal } from "./admin-modal";
 
 export type ChoiceGroup = ShopConfig["choiceGroups"][number];
 export type ChoiceValue = ChoiceGroup["values"][number];
@@ -1105,78 +1106,65 @@ export function ChoiceLibraryEditor({
       current.map((group, i) => (i === index ? { ...group, ...values } : group)),
     );
   }
-  function patchValue(
-    groupIndex: number,
-    valueIndex: number,
-    values: Partial<ChoiceValue>,
-  ) {
-    const group = groups[groupIndex];
-    patchGroup(groupIndex, {
-      values: group.values.map((value, i) =>
-        i === valueIndex ? { ...value, ...values } : value,
-      ),
-    });
-  }
-
   function addGroup() {
     const id = uniqueId("choice", new Set(groups.map((group) => group.id)));
     const valueId = uniqueId("value", new Set());
-    confirmed.current = false;
-    setGroups([
-      ...groups,
-      {
-        id,
-        name: "اختيار جديد",
-        description: "",
-        active: true,
-        defaultValueId: valueId,
-        values: [
-          {
-            id: valueId,
-            label: "اختيار 1",
-            hint: "",
-            priceDelta: "",
-            paperId: "",
-            finishingIds: [],
-          },
-        ],
-      },
-    ]);
+    const draft: ChoiceGroup = {
+      id,
+      name: "اختيار جديد",
+      description: "",
+      active: true,
+      defaultValueId: valueId,
+      values: [
+        {
+          id: valueId,
+          label: "اختيار 1",
+          hint: "",
+          priceDelta: "",
+          paperId: "",
+          finishingIds: [],
+        },
+      ],
+    };
+    setEditing({ draft, isNew: true, snapshot: JSON.stringify(draft) });
   }
 
 
-  function deleteValue(groupIndex: number, valueIndex: number) {
-    const group = groups[groupIndex];
-    const value = group.values[valueIndex];
-    if (group.values.length <= 1) return;
-    const assigned = assignedProducts.get(group.id)?.length ?? 0;
-    if (
-      !window.confirm(
-        `حذف اختيار «${value.label}» من «${group.name}»؟` +
-          (assigned
-            ? ` المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
-            : ""),
-      )
-    )
-      return;
-    const values = group.values.filter((_, i) => i !== valueIndex);
-    patchGroup(groupIndex, {
-      values,
-      defaultValueId:
-        group.defaultValueId === value.id ? values[0].id : group.defaultValueId,
+
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<{
+    draft: ChoiceGroup;
+    isNew: boolean;
+    snapshot: string;
+  } | null>(null);
+
+  const visibleGroups = groups
+    .map((group, index) => ({ group, index }))
+    .filter(({ group }) => {
+      const needle = query.trim().toLowerCase();
+      if (!needle) return true;
+      return [group.name, group.id, ...group.values.map((value) => value.label)]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle);
     });
-  }
 
-  async function save() {
-    if (busy || stale) return;
-    if (errors.length) {
-      setFeedback({ error: true, text: errors[0] });
-      return;
+  async function save(nextGroups: ChoiceGroup[] = groups): Promise<boolean> {
+    if (busy || stale) return false;
+    const saveErrors = choiceGroupErrors(nextGroups);
+    if (saveErrors.length) {
+      setFeedback({ error: true, text: saveErrors[0] });
+      return false;
     }
+    const deletedNext = initial.filter(
+      (group) =>
+        !nextGroups.some((item) => item.id === group.id) &&
+        (assignedProducts.get(group.id)?.length ?? 0) > 0,
+    );
     if (
-      deletedAssigned.length &&
+      deletedNext.length &&
       !window.confirm(
-        `هتحذف ${deletedAssigned.length} مجموعة مربوطة بمنتجات (${deletedAssigned
+        `هتحذف ${deletedNext.length} مجموعة مربوطة بمنتجات (${deletedNext
           .map(
             (group) =>
               `«${group.name}» من ${assignedProducts.get(group.id)?.length ?? 0} منتج`,
@@ -1184,13 +1172,13 @@ export function ChoiceLibraryEditor({
           .join("، ")}). الحفظ هيشيل ربطها من المنتجات دي نهائيًا. أكمل الحفظ؟`,
       )
     )
-      return;
+      return false;
     setBusy(true);
     setFeedback(undefined);
     try {
       await api(
         "admin",
-        { section: "choiceGroups", value: groups, version: baseVersion },
+        { section: "choiceGroups", value: nextGroups, version: baseVersion },
         "PATCH",
       );
     } catch (error) {
@@ -1204,10 +1192,11 @@ export function ChoiceLibraryEditor({
               ? error.message
               : "تعذّر حفظ اختيارات العميل.",
       });
-      return;
+      return false;
     }
     confirmed.current = true;
-    setInitial(structuredClone(groups));
+    setGroups(structuredClone(nextGroups));
+    setInitial(structuredClone(nextGroups));
     try {
       await refresh();
       setFeedback({
@@ -1221,7 +1210,89 @@ export function ChoiceLibraryEditor({
     } finally {
       setBusy(false);
     }
+    return true;
   }
+
+  function confirmDeactivate(group: ChoiceGroup): boolean {
+    const attached = assignedProducts.get(group.id)?.length ?? 0;
+    return window.confirm(
+      `إيقاف مجموعة «${group.name}»؟` +
+        (attached
+          ? ` المجموعة مربوطة بـ${attached} منتج، وهتختفي منهم كلهم لحد ما تفعّلها تاني. الربط نفسه مش هيتمسح.`
+          : " هتختفي من العميل لحد ما تفعّلها تاني."),
+    );
+  }
+
+  function toggleGroupActive(index: number) {
+    const group = groups[index];
+    if (group.active && !confirmDeactivate(group)) return;
+    patchGroup(index, { active: !group.active });
+  }
+
+  function openEdit(group: ChoiceGroup) {
+    const draft = structuredClone(group);
+    setEditing({ draft, isNew: false, snapshot: JSON.stringify(draft) });
+  }
+
+  function patchDraft(values: Partial<ChoiceGroup>) {
+    setEditing((current) =>
+      current ? { ...current, draft: { ...current.draft, ...values } } : current,
+    );
+  }
+  function patchDraftValue(valueIndex: number, values: Partial<ChoiceValue>) {
+    setEditing((current) =>
+      current
+        ? {
+            ...current,
+            draft: {
+              ...current.draft,
+              values: current.draft.values.map((value, i) =>
+                i === valueIndex ? { ...value, ...values } : value,
+              ),
+            },
+          }
+        : current,
+    );
+  }
+  function deleteDraftValue(valueIndex: number) {
+    if (!editing) return;
+    const { draft } = editing;
+    const value = draft.values[valueIndex];
+    if (draft.values.length <= 1) return;
+    const assigned = assignedProducts.get(draft.id)?.length ?? 0;
+    if (
+      !window.confirm(
+        `حذف اختيار «${value.label}» من «${draft.name}»؟` +
+          (assigned
+            ? ` المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
+            : ""),
+      )
+    )
+      return;
+    const values = draft.values.filter((_, i) => i !== valueIndex);
+    patchDraft({
+      values,
+      defaultValueId:
+        draft.defaultValueId === value.id ? values[0].id : draft.defaultValueId,
+    });
+  }
+
+  async function commitDraft(): Promise<boolean> {
+    if (!editing) return false;
+    const nextGroups = editing.isNew
+      ? [...groups, editing.draft]
+      : groups.map((group) =>
+          group.id === editing.draft.id ? editing.draft : group,
+        );
+    const saved = await save(nextGroups);
+    if (saved) setEditing(null);
+    return saved;
+  }
+
+  const draft = editing?.draft;
+  const draftAttached = draft
+    ? (assignedProducts.get(draft.id) ?? [])
+    : [];
 
   return (
     <section className="product-manager cc-library" dir="rtl" aria-label="اختيارات العميل">
@@ -1233,16 +1304,9 @@ export function ChoiceLibraryEditor({
           </button>
         </div>
         <p>
-          دي الاختيارات البسيطة اللي العميل بيختار منها على صفحة المنتج، زي نوع
-          الورق والحماية والكمية. كل اختيار مربوط من ورا الكواليس بورق أو
-          تشطيب أو أوجه أو كمية من بياناتك الفنية، والعميل مش بيشوف الربط ده.
-          اربط المجموعات بالمنتجات من تعديل كل منتج، خطوة «اختيارات العميل».
-        </p>
-        <p className="notice">
-          إضافة السعر: سيبها فاضية لو السعر يُأكد على واتساب، واكتب 0 لو
-          الاختيار من غير إضافة، أو اكتب رقم بالجنيه بيتزود مرة واحدة على
-          إجمالي سطر الطلب. مفيش أسعار بتتخمن: أي اختيار فاضي بيحوّل السطر
-          لـ«يُأكد على واتساب» بدل ما يظهر رقم غلط.
+          الاختيارات البسيطة اللي العميل بيختار منها على صفحة المنتج، وربطها
+          الفني من ورا الكواليس. دوس «تعديل» على أي مجموعة عشان تفتحها في
+          نافذة، واربط المجموعات بالمنتجات من تعديل كل منتج.
         </p>
         {feedback && (
           <div
@@ -1282,6 +1346,15 @@ export function ChoiceLibraryEditor({
             </ul>
           </div>
         )}
+        <label className="field">
+          بحث في مجموعات الاختيارات
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="اسم المجموعة أو اختيار جواها"
+          />
+        </label>
         {!groups.length && (
           <p className="notice">
             المكتبة فاضية. العميل مش هيشوف أي اختيارات على المنتجات. اعمل
@@ -1289,333 +1362,80 @@ export function ChoiceLibraryEditor({
             هيرجع يضيف حاجة من نفسه.
           </p>
         )}
-        <fieldset className="pm-work pm-stack" disabled={busy} aria-busy={busy}>
-          {groups.map((group, groupIndex) => {
-            const assigned = assignedProducts.get(group.id) ?? [];
+        {!!groups.length && !visibleGroups.length && (
+          <p className="notice" role="status">
+            مفيش مجموعات مطابقة لبحثك.
+          </p>
+        )}
+        <ul className="pm-list cc-group-list">
+          {visibleGroups.map(({ group, index }) => {
+            const attached = assignedProducts.get(group.id)?.length ?? 0;
             return (
-              <fieldset className="cc-card pm-stack" key={group.id}>
-                <legend>
-                  {group.name || "مجموعة من غير اسم"}
-                  {!group.active && " (موقوفة)"}
-                </legend>
-                <div className="pm-row pm-between">
+              <li key={group.id} data-choice-group-id={group.id}>
+                <div className="pm-name">
+                  <strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
                   <small>
-                    مربوطة بـ{assigned.length} منتج
-                    {!!assigned.length &&
-                      `: ${assigned.map((product) => product.name).join("، ")}`}
-                    {" · "}الكود <bdi dir="ltr">{group.id}</bdi>
+                    مربوطة بـ{attached} منتج · {group.values.length} اختيار ·{" "}
+                    {group.values.map((value) => value.label).join(" / ")}
                   </small>
-                  <div className="pm-row">
-                    <button
-                      type="button"
-                      aria-label={`تقديم ${group.name}`}
-                      disabled={groupIndex === 0}
-                      onClick={() => {
-                        confirmed.current = false;
-                        setGroups(move(groups, groupIndex, -1));
-                      }}
-                    >
-                      <ArrowUp aria-hidden size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`تأخير ${group.name}`}
-                      disabled={groupIndex === groups.length - 1}
-                      onClick={() => {
-                        confirmed.current = false;
-                        setGroups(move(groups, groupIndex, 1));
-                      }}
-                    >
-                      <ArrowDown aria-hidden size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="text-link"
-                      onClick={() => patchGroup(groupIndex, { active: !group.active })}
-                    >
-                      {group.active ? "إيقاف المجموعة" : "تفعيل المجموعة"}
-                    </button>
-                  </div>
                 </div>
-                <div className="pm-pair">
-                  <label className="field">
-                    اسم المجموعة كما يظهر للعميل
-                    <input
-                      maxLength={120}
-                      value={group.name}
-                      onChange={(event) =>
-                        patchGroup(groupIndex, { name: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    الاختيار الافتراضي
-                    <select
-                      value={group.defaultValueId}
-                      onChange={(event) =>
-                        patchGroup(groupIndex, {
-                          defaultValueId: event.target.value,
-                        })
-                      }
-                    >
-                      <option value="">أول اختيار مفعّل</option>
-                      {group.values.map((value) => (
-                        <option key={value.id} value={value.id}>
-                          {value.label || value.id}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="pm-state">
+                  <span className="pm-status" data-mode={group.active ? "instant" : "draft"}>
+                    {group.active ? "مفعّلة للعميل" : "موقوفة"}
+                  </span>
                 </div>
-                <label className="field">
-                  وصف قصير تحت الاسم (اختياري)
-                  <input
-                    maxLength={300}
-                    value={group.description}
-                    onChange={(event) =>
-                      patchGroup(groupIndex, { description: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="cc-check">
-                  <input
-                    type="checkbox"
-                    checked={group.active}
-                    onChange={(event) =>
-                      patchGroup(groupIndex, { active: event.target.checked })
-                    }
-                  />
-                  <strong>مفعّلة للعميل</strong>
-                  <small>إيقافها بيخفيها من كل المنتجات المربوطة بيها من غير ما يمسح الربط.</small>
-                </label>
-
-                <ul className="cc-values">
-                  {group.values.map((value, valueIndex) => (
-                    <li key={value.id} className="cc-value pm-stack">
-                      <div className="pm-row pm-between">
-                        <strong>
-                          {value.label || "اختيار من غير اسم"}
-                          {group.defaultValueId === value.id && " · الافتراضي"}
-                        </strong>
-                        <div className="pm-row">
-                          <button
-                            type="button"
-                            aria-label={`تقديم ${value.label}`}
-                            disabled={valueIndex === 0}
-                            onClick={() =>
-                              patchGroup(groupIndex, {
-                                values: move(group.values, valueIndex, -1),
-                              })
-                            }
-                          >
-                            <ArrowUp aria-hidden size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`تأخير ${value.label}`}
-                            disabled={valueIndex === group.values.length - 1}
-                            onClick={() =>
-                              patchGroup(groupIndex, {
-                                values: move(group.values, valueIndex, 1),
-                              })
-                            }
-                          >
-                            <ArrowDown aria-hidden size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            className="text-link cc-danger"
-                            disabled={group.values.length <= 1}
-                            title={
-                              group.values.length <= 1
-                                ? "المجموعة محتاجة اختيار واحد على الأقل"
-                                : undefined
-                            }
-                            onClick={() => deleteValue(groupIndex, valueIndex)}
-                          >
-                            <Trash2 aria-hidden size={16} /> حذف
-                          </button>
-                        </div>
-                      </div>
-                      <div className="pm-pair">
-                        <label className="field">
-                          اسم الاختيار كما يظهر للعميل
-                          <input
-                            maxLength={120}
-                            value={value.label}
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                label: event.target.value,
-                              })
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          وصف قصير (إحساس أو استخدام)
-                          <input
-                            maxLength={200}
-                            value={value.hint}
-                            placeholder="زي: اختيار مقترح"
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                hint: event.target.value,
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                      <div className="pm-pair">
-                        <label className="field">
-                          إضافة السعر بالجنيه على إجمالي السطر
-                          <input
-                            dir="ltr"
-                            inputMode="decimal"
-                            value={value.priceDelta}
-                            placeholder="يُأكد على واتساب"
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                priceDelta: event.target.value,
-                              })
-                            }
-                          />
-                          <small>
-                            فاضية = يُأكد على واتساب · 0 = من غير إضافة · رقم =
-                            إضافة بالجنيه. الحالي: {priceDeltaText(value.priceDelta)}
-                          </small>
-                        </label>
-                        <label className="field">
-                          الورق المرتبط فنيًا
-                          <select
-                            value={value.paperId ?? ""}
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                paperId: event.target.value,
-                              })
-                            }
-                          >
-                            <option value="">من غير ربط ورق</option>
-                            {paperGroups.map(([label, papers]) => (
-                              <optgroup key={label} label={label}>
-                                {papers.map((paper) => (
-                                  <option key={paper.id} value={paper.id}>
-                                    {paper.name}
-                                    {paper.gsm ? ` · ${paper.gsm} جرام` : ""}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            ))}
-                          </select>
-                          <small>العميل مش بيشوف الربط ده؛ بيظهر لفريقك في الطلب.</small>
-                        </label>
-                      </div>
-                      <div className="pm-pair">
-                        <label className="field">
-                          الأوجه المرتبطة
-                          <select
-                            value={value.sides ?? ""}
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                sides: event.target.value
-                                  ? (Number(event.target.value) as 1 | 2)
-                                  : undefined,
-                              })
-                            }
-                          >
-                            <option value="">من غير تحديد أوجه</option>
-                            <option value="1">وش واحد</option>
-                            <option value="2">وش وضهر</option>
-                          </select>
-                        </label>
-                        <label className="field">
-                          الكمية المرتبطة
-                          <input
-                            dir="ltr"
-                            type="number"
-                            min={1}
-                            max={100000}
-                            value={
-                              value.quantity !== undefined &&
-                              Number.isFinite(value.quantity)
-                                ? value.quantity
-                                : ""
-                            }
-                            placeholder="من غير كمية"
-                            onChange={(event) =>
-                              patchValue(groupIndex, valueIndex, {
-                                quantity: event.target.value
-                                  ? event.target.valueAsNumber
-                                  : undefined,
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                      <details>
-                        <summary>
-                          التشطيبات المرتبطة فنيًا ({value.finishingIds.length})
-                        </summary>
-                        <div className="pm-checks">
-                          {config.finishing.map((item) => (
-                            <label key={item.id} className="cc-check">
-                              <input
-                                type="checkbox"
-                                checked={value.finishingIds.includes(item.id)}
-                                onChange={(event) =>
-                                  patchValue(groupIndex, valueIndex, {
-                                    finishingIds: event.target.checked
-                                      ? [...value.finishingIds, item.id]
-                                      : value.finishingIds.filter(
-                                          (id) => id !== item.id,
-                                        ),
-                                  })
-                                }
-                              />
-                              {item.name}
-                            </label>
-                          ))}
-                          {!config.finishing.length && (
-                            <small>مفيش عمليات تشطيب في البيانات الفنية لسه.</small>
-                          )}
-                        </div>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="button secondary cc-add-value"
-                  onClick={() => {
-                    const id = uniqueId(
-                      "value",
-                      new Set(group.values.map((value) => value.id)),
-                    );
-                    patchGroup(groupIndex, {
-                      values: [
-                        ...group.values,
-                        {
-                          id,
-                          label: `اختيار ${group.values.length + 1}`,
-                          hint: "",
-                          priceDelta: "",
-                          paperId: "",
-                          finishingIds: [],
-                        },
-                      ],
-                    });
-                  }}
-                >
-                  <Plus aria-hidden size={17} /> اختيار جديد في «{group.name}»
-                </button>
-              </fieldset>
+                <div className="pm-row pm-actions">
+                  <button
+                    type="button"
+                    aria-label={`تقديم ${group.name}`}
+                    disabled={index === 0 || busy}
+                    onClick={() => {
+                      confirmed.current = false;
+                      setGroups(move(groups, index, -1));
+                    }}
+                  >
+                    <ArrowUp aria-hidden size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`تأخير ${group.name}`}
+                    disabled={index === groups.length - 1 || busy}
+                    onClick={() => {
+                      confirmed.current = false;
+                      setGroups(move(groups, index, 1));
+                    }}
+                  >
+                    <ArrowDown aria-hidden size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => toggleGroupActive(index)}
+                  >
+                    {group.active ? "إيقاف المجموعة" : "تفعيل المجموعة"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    data-action="edit-choice-group"
+                    aria-label={`تعديل ${group.name}`}
+                    disabled={busy}
+                    onClick={() => openEdit(group)}
+                  >
+                    تعديل
+                  </button>
+                </div>
+              </li>
             );
           })}
-        </fieldset>
+        </ul>
         <div className="pm-row pm-between cc-savebar">
           <span role="status">
             {busy
               ? "جاري الحفظ…"
               : dirty
-                ? "فيه تعديلات لسه ما اتحفظتش."
+                ? "فيه تعديلات لسه ما اتحفظتش (ترتيب أو إيقاف مجموعات)."
                 : "كل التعديلات محفوظة."}
           </span>
           <div className="pm-row">
@@ -1627,7 +1447,6 @@ export function ChoiceLibraryEditor({
                 if (window.confirm("إلغاء كل التعديلات اللي ما اتحفظتش؟")) {
                   confirmed.current = false;
                   if (stale) {
-                    // Adopt the newer server copy instead of the stale base.
                     setInitial(structuredClone(config.choiceGroups));
                     setGroups(structuredClone(config.choiceGroups));
                     setBaseVersion(version);
@@ -1651,6 +1470,306 @@ export function ChoiceLibraryEditor({
           </div>
         </div>
       </div>
+
+      {editing && draft && (
+        <AdminModal
+          label={`تعديل مجموعة ${draft.name || "اختيار جديد"}`}
+          wide
+          isDirty={() => JSON.stringify(draft) !== editing.snapshot}
+          onSave={commitDraft}
+          onClose={() => setEditing(null)}
+        >
+          <div className="pm-stack cc-group-editor">
+            <div className="pm-editor-head">
+              <h2>{editing.isNew ? "مجموعة جديدة" : `تعديل: ${draft.name || "مجموعة من غير اسم"}`}</h2>
+              <p>
+                مربوطة بـ{draftAttached.length} منتج
+                {!!draftAttached.length &&
+                  `: ${draftAttached.slice(0, 3).map((product) => product.name).join("، ")}${draftAttached.length > 3 ? ` و${draftAttached.length - 3} منتج تاني` : ""}`}
+                {" · "}الكود <bdi dir="ltr">{draft.id}</bdi>
+              </p>
+            </div>
+            <p className="notice">
+              إضافة السعر: سيبها فاضية لو السعر يُأكد على واتساب، واكتب 0 لو
+              الاختيار من غير إضافة، أو اكتب رقم بالجنيه بيتزود مرة واحدة على
+              إجمالي سطر الطلب.
+            </p>
+            <div className="pm-pair">
+              <label className="field">
+                اسم المجموعة كما يظهر للعميل
+                <input
+                  maxLength={120}
+                  value={draft.name}
+                  onChange={(event) => patchDraft({ name: event.target.value })}
+                />
+              </label>
+              <label className="field">
+                الاختيار الافتراضي
+                <select
+                  value={draft.defaultValueId}
+                  onChange={(event) =>
+                    patchDraft({ defaultValueId: event.target.value })
+                  }
+                >
+                  <option value="">أول اختيار مفعّل</option>
+                  {draft.values.map((value) => (
+                    <option key={value.id} value={value.id}>
+                      {value.label || value.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="field">
+              وصف قصير تحت الاسم (اختياري)
+              <input
+                maxLength={300}
+                value={draft.description}
+                onChange={(event) =>
+                  patchDraft({ description: event.target.value })
+                }
+              />
+            </label>
+            <label className="cc-check">
+              <input
+                type="checkbox"
+                checked={draft.active}
+                onChange={(event) => {
+                  if (!event.target.checked && draft.active && !confirmDeactivate(draft))
+                    return;
+                  patchDraft({ active: event.target.checked });
+                }}
+              />
+              <strong>مفعّلة للعميل</strong>
+              <small>إيقافها بيخفيها من كل المنتجات المربوطة بيها من غير ما يمسح الربط.</small>
+            </label>
+
+            <ul className="cc-values">
+              {draft.values.map((value, valueIndex) => (
+                <li key={value.id} className="cc-value pm-stack">
+                  <div className="pm-row pm-between">
+                    <strong>
+                      {value.label || "اختيار من غير اسم"}
+                      {draft.defaultValueId === value.id && " · الافتراضي"}
+                    </strong>
+                    <div className="pm-row">
+                      <button
+                        type="button"
+                        aria-label={`تقديم ${value.label}`}
+                        disabled={valueIndex === 0}
+                        onClick={() =>
+                          patchDraft({ values: move(draft.values, valueIndex, -1) })
+                        }
+                      >
+                        <ArrowUp aria-hidden size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`تأخير ${value.label}`}
+                        disabled={valueIndex === draft.values.length - 1}
+                        onClick={() =>
+                          patchDraft({ values: move(draft.values, valueIndex, 1) })
+                        }
+                      >
+                        <ArrowDown aria-hidden size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-link cc-danger"
+                        disabled={draft.values.length <= 1}
+                        title={
+                          draft.values.length <= 1
+                            ? "المجموعة محتاجة اختيار واحد على الأقل"
+                            : undefined
+                        }
+                        onClick={() => deleteDraftValue(valueIndex)}
+                      >
+                        <Trash2 aria-hidden size={16} /> حذف
+                      </button>
+                    </div>
+                  </div>
+                  <div className="pm-pair">
+                    <label className="field">
+                      اسم الاختيار كما يظهر للعميل
+                      <input
+                        maxLength={120}
+                        value={value.label}
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, { label: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      وصف قصير (إحساس أو استخدام)
+                      <input
+                        maxLength={200}
+                        value={value.hint}
+                        placeholder="زي: اختيار مقترح"
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, { hint: event.target.value })
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="pm-pair">
+                    <label className="field">
+                      إضافة السعر بالجنيه على إجمالي السطر
+                      <input
+                        dir="ltr"
+                        inputMode="decimal"
+                        value={value.priceDelta}
+                        placeholder="يُأكد على واتساب"
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, {
+                            priceDelta: event.target.value,
+                          })
+                        }
+                      />
+                      <small>
+                        فاضية = يُأكد على واتساب · 0 = من غير إضافة · رقم =
+                        إضافة بالجنيه. الحالي: {priceDeltaText(value.priceDelta)}
+                      </small>
+                    </label>
+                    <label className="field">
+                      الورق المرتبط فنيًا
+                      <select
+                        value={value.paperId ?? ""}
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, {
+                            paperId: event.target.value,
+                          })
+                        }
+                      >
+                        <option value="">من غير ربط ورق</option>
+                        {paperGroups.map(([label, papers]) => (
+                          <optgroup key={label} label={label}>
+                            {papers.map((paper) => (
+                              <option key={paper.id} value={paper.id}>
+                                {paper.name}
+                                {paper.gsm ? ` · ${paper.gsm} جرام` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                      <small>العميل مش بيشوف الربط ده؛ بيظهر لفريقك في الطلب.</small>
+                    </label>
+                  </div>
+                  <div className="pm-pair">
+                    <label className="field">
+                      الأوجه المرتبطة
+                      <select
+                        value={value.sides ?? ""}
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, {
+                            sides: event.target.value
+                              ? (Number(event.target.value) as 1 | 2)
+                              : undefined,
+                          })
+                        }
+                      >
+                        <option value="">من غير تحديد أوجه</option>
+                        <option value="1">وش واحد</option>
+                        <option value="2">وش وضهر</option>
+                      </select>
+                    </label>
+                    <label className="field">
+                      الكمية المرتبطة
+                      <input
+                        dir="ltr"
+                        type="number"
+                        min={1}
+                        max={100000}
+                        value={
+                          value.quantity !== undefined &&
+                          Number.isFinite(value.quantity)
+                            ? value.quantity
+                            : ""
+                        }
+                        placeholder="من غير كمية"
+                        onChange={(event) =>
+                          patchDraftValue(valueIndex, {
+                            quantity: event.target.value
+                              ? event.target.valueAsNumber
+                              : undefined,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                  <details>
+                    <summary>
+                      التشطيبات المرتبطة فنيًا ({value.finishingIds.length})
+                    </summary>
+                    <div className="pm-checks">
+                      {config.finishing.map((item) => (
+                        <label key={item.id} className="cc-check">
+                          <input
+                            type="checkbox"
+                            checked={value.finishingIds.includes(item.id)}
+                            onChange={(event) =>
+                              patchDraftValue(valueIndex, {
+                                finishingIds: event.target.checked
+                                  ? [...value.finishingIds, item.id]
+                                  : value.finishingIds.filter(
+                                      (id) => id !== item.id,
+                                    ),
+                              })
+                            }
+                          />
+                          {item.name}
+                        </label>
+                      ))}
+                      {!config.finishing.length && (
+                        <small>مفيش عمليات تشطيب في البيانات الفنية لسه.</small>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="button secondary cc-add-value"
+              onClick={() => {
+                const id = uniqueId(
+                  "value",
+                  new Set(draft.values.map((value) => value.id)),
+                );
+                patchDraft({
+                  values: [
+                    ...draft.values,
+                    {
+                      id,
+                      label: `اختيار ${draft.values.length + 1}`,
+                      hint: "",
+                      priceDelta: "",
+                      paperId: "",
+                      finishingIds: [],
+                    },
+                  ],
+                });
+              }}
+            >
+              <Plus aria-hidden size={17} /> اختيار جديد في «{draft.name}»
+            </button>
+            <div className="pm-footer">
+              <span role="status">
+                {busy ? "جاري الحفظ…" : "الحفظ بيحفظ المجموعة دي في المكتبة على طول."}
+              </span>
+              <button
+                type="button"
+                className="button"
+                data-action="save-choice-group"
+                disabled={busy || stale}
+                onClick={() => void commitDraft()}
+              >
+                <Check aria-hidden size={18} /> حفظ المجموعة
+              </button>
+            </div>
+          </div>
+        </AdminModal>
+      )}
     </section>
   );
 }

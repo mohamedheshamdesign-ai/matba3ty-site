@@ -123,6 +123,9 @@ export function Editor({
   path?: string;
   ownerControls?: boolean;
 }) {
+  // WhatsApp-only ordering: manual-transfer payment fields are not part
+  // of the model, so they never render (stored values stay untouched).
+  if (name === "transferEnabled" || name === "transferInstructions") return null;
   if (name === "quoteRequestsEnabled" && (!isPrelaunch() || !ownerControls)) return null;
   if (path.startsWith("operating-") && ["home","headline","description","banner","email","address","whatsapp"].includes(name)) return null;
   const label =
@@ -285,6 +288,56 @@ export function Editor({
   }
   if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
+    if (path === "operating") {
+      // Store settings grouped by owner decision, not one long form.
+      const groups: [string, string[]][] = [
+        ["المتجر", ["shopName", "about"]],
+        ["الطلبات والسياسات", ["policyNote", "artworkNote", "quoteRequestsEnabled"]],
+        ["الأسعار", ["minimumOrder", "minJobPrice", "roundingStep", "pricesVerified"]],
+      ];
+      const grouped = new Set(groups.flatMap(([, keys]) => keys));
+      const renderField = (key: string) => (
+        <Editor
+          config={config}
+          ownerControls={ownerControls}
+          key={key}
+          name={key}
+          path={`${path}-${key}`}
+          value={record[key]}
+          onChange={(next) => onChange({ ...record, [key]: next })}
+        />
+      );
+      return (
+        <div className="stack settings-groups">
+          <p className="notice">
+            الطلب والتأكيد على واتساب بس — مفيش دفع أونلاين ولا دفع عند
+            الاستلام على الموقع، فمفيش إعدادات تحويل يدوي هنا.
+          </p>
+          {groups.map(([title, keys]) => {
+            const present = keys.filter((key) => key in record);
+            if (!present.length) return null;
+            return (
+              <fieldset className="stack settings-group" key={title}>
+                <legend>{title}</legend>
+                <div className="editor-grid">{present.map(renderField)}</div>
+              </fieldset>
+            );
+          })}
+          {Object.keys(record).some(
+            (key) => !grouped.has(key) && !["home", "headline", "description", "banner", "email", "address", "whatsapp", "transferEnabled", "transferInstructions"].includes(key),
+          ) && (
+            <fieldset className="stack settings-group">
+              <legend>إعدادات تانية</legend>
+              <div className="editor-grid">
+                {Object.keys(record)
+                  .filter((key) => !grouped.has(key))
+                  .map(renderField)}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="editor-grid">
         {Object.entries(record)

@@ -798,13 +798,15 @@ export function Admin({ demo }: { demo: boolean }) {
         </button>
         </details>
       </aside>
-      <main className="admin-main" id="main">
+      <main className="admin-main" id="main" data-tab={tab}>
         <div className="row between">
           <div>
             <div className="eyebrow">مساحة شغلك</div>
             <h1 tabIndex={-1}>{nav.find(([key]) => key === tab)?.[1]}</h1>
           </div>
           <div className="admin-head-tools">
+            <details className="admin-jump-details">
+            <summary>روّح بسرعة لقسم</summary>
             <div className="admin-jump">
               <label className="sr-only" htmlFor="admin-jump-input">روّح بسرعة لقسم</label>
               <input id="admin-jump-input" type="search" value={jump} autoComplete="off"
@@ -827,6 +829,7 @@ export function Admin({ demo }: { demo: boolean }) {
                 </div>
               )}
             </div>
+            </details>
             <button
               className="text-link refresh-data"
               disabled={busy}
@@ -837,7 +840,7 @@ export function Admin({ demo }: { demo: boolean }) {
           </div>
         </div>
         {data.demo && (
-          <p className="notice">
+          <p className="notice admin-demoted-notice">
             بيئة تجربة: كل الخامات والأسعار والعملاء هنا وهميين. تسجيل الدخول
             فيها للتجربة فقط.
           </p>
@@ -848,7 +851,7 @@ export function Admin({ demo }: { demo: boolean }) {
           </p>
         )}
         {notice && (
-          <p role="status" className="notice">
+          <p role="status" className="notice admin-demoted-notice">
             {notice}
           </p>
         )}
@@ -859,7 +862,7 @@ export function Admin({ demo }: { demo: boolean }) {
           </div>
         )}
         {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
-          <div key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}>
+          <div className="admin-home-board" key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}>
             <WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined}>
               {/* Home order: intervention → readiness → price centre →
                   today's queue → reports (inside WorkQueue). */}
@@ -1649,7 +1652,7 @@ const leadOriginLabels: Record<string, string> = {
   product: "صفحة منتج", cart: "السلة", quote: "عرض سعر",
   floating: "زرار واتساب العائم", contact: "التواصل", home: "الرئيسية",
 };
-/** Every «اطلب على واتساب» click with its complete details, recorded before
+/** Every «أكد على واتساب» click with its complete details, recorded before
  * wa.me opened. The record proves the click; whether the message was
  * actually sent shows inside WhatsApp itself. */
 function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
@@ -1665,10 +1668,10 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
     <section className="panel stack" aria-label="طلبات واتساب">
       <div className="row between">
         <h2>طلبات واتساب{fresh ? ` (${fresh} جديد)` : ""}</h2>
-        <small>كل ضغطة «اطلب على واتساب» بتتسجل هنا بكل تفاصيلها قبل ما يفتح واتساب. التسجيل يثبت الضغطة، وتأكيد إرسال الرسالة بيبان في واتساب نفسه.</small>
+        <small>كل ضغطة «أكد على واتساب» بتتسجل هنا بكل تفاصيلها قبل ما يفتح واتساب. التسجيل يثبت الضغطة، وتأكيد إرسال الرسالة بيبان في واتساب نفسه.</small>
       </div>
       {!leads.length ? (
-        <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا بكل تفاصيله.</p>
+        <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا بكل تفاصيله.</p>
       ) : (
         <div className="lead-cards">
           {leads.map((lead) => (

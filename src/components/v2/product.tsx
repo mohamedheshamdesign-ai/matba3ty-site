@@ -11,6 +11,7 @@ import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
 import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
+import { priceIsPreliminary } from "@/lib/approved-prices";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { debugEvent } from "@/lib/staging";
 import { trackConversion } from "@/lib/analytics-events";
@@ -348,7 +349,10 @@ export function ProductBuilder({
         options: optionsText,
         quantity: line.quantity,
         price: displayPrice,
-        preliminary: !catalog.settings.pricesVerified,
+        preliminary: priceIsPreliminary({
+          pricesVerified: catalog.settings.pricesVerified,
+          slug: product.slug, quantity: line.quantity, price: displayPrice,
+        }),
         sourceRef,
         customer,
       }, design)
@@ -356,7 +360,10 @@ export function ProductBuilder({
   const recordOrder = () => recordWhatsAppClick({
     origin: "product", productId: product.id, productName: product.name,
     choices: optionsText, quantity: line.quantity, shownPrice: displayPrice,
-    preliminaryPrice: !catalog.settings.pricesVerified, notes: designNote(design, ""),
+    preliminaryPrice: priceIsPreliminary({
+      pricesVerified: catalog.settings.pricesVerified,
+      slug: product.slug, quantity: line.quantity, price: displayPrice,
+    }), notes: designNote(design, ""),
     customerName: customer.name, customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
@@ -723,7 +730,11 @@ export function InquiryBuilder({
     quantity: packs.length ? undefined : orderQuantity,
     quantityLabel: packs.length ? packName : undefined,
     price: detailed ? combinationPrice : null,
-    preliminary: !catalog.settings.pricesVerified,
+    preliminary: priceIsPreliminary({
+      pricesVerified: catalog.settings.pricesVerified,
+      slug: product.slug, quantity: orderQuantity,
+      price: detailed ? combinationPrice : null,
+    }),
     sourceRef,
   }, design);
   const escapeWhatsApp = whatsappHref(
@@ -744,7 +755,11 @@ export function InquiryBuilder({
     origin: "product", productId: product.id, productName: product.name,
     choices: optionsText, quantity: orderQuantity,
     shownPrice: detailed ? combinationPrice : startInfo?.price ?? null,
-    preliminaryPrice: !catalog.settings.pricesVerified,
+    preliminaryPrice: priceIsPreliminary({
+      pricesVerified: catalog.settings.pricesVerified,
+      slug: product.slug, quantity: orderQuantity,
+      price: detailed ? combinationPrice : startInfo?.price ?? null,
+    }),
     notes: designNote(design, ""),
   });
   const [added, setAdded] = useState(false);

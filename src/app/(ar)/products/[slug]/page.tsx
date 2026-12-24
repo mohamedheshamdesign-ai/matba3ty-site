@@ -13,6 +13,7 @@ import {productData,productInfo,translated} from '@/lib/discoverability';
 import {categoryPath} from '@/lib/categories';
 import {ProductDetailsSection} from "@/components/product-details";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
+import { APPROVED_BASES } from "@/lib/approved-prices";
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
@@ -33,7 +34,13 @@ export async function generateMetadata({
   const catalog = await getCatalog();
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
-  return productInfo(product,`طباعة ${product.name} في مصر من مطبعتي — اختيارات بسيطة والسعر ظاهر قبل الطلب${catalog.settings.pricesVerified?'':' (سعر مبدئي يُأكد على واتساب)'}. ${description(product,catalog) || product.shortDescription || ''} اطلب على واتساب وهنأكد السعر النهائي والتنفيذ معاك قبل ما نبدأ.`);
+  const base = APPROVED_BASES[slug];
+  const priceNote = catalog.settings.pricesVerified
+    ? ''
+    : base
+      ? ` (سعر ${base.unitLabel} ${base.price} جنيه معتمد، والكميات الأكبر أو الإضافات سعرها مبدئي يُأكد على واتساب)`
+      : ' (سعر مبدئي يُأكد على واتساب)';
+  return productInfo(product,`طباعة ${product.name} في مصر من مطبعتي — اختيارات بسيطة والسعر ظاهر قبل الطلب${priceNote}. ${description(product,catalog) || product.shortDescription || ''} أكد على واتساب وهنأكد التنفيذ معاك قبل ما نبدأ.`);
 }
 export default async function ProductPage({
   params,

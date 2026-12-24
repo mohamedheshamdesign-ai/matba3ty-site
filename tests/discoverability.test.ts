@@ -33,6 +33,9 @@ it('uses reciprocal product URLs and escapes markup without asserting a price',(
   expect(json).not.toContain('<');
   const [data,breadcrumb]=JSON.parse(json)['@graph'];
   expect(data.description).toBe('Example </script> sample');
-  expect(data).not.toHaveProperty('offers');
+  // Demo's first product is business cards: only the owner-approved base
+  // (200 EGP / 100) may publish, scoped to exactly 100 pieces.
+  expect(data.offers).toMatchObject({price:200,priceCurrency:'EGP',
+    eligibleQuantity:{minValue:100,maxValue:100}});
   expect(breadcrumb.itemListElement[1].item).toBe(data.url);
 });

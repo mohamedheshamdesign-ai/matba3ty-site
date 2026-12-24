@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
+import { isApprovedSlug } from "@/lib/approved-prices";
 
 /** Owner's price review, one product at a time so it never feels like a
  * wall of numbers: missing prices first (they lock approval), then every
@@ -29,11 +30,11 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
 
   type Item =
     | { kind: "missing"; id: string; name: string; reason: string }
-    | { kind: "priced"; id: string; name: string; price: number; automatic: boolean; seeded: boolean };
+    | { kind: "priced"; id: string; name: string; price: number; automatic: boolean; seeded: boolean; slug: string };
   const items = useMemo<Item[]>(() => [
     ...missing.map(({ product, reason }) => ({ kind: "missing" as const, id: product.id, name: product.name, reason })),
     ...[...priced].sort((a, b) => a.price - b.price)
-      .map(({ product, price, automatic }) => ({ kind: "priced" as const, id: product.id, name: product.name, price, automatic, seeded: product.seededPrice })),
+      .map(({ product, price, automatic }) => ({ kind: "priced" as const, id: product.id, name: product.name, price, automatic, seeded: product.seededPrice, slug: product.slug })),
   ], [missing, priced]);
 
   const [index, setIndex] = useState(0);
@@ -42,7 +43,8 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
   const currentItem = items[Math.min(index, Math.max(items.length - 1, 0))];
   const doneCount = items.filter((item) => reviewed.has(item.id)).length;
   const allReviewed = items.length > 0 && doneCount === items.length;
-  const currentSeeded = currentItem?.kind === "priced" && currentItem.seeded && !verified;
+  const currentApprovedBase = currentItem?.kind === "priced" && isApprovedSlug(currentItem.slug);
+  const currentSeeded = currentItem?.kind === "priced" && currentItem.seeded && !verified && !currentApprovedBase;
   const technicalGap = states.technical.unapproved > 0;
 
   function markAndNext() {
@@ -123,14 +125,16 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
               <p className="price-review-price">
                 يبدأ من <strong><bdi>{egp(currentItem.price)}</bdi></strong>
                 {currentItem.automatic ? " · بيتحسب أوتوماتيك من اختيارات العميل" : ""}
-                {currentItem.seeded && !verified
+                {currentSeeded
                   ? <small> · سعر أساسي مبدئي لسه ما اعتمدتوش</small>
-                  : <small> · سعر أساسي معتمد</small>}
+                  : <small> · سعر أساسي معتمد{currentApprovedBase ? " (الكروت 200 للمية والفلاير 250 للمية)" : ""}</small>}
               </p>
             )}
             <div className="row price-review-actions">
-              <button type="button" className="button secondary"
-                disabled={index === 0} onClick={() => setIndex(index - 1)}>اللي قبله</button>
+              {index > 0 && (
+                <button type="button" className="button secondary"
+                  onClick={() => setIndex(index - 1)}>اللي قبله</button>
+              )}
               {currentItem.kind === "missing" && (
                 <button type="button" className="button secondary" onClick={openProducts}>حط سعره</button>
               )}
@@ -170,7 +174,7 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
             : "لما المنتج المعروض فوق يكون سعره لسه مبدئي، الزر ده يعتمده كسعر أساسي منك."}</small>
         </div>
         <div className="price-action">
-          <button type="button" className={verified ? "button secondary" : "button"}
+          <button type="button" className="button secondary"
             onClick={openSettings} disabled={verified || blocked}
             title={blocked ? "كمّل أسعار المنتجات الناقصة الأول" : undefined}>
             اعتماد سياسة ظهور السعر

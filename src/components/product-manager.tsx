@@ -162,7 +162,13 @@ function confirmArchive(product: Product) {
 
 export function ProductManager({ config, version, editorGuard, refresh, featured }: ManagerProps) {
   const [session, setSession] = useState<Session>();
-  const [filters, setFilters] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
+  const [filters, setFiltersState] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
+  // Render 24 at a time: 147 full rows made the list heavy to open/scroll.
+  const [visibleCount, setVisibleCount] = useState(24);
+  const setFilters = (next: typeof filters) => {
+    setFiltersState(next);
+    setVisibleCount(24);
+  };
   const [feedback, report] = useState<Feedback>();
   const [busy, setBusy] = useState(false);
   const confirmed = useRef(false);
@@ -359,7 +365,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
               <button className="text-link" type="button" onClick={() => setFilters({ ...filters, query: "", status: "", quick: "", category: "" })}>عرض الكل</button>
             </div>}
             <ul className="pm-list">
-              {results.map((p) => (
+              {results.slice(0, visibleCount).map((p) => (
                 <li key={p.id} data-product-id={p.id}>
                   <Photo product={p} />
                   <div className="pm-name">
@@ -395,6 +401,15 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 </li>
               ))}
             </ul>
+            {results.length > visibleCount && (
+              <div className="pm-row pm-between">
+                <span role="status">ظاهر {visibleCount} من {results.length} منتج</span>
+                <button type="button" className="button secondary"
+                  onClick={() => setVisibleCount((count) => count + 24)}>
+                  اعرض منتجات أكتر
+                </button>
+              </div>
+            )}
             <ProductWorkbook key={version} version={version} save={save} />
           </div>
         )}

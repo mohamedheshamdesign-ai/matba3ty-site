@@ -670,20 +670,34 @@ export type PublicCatalog = ReturnType<typeof publicCatalog>;
 // only (lib/listing.ts cardItem/homeSlice/listingPage, I-1); the full
 // catalog stays on the server behind /api/v1/listing.
 type CatalogItem = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
-/** Cards only need the cheapest combination (starting price + opening
- * selection); the full automatic table stays on the product page. */
-function cheapestCombination<T extends CatalogItem>(item: T): T {
-  const entries = (item.combinationPrices ?? [])
-    .filter((entry) => Number(entry.price) > 0)
-    .sort((a, b) => Number(a.price) - Number(b.price));
-  return entries.length > 1 ? { ...item, combinationPrices: [entries[0]] } : item;
-}
 
 /** Product page: full combination table for the opened product only;
  * every other product keeps just its cheapest entry for related cards. */
 export function productCatalog(catalog: PublicCatalog, slug: string): PublicCatalog {
+  return shellCatalog(catalog, slug);
+}
+
+/** Shell catalog for pages that only need settings/categories/product
+ * identity (guide, cart): strip details, galleries, choices and price
+ * tables from every product so the page payload stays small. Product
+ * pages keep the opened product whole and trim the rest to card data. */
+export function shellCatalog(catalog: PublicCatalog, keepSlug?: string): PublicCatalog {
   const trim = <T extends CatalogItem>(item: T): T =>
-    item.slug === slug ? item : cheapestCombination(item);
+    item.slug === keepSlug ? item : {
+      ...item,
+      description: "",
+      shortDescription: "",
+      details: undefined,
+      gallery: [],
+      video: undefined,
+      customerChoices: [],
+      // Cheapest combination only (related cards show «ابتداءً من»);
+      // slicing the first entry could advertise a pricier tier.
+      combinationPrices: [...(item.combinationPrices ?? [])]
+        .filter((entry) => Number(entry.price) > 0)
+        .sort((a, b) => Number(a.price) - Number(b.price))
+        .slice(0, 1),
+    } as T;
   return {
     ...catalog,
     products: catalog.products.map(trim),

@@ -2010,15 +2010,3 @@ th, td { padding: 16px 18px; font-size: 16.5px; line-height: 1.7; }
 @media (min-width: 900px) { .admin-edit-page { padding: 32px; } }
 .price-table-grid { min-width: 640px; }
 .price-table-grid .cell-input { width: 110px !important; max-width: 110px; }
-
-/* Video as a gallery slide beside product images (2026-12-24). */
-.product-video-gallery { height: 100%; }
-.product-video-gallery video { border: 0; border-radius: 0; height: 100%; }
-.product-video-gallery figcaption { padding: 8px 12px; background: var(--surface); }
-.gallery-video-thumb { position: relative; display: block; width: 76px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-s); background: var(--paper); }
-.gallery-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery-video-thumb span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 22px; text-shadow: 0 1px 8px rgb(0 0 0 / .55); }
-.gallery-main { aspect-ratio: 4 / 3; }
-.gallery-main .artwork, .gallery-main .product-video-gallery { position: absolute; inset: 0; }
-.gallery-main .artwork img { width: 100%; height: 100%; object-fit: cover; }
-.product-video-gallery figcaption { display: none; }

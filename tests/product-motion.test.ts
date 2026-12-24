@@ -69,13 +69,13 @@ test("conversion events are env-gated, no fake IDs", () => {
   expect(read("src/lib/client.ts")).toContain('trackConversion("quote_submit")');
 });
 
-test("video is a gallery slide beside images, Flow loop for business cards", () => {
+test("video stays below gallery, thumbnails have no caption text (owner 2026-12-24)", () => {
   const storefront = read("src/components/v2/storefront.tsx");
   const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home:"));
-  expect(photos).toContain('label: "فيديو توضيحي"');
-  expect(photos).toContain("gallery-video-thumb");
-  expect(photos).toContain("inGallery");
-  expect(photos).not.toContain("<ProductMotion");
-  expect(resolveProductVideo({ id: "business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-flow-loop.mp4");
-  expect(resolveProductVideo({ id: "printing-business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-flow-loop.mp4");
+  expect(photos).toContain("<ProductMotion product={product} />");
+  expect(photos).not.toContain("gallery-video-thumb");
+  expect(photos).not.toContain("inGallery");
+  expect(photos).not.toContain("<small>{image.label}</small>");
+  expect(resolveProductVideo({ id: "business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-loop.mp4");
+  expect(resolveProductVideo({ id: "printing-business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-loop.mp4");
 });

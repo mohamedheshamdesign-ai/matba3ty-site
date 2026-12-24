@@ -562,87 +562,82 @@ export function RelatedProducts({ catalog, product }: {
 
 export function ProductPhotos({ product }: { product: Listing }) {
   const images = productGallery(product);
-  const video = resolveProductVideo(product);
-  const rotation = resolveRotation(product);
-  const videos = [video, rotation && rotation.src !== video?.src ? rotation : undefined].filter(Boolean);
-  type Slide = { kind: "image"; image: (typeof images)[number]; label: string } | { kind: "video"; video: (typeof videos)[number]; label: string };
-  const slides: Slide[] = [
-    ...(images[0] ? [{ kind: "image" as const, image: images[0], label: images[0].label }] : []),
-    ...videos.map((item) => ({ kind: "video" as const, video: item, label: "فيديو توضيحي" })),
-    ...images.slice(1).map((image) => ({ kind: "image" as const, image, label: image.label })),
-  ];
   const [active, setActive] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const touchX = useRef<number | null>(null);
-  const current = slides[Math.min(active, slides.length - 1)];
+  const current = images[Math.min(active, images.length - 1)];
   const move = (step: number) => {
     setZoomed(false);
-    setActive((value) => (value + step + slides.length) % slides.length);
+    setActive((value) => (value + step + images.length) % images.length);
   };
   if (!current) return <Artwork kind={product.artwork} color={product.color} alt={product.name} />;
   return (
     <div>
       <div
-        className={`gallery-main${zoomed && current.kind === "image" ? " gallery-zoomed" : ""}`}
+        className={`gallery-main${zoomed ? " gallery-zoomed" : ""}`}
         role="group"
-        aria-label={`صور وفيديو ${product.name}`}
-        tabIndex={slides.length > 1 ? 0 : undefined}
+        aria-label={`صور ${product.name}`}
+        tabIndex={images.length > 1 ? 0 : undefined}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft") move(1);
           if (event.key === "ArrowRight") move(-1);
         }}
         onTouchStart={(event) => { touchX.current = event.touches[0].clientX; }}
         onTouchEnd={(event) => {
-          if (touchX.current === null || slides.length < 2) return;
+          if (touchX.current === null || images.length < 2) return;
           const dx = event.changedTouches[0].clientX - touchX.current;
           touchX.current = null;
           if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
         }}
       >
-        {current.kind === "video" && current.video ? (
-          <ProductVideo video={current.video} productName={product.name} inGallery />
-        ) : current.kind === "image" ? (
-          <Artwork eager alt={current.image.alt} kind={product.artwork} color={product.color} image={current.image.id} />
-        ) : null}
-        {slides.length > 1 && (
+        <Artwork eager alt={current.alt} kind={product.artwork} color={product.color} image={current.id} />
+        {images.length > 1 && (
           <>
-            <button type="button" className="gallery-arrow gallery-prev" aria-label="اللي قبلها" onClick={() => move(-1)}>›</button>
-            <button type="button" className="gallery-arrow gallery-next" aria-label="اللي بعدها" onClick={() => move(1)}>‹</button>
-            <span className="gallery-counter" aria-live="polite">{active + 1} / {slides.length} · {current.label}</span>
+            <button type="button" className="gallery-arrow gallery-prev" aria-label="الصورة اللي قبلها" onClick={() => move(-1)}>›</button>
+            <button type="button" className="gallery-arrow gallery-next" aria-label="الصورة اللي بعدها" onClick={() => move(1)}>‹</button>
+            <span className="gallery-counter" aria-live="polite">{active + 1} / {images.length} · {current.label}</span>
           </>
         )}
       </div>
-      <p className="gallery-disclosure">الصور والفيديو للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
-      {current.kind === "image" && (
-        <div className="row gallery-tools">
-          <button type="button" className="text-link" aria-pressed={zoomed}
-            onClick={() => setZoomed((value) => !value)}>
-            {zoomed ? "تصغير الصورة" : "تكبير الصورة"}
-          </button>
-          <a className="text-link" href={imagePath(current.image.id)} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>
-        </div>
-      )}
-      {slides.length > 1 && (
-        <div className="gallery" aria-label="صور وفيديو المنتج">
-          {slides.map((slide, index) => (
-            <button type="button" key={slide.kind === "image" ? slide.image.id : slide.video?.src} aria-pressed={index === active}
-              aria-label={slide.label}
+      <p className="gallery-disclosure">الصور للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
+      <div className="row gallery-tools">
+        <button type="button" className="text-link" aria-pressed={zoomed}
+          onClick={() => setZoomed((value) => !value)}>
+          {zoomed ? "تصغير الصورة" : "تكبير الصورة"}
+        </button>
+        <a className="text-link" href={imagePath(current.id)} target="_blank" rel="noopener">عرض الصورة بحجم أكبر ↖</a>
+      </div>
+      {images.length > 1 && (
+        <div className="gallery">
+          {images.map((image, index) => (
+            <button type="button" key={image.id} aria-pressed={index === active}
+              aria-label={image.label}
               onClick={() => { setActive(index); setZoomed(false); }}>
-              {slide.kind === "video" && slide.video ? (
-                <span className="gallery-video-thumb">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={slide.video.poster} alt="" loading="lazy" />
-                  <span aria-hidden="true">▶</span>
-                </span>
-              ) : slide.kind === "image" ? (
-                <Artwork thumbnail image={slide.image.id} kind={product.artwork} />
-              ) : null}
-              <small>{slide.label}</small>
+              <Artwork thumbnail image={image.id} kind={product.artwork} />
             </button>
           ))}
         </div>
       )}
+      <ProductMotion product={product} />
     </div>
+  );
+}
+
+/** Illustrative motion under the gallery: short loop and Blender
+ * rotation where one exists. Product pages only — cards stay
+ * image/title/price/turnaround. (Interactive 3D viewer removed
+ * 2026-12-23 at the owner's direction.) */
+export function ProductMotion({ product }: { product: Listing }) {
+  const video = resolveProductVideo(product);
+  const rotation = resolveRotation(product);
+  if (!video && !rotation) return null;
+  return (
+    <section className="product-motion" aria-label={`فيديو ومعاينة ${product.name}`}>
+      {video && <ProductVideo video={video} productName={product.name} />}
+      {rotation && rotation.src !== video?.src && (
+        <ProductVideo video={rotation} productName={product.name} />
+      )}
+    </section>
   );
 }
 

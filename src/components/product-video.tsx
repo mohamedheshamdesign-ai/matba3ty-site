@@ -6,10 +6,9 @@ import { trackConversion } from "@/lib/analytics-events";
 /** Calm product loop: poster first, loads/plays only while visible,
  * muted + playsInline, paused off-screen, never autoplays for
  * prefers-reduced-motion (poster + explicit play button instead). */
-export function ProductVideo({ video, productName, inGallery = false }: {
+export function ProductVideo({ video, productName }: {
   video: ProductVideoData;
   productName: string;
-  inGallery?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
@@ -46,7 +45,7 @@ export function ProductVideo({ video, productName, inGallery = false }: {
   }, [visible, reduced, manualPlay]);
 
   return (
-    <figure className={`product-video${inGallery ? " product-video-gallery" : ""}`}>
+    <figure className="product-video">
       <video
         ref={ref}
         src={visible || manualPlay ? video.src : undefined}

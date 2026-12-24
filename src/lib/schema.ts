@@ -342,6 +342,21 @@ export const configSchema = z
     // Set once the owner-directed 2026-12-23 card-paper group (300/350g)
     // has replaced the generic paper group on business-card products.
     cardPaper20261223Applied: z.boolean().default(false),
+    // Owner workbook price tables (2026-12-24): preliminary size/quantity
+    // grids imported from his Excel, editable in the dashboard, never
+    // published as approved prices.
+    priceTables: z.array(z.object({
+      id,
+      name: title,
+      productSlug: z.string().trim().max(70).default(""),
+      note: z.string().trim().max(300).default(""),
+      columns: z.array(z.string().trim().min(1).max(60)).min(1).max(30),
+      rows: z.array(z.object({
+        label: z.string().trim().min(1).max(120),
+        cells: z.array(z.union([money, z.literal("")])).max(30),
+      })).max(200),
+    })).max(60).default([]),
+    workbook20261224Applied: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

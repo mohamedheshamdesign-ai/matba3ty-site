@@ -107,8 +107,8 @@ it("initializes the pinned clean production catalog and enforces a first passwor
     product.pricing.method === "markup" && product.pricing.markupPct === 0 &&
     product.overheadPct === 0 && product.priceBreaks.length === 0)).toBe(true);
   expect(value.config).toMatchObject({ sizes: [], machines: [], shipping: [{ enabled: false }] });
-  expect(value.config.papers).toHaveLength(130);
-  expect(value.config.finishing).toHaveLength(18);
+  expect(value.config.papers).toHaveLength(137);
+  expect(value.config.finishing).toHaveLength(53);
   expect(value.config.settings).toMatchObject({ pricesVerified: false, transferEnabled: false, quoteRequestsEnabled: false, minimumOrder: "0", minJobPrice: "0" });
   expect(value.orders).toEqual([]);
   expect(value.quotations).toEqual([]);

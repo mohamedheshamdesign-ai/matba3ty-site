@@ -30,7 +30,8 @@ import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
-import { AdminModal } from "./admin-modal";
+import { RowMenu, EditPage } from "./row-menu";
+import { PriceTablesEditor } from "./price-tables";
 import { WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
@@ -69,6 +70,7 @@ const sectionNames = {
   shipping: "الشحن",
   discounts: "الخصومات",
   settings: "الرئيسية والتواصل",
+  priceTables: "جداول أسعار الملف",
 };
 type Section = keyof typeof sectionNames;
 type Tab =
@@ -82,6 +84,7 @@ type Tab =
   | "customers"
   | "reports"
   | "simulator"
+  | "priceTables"
   | "staff"
   | "history"
   | "audit";
@@ -701,6 +704,7 @@ export function Admin({ demo }: { demo: boolean }) {
       ["sizes", sectionNames.sizes],
       ["machines", sectionNames.machines],
       ["simulator", "محاكي الأسعار"],
+      ["priceTables", "جداول أسعار الملف"],
       ["shipping", sectionNames.shipping],
       ["discounts", sectionNames.discounts],
       ["history", "سجل الأسعار"],
@@ -749,7 +753,7 @@ export function Admin({ demo }: { demo: boolean }) {
             // permitted section stays one tap away.
             const groups: [string, Tab[]][] = [
               ["شغل كل يوم", ["overview", "orders", "quotations", "pos"]],
-              ["المنتجات والأسعار", ["products", "choiceGroups", "categories", "simulator", "history"]],
+              ["المنتجات والأسعار", ["products", "choiceGroups", "categories", "simulator", "priceTables", "history"]],
               ["الإنتاج والتسليم", ["production", "customers", "papers", "finishing", "sizes", "machines", "shipping", "discounts"]],
               ["المتجر والحسابات", ["storefront", "settings", "reports", "staff", "audit"]],
             ];
@@ -888,7 +892,7 @@ export function Admin({ demo }: { demo: boolean }) {
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "choiceGroups" && can("catalog") && config && <ChoiceLibraryEditor key={editorReset} config={config} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab !== "products" && tab !== "choiceGroups" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
+        {tab !== "products" && tab !== "choiceGroups" && tab !== "priceTables" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
           <ResourceEditor
             key={`${tab}-${data.version}`}
             section={tab as Section}
@@ -900,6 +904,9 @@ export function Admin({ demo }: { demo: boolean }) {
           />
         )}
         {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
+        {tab === "priceTables" && can("catalog") && config && (
+          <PriceTablesEditor key={data.version} config={config} version={data.version} busy={busy} action={action} />
+        )}
         {tab === "orders" && <>{can("leads") && <WhatsAppLeads data={data} action={action} busy={busy} />}{(can("orders") || can("finance")) && <Orders target={target} data={data} action={action} busy={busy} />}</>}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
@@ -1176,15 +1183,15 @@ function ResourceEditor({
             </button>
           )}
         </div>
-        {records && listSection ? (
+        {records && listSection && editing === null ? (
           <>
             <label className="field">
               بحث في {sectionNames[section]}
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="الاسم أو الكود أو المجموعة" />
             </label>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>الاسم</th><th>الكود / المجموعة</th><th>المواصفات</th><th>السعر</th><th>إجراءات</th></tr></thead>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>الاسم</th><th>الكود / المجموعة</th><th>المواصفات</th><th>السعر / التكلفة (جنيه)</th><th>إجراءات</th></tr></thead>
                 <tbody>
                   {records.map((item, index) => ({ item, index }))
                     .filter(({ item }) => [item.name, item.id, item.group].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
@@ -1202,26 +1209,34 @@ function ResourceEditor({
                           <td><strong>{String(item.name || item.code || "صنف")}</strong></td>
                           <td><small dir="ltr">{String(item.id || "")}</small>{item.group ? <><br /><small>{String(item.group)}</small></> : null}</td>
                           <td>{specs}</td>
-                          <td>{price > 0 ? egp(String(price)) : <span className="pm-status">لسه مش متسعّر</span>}</td>
                           <td>
-                            <button type="button" className="button secondary" disabled={busy}
-                              onClick={() => { setSelected(index); setEditing(editing === index ? null : index); }}>تعديل</button>{" "}
-                            <button type="button" className="button secondary" disabled={busy}
-                              onClick={() => {
+                            <input className="cell-input" inputMode="decimal"
+                              aria-label={`سعر ${String(item.name || item.id)} بالجنيه`}
+                              value={String(item.pricePerUnit ?? item.price ?? item.clickCostPerSheet ?? "")}
+                              onChange={(event) => {
+                                const field = "pricePerUnit" in item ? "pricePerUnit" : "price" in item ? "price" : "clickCostPerSheet";
+                                setValue(records.map((row, i) => i === index ? { ...row, [field]: event.target.value } : row));
+                              }} />
+                            {price <= 0 && <><br /><span className="pm-status">لسه مش متسعّر</span></>}
+                          </td>
+                          <td>
+                            <RowMenu label={`إجراءات ${String(item.name || item.id)}`} items={[
+                              { label: "تعديل كامل", disabled: busy, onSelect: () => { setSelected(index); setEditing(index); } },
+                              { label: "نسخ", disabled: busy, onSelect: () => {
                                 const copy = structuredClone(item);
                                 copy.id = `${String(item.id || "item")}-copy-${crypto.randomUUID().slice(0, 4)}`;
                                 copy.name = `${String(item.name || "صنف")} (نسخة)`;
                                 setValue([...records, copy]);
                                 setSelected(records.length);
                                 setEditing(records.length);
-                              }}>نسخ</button>{" "}
-                            <button type="button" className="text-link" disabled={busy}
-                              onClick={() => {
+                              } },
+                              { label: "حذف", danger: true, disabled: busy, onSelect: () => {
                                 if (!window.confirm(`حذف «${String(item.name || item.id)}»؟ لو مربوط بمنتج أو اختيار عميل الحفظ هيترفض لحد ما تفك الربط.`)) return;
                                 setValue(records.filter((_, i) => i !== index));
                                 setEditing(null);
                                 setSelected(0);
-                              }}>حذف</button>
+                              } },
+                            ]} />
                           </td>
                         </tr>
                       );
@@ -1232,19 +1247,45 @@ function ResourceEditor({
             <small>عدّل أو انسخ أو احذف من السطر، وبعدين احفظ القسم. السعر صفر يعني «لسه مش متسعّر» ومش بيتباع بيه.</small>
           </>
         ) : records && (
-          <label className="field">
-            اختار الصنف
-            <select
-              value={selected}
-              onChange={(event) => setSelected(Number(event.target.value))}
-            >
-              {records.map((item, index) => (
-                <option key={index} value={index}>
-                  {String(item.name || item.code)}{item.group ? ` · ${String(item.group)}` : ""} · {String(item.id || "")}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>الاسم</th><th>التفاصيل</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <tbody>
+                {records.map((item, index) => (
+                  <tr key={String(item.id || item.code || index)} aria-current={selected === index || undefined}>
+                    <td><strong>{String(item.name || item.code || "صنف")}</strong></td>
+                    <td>{section === "shipping" ? `رسوم ${egp(String(item.fee ?? "0"))}`
+                      : section === "discounts" ? `خصم ${String(item.percent ?? "")}% · حد أدنى ${egp(String(item.minimum ?? "0"))}`
+                      : String(item.description || item.id || "")}</td>
+                    <td>{item.visible === false || item.enabled === false || item.active === false
+                      ? <span className="pm-status">موقوف / مخفي</span> : "شغال"}</td>
+                    <td>
+                      <RowMenu label={`إجراءات ${String(item.name || item.code || "صنف")}`} items={[
+                        { label: "تعديل كامل", disabled: busy, onSelect: () => setSelected(index) },
+                        { label: "نسخ", disabled: busy, onSelect: () => {
+                          const copy = structuredClone(item);
+                          if ("id" in copy) copy.id = `${String(item.id || "item")}-copy-${crypto.randomUUID().slice(0, 4)}`;
+                          if ("code" in copy) copy.code = `NEW-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+                          if ("name" in copy) copy.name = `${String(item.name || "صنف")} (نسخة)`;
+                          setValue([...records, copy]);
+                          setSelected(records.length);
+                        } },
+                        { label: item.visible === false || item.enabled === false || item.active === false ? "تفعيل" : "إيقاف", disabled: busy, onSelect: () => {
+                          const field = "visible" in item ? "visible" : "enabled" in item ? "enabled" : "active";
+                          setValue(records.map((row, i) => i === index ? { ...row, [field]: row[field] === false } : row));
+                        } },
+                        { label: "حذف", danger: true, disabled: busy, onSelect: () => {
+                          if (!window.confirm(`حذف «${String(item.name || item.code || item.id)}»؟`)) return;
+                          setValue(records.filter((_, i) => i !== index));
+                          setSelected(0);
+                        } },
+                      ]} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {section === "categories" && records && !!record && (
           <div className="row">
@@ -1272,9 +1313,8 @@ function ResourceEditor({
         )}
         {record && (!listSection || editing !== null) ? (
           listSection ? (
-          <AdminModal label={`تعديل ${sectionNames[section]}`}
-            onSave={async () => { await action(() => api("admin", { section, value, version }, "PATCH")); }}
-            onClose={() => setEditing(null)}>
+          <EditPage title={`تعديل ${sectionNames[section]} — ${String((record as Record<string, unknown>).name || "")}`}
+            onBack={() => setEditing(null)}>
           <form
             className="stack"
             onSubmit={(event) => {
@@ -1304,7 +1344,7 @@ function ResourceEditor({
               </button>
             </div>
           </form>
-          </AdminModal>
+          </EditPage>
           ) : (
           <form
             className="stack"
@@ -1673,52 +1713,59 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
       {!leads.length ? (
         <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا بكل تفاصيله.</p>
       ) : (
-        <div className="lead-cards">
-          {leads.map((lead) => (
-            <article key={lead.id} className="lead-card" data-status={lead.status}>
-              <div className="row between lead-card-head">
-                <strong>{lead.productName || "استفسار عام"}</strong>
-                <span className="job-status">{leadStatusLabels[lead.status]}</span>
-              </div>
-              <p className="lead-card-price">
-                {lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <small> · سعر مبدئي يُأكد على واتساب</small>}</> : "السعر يُأكد على واتساب"}
-                {lead.quantity ? <small> · الكمية {lead.quantity}</small> : null}
-              </p>
-              <p className="lead-card-customer">
-                {lead.customerName || (lead.customerPhone ? "الاسم هيبان في واتساب" : "الاسم والتليفون هيبانوا في واتساب")}
-                {lead.customerPhone && (waLink(lead.customerPhone)
-                  ? <> · <a className="text-link" href={waLink(lead.customerPhone)} target="_blank" rel="noreferrer"><span dir="ltr">{lead.customerPhone}</span></a></>
-                  : <> · <span dir="ltr">{lead.customerPhone}</span></>)}
-                {lead.customerEmail && <> · <span dir="ltr">{lead.customerEmail}</span></>}
-              </p>
-              {lead.destination && (
-                <span className="lead-address">
-                  <small>عنوان التسليم: {lead.destination}</small>
-                  <button type="button" className="text-link"
-                    onClick={() => void navigator.clipboard?.writeText(lead.destination ?? "")}>
-                    انسخ العنوان
-                  </button>
-                </span>
-              )}
-              <details className="lead-details">
-                <summary>تفاصيل الطلب والمصدر</summary>
-                <p><small>{new Date(lead.createdAt).toLocaleString("ar-EG")} · {leadOriginLabels[lead.origin] ?? lead.origin}{lead.page ? ` · ${lead.page}` : ""}</small></p>
-                {lead.orderRef && <p><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></p>}
-                {lead.choices && (lead.origin === "cart"
-                  ? <ul className="lead-items">{lead.choices.split(" | ").map((item, i) => <li key={i}><small>{item}</small></li>)}</ul>
-                  : <p><small>{lead.choices}</small></p>)}
-                {lead.notes && <p><small>ملاحظات العميل: {lead.notes}</small></p>}
-                {lead.source && <p><small dir="ltr">{lead.source}</small></p>}
-                {lead.referrer && <p><small>جاي من: <span dir="ltr">{lead.referrer}</span></small></p>}
-              </details>
-              {lead.status !== "done" && (
-                <button className="button secondary lead-action" disabled={busy}
-                  onClick={() => action(() => api("admin/whatsapp-leads", { id: lead.id, status: lead.status === "new" ? "contacted" : "done" }, "PATCH"))}>
-                  {lead.status === "new" ? "تم التواصل" : "خلص"}
-                </button>
-              )}
-            </article>
-          ))}
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead><tr><th>المنتج</th><th>العميل</th><th>السعر والكمية</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody>
+              {leads.map((lead) => (
+                <tr key={lead.id} data-status={lead.status}>
+                  <td>
+                    <strong>{lead.productName || "استفسار عام"}</strong>
+                    <br /><small>{new Date(lead.createdAt).toLocaleString("ar-EG")} · {leadOriginLabels[lead.origin] ?? lead.origin}</small>
+                    {lead.choices && <><br /><small>{lead.choices}</small></>}
+                    {lead.notes && <><br /><small>ملاحظات: {lead.notes}</small></>}
+                    {lead.destination && <><br /><small>العنوان: {lead.destination}</small></>}
+                    {lead.orderRef && <><br /><small>رقم الطلب/العرض: <bdi dir="ltr">{lead.orderRef}</bdi></small></>}
+                    {lead.page && <><br /><small dir="ltr">{lead.page}</small></>}
+                    {lead.source && <><br /><small dir="ltr">{lead.source}</small></>}
+                    {lead.referrer && <><br /><small>جاي من: <span dir="ltr">{lead.referrer}</span></small></>}
+                  </td>
+                  <td>
+                    {lead.customerName || (lead.customerPhone ? "الاسم هيبان في واتساب" : "الاسم والتليفون هيبانوا في واتساب")}
+                    {lead.customerPhone && <><br /><span dir="ltr">{lead.customerPhone}</span></>}
+                    {lead.customerEmail && <><br /><span dir="ltr">{lead.customerEmail}</span></>}
+                  </td>
+                  <td>
+                    {lead.shownPrice ? <>{egp(lead.shownPrice)}{lead.preliminaryPrice && <small> · مبدئي</small>}</> : "يُأكد على واتساب"}
+                    {lead.quantity ? <><br /><small>الكمية {lead.quantity}</small></> : null}
+                  </td>
+                  <td>
+                    <select className="cell-select" aria-label={`حالة طلب واتساب ${lead.productName || ""}`}
+                      value={lead.status} disabled={busy}
+                      onChange={(event) => void action(() => api("admin/whatsapp-leads", { id: lead.id, status: event.target.value }, "PATCH"))}>
+                      {Object.entries(leadStatusLabels).map(([key, name]) => (
+                        <option key={key} value={key}>{name}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <RowMenu label={`إجراءات طلب واتساب ${lead.productName || ""}`} items={[
+                      ...(lead.customerPhone && waLink(lead.customerPhone)
+                        ? [{ label: "فتح واتساب العميل", href: waLink(lead.customerPhone) }]
+                        : []),
+                      ...(lead.destination
+                        ? [{ label: "نسخ العنوان", onSelect: () => void navigator.clipboard?.writeText(lead.destination ?? "") }]
+                        : []),
+                      ...(lead.status !== "done"
+                        ? [{ label: lead.status === "new" ? "تم التواصل" : "خلص المتابعة", disabled: busy,
+                             onSelect: () => void action(() => api("admin/whatsapp-leads", { id: lead.id, status: lead.status === "new" ? "contacted" : "done" }, "PATCH")) }]
+                        : []),
+                    ]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </section>
@@ -1791,35 +1838,42 @@ function Orders({
       {matches.length > 4 && <button type="button" className="text-link expand-orders" aria-expanded={expanded} aria-controls="order-list" onClick={()=>setExpanded(!expanded)}>
         {expanded ? "اختصر القائمة" : `اعرض كل الطلبات (${matches.length}) بدون تمرير داخل القائمة`}
       </button>}
-      <div id="order-list" className="order-cards" data-expanded={expanded} aria-label="قائمة الطلبات" role="region">
-        {(oldest ? matches : matches.slice().reverse()).map((item) => (
-          <button key={item.id} type="button" data-job={item.id}
-            className="order-card" aria-current={selected === item.id ? "true" : undefined}
-            onClick={() => {
-              setSelected(item.id);
-              setExpanded(false);
-              requestAnimationFrame(() => document.querySelector<HTMLElement>(".invoice h2")?.focus());
-            }}>
-            <span className="row between">
-              <strong dir="ltr">{item.number}</strong>
-              <span className="job-status">{statusLabels[item.status]}</span>
-            </span>
-            <span className="order-card-meta">
-              {item.customer && <span>{item.customer.name}</span>}
-              <span>{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</span>
-              <span>{new Date(item.createdAt).toLocaleDateString("ar-EG")}</span>
-            </span>
-            <strong className="order-card-total"><bdi>{egp(item.total)}</bdi></strong>
-          </button>
-        ))}
+      {!order && (
+      <div id="order-list" className="admin-table-wrap" aria-label="قائمة الطلبات" role="region">
+        <table className="admin-table">
+          <thead><tr><th>رقم الطلب</th><th>العميل</th><th>المنتج</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+          <tbody>
+            {(oldest ? matches : matches.slice().reverse()).map((item) => (
+              <tr key={item.id}>
+                <td><strong dir="ltr">{item.number}</strong></td>
+                <td>{item.customer?.name || "—"}{item.customer?.phone && <><br /><small dir="ltr">{item.customer.phone}</small></>}</td>
+                <td>{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</td>
+                <td>{new Date(item.createdAt).toLocaleDateString("ar-EG")}</td>
+                <td><strong><bdi>{egp(item.total)}</bdi></strong></td>
+                <td><span className="job-status">{statusLabels[item.status]}</span></td>
+                <td>
+                  <RowMenu label={`إجراءات الطلب ${item.number}`} items={[
+                    { label: "فتح التفاصيل والتعديل", onSelect: () => {
+                      setSelected(item.id);
+                      setExpanded(false);
+                      requestAnimationFrame(() => document.querySelector<HTMLElement>(".invoice h2")?.focus());
+                    } },
+                    { label: "معاينة التتبع", href: `/track?order=${encodeURIComponent(item.number)}` },
+                  ]} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {!data.orders.length && <p>لسه مفيش طلبات.</p>}
         {!!data.orders.length && !matches.length && (
           <p role="status">مفيش طلبات مطابقة. غيّر البحث أو الحالة.</p>
         )}
       </div>
+      )}
       {order && (
-      <AdminModal label={`تفاصيل الطلب ${order.number}`} className="stack invoice"
-        onClose={() => { setSelected(undefined); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-job="${CSS.escape(order.id)}"]`)?.focus()); }}>
+      <EditPage title={`تفاصيل الطلب ${order.number}`} backLabel="رجوع لجدول الطلبات"
+        onBack={() => setSelected(undefined)}>
       <section className="stack invoice" data-order-id={order.id}>
           <div className="row between">
             <h2 dir="ltr" tabIndex={-1}>{order.number}</h2>
@@ -1937,7 +1991,7 @@ function Orders({
             والتكامل المعتمد.
           </small>
         </section>
-      </AdminModal>
+      </EditPage>
       )}
     </div>
   );
@@ -2110,8 +2164,8 @@ function StaffEditor({
           <small>الحساب المحدود بيبدأ بصلاحية الطلبات، وتقدر تظبط صلاحياته من «تعديل» بعد الإنشاء. النظام مش بيبعت رسائل.</small>
         </form>
       )}
-      <section className="panel table-wrap" aria-label="الحسابات">
-        <table>
+      <section className="panel admin-table-wrap" aria-label="الحسابات">
+        <table className="admin-table">
           <thead>
             <tr><th>الاسم</th><th>النوع</th><th>الصلاحيات</th><th>الحالة</th><th>إجراءات</th></tr>
           </thead>
@@ -2124,16 +2178,12 @@ function StaffEditor({
                   <td>{permissionSummary(person)}</td>
                   <td>{person.active ? "نشط" : "موقوف"}</td>
                   <td>
-                    <button type="button" className="button secondary" disabled={busy}
-                      onClick={() => { setEditing(editing === person.id ? undefined : person.id); setPasswordFor(undefined); }}>
-                      تعديل
-                    </button>{" "}
-                    {person.id !== data.person.id && (
-                      <button type="button" className="button secondary" disabled={busy}
-                        onClick={() => { setPasswordFor(passwordFor === person.id ? undefined : person.id); setEditing(undefined); }}>
-                        كلمة المرور
-                      </button>
-                    )}
+                    <RowMenu label={`إجراءات حساب ${person.name}`} items={[
+                      { label: "تعديل كامل", disabled: busy, onSelect: () => { setEditing(person.id); setPasswordFor(undefined); } },
+                      ...(person.id !== data.person.id
+                        ? [{ label: "تغيير كلمة المرور", disabled: busy, onSelect: () => { setPasswordFor(person.id); setEditing(undefined); } }]
+                        : []),
+                    ]} />
                   </td>
                 </tr>
               </Fragment>
@@ -2141,12 +2191,10 @@ function StaffEditor({
           </tbody>
         </table>
         {people.filter((person) => editing === person.id || passwordFor === person.id).map((person) => (
-          <AdminModal key={person.id} className="stack"
-            label={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}
-            onClose={() => { setEditing(undefined); setPasswordFor(undefined); }}>
-              <div className="admin-modal-head">
-                <h2>{editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}</h2>
-              </div>
+          <EditPage key={person.id}
+            title={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}
+            backLabel="رجوع لجدول الحسابات"
+            onBack={() => { setEditing(undefined); setPasswordFor(undefined); }}>
               {editing === person.id ? (
                 <Person key={JSON.stringify(person)} person={person} busy={busy} action={action} />
               ) : (
@@ -2168,7 +2216,7 @@ function StaffEditor({
                   <small>سلّمها له بنفسك. النظام مش بيبعتها ولا بيخزنها ظاهرة.</small>
                 </form>
               )}
-          </AdminModal>
+          </EditPage>
         ))}
         {!people.length && <p>مفيش حسابات مطابقة للبحث.</p>}
       </section>

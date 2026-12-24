@@ -30,7 +30,7 @@ import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
 import type { EditorGuard } from "./admin";
-import { AdminModal } from "./admin-modal";
+import { RowMenu, EditPage } from "./row-menu";
 
 export type ChoiceGroup = ShopConfig["choiceGroups"][number];
 export type ChoiceValue = ChoiceGroup["values"][number];
@@ -1306,7 +1306,7 @@ export function ChoiceLibraryEditor({
         <p>
           الاختيارات البسيطة اللي العميل بيختار منها على صفحة المنتج، وربطها
           الفني من ورا الكواليس. دوس «تعديل» على أي مجموعة عشان تفتحها في
-          نافذة، واربط المجموعات بالمنتجات من تعديل كل منتج.
+          صفحة تعديل كاملة، واربط المجموعات بالمنتجات من تعديل كل منتج.
         </p>
         {feedback && (
           <div
@@ -1367,69 +1367,54 @@ export function ChoiceLibraryEditor({
             مفيش مجموعات مطابقة لبحثك.
           </p>
         )}
-        <ul className="pm-list cc-group-list">
-          {visibleGroups.map(({ group, index }) => {
-            const attached = assignedProducts.get(group.id)?.length ?? 0;
-            return (
-              <li key={group.id} data-choice-group-id={group.id}>
-                <div className="pm-name">
-                  <strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
-                  <small>
-                    مربوطة بـ{attached} منتج · {group.values.length} اختيار ·{" "}
-                    {group.values.map((value) => value.label).join(" / ")}
-                  </small>
-                </div>
-                <div className="pm-state">
-                  <span className="pm-status" data-mode={group.active ? "instant" : "draft"}>
-                    {group.active ? "مفعّلة للعميل" : "موقوفة"}
-                  </span>
-                </div>
-                <div className="pm-row pm-actions">
-                  <button
-                    type="button"
-                    aria-label={`تقديم ${group.name}`}
-                    disabled={index === 0 || busy}
-                    onClick={() => {
-                      confirmed.current = false;
-                      setGroups(move(groups, index, -1));
-                    }}
-                  >
-                    <ArrowUp aria-hidden size={17} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`تأخير ${group.name}`}
-                    disabled={index === groups.length - 1 || busy}
-                    onClick={() => {
-                      confirmed.current = false;
-                      setGroups(move(groups, index, 1));
-                    }}
-                  >
-                    <ArrowDown aria-hidden size={17} />
-                  </button>
-                  <button
-                    type="button"
-                    className="text-link"
-                    disabled={busy}
-                    onClick={() => toggleGroupActive(index)}
-                  >
-                    {group.active ? "إيقاف المجموعة" : "تفعيل المجموعة"}
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    data-action="edit-choice-group"
-                    aria-label={`تعديل ${group.name}`}
-                    disabled={busy}
-                    onClick={() => openEdit(group)}
-                  >
-                    تعديل
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {!editing && (
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead><tr><th>المجموعة</th><th>مربوطة بـ</th><th>الاختيارات</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody>
+              {visibleGroups.map(({ group, index }) => {
+                const attached = assignedProducts.get(group.id)?.length ?? 0;
+                return (
+                  <tr key={group.id} data-choice-group-id={group.id}>
+                    <td><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
+                      <br /><small dir="ltr">{group.id}</small></td>
+                    <td>{attached} منتج</td>
+                    <td>{group.values.length} اختيار<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
+                    <td>
+                      <select className="cell-select" aria-label={`حالة مجموعة ${group.name}`}
+                        value={group.active ? "active" : "off"} disabled={busy}
+                        onChange={() => toggleGroupActive(index)}>
+                        <option value="active">مفعّلة للعميل</option>
+                        <option value="off">موقوفة</option>
+                      </select>
+                    </td>
+                    <td>
+                      <RowMenu label={`إجراءات مجموعة ${group.name}`} items={[
+                        { label: "تعديل كامل", disabled: busy, onSelect: () => openEdit(group) },
+                        { label: "تقديم في الترتيب", disabled: index === 0 || busy, onSelect: () => { confirmed.current = false; setGroups(move(groups, index, -1)); } },
+                        { label: "تأخير في الترتيب", disabled: index === groups.length - 1 || busy, onSelect: () => { confirmed.current = false; setGroups(move(groups, index, 1)); } },
+                        { label: "نسخ المجموعة", disabled: busy, onSelect: () => {
+                          const copy = structuredClone(group);
+                          copy.id = uniqueId("choice", new Set(groups.map((item) => item.id)));
+                          copy.name = `${group.name} (نسخة)`;
+                          confirmed.current = false;
+                          setGroups([...groups, copy]);
+                        } },
+                        { label: group.active ? "إيقاف المجموعة" : "تفعيل المجموعة", disabled: busy, onSelect: () => toggleGroupActive(index) },
+                        { label: "حذف المجموعة", danger: true, disabled: busy, onSelect: () => {
+                          if (!window.confirm(`حذف مجموعة «${group.name}»؟${attached ? ` مربوطة بـ${attached} منتج وهيتشال ربطها عند الحفظ.` : ""}`)) return;
+                          confirmed.current = false;
+                          setGroups(groups.filter((item) => item.id !== group.id));
+                        } },
+                      ]} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        )}
         <div className="pm-row pm-between cc-savebar">
           <span role="status">
             {busy
@@ -1472,12 +1457,14 @@ export function ChoiceLibraryEditor({
       </div>
 
       {editing && draft && (
-        <AdminModal
-          label={`تعديل مجموعة ${draft.name || "اختيار جديد"}`}
-          wide
-          isDirty={() => JSON.stringify(draft) !== editing.snapshot}
-          onSave={commitDraft}
-          onClose={() => setEditing(null)}
+        <EditPage
+          title={`تعديل مجموعة: ${draft.name || "اختيار جديد"}`}
+          backLabel="رجوع لجدول المجموعات"
+          onBack={() => {
+            if (JSON.stringify(draft) === editing.snapshot ||
+                window.confirm("الرجوع من غير حفظ تعديلات المجموعة؟"))
+              setEditing(null);
+          }}
         >
           <div className="pm-stack cc-group-editor">
             <div className="pm-editor-head">
@@ -1768,7 +1755,7 @@ export function ChoiceLibraryEditor({
               </button>
             </div>
           </div>
-        </AdminModal>
+        </EditPage>
       )}
     </section>
   );

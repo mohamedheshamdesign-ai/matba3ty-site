@@ -14,11 +14,11 @@ describe("dashboard action center round", () => {
     expect(queue).toContain("عروض بانتظار التسعير");
     expect(admin.indexOf("<WorkQueue")).toBeLessThan(admin.indexOf("<PriceCenter"));
   });
-  it("orders and WhatsApp leads are clean cards, production folded", () => {
-    expect(admin).toContain('className="lead-cards"');
-    expect(admin).toContain('className="order-cards"');
+  it("orders and WhatsApp leads are clean tables, production folded", () => {
+    expect(admin).toContain("طلبات واتساب");
+    expect(admin).toContain('id="order-list"');
     expect(admin).toContain("تفاصيل الإنتاج والطباعة");
-    expect(admin).toContain("تفاصيل الطلب والمصدر");
+    expect(admin).toContain("طلبات واتساب");
   });
   it("price approval is one by one with clear progress", () => {
     expect(price).toContain("راجع واحد واحد");

@@ -20,6 +20,7 @@ import {
 import { categoryPath, sectors } from "@/lib/categories";
 import { imagePath, productGallery } from "@/lib/product-image";
 import { turnaroundFor } from "@/lib/turnaround";
+import { visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
@@ -662,28 +663,7 @@ function HeroVisual({ pieces, image }: { pieces: CardItem[]; image?: string }) {
   );
 }
 
-const DEFAULT_FAQ = [
-  {
-    question: "إزاي أطلب؟",
-    answer: "اختار المنتج واختياراتك، شوف السعر، ودوس «أكد على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.",
-  },
-  {
-    question: "أدفع إزاي؟",
-    answer: "مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. طريقة الدفع وشروطها بتتفق عليها مع خدمة العملاء على واتساب قبل التنفيذ.",
-  },
-  {
-    question: "السعر اللي شايفه نهائي؟",
-    answer: "سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية دي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت 24–48 ساعة.",
-  },
-  {
-    question: "معنديش تصميم جاهز، أعمل إيه؟",
-    answer: "مش هيعطّلك. اختار «محتاج مساعدة في التصميم» وانت بتطلب، أو اطلب خدمة تصميم من قسم خدمات التصميم، وهنراجع الملف معاك قبل الطباعة.",
-  },
-  {
-    question: "التنفيذ والتوصيل بياخدوا قد إيه؟",
-    answer: "الكروت تنفيذها 24–48 ساعة من اعتماد التصميم. باقي المنتجات وقت تنفيذها المبدئي مكتوب عليها وبيتأكد على واتساب حسب الشغل، والتوصيل وموعد التسليم بيتأكدوا حسب المحافظة والطلب.",
-  },
-];
+
 
 function HomeSections({ catalog, content, slice }: {
   catalog: PublicCatalog;
@@ -701,7 +681,7 @@ function HomeSections({ catalog, content, slice }: {
   const lead = content?.description || catalog.settings.description ||
     "اختار مطبوعاتك، شوف السعر وانت بتختار، واطلب على واتساب. شغل خاص؟ اطلب عرض سعر وهنأكد معاك كل حاجة قبل التنفيذ.";
   const featured = slice.featured;
-  const faq = content?.faq?.length ? content.faq : DEFAULT_FAQ;
+  const faq = visibleHomeFaq(content?.faq);
   const designCategory = categories.find((c) => c.id === "design-services");
   const sectorCards = sectors
     .map((sector) => ({ ...sector, count: slice.sectorCounts[sector.id] ?? 0 }))

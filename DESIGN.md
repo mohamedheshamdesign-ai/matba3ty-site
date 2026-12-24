@@ -16,7 +16,7 @@ per view, product cards image/title/price/turnaround only, equal heights.
 Motion: loops 3-5s, lazy, poster-first, muted, play only when visible,
 reduced-motion safe. No heavy autoplay hero.
 
-## Dashboard (rebuilt 2026-12-24, styles in src/app/admin.css)
+## Dashboard (rebuilt 2026-12-24, styles in src/app/v2.css)
 Operate mode: scanability and calm over decoration. Type floors Mohamed
 set: base 17.5px/1.75, tables 18px, small text >=15px, h1 32-38, h2 26,
 h3 20. Buttons >=54px, inputs/selects >=56px, nav rows >=54px, checkboxes

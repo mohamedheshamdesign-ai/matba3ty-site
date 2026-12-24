@@ -6,6 +6,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import {pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
 import {imagePath} from '@/lib/product-image';
+import {homeFaqSchema} from '@/lib/home-faq';
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 type Props = { searchParams: Promise<{ category?: string; q?: string }> };
 export async function generateMetadata({
@@ -40,7 +41,8 @@ export default async function HomePage({ searchParams }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@graph':[
           {'@type':['Organization','LocalBusiness'],'@id':`${site.origin}/#organization`,name:'مطبعتي',alternateName:['Matba3ty','Matba3ty Printing','مطبعتي للطباعة'],url:site.origin,logo:`${site.origin}/shop/logo-dark.svg`,image:`${site.origin}/opengraph-image`,description:catalog.settings.description||undefined,areaServed:'EG',contactPoint:catalog.settings.whatsapp?{'@type':'ContactPoint',contactType:'customer service',telephone:`+${catalog.settings.whatsapp}`,url:`https://wa.me/${catalog.settings.whatsapp}`,availableLanguage:['ar','en']}:undefined},
-          {'@type':'WebSite','@id':`${site.origin}/#website`,name:'مطبعتي',alternateName:['Matba3ty','Matba3ty Printing','مطبعتي للطباعة'],url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`},potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:`${site.origin}/?q={search_term_string}#products`},'query-input':'required name=search_term_string'}},
+          {'@type':'WebSite','@id':`${site.origin}/#website`,name:'مطبعتي',alternateName:['Matba3ty','Matba3ty Printing','مطبعتي للطباعة'],url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`},potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:`${site.origin}/products?q={search_term_string}`},'query-input':'required name=search_term_string'}},
+          homeFaqSchema(catalog.settings.home?.faq),
         ]})}
       />}
       <Home

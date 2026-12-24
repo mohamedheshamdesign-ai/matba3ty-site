@@ -217,8 +217,12 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
           );
         };
         return (
-          <section className="work-sheet" aria-label="جاهزية البيع">
-            <h2>جاهزية البيع{gaps ? ` — ${gaps} حاجة ناقصة` : " — كله جاهز"}</h2>
+          <details className="work-sheet home-details readiness-details" aria-label="جاهزية البيع">
+            <summary>
+              <span>جاهزية البيع{gaps ? ` — ${gaps} حاجة ناقصة` : " — كله جاهز"}</span>
+              <small>افتح عشان تشوف الناقص وتصلّحه</small>
+            </summary>
+            <div className="home-details-body">
             <p className="muted">الناقص مش بيوقف البيع بسعر صفر — التركيبة بتروح «يُأكد على واتساب» — بس كل ما تكمل، السعر يبقى أدق.{priceSummary.states.needsAttention > 0 ? " والأسعار اللي مستنية قرارك في مركز اعتماد الأسعار تحت." : ""}</p>
             {productsOk ? (
               <p className="readiness-success" role="status">
@@ -233,7 +237,8 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
             )}
             {group("يمنع التسعير الدقيق", blocking, "البيانات الفنية اللي التسعير الأوتوماتيك بيبني عليها.")}
             {group("يحسن التشغيل", improving, "مش بيمنع البيع، بس بيخلي التأكيد أسرع وأوضح للعميل.")}
-          </section>
+            </div>
+          </details>
         );
       })()}
       {!production && children}
@@ -245,7 +250,7 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
           </summary>
           <div className="home-details-body">
           <button className="text-link" onClick={() => open("orders")}>عرض كل طلبات واتساب بالتفاصيل الكاملة</button>
-          {!leads.length && <p role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «اطلب على واتساب» هيظهر هنا.</p>}
+          {!leads.length && <p role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا.</p>}
           {leads.slice(0, 3).map((lead) => (
             <button className="work-row" key={lead.id} onClick={() => open("orders")}>
               <span><strong>{lead.productName || "استفسار عام"}</strong>{lead.quantity ? ` · الكمية ${lead.quantity}` : ""}</span>
@@ -309,12 +314,14 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
       </>}
       {!production && data.permissions.includes("catalog") && <button className="text-link" onClick={() => open("simulator")}>اختبر تكلفة الطباعة وسعر البيع في المحاكي</button>}
       {!production && data.report && (
-        <section className="work-sheet home-reports" aria-label="التقارير">
-          <h2>التقارير</h2>
-          <button className="report-link" onClick={() => open("reports")}>
-            <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
-          </button>
-        </section>
+        <details className="work-sheet home-details home-reports" aria-label="التقارير">
+          <summary><span>التقارير</span><small>مبيعات الطلبات المسلّمة</small></summary>
+          <div className="home-details-body">
+            <button className="report-link" onClick={() => open("reports")}>
+              <ShoppingBag aria-hidden="true" />مبيعات الطلبات المسلّمة بدون شحن · كل الفترات <bdi>{egp(data.report.revenue)}</bdi>
+            </button>
+          </div>
+        </details>
       )}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>

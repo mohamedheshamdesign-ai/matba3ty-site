@@ -48,7 +48,9 @@ export function turnaroundFor(product: {
 }
 
 export function turnaroundLabel(display: TurnaroundDisplay): string {
-  return display.preliminary
-    ? `وقت تنفيذ مبدئي: ${display.text} — يُؤكد على واتساب`
-    : `وقت التنفيذ: ${display.text}`;
+  if (!display.preliminary) return `وقت التنفيذ: ${display.text}`;
+  // Flyers/design already say «يُؤكد على واتساب حسب الشغل» — never repeat it.
+  return display.text.includes("يُؤكد على واتساب")
+    ? `وقت التنفيذ ${display.text}`
+    : `وقت تنفيذ مبدئي: ${display.text} — يُؤكد على واتساب`;
 }

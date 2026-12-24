@@ -30,7 +30,9 @@ export default async function Policies() {
         <ul>
           {catalog.categories.map((category) => (
             <li key={category.id}>
-              {category.name}: {turnaroundLabel(turnaroundFor({ categoryId: category.id }, category))}
+              {category.name}: {category.id === "flyers-brochures"
+                ? `الفلاير يُؤكد على واتساب حسب الشغل، وباقي منتجات التصنيف ${turnaroundLabel(turnaroundFor({ categoryId: category.id }, category))}`
+                : turnaroundLabel(turnaroundFor({ categoryId: category.id }, category))}
             </li>
           ))}
         </ul>

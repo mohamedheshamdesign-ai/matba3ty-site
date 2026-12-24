@@ -5,6 +5,7 @@ import type { ShopConfig } from './schema';
 import { imagePath, productImage, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
 import { resolveProductVideo } from './product-video';
+import { APPROVED_BASES } from './approved-prices';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -16,7 +17,7 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 /** Last storefront content revision; bump when page content/structure
  * changes so sitemap lastmod stays honest instead of claiming daily edits. */
-export const CONTENT_LAST_MODIFIED = new Date('2026-12-23T00:00:00Z');
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-24T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
@@ -40,7 +41,7 @@ export function translated(product:{englishName?:string;englishDescription?:stri
 export function publicPaths(config:ShopConfig) {
   const products=config.products.filter(p=>p.active || p.inquiries);
   const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
-  return ['/', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
+  return ['/', '/products', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
     ...categories.map(c=>categoryPath(c.id)),
     ...products.map(p=>`/products/${p.slug}`),
     ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
@@ -92,8 +93,13 @@ export function productData(product:Listing,copy:string,english=false,category?:
       // flyers 250/100, approved 2026-12-22) or prices Mohamed verified
       // globally; preliminary tiers never publish as exact offers and no
       // availability is claimed.
-      ...(()=>{const approved=['business-cards','printing-business-cards','flyers','printing-flyers'].includes(product.slug);
-        if(!pricesVerified && !approved) return {};
+      ...(()=>{const base=APPROVED_BASES[product.slug];
+        if(base && !pricesVerified)
+          // Approved base only, scoped to its exact quantity so search
+          // engines never read 200/250 as a per-piece or any-quantity price.
+          return {offers:{'@type':'Offer',priceCurrency:'EGP',price:base.price,url,
+            eligibleQuantity:{'@type':'QuantitativeValue',minValue:base.quantity,maxValue:base.quantity,unitText:'قطعة'}}};
+        if(!pricesVerified) return {};
         const combos=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
         const price=Number(product.startingPrice)>0?Number(product.startingPrice):(combos.length?Math.min(...combos):0);
         return price>0?{offers:{'@type':'Offer',priceCurrency:'EGP',price,url}}:{};})()},

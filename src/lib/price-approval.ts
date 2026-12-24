@@ -24,6 +24,7 @@ import type { ShopConfig } from "./schema";
 import { autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
 import { startingPriceInfo } from "./discovery";
+import { isApprovedSlug } from "./approved-prices";
 
 type Product = ShopConfig["products"][number];
 
@@ -100,7 +101,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const policyApproved = Boolean(config.settings.pricesVerified);
   const preliminary = policyApproved
     ? 0
-    : priced.filter(({ product }) => product.seededPrice).length;
+    : priced.filter(({ product }) => product.seededPrice && !isApprovedSlug(product.slug)).length;
   const papersUnpriced = config.papers.filter(
     (paper) => Number(paper.pricePerUnit) <= 0,
   ).length;

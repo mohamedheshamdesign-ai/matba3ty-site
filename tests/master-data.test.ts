@@ -34,8 +34,8 @@ test("merge is add-missing-only and idempotent, preserving filled prices", () =>
 
 test("clean production state starts with master data and the WhatsApp number", () => {
   const state = cleanProductionState();
-  expect(state.config.papers).toHaveLength(130);
-  expect(state.config.finishing).toHaveLength(18);
+  expect(state.config.papers).toHaveLength(137);
+  expect(state.config.finishing).toHaveLength(53);
   expect(state.config.settings.whatsapp).toBe("201515775759");
   expect(state.config.products.every(p => !p.active && !p.paperIds.length)).toBe(true);
 });

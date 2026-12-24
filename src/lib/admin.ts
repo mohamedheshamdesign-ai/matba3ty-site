@@ -27,6 +27,7 @@ export const sections = [
   "categories",
   "products",
   "choiceGroups",
+  "priceTables",
   "shipping",
   "discounts",
   "settings",

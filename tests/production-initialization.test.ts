@@ -50,8 +50,8 @@ it("builds only the source catalog with disabled prices, payments and operationa
     product.pricing.method === "markup" && product.pricing.markupPct === 0 &&
     product.overheadPct === 0 && product.priceBreaks.length === 0)).toBe(true);
   expect(state.config).toMatchObject({ sizes: [], machines: [], shipping: [{ enabled: false }] });
-  expect(state.config.papers).toHaveLength(130);
-  expect(state.config.finishing).toHaveLength(18);
+  expect(state.config.papers).toHaveLength(137);
+  expect(state.config.finishing).toHaveLength(53);
   expect(state.config.settings).toMatchObject({ pricesVerified: false, transferEnabled: false, transferInstructions: "", quoteRequestsEnabled: false, minimumOrder: "0", minJobPrice: "0" });
   expect(state.staff).toEqual([]);
   expect(state.orders).toEqual([]);
@@ -133,8 +133,8 @@ it("normalizes the six-key baseline config into the safe clean catalog", () => {
   expect(configSchema.safeParse(config).success).toBe(true);
   expect(config.products).toHaveLength(147);
   expect(config.products.every(product => !product.active && product.inquiries)).toBe(true);
-  expect(config.papers).toHaveLength(130);
-  expect(config.finishing).toHaveLength(18);
+  expect(config.papers).toHaveLength(137);
+  expect(config.finishing).toHaveLength(53);
   expect(config.shipping).toEqual([expect.objectContaining({ enabled: false })]);
   expect(config.discounts).toEqual([]);
   expect(config.settings.whatsapp).toBe("201515775759");

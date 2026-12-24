@@ -71,8 +71,8 @@ it("serves the exact empty production placeholder from the source catalog withou
   expect(state.config.products).toHaveLength(147);
   expect(state.config.products.filter(product => product.active)).toHaveLength(0);
   expect(state.config.products.filter(product => !product.active && product.inquiries)).toHaveLength(147);
-  expect(state.config.papers).toHaveLength(130);
-  expect(state.config.finishing).toHaveLength(18);
+  expect(state.config.papers).toHaveLength(137);
+  expect(state.config.finishing).toHaveLength(53);
   expect(state.config.shipping.filter(option => option.enabled)).toEqual([]);
   expect(state.config.settings.pricesVerified).toBe(false);
   expect(state.staff).toEqual([]);

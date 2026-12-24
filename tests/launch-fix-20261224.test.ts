@@ -198,12 +198,13 @@ describe("flyer turnaround wording", () => {
 });
 
 describe("dashboard launch fixes", () => {
-  it("choice groups are list-first with search and a popup editor", () => {
+  it("choice groups are table-first with search and a full-page editor", () => {
     const editor = read("src/components/customer-choices-editor.tsx");
     expect(editor).toContain("بحث في مجموعات الاختيارات");
-    expect(editor).toContain("cc-group-list");
-    expect(editor).toContain("مربوطة بـ{attached} منتج");
-    expect(editor).toContain("<AdminModal");
+    expect(editor).toContain("admin-table");
+    expect(editor).toContain("{attached} منتج");
+    expect(editor).toContain("<EditPage");
+    expect(editor).not.toContain("AdminModal");
     expect(editor).toContain("confirmDeactivate");
     expect(editor).toContain("المجموعة مربوطة بـ${attached} منتج");
   });
@@ -250,14 +251,21 @@ describe("dashboard launch fixes", () => {
     expect(admin).toContain("admin-demoted-notice");
   });
 
-  it("popup contract: X, Esc, outside click, unsaved prompt, focus return", () => {
-    const modal = read("src/components/admin-modal.tsx");
-    expect(modal).toContain('aria-label="إغلاق"');
-    expect(modal).toContain('event.key !== "Escape"');
-    expect(modal).toContain("event.target === event.currentTarget");
-    expect(modal).toContain("حفظ التغييرات؟");
-    expect(modal).toContain("opener?.focus?.()");
-    expect(modal).toContain('event.key === "Tab"');
+  it("tables contract: 3-dot row menu, full-page edit, no popout editors", () => {
+    const menu = read("src/components/row-menu.tsx");
+    expect(menu).toContain("MoreVertical");
+    expect(menu).toContain('aria-haspopup="menu"');
+    expect(menu).toContain("EditPage");
+    for (const file of [
+      "src/components/admin.tsx",
+      "src/components/product-manager.tsx",
+      "src/components/customer-choices-editor.tsx",
+    ]) {
+      const source = read(file);
+      expect(source).not.toContain("AdminModal");
+      expect(source).toContain("RowMenu");
+      expect(source).toContain("admin-table");
+    }
   });
 
   it("storefront small text floor and delta wrap in CSS", () => {

@@ -1,15 +1,15 @@
 import Image from "next/image";
 import { type Ref, type RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
-  Archive, ArrowLeft, ArrowRight, Calculator, Check, ChevronDown, Copy,
-  FilePenLine, MessageSquare, Pencil, Plus, Star,
+  ArrowLeft, ArrowRight, Calculator, Check, ChevronDown,
+  FilePenLine, MessageSquare, Plus, Star,
 } from "lucide-react";
 import { api, egp, UnconfirmedResponse } from "@/lib/client";
 import { priceApprovalSummary } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
-import { AdminModal } from "./admin-modal";
+import { RowMenu, EditPage } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
 import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
@@ -364,43 +364,56 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
               <span role="status">{results.length ? `نتائج البحث (${results.length})` : "مفيش منتجات مطابقة."}</span>
               <button className="text-link" type="button" onClick={() => setFilters({ ...filters, query: "", status: "", quick: "", category: "" })}>عرض الكل</button>
             </div>}
-            <ul className="pm-list">
-              {results.slice(0, visibleCount).map((p) => (
-                <li key={p.id} data-product-id={p.id}>
-                  <Photo product={p} />
-                  <div className="pm-name">
-                    <strong><bdi>{p.name}</bdi></strong>
-                    <small>{categories.get(p.categoryId)} · <bdi dir="ltr">{p.id}</bdi></small>
-                    {featured.includes(p.id) && <small><Star size={15} aria-hidden /> مختار للرئيسية</small>}
-                  </div>
-                  <div className="pm-state">
-                    <Status product={p} />
-                    <span className="pm-price-state" data-state={priceState(p).label}>
-                      {priceState(p).price !== undefined
-                        ? <>يبدأ من <bdi>{egp(priceState(p).price!)}</bdi> · {priceState(p).label}</>
-                        : priceState(p).label}
-                    </span>
-                    <small>اختيارات العميل: {p.customerChoices.length}</small>
-                  </div>
-                  <div className="pm-row pm-actions">
-                    <button type="button" className="button" aria-label={`تعديل ${p.name}`} data-action="edit" onClick={() => open(p)}>
-                      <Pencil size={18} aria-hidden />تعديل
-                    </button>
-                    <details className="pm-more">
-                      <summary aria-label={`إجراءات تانية ل${p.name}`}>⋯</summary>
-                      <div className="pm-more-menu">
-                        <button type="button" aria-label={`نسخ ${p.name} كمسودة`} data-action="duplicate" onClick={() => duplicate(p)}>
-                          <Copy size={16} aria-hidden />نسخ كمسودة
-                        </button>
-                        {mode(p) !== "draft" && <button type="button" aria-label={`أرشفة ${p.name}`} data-action="archive" onClick={() => archive(p)}>
-                          <Archive size={16} aria-hidden />أرشفة
-                        </button>}
-                      </div>
-                    </details>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>الصورة</th><th>المنتج</th><th>التصنيف</th><th>السعر الأساسي</th><th>حالة النشر</th><th>إجراءات</th></tr></thead>
+                <tbody>
+                  {results.slice(0, visibleCount).map((p) => (
+                    <tr key={p.id} data-product-id={p.id}>
+                      <td><Photo product={p} /></td>
+                      <td>
+                        <strong><bdi>{p.name}</bdi></strong>
+                        <br /><small dir="ltr">{p.id}</small>
+                        {featured.includes(p.id) && <><br /><small><Star size={15} aria-hidden /> مختار للرئيسية</small></>}
+                        <br /><small>اختيارات العميل: {p.customerChoices.length}</small>
+                      </td>
+                      <td>{categories.get(p.categoryId)}</td>
+                      <td>
+                        <span className="pm-price-state" data-state={priceState(p).label}>
+                          {priceState(p).price !== undefined
+                            ? <>يبدأ من <bdi>{egp(priceState(p).price!)}</bdi><br /><small>{priceState(p).label}</small></>
+                            : priceState(p).label}
+                        </span>
+                        {p.saleMode === "quote" && (
+                          <><br /><input className="cell-input" inputMode="decimal"
+                            aria-label={`سعر يبدأ من ل${p.name} بالجنيه`}
+                            defaultValue={p.startingPrice}
+                            placeholder="يبدأ من"
+                            onBlur={(event) => {
+                              const value = event.target.value.trim();
+                              if (value !== p.startingPrice)
+                                void save(config.products.map((item) => item.id === p.id
+                                  ? { ...item, startingPrice: value, seededPrice: true } : item),
+                                  `اتعدّل سعر «يبدأ من» ل${p.name} ولسه مبدئي للاعتماد.`);
+                            }} /></>
+                        )}
+                      </td>
+                      <td><Status product={p} /></td>
+                      <td>
+                        <RowMenu label={`إجراءات ${p.name}`} items={[
+                          { label: "تعديل كامل", onSelect: () => open(p) },
+                          { label: "معاينة في المتجر", href: `/products/${p.slug}` },
+                          { label: "نسخ كمسودة", onSelect: () => duplicate(p) },
+                          ...(mode(p) !== "draft"
+                            ? [{ label: "إيقاف (أرشفة)", danger: true, onSelect: () => archive(p) }]
+                            : []),
+                        ]} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {results.length > visibleCount && (
               <div className="pm-row pm-between">
                 <span role="status">ظاهر {visibleCount} من {results.length} منتج</span>
@@ -768,16 +781,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   }
 
   return (
-    <AdminModal wide label="محرر المنتج" className="pm-stack product-editor-modal"
-      isDirty={() => changed() || uploading()}
-      onSave={() => {
-        if (!canLeaveStep()) return false;
-        if (!reviewing) { setStep(steps.length - 1); return false; }
-        if (errors.size || stale || busy) return false;
-        submit();
-        return false; // save() closes the session itself on success
-      }}
-      onClose={cancel}>
+    <EditPage title={original ? `تعديل منتج: ${product.name.trim() || original.name}` : "إضافة منتج"}
+      backLabel="رجوع لجدول المنتجات" onBack={leave}>
       <div className="pm-stack" data-testid="product-editor">
       <div className="pm-editor-head">
         <h2>{original ? `تعديل: ${product.name.trim() || original.name}` : "إضافة منتج"}</h2>
@@ -966,6 +971,6 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
         </div>
       </div>
       </div>
-    </AdminModal>
+    </EditPage>
   );
 }

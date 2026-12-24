@@ -4,6 +4,7 @@ import type { ShopConfig } from "@/lib/schema";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
 import { isApprovedSlug } from "@/lib/approved-prices";
+import { RowMenu } from "./row-menu";
 
 /** Owner's price review, one product at a time so it never feels like a
  * wall of numbers: missing prices first (they lock approval), then every
@@ -197,6 +198,38 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
             : "كل الورق والتشطيب متسعّر — تقدر تراجعهم من هنا برضه."}</small>
         </div>
       </div>
+      {items.length > 0 && (
+        <details className="home-details">
+          <summary><span>جدول حالة أسعار كل المنتجات ({items.length})</span></summary>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>المنتج</th><th>السعر الأساسي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <tbody>
+                {items.map((item, itemIndex) => (
+                  <tr key={item.id}>
+                    <td><strong>{item.name}</strong></td>
+                    <td>{item.kind === "priced" ? <>يبدأ من <bdi>{egp(item.price)}</bdi></> : "من غير سعر"}</td>
+                    <td>{item.kind === "missing"
+                      ? <span className="pm-status">ناقص سعر — {item.reason}</span>
+                      : item.seeded && !verified && !isApprovedSlug(item.slug)
+                        ? <span className="pm-status">سعر أساسي مبدئي</span>
+                        : "سعر أساسي معتمد"}</td>
+                    <td>
+                      <RowMenu label={`إجراءات سعر ${item.name}`} items={[
+                        { label: "مراجعة المنتج ده", onSelect: () => { setIndex(itemIndex); startReview(); } },
+                        ...(item.kind === "priced" && item.seeded && !verified && !isApprovedSlug(item.slug) && approveBasePrice
+                          ? [{ label: "اعتماد السعر الأساسي", onSelect: () => approveBasePrice(item.id) }]
+                          : []),
+                        { label: "تعديل من قسم المنتجات", onSelect: openProducts },
+                      ]} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <button type="button" className="text-link" onClick={openProducts}>عدّل أسعار المنتجات من قسم المنتجات</button>
     </section>
   );

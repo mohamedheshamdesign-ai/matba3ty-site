@@ -91,8 +91,10 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     return (item.packs ?? 1) === 1 &&
       isApprovedBaseLine(slug, item.quantity, Number(item.price));
   };
-  const preliminary = !catalog.settings.pricesVerified &&
-    items.some((item) => linePrice(item) !== null && !approvedLine(item));
+  const linePreliminary = (item: CartItem) =>
+    !catalog.settings.pricesVerified &&
+    linePrice(item) !== null && !approvedLine(item);
+  const preliminary = items.some(linePreliminary);
   const total = useMemo(
     () => items.reduce((sum, item) => sum + (linePrice(item) ?? 0), 0),
     [items],
@@ -152,6 +154,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
           options: item.options,
           quantity: item.quantity,
           price: linePrice(item),
+          preliminary: linePreliminary(item),
           design: item.design,
         })),
       })
@@ -225,8 +228,11 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         </button>
                       </span>
                       <strong className="cart-line-price">
-                        {price ? <bdi>{egp(price)}</bdi>
-                          : "السعر بيتأكد على واتساب"}
+                        {price ? <><bdi>{egp(price)}</bdi>{" "}
+                          <small>{linePreliminary(item)
+                            ? "مبدئي — يُأكد على واتساب"
+                            : approvedLine(item) ? "سعر معتمد" : ""}</small></>
+                          : "اطلب عرض سعر — السعر بيتأكد على واتساب"}
                       </strong>
                     </div>
                   </article>
@@ -287,7 +293,10 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <a className="button whatsapp cart-order" href={orderUrl}
                   target="_blank" rel="noreferrer" onClick={record}>
                   <WhatsAppIcon size={22} /> أكد على واتساب
-                  {total > 0 && <span aria-hidden="true">· {egp(total)}</span>}
+                  {/* Never present a preliminary/partial total as final on
+                      the confirm button; the labelled total sits above. */}
+                  {total > 0 && !preliminary && !hasQuote &&
+                    <span aria-hidden="true">· {egp(total)}</span>}
                 </a>
               ) : (
                 <Link className="button" href="/contact">تواصل مع مطبعتي</Link>

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, Clock3, ShoppingBag } from "lucide-react";
+import { ClipboardList, ShoppingBag } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import { description, saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
 import { categoryPath } from "@/lib/categories";
@@ -10,7 +10,6 @@ import { quoteLink } from "@/lib/quote-handoff";
 import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
-import { turnaroundFor, turnaroundLabel } from "@/lib/turnaround";
 import { priceIsPreliminary } from "@/lib/approved-prices";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { debugEvent } from "@/lib/staging";
@@ -21,7 +20,7 @@ import {
   type ChoiceLine, type CustomerChoiceGroup, type SelectedChoice,
 } from "../options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./choices";
-import { isolateRanges, ProductPhotos, RelatedProducts, StoreFrame, WhatsAppIcon } from "./storefront";
+import { ProductPhotos, RelatedProducts, StoreFrame, WhatsAppIcon } from "./storefront";
 import { updateCart } from "./cart";
 import { ProductDetailsSection } from "../product-details";
 
@@ -230,7 +229,6 @@ export function ProductBuilder({
   const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "" });
   const panelRef = useRef<HTMLElement | null>(null);
   const category = catalog.categories.find((c) => c.id === product.categoryId);
-  const turnaround = turnaroundFor(product, category);
 
   // The product page is ISR-cached, so a ?qty= deep link is applied here
   // after mount instead of forcing the whole page dynamic per request.
@@ -419,7 +417,7 @@ export function ProductBuilder({
           ? `${egp(displayPrice / line.quantity)} للقطعة · ${line.quantity} قطعة`
           : `${line.quantity} قطعة`}
         href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
-        hrefLabel={orderWhatsApp ? "أكد على واتساب" : quoteMode ? "طلب عرض سعر" : "كمّل الطلب"}
+        hrefLabel={orderWhatsApp ? "أكد على واتساب" : quoteMode ? "اطلب عرض سعر" : "كمّل الطلب"}
         external={!!orderWhatsApp}
         onOrderClick={recordOrder}
       />
@@ -445,7 +443,6 @@ export function ProductBuilder({
             <h1 className="page-title">{product.name}</h1>
             {description(product, catalog) && <p className="lead">{description(product, catalog)}</p>}
             <p className="config-meta">
-              <span><Clock3 size={17} aria-hidden="true" /> {isolateRanges(turnaroundLabel(turnaround))}</span>
               <span>الطلب والتأكيد على واتساب</span>
             </p>
           </div>
@@ -554,9 +551,9 @@ export function ProductBuilder({
               )}
             </>
           )}
-          {!hasChoices && (product.colors?.length || product.turnaround?.length) ? (
+          {!hasChoices && product.colors?.length ? (
             <div className="grid two">
-              {([["ink", "الألوان", product.colors], ["turnaround", "مدة التجهيز", product.turnaround]] as const).map(
+              {([["ink", "الألوان", product.colors]] as const).map(
                 ([key, label, choices]) =>
                   choices?.length === 1 ? (
                     <p key={key} className="field"><span>{label}</span><strong>{choices[0]}</strong></p>
@@ -580,7 +577,7 @@ export function ProductBuilder({
               {priceOnWhatsApp ? (
                 <>
                   <div className="price-row">
-                    <strong>{quoteMode ? "طلب عرض سعر" : "سعر التركيبة دي على واتساب"}</strong>
+                    <strong>{quoteMode ? "اطلب عرض سعر" : "سعر التركيبة دي على واتساب"}</strong>
                     <bdi className="price">يُأكد على واتساب</bdi>
                   </div>
                   <p className="muted">
@@ -611,7 +608,7 @@ export function ProductBuilder({
             )}
             {quoteMode ? (
               <Link className="button" href={quoteHrefFor(line)}>
-                <ClipboardList size={20} aria-hidden="true" /> طلب عرض سعر
+                <ClipboardList size={20} aria-hidden="true" /> اطلب عرض سعر
               </Link>
             ) : orderWhatsApp ? (
               <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
@@ -745,8 +742,6 @@ export function InquiryBuilder({
     ),
   );
   const startInfo = startingPriceInfo(product);
-  const category = catalog.categories.find((c) => c.id === product.categoryId);
-  const turnaround = turnaroundFor(product, category);
   const quantityGroup = groups.find((group) => group.values.some((value) => value.quantity));
   const choiceStepCount = groups.filter(
     (group) => !group.values.some((value) => value.quantity),
@@ -812,7 +807,6 @@ export function InquiryBuilder({
       />
       {note && <p className="notice" role="status">{note}</p>}
       <p className="config-meta">
-        <span><Clock3 size={17} aria-hidden="true" /> {isolateRanges(turnaroundLabel(turnaround))}</span>
         <span>{detailed ? "سعر حسب المواصفات" : "عرض سعر حسب اختيارك"}</span>
       </p>
 

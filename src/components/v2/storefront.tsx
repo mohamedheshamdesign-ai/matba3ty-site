@@ -197,7 +197,8 @@ export function ProductCard({
   );
 }
 
-function CatalogSearch({ query }: { query: string }) {
+function CatalogSearch({ query, locale = "ar" }: { query: string; locale?: "ar" | "en" }) {
+  const en = locale === "en";
   const [draft, setDraft] = useState("");
   const [suggestions, setSuggestions] = useState<CardItem[]>([]);
   const [searched, setSearched] = useState("");
@@ -257,29 +258,29 @@ function CatalogSearch({ query }: { query: string }) {
         name="q"
         type="search"
         defaultValue={query}
-        aria-label="ابحث عن مطبوعات"
+        aria-label={en ? "Search print products (Arabic catalog)" : "ابحث عن مطبوعات"}
         aria-controls={suggestions.length ? id : undefined}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
-        placeholder="بتدور على إيه؟ كروت، منيو…"
+        placeholder={en ? "Search: cards, menus…" : "بتدور على إيه؟ كروت، منيو…"}
         maxLength={80}
         onFocus={(event) => setDraft(event.currentTarget.value)}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
-      <button type="submit" aria-label="بحث">
+      <button type="submit" aria-label={en ? "Search" : "بحث"}>
         <Search size={20} aria-hidden="true" />
       </button>
       <span id={`${id}-hint`} className="sr-only" aria-live="polite">
         {suggestions.length > 0 &&
-          `اقتراحات البحث: ${suggestions.length}. استخدم السهم لأسفل للتنقل بينها.`}
+          en ? `Search suggestions: ${suggestions.length}. Use the down arrow to move between them.` : `اقتراحات البحث: ${suggestions.length}. استخدم السهم لأسفل للتنقل بينها.`}
       </span>
       {searched && searched === draft.trim() && suggestions.length === 0 && (
-        <ul id={id} aria-label="اقتراحات البحث" className="search-suggestions">
-          <li><span>مفيش اقتراحات — دوس بحث وجرّب كلمة أقصر</span></li>
+        <ul id={id} aria-label={en ? "Search suggestions" : "اقتراحات البحث"} className="search-suggestions">
+          <li><span>{en ? "No suggestions — press search or try a shorter word" : "مفيش اقتراحات — دوس بحث وجرّب كلمة أقصر"}</span></li>
         </ul>
       )}
       {draft.trim().length >= 2 && suggestions.length > 0 && (
-        <ul id={id} aria-label="اقتراحات البحث" className="search-suggestions">
+        <ul id={id} aria-label={en ? "Search suggestions" : "اقتراحات البحث"} className="search-suggestions">
           {suggestions.map((item) => (
             <li key={item.id}>
               <Link
@@ -287,7 +288,7 @@ function CatalogSearch({ query }: { query: string }) {
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <bdi>{item.name}</bdi>
-                <small>{saleModeLabel(item)}</small>
+                <small>{en ? (item.saleMode === "quote" ? "Quote" : "Priced by options") : saleModeLabel(item)}</small>
               </Link>
             </li>
           ))}
@@ -298,12 +299,14 @@ function CatalogSearch({ query }: { query: string }) {
 }
 
 export function Header({
-  catalog, query = "", activeCategory,
+  catalog, query = "", activeCategory, locale = "ar",
 }: {
   catalog: PublicCatalog;
   query?: string;
   activeCategory?: string;
+  locale?: "ar" | "en";
 }) {
+  const en = locale === "en";
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const [compact, setCompact] = useState(false);
@@ -336,11 +339,16 @@ export function Header({
   const stripHidden = compact && !open;
   return (
     <>
-      <a className="skip" href="#main">انتقل للمحتوى</a>
+      <a className="skip" href="#main">{en ? "Skip to content" : "انتقل للمحتوى"}</a>
       {catalog.demo && (catalog.settings.home || !catalog.settings.banner) && (
-        <div className="announcement">نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية.</div>
+        <div className="announcement">{en ? "Demo with unapproved data and prices. Do not use real details." : "نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية."}</div>
       )}
-      {catalog.settings.banner && (
+      {en && !catalog.demo && (
+        <div className="announcement" lang="en" dir="ltr">
+          English guide pages — ordering is completed in Arabic on WhatsApp.
+        </div>
+      )}
+      {!en && catalog.settings.banner && (
         <div className="announcement">
           {catalog.settings.home?.announcementLink && (catalog.requestsOpen || !isQuotePath(catalog.settings.home.announcementLink))
             ? <Link href={catalog.settings.home.announcementLink}>{catalog.settings.banner}</Link>
@@ -362,50 +370,50 @@ export function Header({
         }}
       >
         <div className="container header-row">
-          <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
+          <Link href={en ? "/en" : "/"} className="wordmark" aria-label={en ? "Matba3ty home" : "مطبعتي الرئيسية"}>
             <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} priority />
           </Link>
-          <CatalogSearch query={query} />
+          <CatalogSearch query={query} locale={locale} />
           <nav
             ref={navigation}
             id="shop-menu"
             onClick={() => setOpen(false)}
             className={open ? "nav open" : "nav"}
-            aria-label="القائمة الرئيسية"
+            aria-label={en ? "Main menu" : "القائمة الرئيسية"}
           >
-            <span className="nav-group-label">التصنيفات</span>
+            <span className="nav-group-label">{en ? "Categories (Arabic)" : "التصنيفات"}</span>
             {categories.map((category) => (
-              <Link key={category.id} href={categoryPath(category.id)} className="nav-category">
+              <Link key={category.id} href={categoryPath(category.id)} lang="ar" className="nav-category">
                 {category.name}
               </Link>
             ))}
-            <span className="nav-group-label">مطبعتي</span>
-            <Link href="/products">كل المطبوعات</Link>
-            {catalog.requestsOpen && <Link href="/quote">اطلب عرض سعر</Link>}
-            <Link href="/guide">إزاي تطلب؟</Link>
-            <Link href="/track">تتبّع طلبك</Link>
-            <Link href="/policies" className="nav-extra">الشحن وسياسة الطلبات</Link>
-            <Link href="/contact">تواصل معانا</Link>
-            <Link href="/about" className="nav-extra">عن مطبعتي</Link>
+            <span className="nav-group-label">{en ? "Matba3ty" : "مطبعتي"}</span>
+            <Link href="/products">{en ? "All print products (Arabic)" : "كل المطبوعات"}</Link>
+            {catalog.requestsOpen && <Link href="/quote">{en ? "Request a quote (Arabic)" : "اطلب عرض سعر"}</Link>}
+            <Link href={en ? "/en/guide" : "/guide"}>{en ? "How to order" : "إزاي تطلب؟"}</Link>
+            <Link href="/track">{en ? "Track your request (Arabic)" : "تتبّع طلبك"}</Link>
+            <Link href="/policies" className="nav-extra">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
+            <Link href="/contact">{en ? "Contact (Arabic)" : "تواصل معانا"}</Link>
+            <Link href="/about" className="nav-extra">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
           </nav>
           <div className="header-actions">
             {catalog.cartOpen && (
-              <Link className="bag" href="/cart" aria-label={count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات"}>
+              <Link className="bag" href="/cart" aria-label={en ? (count > 0 ? `Cart, ${count} items` : "Cart") : (count > 0 ? `سلة المشتريات، ${count} بند` : "سلة المشتريات")}>
                 <ShoppingBag size={21} aria-hidden="true" />
-                <span>السلة</span>
+                <span>{en ? "Cart" : "السلة"}</span>
                 {count > 0 && <b>{count}</b>}
               </Link>
             )}
             {whatsapp && (
               <a
                 className="header-whatsapp"
-                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
+                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef(en ? "Hello Matba3ty, I have a question about printing." : "أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
                 target="_blank" rel="noreferrer"
-                aria-label="تواصل معنا عبر واتساب"
+                aria-label={en ? "Contact us on WhatsApp" : "تواصل معنا عبر واتساب"}
                 onClick={() => recordWhatsAppClick({ origin: "contact" })}
               >
                 <WhatsAppIcon size={20} />
-                <span>واتساب</span>
+                <span>{en ? "WhatsApp" : "واتساب"}</span>
               </a>
             )}
             <button
@@ -415,7 +423,7 @@ export function Header({
               aria-controls="shop-menu"
               onClick={() => setOpen(!open)}
               aria-expanded={open}
-              aria-label={open ? "إغلاق القائمة" : "فتح القائمة"}
+              aria-label={en ? (open ? "Close menu" : "Open menu") : (open ? "إغلاق القائمة" : "فتح القائمة")}
             >
               {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
             </button>
@@ -425,11 +433,11 @@ export function Header({
             out of keyboard focus and the accessibility tree too. */}
         <div className="category-strip" inert={stripHidden} aria-hidden={stripHidden || undefined}>
           <div className="container">
-            <nav aria-label="تصنيفات المطبوعات">
+            <nav aria-label={en ? "Print categories (Arabic)" : "تصنيفات المطبوعات"}>
               {categories.map((category) => (
                 <Link
                   key={category.id}
-                  href={categoryPath(category.id)}
+                  href={categoryPath(category.id)} lang="ar"
                   aria-current={activeCategory === category.id ? "page" : undefined}
                 >
                   {category.name}
@@ -448,58 +456,61 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
   locale?: "ar" | "en";
   hideFloating?: boolean;
 }) {
+  const en = locale === "en";
   const categories = visibleCategoryList(catalog);
   const whatsapp = catalog.settings.whatsapp;
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <Link href="/" className="wordmark" aria-label="مطبعتي الرئيسية">
+          <Link href={en ? "/en" : "/"} className="wordmark" aria-label={en ? "Matba3ty home" : "مطبعتي الرئيسية"}>
             <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
           </Link>
-          <p>{catalog.settings.home?.footer ?? "اطبع كل حاجة من مكان واحد — اختار، شوف السعر، واطلب على واتساب."}</p>
-          {catalog.settings.home?.social && <a href={catalog.settings.home.social}>تابعنا ↖</a>}
+          <p>{en ? "Print everything from one place — choose, see the price, and confirm on WhatsApp. Ordering is completed in Arabic." : (catalog.settings.home?.footer ?? "اطبع كل حاجة من مكان واحد — اختار، شوف السعر، واطلب على واتساب.")}</p>
+          {catalog.settings.home?.social && <a href={catalog.settings.home.social}>{en ? "Follow us ↖" : "تابعنا ↖"}</a>}
         </div>
-        <nav aria-label="التصنيفات">
-          <h3>المطبوعات</h3>
+        <nav aria-label={en ? "Categories (Arabic)" : "التصنيفات"}>
+          <h3>{en ? "Print products (Arabic)" : "المطبوعات"}</h3>
           {categories.map((category) => (
-            <Link key={category.id} href={categoryPath(category.id)}>{category.name}</Link>
+            <Link key={category.id} href={categoryPath(category.id)} lang="ar">{category.name}</Link>
           ))}
         </nav>
-        <nav aria-label="مساعدة">
-          <h3>خلّينا نساعدك</h3>
-          <Link href="/guide">إزاي تطلب وتجهّز تصميمك؟</Link>
-          {catalog.requestsOpen && <Link href="/quote">اطلب عرض سعر</Link>}
-          <Link href="/track">تتبّع طلبك</Link>
-          <Link href="/policies">الشحن وسياسة الطلبات</Link>
-          <Link href="/about">عن مطبعتي</Link>
+        <nav aria-label={en ? "Help" : "مساعدة"}>
+          <h3>{en ? "Help" : "خلّينا نساعدك"}</h3>
+          <Link href={en ? "/en/guide" : "/guide"}>{en ? "How to order & prepare artwork" : "إزاي تطلب وتجهّز تصميمك؟"}</Link>
+          {catalog.requestsOpen && <Link href="/quote">{en ? "Request a quote (Arabic)" : "اطلب عرض سعر"}</Link>}
+          <Link href="/track">{en ? "Track your request (Arabic)" : "تتبّع طلبك"}</Link>
+          <Link href="/policies">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
+          <Link href="/about">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
         </nav>
         <div>
-          <h3>على تواصل</h3>
+          <h3>{en ? "Contact" : "على تواصل"}</h3>
           <StagingMessage channel="whatsapp" />
           <StagingMessage channel="email" />
           {whatsapp && (
             <a
-              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
+              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef(en ? "Hello Matba3ty, I have a question about printing." : "أهلًا مطبعتي، عندي استفسار عن الطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
               target="_blank" rel="noreferrer"
               onClick={() => recordWhatsAppClick({ origin: "contact" })}
             >
-              كلّمنا واتساب ↖
+              {en ? "Message us on WhatsApp ↖" : "كلّمنا واتساب ↖"}
             </a>
           )}
           {catalog.settings.email && (
             <a href={`mailto:${catalog.settings.email}`}><bdi dir="ltr">{catalog.settings.email}</bdi></a>
           )}
-          <Link href="/contact">طرق التواصل</Link>
-          <Link href="/en" lang="en">English</Link>
-          <Link href="/install">تثبيت التطبيق</Link>
+          <Link href="/contact">{en ? "Contact options (Arabic)" : "طرق التواصل"}</Link>
+          {en
+            ? <Link href="/" lang="ar" dir="rtl">العربية</Link>
+            : <Link href="/en" lang="en">English</Link>}
+          <Link href="/install">{en ? "Install the app (Arabic)" : "تثبيت التطبيق"}</Link>
           {catalog.settings.address && <p>{catalog.settings.address}</p>}
         </div>
       </div>
       <div className="container copyright">
-        <span>© {new Date().getFullYear()} مطبعتي. كل الحقوق محفوظة.</span>
+        <span>{en ? `© ${new Date().getFullYear()} Matba3ty. All rights reserved.` : `© ${new Date().getFullYear()} مطبعتي. كل الحقوق محفوظة.`}</span>
         <span>
-          الطلب والتأكيد وطريقة الدفع على واتساب
+          {en ? "Ordering, confirmation and payment are arranged on WhatsApp" : "الطلب والتأكيد وطريقة الدفع على واتساب"}
           {whatsapp && <> <bdi dir="ltr">+{whatsapp}</bdi></>}
         </span>
       </div>
@@ -531,7 +542,7 @@ export function StoreFrame({
 }) {
   return (
     <>
-      <Header catalog={catalog} activeCategory={activeCategory} />
+      <Header catalog={catalog} activeCategory={activeCategory} locale={locale} />
       <main id="main" className="container" style={{ paddingBottom: 72 }}>
         {children}
       </main>

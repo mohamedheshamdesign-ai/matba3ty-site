@@ -115,8 +115,9 @@ describe("audit round 2", () => {
     expect(SEEDED_TURNAROUND.packaging).toBe("5–7 أيام عمل");
     const seeded = turnaroundFor({ categoryId: "cards" });
     expect(seeded.preliminary).toBe(true);
-    expect(turnaroundLabel(seeded)).toContain("وقت تنفيذ مبدئي");
-    expect(turnaroundLabel(seeded)).toContain("يُؤكد على واتساب");
+    // Mohamed 2026-12-25: no preliminary wording; card shows the time only.
+    expect(turnaroundLabel(seeded)).toBe("24–48 ساعة");
+    expect(turnaroundLabel(seeded)).not.toContain("مبدئي");
     const own = turnaroundFor({ categoryId: "cards", turnaroundText: "يومين" });
     expect(own).toEqual({ text: "يومين", preliminary: false });
     const categoryOwn = turnaroundFor({ categoryId: "cards" }, { turnaroundText: "أسبوع" });
@@ -136,11 +137,12 @@ describe("audit round 2", () => {
   });
   it("mobile menu is complete and track appears once in the header nav", () => {
     const store = read("src/components/v2/storefront.tsx");
-    for (const href of ["/track", "/policies", "/contact", "/about", "/guide"])
+    for (const href of ["/track", "/policies", "/contact", "/about"])
       expect(store).toContain(`href="${href}"`);
     // Once in the header nav (the footer repeats it as a help link).
     const header = store.slice(store.indexOf("export function Header"), store.indexOf("export function Footer"));
-    expect(header.match(/<Link href="\/track">تتبّع طلبك<\/Link>/g)).toHaveLength(1);
+    expect(header).toContain('href={en ? "/en/guide" : "/guide"}');
+    expect(header.match(/<Link href="\/track">/g)).toHaveLength(1);
   });
   it("global 404 is Arabic and branded", () => {
     const page = read("src/app/global-not-found.tsx");

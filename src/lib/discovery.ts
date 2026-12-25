@@ -226,7 +226,7 @@ export function matches(item: Listing, query: string) {
 // Two customer sale-mode labels only (UX-04): internal instant/detailed/
 // quote states never leak into customer copy or the pricing filter.
 export const saleModeLabel = (item: { saleMode?: string }) =>
-  item.saleMode === "quote" ? "عرض سعر" : "سعر حسب المواصفات";
+  item.saleMode === "quote" ? "اطلب عرض سعر" : "سعر حسب المواصفات";
 
 export function matchesSaleMode(item: { saleMode?: string }, mode: string) {
   if (mode === "all") return true;

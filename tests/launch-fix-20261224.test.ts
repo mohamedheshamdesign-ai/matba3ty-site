@@ -36,7 +36,7 @@ describe("approved bases shared by cart and single-product WhatsApp", () => {
         pricesVerified: false, slug: "business-cards", quantity: 100, price: 200,
       }),
     });
-    expect(approved).toContain("*الإجمالي:* 200 جنيه");
+    expect(approved).toContain("*الإجمالي قبل الشحن:* 200 جنيه");
     expect(approved).not.toContain("المبدئي");
 
     const larger = buildWhatsAppProductMessage({
@@ -47,7 +47,7 @@ describe("approved bases shared by cart and single-product WhatsApp", () => {
         pricesVerified: false, slug: "business-cards", quantity: 200, price: 280,
       }),
     });
-    expect(larger).toContain("*الإجمالي المبدئي:* 280 جنيه");
+    expect(larger).toContain("*الإجمالي المبدئي قبل الشحن:* 280 جنيه");
 
     const cart = buildWhatsAppCartMessage({
       preliminary: priceIsPreliminary({
@@ -55,7 +55,7 @@ describe("approved bases shared by cart and single-product WhatsApp", () => {
       }),
       lines: [{ productName: "فلايرات وبروشور", quantity: 100, price: 250 }],
     });
-    expect(cart).toContain("*الإجمالي:* 250 جنيه");
+    expect(cart).toContain("*الإجمالي قبل الشحن:* 250 جنيه");
     expect(cart).not.toContain("المبدئي");
   });
 });
@@ -192,8 +192,10 @@ describe("flyer turnaround wording", () => {
     );
     expect(label).toContain("يُؤكد على واتساب حسب الشغل");
     expect(label.match(/يُؤكد على واتساب/g)).toHaveLength(1);
+    // Mohamed 2026-12-25: turnaround only on the card, not in policies.
     const policies = read("src/app/(ar)/policies/page.tsx");
-    expect(policies).toContain("الفلاير يُؤكد على واتساب حسب الشغل");
+    expect(policies).not.toContain("وقت التنفيذ");
+    expect(policies).not.toContain("مبدئي");
   });
 });
 

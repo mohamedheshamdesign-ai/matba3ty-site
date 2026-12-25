@@ -134,12 +134,15 @@ export function QuickOrder({
   catalog,
   refresh,
   onPending,
+  openSection,
 }: {
   source?: ReturnType<typeof staffView>;
   clearSource: ()=>void;
   catalog: PublicCatalog;
   refresh: () => Promise<void>;
   onPending: (pending:boolean) => void;
+  /** Guided setup links when the quick order cannot start yet. */
+  openSection?: (section: "products" | "shipping") => void;
 }) {
   const [line, setLine] = useState<LineInput | undefined>(
     () => {
@@ -291,8 +294,35 @@ export function QuickOrder({
         }}>الرجوع لمراجعة السعر والبيانات</button></>}
     </section>
   );
-  if (!product || !line || !catalog.shipping.length)
-    return <><p>فعّل المنتجات ومناطق الشحن أولاً.</p>{previousChecks}{error && <p role="alert">{error}</p>}</>;
+  if (!product || !line || !catalog.shipping.length) {
+    // Name exactly what is missing and link to its setup section.
+    // Nothing is activated automatically — the owner decides.
+    const missingProduct = !catalog.products.length || !product || !line;
+    const missingShipping = !catalog.shipping.length;
+    return (
+      <section className="panel stack" aria-label="تجهيز الطلب السريع">
+        <h2>الطلب السريع لسه مش جاهز</h2>
+        <p>ناقص الآتي قبل ما تقدر تسجّل طلب سريع، ومفيش حاجة هتتفعّل لوحدها:</p>
+        <ul>
+          {missingProduct && (
+            <li>
+              مفيش منتج متاح للطلب السريع دلوقتي — فعّل منتج بسعر مباشر من قسم المنتجات.{" "}
+              {openSection && <button type="button" className="text-link" onClick={() => openSection("products")}>افتح قسم المنتجات</button>}
+            </li>
+          )}
+          {missingShipping && (
+            <li>
+              مفيش منطقة شحن مفعّلة — أضف منطقة شحن وفعّلها من قسم الشحن.{" "}
+              {openSection && <button type="button" className="text-link" onClick={() => openSection("shipping")}>افتح قسم الشحن</button>}
+            </li>
+          )}
+        </ul>
+        <p className="muted">لحد ما تجهّزهم، طلبات العملاء بتتابع على واتساب كالمعتاد من غير طلب سريع.</p>
+        {previousChecks}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  }
   return (
     <>
     {source && <section className="panel stack">

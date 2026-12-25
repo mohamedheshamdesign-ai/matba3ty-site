@@ -649,8 +649,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       banner:config.settings.banner,
        email:restricted ? "" : config.settings.email,
       address:config.settings.address,
-       // The number always comes from the owner's dashboard settings;
-       // DEFAULT_WHATSAPP is only the fallback while settings are empty.
+       // The number comes from the owner's dashboard settings; the seed
+       // default only fills it while settings are still empty.
        whatsapp: config.settings.whatsapp || DEFAULT_WHATSAPP,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,

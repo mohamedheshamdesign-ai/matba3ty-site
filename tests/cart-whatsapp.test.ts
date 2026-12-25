@@ -22,7 +22,7 @@ describe("WhatsApp cart message", () => {
     expect(message).toContain("*1. كروت شخصية*");
     expect(message).toContain("*2. استيكرات*");
     expect(message).toContain("الكمية: 100 قطعة");
-    expect(message).toContain("*الإجمالي المبدئي:* 450 جنيه");
+    expect(message).toContain("*الإجمالي المبدئي قبل الشحن:* 450 جنيه");
     expect(message).toContain("عنوان التسليم: الجيزة — مدينة نصر، شارع تجريبي");
     expect(message).toContain("الموبايل: 01000000000");
   });
@@ -34,7 +34,7 @@ describe("WhatsApp cart message", () => {
         { productName: "رول أب", quantity: 1, price: null },
       ],
     });
-    expect(message).toContain("السعر: محتاج تأكيد على واتساب");
+    expect(message).toContain("السعر: اطلب عرض سعر — محتاج تأكيد على واتساب");
     expect(message).toContain("من غير البنود اللي سعرها بيتأكد");
     expect(message).not.toContain("بياناتي");
   });

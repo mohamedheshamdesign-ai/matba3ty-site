@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+// Normalise CRLF/CR so assertions are OS-independent (Windows checkouts
+// use CRLF; audit 2026-12-25: 525 pass / 1 fail from a literal \n).
+const read = (path: string) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n?/g, "\n");
 const storefront = read("src/components/v2/storefront.tsx");
 const product = read("src/components/v2/product.tsx");
 const choices = read("src/components/v2/choices.tsx");

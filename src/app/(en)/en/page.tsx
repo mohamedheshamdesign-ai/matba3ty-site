@@ -21,8 +21,10 @@ export default async function EnglishGuide() {
         )}
         {!catalog.requestsOpen && <p className="notice" role="status">Order on WhatsApp and we will confirm the price and production with you there. You can also track an existing request.</p>}
         {catalog.requestsOpen && <><p>
-          Browse by product or search in English. The product controls and
-          checkout are in Arabic. All amounts are in Egyptian pounds.
+          These English pages are a guide only. Browsing, product options,
+          the cart and ordering are completed in Arabic, and every order is
+          confirmed with the team on WhatsApp — there is no online payment
+          and no cash on delivery. All amounts are in Egyptian pounds.
         </p>
         <div className="row">
           <Link className="button" href="/?q=flyer#products">
@@ -45,14 +47,16 @@ export default async function EnglishGuide() {
           </section>
         )}
         {catalog.requestsOpen && <><h2>How ordering works</h2><p>
-          For a priced product, select size, paper, sides and quantity. Review
-          delivery and the {catalog.prelaunch ? "estimated total before you send a request for the owner to review" : "final total before confirming"}. For custom work, send
+          For a priced product, select size, paper, sides and quantity on
+          the Arabic product page. You will see the print total before
+          shipping; shipping and the final price are confirmed on WhatsApp
+          before production. For custom work, send
           your brief with quantity, optional dimensions in millimetres and a
           mobile number. You can include multiple items. Accepting a quote lets
           the team follow up about production on WhatsApp. There is no online payment.
         </p>
         <Link className="text-link" href="/quote">
-          Request a quote
+          Request a quote (Arabic form)
         </Link>
         </>}
         {catalog.requestsOpen ? <><h2>Prepare your artwork</h2>
@@ -68,7 +72,7 @@ export default async function EnglishGuide() {
           check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Orders are confirmed with customer service on WhatsApp; there is no online payment" : "repeat an order at today’s price"}.</> : "Use the tracking page to review requests you have already submitted, or order on WhatsApp."}
         </p>
         <Link className="text-link" href="/track">
-          Track existing requests
+          Track existing requests (Arabic)
         </Link>
         {catalog.settings.home?.faq.some(item=>item.questionEn && item.answerEn) && (
           <section>

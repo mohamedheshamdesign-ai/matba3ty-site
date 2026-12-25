@@ -111,3 +111,24 @@ test("production apex redirects 308 to www, preserving path and query", async ()
   }) as never);
   expect(previewApex?.status).not.toBe(308);
 });
+
+test("branch-scoped demo preview passes the proxy with fake data only", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", host);
+  vi.stubEnv("MATBA3TY_DEMO", "true");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_STAGING", "false");
+  vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "false");
+  expect(validHostedMode(false, false)).toBe(true);
+  expect(await proxy(new Request(origin + "/") as never)).toBeUndefined();
+  expect(await proxy(new Request(origin + "/admin") as never)).toBeUndefined();
+});
+
+test("a misconfigured preview explains itself instead of an empty 503", async () => {
+  preview();
+  vi.stubEnv("STAGING_PASSWORD", "");
+  const response = await proxy(new Request(origin + "/") as never);
+  expect(response?.status).toBe(503);
+  expect(response?.headers.get("content-type")).toContain("text/html");
+  expect(await response?.text()).toContain("معاينة غير مجهزة");
+});

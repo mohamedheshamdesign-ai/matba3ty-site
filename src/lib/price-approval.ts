@@ -52,6 +52,11 @@ export interface PriceStates {
     /** Products whose final price a human must confirm. */
     products: number;
   };
+  /** Separate headline counts for the price centre, so «no approved
+   * direct price» never reads as «no products in the store»: active in
+   * the storefront, direct-priced, not yet approved (preliminary base or
+   * no price), and quote-on-WhatsApp. */
+  counts: { active: number; directPriced: number; unapproved: number; quote: number };
   /** Global display policy («اعتماد سياسة ظهور السعر»). */
   policyApproved: boolean;
   /** Products needing a price decision: missing + preliminary base. */
@@ -135,6 +140,12 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       shippingUnconfirmed: !config.shipping.some((zone) => zone.enabled),
       products: quote.length + missing.length,
     },
+    counts: {
+      active: active.length,
+      directPriced: priced.length,
+      unapproved: preliminary + missing.length,
+      quote: quote.length,
+    },
     policyApproved,
     needsAttention: missing.length + preliminary,
   };
@@ -148,11 +159,14 @@ export function priceStateHeadline(states: PriceStates): string {
   if (states.activeProducts === 0) return "مفيش منتجات ظاهرة لسه";
   if (states.confirmation.missing > 0)
     return `${states.confirmation.missing >= 3 && states.confirmation.missing <= 10 ? `${states.confirmation.missing} منتجات` : `${states.confirmation.missing} منتج`} من غير سعر`;
+  // Products can be visible in the store (quote mode, or preliminary
+  // prices) while none has an approved direct price — say exactly that,
+  // never anything that reads as «no products in the store».
+  if (states.base.approved === 0)
+    return "لا توجد منتجات بسعر مباشر معتمد";
   if (states.base.preliminary > 0)
     return `${states.base.preliminary} سعر أساسي لسه مبدئي`;
   if (!states.policyApproved && states.base.shown > 0)
     return "الأسعار الأساسية جاهزة — اعتماد سياسة الظهور لسه";
-  if (states.base.shown === 0)
-    return "كل المنتجات الظاهرة بعرض سعر على واتساب";
   return "الأسعار الأساسية معتمدة";
 }

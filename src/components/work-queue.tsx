@@ -255,7 +255,7 @@ export function WorkQueue({ data, open, production, config, children }: { data: 
             <button className="work-row" key={lead.id} onClick={() => open("orders")}>
               <span><strong>{lead.productName || "استفسار عام"}</strong>{lead.quantity ? ` · الكمية ${lead.quantity}` : ""}</span>
               <strong>{lead.shownPrice ? egp(lead.shownPrice) : "السعر يُأكد على واتساب"}{lead.preliminaryPrice ? " (مبدئي)" : ""}</strong>
-              <small>{lead.status === "new" ? "جديد — الرسالة غير مؤكدة" : lead.status === "contacted" ? "تم التواصل" : "انتهت المتابعة"} · {cairo.format(new Date(lead.createdAt))}{lead.source ? ` · ${lead.source}` : ""}</small>
+              <small>{{ new: "جديد — الرسالة غير مؤكدة", contacted: "تم الرد", waiting_details: "بانتظار التفاصيل", quote_created: "تم إنشاء عرض", done: "انتهت المتابعة" }[lead.status]} · استفسار للمتابعة، مش طلب ولا بيع · {cairo.format(new Date(lead.createdAt))}{lead.source ? ` · ${lead.source}` : ""}</small>
             </button>
           ))}
           </div>

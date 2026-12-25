@@ -490,12 +490,40 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
     }
   }
 
+  // What the customer sees right now: the published home content, or —
+  // when nothing was ever published from this editor — the storefront's
+  // built-in defaults. `initial` is only the published copy when
+  // catalog.settings.home exists; otherwise it is a synthesized starting
+  // point and must never be labelled «النسخة المنشورة».
+  const publishedExists = Boolean(catalog.settings.home);
+  const editingDraft = Boolean(draft);
+  const draftDiffers = editingDraft && JSON.stringify(draft) !== JSON.stringify(initial);
+  const draftDifferences: string[] = [];
+  if (draftDiffers && draft) {
+    if (draft.headline !== initial.headline)
+      draftDifferences.push(`العنوان في المسودة «${draft.headline}» والمنشور «${initial.headline}»`);
+    const hiddenOnly = (a: Section[], b: Section[]) =>
+      a.filter((section) => !b.includes(section)).map((section) => sectionNames[section]);
+    const hiddenInDraft = hiddenOnly(draft.hidden, initial.hidden);
+    const shownInDraft = hiddenOnly(initial.hidden, draft.hidden);
+    if (hiddenInDraft.length) draftDifferences.push(`أقسام مخفية في المسودة وظاهرة للعميل دلوقتي: ${hiddenInDraft.join("، ")}`);
+    if (shownInDraft.length) draftDifferences.push(`أقسام ظاهرة في المسودة ومخفية عن العميل دلوقتي: ${shownInDraft.join("، ")}`);
+    if (!draftDifferences.length) draftDifferences.push("فيه فروق تانية بين المسودة والمنشور في النصوص أو الترتيب");
+  }
+  const versionLabel = changed
+    ? "تعديلات غير محفوظة — العميل لسه شايف النسخة المنشورة"
+    : editingDraft
+      ? "بتعدّل مسودة محفوظة — مش ظاهرة للعميل"
+      : publishedExists
+        ? "النسخة المنشورة — ده اللي العميل شايفه دلوقتي"
+        : "لسه ما اتنشرش محتوى من المحرر ده";
+
   return (
     <section className="home-editor" dir="rtl" aria-label="تحرير الرئيسية">
       <div className="he-head">
         <div>
           <h2>محتوى الصفحة الرئيسية</h2>
-          <p role="status" tabIndex={-1}>{changed ? "تعديلات غير محفوظة" : draft ? "مسودة محفوظة" : "النسخة المنشورة"}</p>
+          <p role="status" tabIndex={-1}>{versionLabel}</p>
         </div>
         <div className="he-tools">
           <button type="button" className="button secondary" data-action="preview" disabled={disabled}
@@ -522,6 +550,19 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
             </button>
           )}
         </div>
+      </div>
+      <div className="he-feedback notice" role="note" aria-label="حالة النسخة">
+        <Info size={20} aria-hidden />
+        <span>
+          {editingDraft
+            ? draftDiffers
+              ? `دي مسودة محفوظة ومش منشورة، فالموقع الحي لسه على النسخة المنشورة. الفرق: ${draftDifferences.join("؛ ")}.`
+              : "دي مسودة محفوظة ومطابقة للنسخة المنشورة حاليًا."
+            : publishedExists
+              ? "دي النسخة المنشورة اللي العميل شايفها. أي تعديل هنا مش هيظهر له غير لما تحفظه مسودة وبعدين تنشره بنفسك."
+              : "لسه ما اتنشرش محتوى من المحرر ده، فالموقع الحي شغال بالمحتوى الافتراضي (عنوانه وأقسامه ممكن يختلفوا عن اللي شايفه هنا). اللي قدامك نقطة بداية للتعديل، مش النسخة اللي العميل شايفها."}
+          {" "}حفظ المسودة ما بينشرش حاجة، ومفيش نشر تلقائي — النشر زرار لوحده تحت، والمسودة المحفوظة ما بتتمسحش غير لما تنشر.
+        </span>
       </div>
       {feedback && (
         <div className={`he-feedback ${feedback.error ? "error" : "notice"}`} ref={notice}

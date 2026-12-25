@@ -11,7 +11,24 @@ import { audit, mutate } from "./storage";
 // message. A record proves the click, not that the message was sent.
 // Recording is best-effort on the client — WhatsApp opens regardless.
 
-export type WhatsAppLeadStatus = "new" | "contacted" | "done";
+/** Follow-up stages for a WhatsApp lead. A lead is an inquiry to follow
+ * up, never an order or a sale, whatever stage it reaches. The original
+ * values stay valid so stored records need no migration: "contacted"
+ * reads «تم الرد» in the dashboard. */
+export type WhatsAppLeadStatus =
+  | "new"
+  | "contacted"
+  | "waiting_details"
+  | "quote_created"
+  | "done";
+
+export const whatsappLeadStatuses = [
+  "new",
+  "contacted",
+  "waiting_details",
+  "quote_created",
+  "done",
+] as const;
 
 export interface WhatsAppLead {
   id: string;

@@ -1,6 +1,6 @@
 // Preliminary turnaround seeds (owner-directed 2026-12-20: «سيبلها مكان
-// وحط أوقات من عندك وانا هظبط كل حاجه»). Displayed as «وقت تنفيذ مبدئي
-// يُؤكد على واتساب» until Mohamed sets his own text per product/category
+// وحط أوقات من عندك وانا هظبط كل حاجه»). Shown short on the product card
+// only (2026-12-25) until Mohamed sets his own text per product/category
 // in the dashboard; a dashboard value always wins and is never overwritten
 // by these seeds (same draft-seed protection as preliminary prices).
 export const SEEDED_TURNAROUND: Record<string, string> = {
@@ -48,9 +48,7 @@ export function turnaroundFor(product: {
 }
 
 export function turnaroundLabel(display: TurnaroundDisplay): string {
-  if (!display.preliminary) return `وقت التنفيذ: ${display.text}`;
-  // Flyers/design already say «يُؤكد على واتساب حسب الشغل» — never repeat it.
-  return display.text.includes("يُؤكد على واتساب")
-    ? `وقت التنفيذ ${display.text}`
-    : `وقت تنفيذ مبدئي: ${display.text} — يُؤكد على واتساب`;
+  // Mohamed (2026-12-25): turnaround shows only on the product card from
+  // outside, with no «مدة/وقت مبدئي» wording anywhere.
+  return display.text;
 }

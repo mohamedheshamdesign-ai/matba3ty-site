@@ -53,6 +53,21 @@ async function readPasswordForm(request: Request): Promise<string | undefined> {
   }
 }
 
+// A misconfigured preview must explain itself in Arabic instead of an
+// empty 503 that browsers render as a broken page (owner hit this on
+// 2026-12-25). No configuration detail is disclosed.
+export function previewMisconfigured() {
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow"><title>مطبعتي | معاينة غير مجهزة</title>
+    <style>body{margin:0;background:#fafbfe;color:#172039;font:1rem/1.65 system-ui}main{max-width:24rem;margin:10vh auto;padding:1.25rem}</style></head>
+    <body><main><h1>مطبعتي | معاينة غير مجهزة</h1>
+    <p>نسخة المعاينة دي إعداداتها ناقصة فمش هتفتح. الموقع الحي شغال عادي على matba3ty.store، ودي مش مشكلة في الموقع نفسه.</p>
+    </main></body></html>`, {
+    status: 503, headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'" },
+  });
+}
+
 function promptForPassword(failed: boolean) {
   return new Response(`<!doctype html><html lang="ar" dir="rtl"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -80,7 +95,7 @@ export async function gate(request: Request, config: Access) {
   if (!/^[a-zA-Z0-9_-]{32,128}$/.test(password) || !/^[a-z0-9]{20}$/.test(project) ||
       !(/^https:\/\/preview--[a-z0-9-]+\.netlify\.app$/.test(origin) ||
         /^https:\/\/matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(origin)))
-    return new Response(null, {status:503, headers});
+    return previewMisconfigured();
   if (url.origin !== origin) return new Response(null, { status: 403, headers });
   const read = request.method === "GET" || request.method === "HEAD";
   if (read && publicAssets.has(path)) return;

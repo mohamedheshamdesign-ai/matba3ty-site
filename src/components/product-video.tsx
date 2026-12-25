@@ -22,6 +22,8 @@ export function ProductVideo({ video, productName }: {
     () => false,
   );
   const [manualPlay, setManualPlay] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -44,6 +46,20 @@ export function ProductVideo({ video, productName }: {
     }
   }, [visible, reduced, manualPlay]);
 
+  // Broken/missing source: never leave a dead player — owned poster +
+  // text fallback instead (launch audit D4).
+  if (failed) {
+    return (
+      <figure className="product-video">
+        {video.poster
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={video.poster} alt={video.alt} loading="lazy" />
+          : null}
+        <figcaption>{video.alt} — الفيديو مش متاح دلوقتي، والمنتج النهائي حسب اختياراتك وتصميمك.</figcaption>
+      </figure>
+    );
+  }
+
   return (
     <figure className="product-video">
       <video
@@ -55,13 +71,24 @@ export function ProductVideo({ video, productName }: {
         playsInline
         preload="none"
         aria-label={video.alt}
-        onPlay={() => trackConversion("product_video_play", { product_name: productName })}
+        onPlay={() => {
+          setPlaying(true);
+          trackConversion("product_video_play", { product_name: productName });
+        }}
+        onPause={() => setPlaying(false)}
+        onError={() => setFailed(true)}
       />
-      {reduced && !manualPlay && (
+      {/* Always offer an explicit play control while paused, so the
+          loop never reads as unplayable media (audit D4) — not only
+          for prefers-reduced-motion. */}
+      {!playing && (
         <button
           type="button"
           className="product-video-play"
-          onClick={() => setManualPlay(true)}
+          onClick={() => {
+            setManualPlay(true);
+            ref.current?.play().catch(() => {});
+          }}
           aria-label={`تشغيل فيديو ${productName}`}
         >
           ▶ شغّل الفيديو

@@ -123,7 +123,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
   }
   parts.push("");
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
-    parts.push(`*${order.preliminary ? "الإجمالي المبدئي" : "الإجمالي"}:* ${egp(String(order.price))}`);
+    parts.push(`*${order.preliminary ? "الإجمالي المبدئي قبل الشحن" : "الإجمالي قبل الشحن"}:* ${egp(String(order.price))}`);
   else parts.push("*السعر:* محتاج تأكيد على واتساب");
   parts.push(DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
@@ -142,6 +142,9 @@ export interface WhatsAppCartLine {
   quantity: number;
   /** Line total in EGP; null for quote-priced lines. */
   price: number | null;
+  /** Per-line preliminary state: an approved base line (cards/flyers
+   * 100) stays exact even when the rest of the cart is preliminary. */
+  preliminary?: boolean;
   design?: string;
 }
 export interface WhatsAppCartOrder {
@@ -165,15 +168,19 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
     if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);
     if (line.price !== null && Number.isFinite(line.price) && line.price > 0) {
       total += line.price;
-      parts.push(`• ${order.preliminary ? "سعر البند المبدئي" : "سعر البند"}: ${egp(String(line.price))}`);
+      const linePreliminary = line.preliminary ?? order.preliminary;
+      parts.push(`• ${linePreliminary ? "سعر البند المبدئي" : "سعر البند"}: ${egp(String(line.price))}`);
     } else {
       hasQuote = true;
-      parts.push("• السعر: محتاج تأكيد على واتساب");
+      parts.push("• السعر: اطلب عرض سعر — محتاج تأكيد على واتساب");
     }
   });
   parts.push("");
+  const anyPreliminary = order.lines.some((line) => line.preliminary !== undefined)
+    ? order.lines.some((line) => line.preliminary && line.price !== null && line.price > 0)
+    : order.preliminary;
   if (total > 0)
-    parts.push(`*${order.preliminary ? "الإجمالي المبدئي" : "الإجمالي"}:* ${egp(String(total))}${hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""}`);
+    parts.push(`*${anyPreliminary ? "الإجمالي المبدئي قبل الشحن" : "الإجمالي قبل الشحن"}:* ${egp(String(total))}${hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""}`);
   else parts.push("*الإجمالي:* محتاج تأكيد على واتساب");
   parts.push(...customerLines(order.customer));
   parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");

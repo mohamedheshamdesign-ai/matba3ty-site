@@ -724,7 +724,7 @@ export function Admin({ demo }: { demo: boolean }) {
         }}>
           <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
         </Link>
-        <small>{data.person.name}</small>
+        <small>{accountDisplayName(data.person)} · {roleTypeLabels[data.person.role]}</small>
         <button className="admin-menu-button" ref={menuButton} aria-controls="admin-navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>أقسام الإدارة · {nav.find(([key])=>key===tab)?.[1]} <span aria-hidden="true">{menu?"−":"+"}</span></button>
         <nav id="admin-navigation" aria-label="أقسام الإدارة" data-open={menu} onClick={event=>{
           const section = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-section]')?.dataset.section;
@@ -903,7 +903,7 @@ export function Admin({ demo }: { demo: boolean }) {
             ownerControls={data.person.role === "owner"}
           />
         )}
-        {tab === "simulator" && can('catalog') && config && <Simulator config={config} />}
+        {tab === "simulator" && can('catalog') && config && <Simulator config={config} openSection={(section) => open(section)} />}
         {tab === "priceTables" && can("catalog") && config && (
           <PriceTablesEditor key={data.version} config={config} version={data.version} busy={busy} action={action} />
         )}
@@ -916,14 +916,14 @@ export function Admin({ demo }: { demo: boolean }) {
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
         {(tab === "pos" || pendingSale || source) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
-            <QuickOrder key={`${data.person.id}:${source?.number ?? ''}`} source={source} clearSource={()=>{if(accessEpoch===accessVersion.current)setSource(undefined);}} onPending={next=>{if(accessEpoch===accessVersion.current)setPendingSale(next);}} catalog={data.salesCatalog} refresh={requireRefresh} />
+            <QuickOrder key={`${data.person.id}:${source?.number ?? ''}`} source={source} clearSource={()=>{if(accessEpoch===accessVersion.current)setSource(undefined);}} onPending={next=>{if(accessEpoch===accessVersion.current)setPendingSale(next);}} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />
           </div>
         )}
         {tab === "customers" && can('orders') && <Customers orders={data.orders} quotes={data.quotations} open={open} />}
         {tab === "reports" && data.report && (
           <section className="panel stack">
             <p>
-              الأرقام لكل الفترة. قيمة المطبوعات المسلّمة بعد الخصم من غير الشحن. بنستبعد الطلبات اللي اتلغى دفعها أو اتردّ، وبنحتفظ بتكلفة إنتاجها لو اتسلّمت. الأرقام تقديرية ومش إثبات تحصيل أو صافي ربح.
+              الأرقام لكل الفترة. قيمة المطبوعات المسلّمة بعد الخصم من غير الشحن. بنستبعد الطلبات اللي اتلغى دفعها أو اتردّ، وبنحتفظ بتكلفة إنتاجها لو اتسلّمت. الأرقام تقديرية ومش إثبات تحصيل أو صافي ربح. استفسارات واتساب وعروض الأسعار مش بتتحسب مبيعات هنا — المبيعات من الطلبات المسلّمة بس.
             </p>
             {(() => {
               const all: [string, string][] = [
@@ -996,7 +996,12 @@ export function Admin({ demo }: { demo: boolean }) {
                 ))}
               </tbody>
             </table>
-            {!data.priceHistory.length && <p>لسه مفيش تعديلات أسعار.</p>}
+            {!data.priceHistory.length && (
+              <p role="status">
+                لسه مفيش تعديلات أسعار متسجلة. الخطوة الجاية: راجع الأسعار من مركز اعتماد الأسعار في الرئيسية، أو عدّل منتج من قسم المنتجات.{" "}
+                <button type="button" className="text-link" onClick={() => open("products")}>افتح قسم المنتجات</button>
+              </p>
+            )}
           </section>
         )}
         {tab === "audit" && (
@@ -1015,13 +1020,19 @@ export function Admin({ demo }: { demo: boolean }) {
                   <tr key={item.id}>
                     <td>{new Date(item.date).toLocaleString("ar-EG")}</td>
                     <td>{item.actor}</td>
-                    <td dir="ltr">{item.action}</td>
-                    <td>{item.details}</td>
+                    <td>{auditActionLabel(item.action)}</td>
+                    <td>{auditDetailsLabel(item.details)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!data.audit.length && <p className="admin-empty">لسه مفيش نشاط متسجل. أي تعديل أو دخول هيظهر هنا.</p>}
+            {!data.audit.length && (
+              <p className="admin-empty" role="status">
+                {isPrelaunch()
+                  ? "سجل النشاط مخفي خلال الإطلاق الأولي لعزل بيانات المعاينة، فمش هيظهر هنا حتى لو فيه تعديلات متسجلة. تعديلات الأسعار بتظهر في «سجل الأسعار»."
+                  : "لسه مفيش نشاط متسجل. تعديلات الإعدادات والأسعار والحسابات وحالة طلبات واتساب بتظهر هنا؛ تسجيل الدخول نفسه مش بيظهر في السجل ده."}
+              </p>
+            )}
           </section>
         )}
       </main>
@@ -1499,8 +1510,26 @@ function ResourceEditor({
     </section>
   );
 }
-function Simulator({ config }: { config: ShopConfig }) {
+function Simulator({ config, openSection }: {
+  config: ShopConfig;
+  openSection?: (section: "products" | "papers" | "finishing" | "machines") => void;
+}) {
+  if (!config.products.length)
+    return (
+      <section className="panel stack" aria-label="محاكي الأسعار">
+        <h2>محاكي الأسعار لسه مش جاهز</h2>
+        <p>مفيش منتجات أصلًا عشان تتحسب تكلفتها. الخطوة الجاية: أضف منتج من قسم المنتجات، وبعدين ارجع للمحاكي.</p>
+        {openSection && <button type="button" className="text-link" onClick={() => openSection("products")}>افتح قسم المنتجات</button>}
+      </section>
+    );
+  return <SimulatorForm config={config} openSection={openSection} />;
+}
+function SimulatorForm({ config, openSection }: {
+  config: ShopConfig;
+  openSection?: (section: "products" | "papers" | "finishing" | "machines") => void;
+}) {
   const calculation = useRef(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [productId, setProduct] = useState(config.products[0].id);
   const product = config.products.find((item) => item.id === productId)!;
   const [extras, setExtras] = useState(() => firstLine(product, false));
@@ -1516,12 +1545,60 @@ function Simulator({ config }: { config: ShopConfig }) {
     snapshot: unknown;
   }>();
   const [error, setError] = useState("");
+  // Missing-field errors sit beside their field (never one generic
+  // message), the first one takes focus, and entered values are kept.
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"paper" | "size" | "sides" | "quantity" | "finishing" | "machine", string>>>({});
+  function validateFields() {
+    const errors: typeof fieldErrors = {};
+    if (!product.listed) {
+      const paper = config.papers.find((item) => item.id === paperId);
+      if (!product.paperIds.length || !paper)
+        errors.paper = "المنتج ده مش مربوط بورق. اربطه بورق من تعديل المنتج، أو أضف ورق من قسم الورق.";
+      else if (Number(paper.pricePerUnit) <= 0)
+        errors.paper = `سعر ورق «${paper.name}» لسه ما اتحددش. حط سعره من قسم الورق أو اختار ورق تاني متسعّر.`;
+      else if (!paper.sizeCm || (paper.unit === "ream" && !paper.sheetsPerReam) || (paper.unit === "kg" && !paper.gsm))
+        errors.paper = `مواصفات ورق «${paper.name}» ناقصة (مقاس الشيت أو عدد الشيتات أو الجرام). كمّلها من قسم الورق.`;
+      if (!product.sizeIds.length || !config.sizes.some((item) => item.id === sizeId))
+        errors.size = "المنتج ده مش مربوط بمقاس. اربطه بمقاس من تعديل المنتج.";
+      if (!product.sides.length || !product.sides.includes(sides))
+        errors.sides = "اختار عدد الأوجه المتاح للمنتج ده.";
+      if (!product.quantities.length || !product.quantities.includes(quantity))
+        errors.quantity = "اختار كمية من الكميات المتاحة للمنتج ده، أو أضف كميات من تعديل المنتج.";
+      const unpricedFinishing = config.finishing.filter(
+        (item) => finishingIds.includes(item.id) && Number(item.price) <= 0,
+      );
+      if (unpricedFinishing.length)
+        errors.finishing = `سعر تشطيب «${unpricedFinishing.map((item) => item.name).join("، ")}» لسه ما اتحددش. حط سعره من قسم التشطيب أو شيله من الاختيار.`;
+      if (!config.machines.some((item) => item.id === product.machineId))
+        errors.machine = "المنتج ده مش مربوط بماكينة، فتكلفة الطباعة مش هتتحسب. اربطه بماكينة من تعديل المنتج أو أضف ماكينة وتكلفتها.";
+    }
+    setFieldErrors(errors);
+    return errors;
+  }
+  const fieldError = (name: keyof typeof fieldErrors) =>
+    fieldErrors[name] ? (
+      <small className="error" id={`simulator-${name}-error`} role="alert">{fieldErrors[name]}</small>
+    ) : null;
+  const fieldAttrs = (name: keyof typeof fieldErrors) => ({
+    name: `simulator-${name}`,
+    "aria-invalid": Boolean(fieldErrors[name]),
+    "aria-describedby": fieldErrors[name] ? `simulator-${name}-error` : undefined,
+  });
   return (
     <form
+      ref={formRef}
       className="panel stack"
+      noValidate
       onChange={() => { calculation.current++; setResult(undefined); setError(""); }}
       onSubmit={async (event) => {
         event.preventDefault();
+        const errors = validateFields();
+        if (Object.keys(errors).length) {
+          setError("");
+          requestAnimationFrame(() =>
+            formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+          return;
+        }
         const current = ++calculation.current;
         setError("");
         try {
@@ -1577,7 +1654,8 @@ function Simulator({ config }: { config: ShopConfig }) {
             <label className="field">
               الورق
               <select
-                value={paperId}
+                {...fieldAttrs("paper")}
+                value={paperId ?? ""}
                 onChange={(event) => setPaper(event.target.value)}
               >
                 {config.papers
@@ -1587,12 +1665,15 @@ function Simulator({ config }: { config: ShopConfig }) {
                       {item.name}
                     </option>
                   ))}
+                {!product.paperIds.length && <option value="">مفيش ورق مربوط بالمنتج</option>}
               </select>
+              {fieldError("paper")}
             </label>
             <label className="field">
               المقاس
               <select
-                value={sizeId}
+                {...fieldAttrs("size")}
+                value={sizeId ?? ""}
                 onChange={(event) => setSize(event.target.value)}
               >
                 {config.sizes
@@ -1602,12 +1683,15 @@ function Simulator({ config }: { config: ShopConfig }) {
                       {item.name}
                     </option>
                   ))}
+                {!product.sizeIds.length && <option value="">مفيش مقاس مربوط بالمنتج</option>}
               </select>
+              {fieldError("size")}
             </label>
             <label className="field">
               الأوجه
               <select
-                value={sides}
+                {...fieldAttrs("sides")}
+                value={sides ?? ""}
                 onChange={(event) =>
                   setSides(Number(event.target.value) as 1 | 2)
                 }
@@ -1617,12 +1701,15 @@ function Simulator({ config }: { config: ShopConfig }) {
                     {value}
                   </option>
                 ))}
+                {!product.sides.length && <option value="">مفيش أوجه متاحة</option>}
               </select>
+              {fieldError("sides")}
             </label>
             <label className="field">
               الكمية
               <select
-                value={quantity}
+                {...fieldAttrs("quantity")}
+                value={quantity ?? ""}
                 onChange={(event) => setQuantity(Number(event.target.value))}
               >
                 {product.quantities.map((value) => (
@@ -1630,11 +1717,14 @@ function Simulator({ config }: { config: ShopConfig }) {
                     {value}
                   </option>
                 ))}
+                {!product.quantities.length && <option value="">مفيش كميات متاحة</option>}
               </select>
+              {fieldError("quantity")}
             </label>
           </div>
-          <fieldset>
+          <fieldset {...fieldAttrs("finishing")} tabIndex={fieldErrors.finishing ? -1 : undefined}>
             <legend>التشطيب</legend>
+            {fieldError("finishing")}
             {config.finishing
               .filter((item) => product.finishingIds.includes(item.id))
               .map((item) => (
@@ -1656,7 +1746,19 @@ function Simulator({ config }: { config: ShopConfig }) {
           </fieldset>
         </>
       )}
-      <button className="button">احسب التكلفة والربح</button>
+      {fieldErrors.machine && (
+        <p className="error" role="alert" id="simulator-machine-error">
+          {fieldErrors.machine}{" "}
+          {openSection && <button type="button" className="text-link" onClick={() => openSection("machines")}>افتح قسم الماكينات والتكاليف</button>}
+        </p>
+      )}
+      {(fieldErrors.paper || fieldErrors.finishing) && openSection && (
+        <p>
+          {fieldErrors.paper && <button type="button" className="text-link" onClick={() => openSection("papers")}>افتح قسم الورق</button>}{" "}
+          {fieldErrors.finishing && <button type="button" className="text-link" onClick={() => openSection("finishing")}>افتح قسم التشطيب</button>}
+        </p>
+      )}
+      <button className="button">احسب التكلفة وسعر البيع</button>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -1668,7 +1770,7 @@ function Simulator({ config }: { config: ShopConfig }) {
             {[
               ["تكلفة الإنتاج", result.cost],
               ["سعر البيع", result.price],
-              ["الربح قبل الشحن", result.profit],
+              ["الفرق قبل الشحن والمصاريف — مش صافي ربح", result.profit],
             ].map(([name, amount]) => (
               <div className="panel" key={name}>
                 <small>{name}</small>
@@ -1687,7 +1789,13 @@ function Simulator({ config }: { config: ShopConfig }) {
     </form>
   );
 }
-const leadStatusLabels = { new: "جديد — الرسالة غير مؤكدة", contacted: "تم التواصل", done: "انتهت المتابعة" } as const;
+const leadStatusLabels = {
+  new: "جديد — الرسالة غير مؤكدة",
+  contacted: "تم الرد",
+  waiting_details: "بانتظار التفاصيل",
+  quote_created: "تم إنشاء عرض",
+  done: "انتهت المتابعة",
+} as const;
 const leadOriginLabels: Record<string, string> = {
   product: "صفحة منتج", cart: "السلة", quote: "عرض سعر",
   floating: "زرار واتساب العائم", contact: "التواصل", home: "الرئيسية",
@@ -1708,7 +1816,7 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
     <section className="panel stack" aria-label="طلبات واتساب">
       <div className="row between">
         <h2>طلبات واتساب{fresh ? ` (${fresh} جديد)` : ""}</h2>
-        <small>كل ضغطة «أكد على واتساب» بتتسجل هنا بكل تفاصيلها قبل ما يفتح واتساب. التسجيل يثبت الضغطة، وتأكيد إرسال الرسالة بيبان في واتساب نفسه.</small>
+        <small>كل ضغطة «أكد على واتساب» بتتسجل هنا بكل تفاصيلها قبل ما يفتح واتساب. التسجيل يثبت الضغطة، وتأكيد إرسال الرسالة بيبان في واتساب نفسه. دي استفسارات للمتابعة بس — مش طلبات ومش مبيعات، ومش بتتحسب في تقارير المبيعات مهما وصلت حالتها.</small>
       </div>
       {!leads.length ? (
         <p>لسه مفيش طلبات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا بكل تفاصيله.</p>
@@ -1756,10 +1864,13 @@ function WhatsAppLeads({ data, action, busy }: { data: Data; action: Action; bus
                       ...(lead.destination
                         ? [{ label: "نسخ العنوان", onSelect: () => void navigator.clipboard?.writeText(lead.destination ?? "") }]
                         : []),
-                      ...(lead.status !== "done"
-                        ? [{ label: lead.status === "new" ? "تم التواصل" : "خلص المتابعة", disabled: busy,
-                             onSelect: () => void action(() => api("admin/whatsapp-leads", { id: lead.id, status: lead.status === "new" ? "contacted" : "done" }, "PATCH")) }]
-                        : []),
+                      ...(Object.entries(leadStatusLabels)
+                        .filter(([key]) => key !== lead.status && key !== "new")
+                        .map(([key, name]) => ({
+                          label: `الحالة: ${name}`,
+                          disabled: busy,
+                          onSelect: () => void action(() => api("admin/whatsapp-leads", { id: lead.id, status: key }, "PATCH")),
+                        }))),
                     ]} />
                   </td>
                 </tr>
@@ -2083,6 +2194,44 @@ function Customers({ orders,quotes,open }: { orders: Data["orders"]; quotes: Dat
   );
 }
 const roleTypeLabels = { owner: "مدير", accountant: "محدود", sales: "محدود" } as const;
+const roleReadableLabels = { owner: "المالك", accountant: "حساب محدود", sales: "حساب محدود" } as const;
+/** The owner record is created with name = login username, which reads
+ * like a technical ID. Show a readable name/role instead and keep the
+ * login name as a small secondary detail; internal IDs never render. */
+const auditActionLabels: Record<string, string> = {
+  "home.draft": "حفظ مسودة الرئيسية",
+  "home.publish": "نشر الرئيسية",
+  "master-data.imported": "استيراد بيانات الورق والتشطيب",
+  "staff.updated": "تعديل حساب",
+  "staff.created": "إنشاء حساب",
+  "staff.password_reset": "تغيير كلمة مرور حساب",
+  "whatsapp.lead": "ضغطة واتساب جديدة",
+  "whatsapp.lead.status": "تغيير حالة متابعة واتساب",
+  "order.created": "إنشاء طلب",
+  "quotation.created": "طلب عرض سعر جديد",
+  "quotation.offered": "إرسال عرض سعر",
+  "backup.exported": "تحميل نسخة احتياطية",
+};
+function auditActionLabel(action: string) {
+  if (action.startsWith("config.") && action.endsWith(".updated")) {
+    const section = action.slice("config.".length, -".updated".length) as Section;
+    return `تعديل قسم ${sectionNames[section] ?? section}`;
+  }
+  return auditActionLabels[action] ?? "نشاط إداري";
+}
+/** Internal record IDs (UUIDs) stay out of the operating UI. */
+function auditDetailsLabel(details: string) {
+  const cleaned = details
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
+    .replace(/^[:\s]+|[:\s]+$/g, "")
+    .trim();
+  return cleaned || "—";
+}
+function accountDisplayName(person: Staff) {
+  const name = person.name?.trim() ?? "";
+  const looksTechnical = !name || name === person.username || /^[a-z0-9._-]+$/i.test(name);
+  return looksTechnical ? roleReadableLabels[person.role] : name;
+}
 const defaultPermissions: Record<Staff["role"], string[]> = {
   owner: ["catalog", "orders", "leads", "finance", "staff", "settings", "backup"],
   accountant: ["finance"],
@@ -2173,12 +2322,13 @@ function StaffEditor({
             {people.map((person) => (
               <Fragment key={person.id}>
                 <tr>
-                  <td><strong>{person.name}</strong>{person.id === data.person.id && <> <span className="pm-status">أنت</span></>}</td>
+                  <td><strong>{accountDisplayName(person)}</strong>{person.id === data.person.id && <> <span className="pm-status">أنت</span></>}
+                    {person.username && <><br /><small>اسم الدخول: <bdi dir="ltr">{person.username}</bdi></small></>}</td>
                   <td>{roleTypeLabels[person.role]}</td>
                   <td>{permissionSummary(person)}</td>
                   <td>{person.active ? "نشط" : "موقوف"}</td>
                   <td>
-                    <RowMenu label={`إجراءات حساب ${person.name}`} items={[
+                    <RowMenu label={`إجراءات حساب ${accountDisplayName(person)}`} items={[
                       { label: "تعديل كامل", disabled: busy, onSelect: () => { setEditing(person.id); setPasswordFor(undefined); } },
                       ...(person.id !== data.person.id
                         ? [{ label: "تغيير كلمة المرور", disabled: busy, onSelect: () => { setPasswordFor(person.id); setEditing(undefined); } }]
@@ -2192,7 +2342,7 @@ function StaffEditor({
         </table>
         {people.filter((person) => editing === person.id || passwordFor === person.id).map((person) => (
           <EditPage key={person.id}
-            title={editing === person.id ? `تعديل حساب ${person.name}` : `كلمة مرور ${person.name}`}
+            title={editing === person.id ? `تعديل حساب ${accountDisplayName(person)}` : `كلمة مرور ${accountDisplayName(person)}`}
             backLabel="رجوع لجدول الحسابات"
             onBack={() => { setEditing(undefined); setPasswordFor(undefined); }}>
               {editing === person.id ? (
@@ -2209,7 +2359,7 @@ function StaffEditor({
                   });
                 }}>
                   <label className="field">
-                    كلمة مرور جديدة لـ{person.name} (١٢ حرف على الأقل)
+                    كلمة مرور جديدة لـ{accountDisplayName(person)} (١٢ حرف على الأقل)
                     <input name="password" type="password" minLength={12} required autoComplete="new-password" />
                   </label>
                   <button className="button" disabled={busy}>حفظ كلمة المرور</button>
@@ -2242,6 +2392,16 @@ function Person({
         action(() => api("admin/staff", value, "PATCH"));
       }}
     >
+      <label className="field">
+        الاسم الظاهر في لوحة الإدارة
+        <input
+          value={value.name}
+          required
+          maxLength={120}
+          onChange={(event) => setValue({ ...value, name: event.target.value })}
+        />
+        <small>ده الاسم اللي بيظهر في الحسابات وسجل النشاط. اسم الدخول نفسه مش بيتغيّر من هنا.</small>
+      </label>
       <label className="field">
         النوع
         <select

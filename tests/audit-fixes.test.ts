@@ -56,7 +56,7 @@ test("UX-01 WhatsApp product message carries product, choices, quantity, prelimi
   expect(message).toContain("• الطباعة: وش واحد");
   // quantity appears exactly once
   expect(message.match(/100 قطعة/g)).toHaveLength(1);
-  expect(message).toContain("*الإجمالي المبدئي:* 150 جنيه");
+  expect(message).toContain("*الإجمالي المبدئي قبل الشحن:* 150 جنيه");
   expect(message).toContain("المصدر: google/cpc/spring");
   const url = whatsappProductUrl("201515775759", { productName: "كروت", price: null });
   expect(url.startsWith("https://wa.me/201515775759?text=")).toBe(true);
@@ -70,7 +70,7 @@ test("UX-04/VIS-01 two mode labels and correct filter bucketing", () => {
     { id: "c", saleMode: "quote" },
   ];
   expect(saleModeLabel(items[0])).toBe("سعر حسب المواصفات");
-  expect(saleModeLabel(items[2])).toBe("عرض سعر");
+  expect(saleModeLabel(items[2])).toBe("اطلب عرض سعر");
   expect(items.filter((i) => matchesSaleMode(i, "detailed")).map((i) => i.id)).toEqual(["a", "b"]);
   expect(items.filter((i) => matchesSaleMode(i, "quote")).map((i) => i.id)).toEqual(["c"]);
   expect(items.filter((i) => matchesSaleMode(i, "all"))).toHaveLength(3);

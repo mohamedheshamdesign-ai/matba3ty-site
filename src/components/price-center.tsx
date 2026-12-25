@@ -76,14 +76,31 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
           ? "لسه مفيش منتجات ظاهرة في المتجر، فمفيش أسعار تتراجع. فعّل منتج من قسم المنتجات وهيظهر هنا."
           : "السعر اللي العميل بيشوفه حاجة، والإضافات الفنية حاجة، والتأكيد النهائي على واتساب حاجة تالتة — دي حالة كل واحدة فيهم:"}
       </p>
-      <div className="price-center-stats">
+      <div className="price-center-stats" aria-label="أعداد المنتجات حسب حالة السعر">
         <div>
-          <b>{states.base.shown}</b>
-          <span>سعر أساسي ظاهر للعميل</span>
+          <b>{states.counts.active}</b>
+          <span>منتج نشط ظاهر في المتجر</span>
+          <small>ده إجمالي الظاهر للعميل، بأي حالة سعر</small>
+        </div>
+        <div>
+          <b>{states.counts.directPriced}</b>
+          <span>بسعر مباشر ظاهر للعميل</span>
           <small>
             {states.base.approved} معتمد
             {states.base.preliminary > 0 ? ` · ${states.base.preliminary} لسه مبدئي` : ""}
           </small>
+        </div>
+        <div>
+          <b>{states.counts.unapproved}</b>
+          <span>لسه مش معتمد</span>
+          <small>
+            {states.base.preliminary} سعر مبدئي · {states.confirmation.missing} من غير سعر
+          </small>
+        </div>
+        <div>
+          <b>{states.counts.quote}</b>
+          <span>بعرض سعر على واتساب</span>
+          <small>ظاهر في المتجر، وسعره بيُتفق عليه مع العميل</small>
         </div>
         <div>
           <b>{states.technical.unapproved}</b>
@@ -102,6 +119,15 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
           </small>
         </div>
       </div>
+
+      {items.length === 0 && (
+        <p className="notice" role="status">
+          {states.activeProducts === 0
+            ? "الخطوة الجاية: فعّل منتج من قسم المنتجات، وهيظهر هنا عشان تراجع سعره."
+            : `لا توجد منتجات بسعر مباشر معتمد لسه — الظاهر دلوقتي ${states.counts.quote} منتج بعرض سعر على واتساب. الخطوة الجاية: حط سعر مباشر لمنتج من قسم المنتجات واعتمده هنا.`}{" "}
+          <button type="button" className="text-link" onClick={openProducts}>افتح قسم المنتجات</button>
+        </p>
+      )}
 
       {items.length > 0 && currentItem && (
         <div className="price-review" ref={reviewRef}>

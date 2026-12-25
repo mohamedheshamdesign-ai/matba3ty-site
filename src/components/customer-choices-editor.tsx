@@ -1373,15 +1373,25 @@ export function ChoiceLibraryEditor({
             <thead><tr><th>المجموعة</th><th>مربوطة بـ</th><th>الاختيارات</th><th>الحالة</th><th>إجراءات</th></tr></thead>
             <tbody>
               {visibleGroups.map(({ group, index }) => {
-                const attached = assignedProducts.get(group.id)?.length ?? 0;
+                const linked = assignedProducts.get(group.id) ?? [];
+                const attached = linked.length;
+                // Duplicate names («الكمية», «المقاس»…) are told apart by
+                // scope: the products each group is actually linked to.
+                const duplicateName = groups.filter(
+                  (item) => item.name.trim() && item.name.trim() === group.name.trim(),
+                ).length > 1;
+                const scope = attached
+                  ? `مربوطة بـ${linked.slice(0, 3).map((product) => product.name).join("، ")}${attached > 3 ? ` و${attached - 3} منتج تاني` : ""}`
+                  : "مش مربوطة بمنتج لسه";
                 return (
                   <tr key={group.id} data-choice-group-id={group.id}>
                     <td><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
-                      <br /><small dir="ltr">{group.id}</small></td>
+                      {duplicateName && <> <span className="pm-status">اسم مكرر</span></>}
+                      <br /><small>{scope}</small></td>
                     <td>{attached} منتج</td>
                     <td>{group.values.length} اختيار<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
                     <td>
-                      <select className="cell-select" aria-label={`حالة مجموعة ${group.name}`}
+                      <select className="cell-select" aria-label={`حالة مجموعة ${group.name} — ${scope}`}
                         value={group.active ? "active" : "off"} disabled={busy}
                         onChange={() => toggleGroupActive(index)}>
                         <option value="active">مفعّلة للعميل</option>
@@ -1389,7 +1399,7 @@ export function ChoiceLibraryEditor({
                       </select>
                     </td>
                     <td>
-                      <RowMenu label={`إجراءات مجموعة ${group.name}`} items={[
+                      <RowMenu label={`إجراءات مجموعة ${group.name} — ${scope}`} items={[
                         { label: "تعديل كامل", disabled: busy, onSelect: () => openEdit(group) },
                         { label: "تقديم في الترتيب", disabled: index === 0 || busy, onSelect: () => { confirmed.current = false; setGroups(move(groups, index, -1)); } },
                         { label: "تأخير في الترتيب", disabled: index === groups.length - 1 || busy, onSelect: () => { confirmed.current = false; setGroups(move(groups, index, 1)); } },

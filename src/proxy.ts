@@ -1,16 +1,10 @@
 import type { NextRequest } from "next/server";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { isStaging, stagingOrigin } from "@/lib/staging";
-import { gate } from "@/lib/staging-access";
+import { gate, previewMisconfigured } from "@/lib/staging-access";
 import { validHostedMode } from "@/lib/deployment-policy";
 
-const denied = () => new Response(null, {
-  status: 503,
-  headers: {
-    "Cache-Control": "no-store",
-    "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet",
-  },
-});
+const denied = previewMisconfigured;
 
 export function proxy(request: NextRequest) {
   const vercel = process.env.VERCEL !== undefined || process.env.VERCEL_ENV !== undefined;

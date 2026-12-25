@@ -66,7 +66,7 @@ test("5: changed colour pairs meet WCAG AA", () => {
 });
 
 test("6: search has an explicit submit button with an accessible name", () => {
-  expect(store).toContain('<button type="submit" aria-label="بحث">');
+  expect(store).toContain('<button type="submit" aria-label={en ? "Search" : "بحث"}>');
   expect(store).toContain('role="search"');
   expect(store).toContain('action="/products"');
 });

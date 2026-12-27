@@ -154,7 +154,7 @@ export function PriceCenter({ config, openProducts, openSettings, openSection, a
                 {currentItem.automatic ? " · بيتحسب أوتوماتيك من اختيارات العميل" : ""}
                 {currentSeeded
                   ? <small> · سعر أساسي مبدئي لسه ما اعتمدتوش</small>
-                  : <small> · سعر أساسي معتمد{currentApprovedBase ? " (الكروت 200 للمية والفلاير 250 للمية)" : ""}</small>}
+                  : <small> · سعر أساسي معتمد</small>}
               </p>
             )}
             <div className="row price-review-actions">

@@ -7,6 +7,15 @@ export interface HomeFaqItem {
   answer: string;
 }
 
+import type { AnchorBase } from "./approved-prices";
+
+export type AnchorPair = { cards: AnchorBase | null; flyers: AnchorBase | null };
+
+const priceAnswer = (anchors?: AnchorPair | null) =>
+  anchors?.cards && anchors?.flyers
+    ? `سعر الكروت الأساسي ${anchors.cards.price} جنيه للمية والفلاير ${anchors.flyers.price} جنيه للمية دي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت 24–48 ساعة.`
+    : "السعر الأساسي للكروت والفلاير معتمد وبيظهر على صفحة كل منتج. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت 24–48 ساعة.";
+
 export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   {
     question: "إزاي أطلب؟",
@@ -18,7 +27,7 @@ export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   },
   {
     question: "السعر اللي شايفه نهائي؟",
-    answer: "سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية دي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت 24–48 ساعة.",
+    answer: priceAnswer(),
   },
   {
     question: "معنديش تصميم جاهز، أعمل إيه؟",
@@ -34,18 +43,28 @@ export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
  * default list, capped at the six shown. */
 export function visibleHomeFaq(
   ownerFaq?: readonly HomeFaqItem[] | null,
+  anchors?: AnchorPair | null,
 ): HomeFaqItem[] {
-  const faq = ownerFaq?.length ? ownerFaq : DEFAULT_HOME_FAQ;
+  const faq = ownerFaq?.length
+    ? ownerFaq
+    : DEFAULT_HOME_FAQ.map((item) =>
+        item.question === "السعر اللي شايفه نهائي؟"
+          ? { ...item, answer: priceAnswer(anchors) }
+          : item,
+      );
   return faq
     .filter((item) => item.question?.trim() && item.answer?.trim())
     .slice(0, 6)
     .map((item) => ({ question: item.question, answer: item.answer }));
 }
 
-export function homeFaqSchema(ownerFaq?: readonly HomeFaqItem[] | null) {
+export function homeFaqSchema(
+  ownerFaq?: readonly HomeFaqItem[] | null,
+  anchors?: AnchorPair | null,
+) {
   return {
     "@type": "FAQPage",
-    mainEntity: visibleHomeFaq(ownerFaq).map((item) => ({
+    mainEntity: visibleHomeFaq(ownerFaq, anchors).map((item) => ({
       "@type": "Question",
       name: item.question,
       acceptedAnswer: { "@type": "Answer", text: item.answer },

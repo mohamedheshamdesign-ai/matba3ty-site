@@ -10,7 +10,7 @@ import { quoteLink } from "@/lib/quote-handoff";
 import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
-import { priceIsPreliminary } from "@/lib/approved-prices";
+import { anchorBase, priceIsPreliminary } from "@/lib/approved-prices";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { debugEvent } from "@/lib/staging";
 import { trackConversion } from "@/lib/analytics-events";
@@ -349,7 +349,7 @@ export function ProductBuilder({
         price: displayPrice,
         preliminary: priceIsPreliminary({
           pricesVerified: catalog.settings.pricesVerified,
-          slug: product.slug, quantity: line.quantity, price: displayPrice,
+          slug: product.slug, quantity: line.quantity, price: displayPrice, base: anchorBase(product),
         }),
         sourceRef,
         customer,
@@ -360,7 +360,7 @@ export function ProductBuilder({
     choices: optionsText, quantity: line.quantity, shownPrice: displayPrice,
     preliminaryPrice: priceIsPreliminary({
       pricesVerified: catalog.settings.pricesVerified,
-      slug: product.slug, quantity: line.quantity, price: displayPrice,
+      slug: product.slug, quantity: line.quantity, price: displayPrice, base: anchorBase(product),
     }), notes: designNote(design, ""),
     customerName: customer.name, customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
@@ -730,7 +730,7 @@ export function InquiryBuilder({
     preliminary: priceIsPreliminary({
       pricesVerified: catalog.settings.pricesVerified,
       slug: product.slug, quantity: orderQuantity,
-      price: detailed ? combinationPrice : null,
+      price: detailed ? combinationPrice : null, base: anchorBase(product),
     }),
     sourceRef,
   }, design);
@@ -753,7 +753,7 @@ export function InquiryBuilder({
     preliminaryPrice: priceIsPreliminary({
       pricesVerified: catalog.settings.pricesVerified,
       slug: product.slug, quantity: orderQuantity,
-      price: detailed ? combinationPrice : startInfo?.price ?? null,
+      price: detailed ? combinationPrice : startInfo?.price ?? null, base: anchorBase(product),
     }),
     notes: designNote(design, ""),
   });

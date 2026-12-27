@@ -5,7 +5,7 @@ import type { ShopConfig } from './schema';
 import { imagePath, productImage, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
 import { resolveProductVideo } from './product-video';
-import { APPROVED_BASES } from './approved-prices';
+import { anchorBase } from './approved-prices';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -89,14 +89,14 @@ export function productData(product:Listing,copy:string,english=false,category?:
       // BIZ-01: preliminary (unverified) prices never enter structured
       // data as exact offers or InStock claims; only owner-verified
       // prices may be published to search engines.
-      // Only owner-approved bases enter structured data (cards 200/100,
-      // flyers 250/100, approved 2026-12-22) or prices Mohamed verified
-      // globally; preliminary tiers never publish as exact offers and no
-      // availability is claimed.
-      ...(()=>{const base=APPROVED_BASES[product.slug];
+      // Only the anchor base (cards/flyers default line, derived from the
+      // product's own data — same number the card and page show) enters
+      // structured data, or prices Mohamed verified globally; preliminary
+      // tiers never publish as exact offers, no availability claimed.
+      ...(()=>{const base=anchorBase(product);
         if(base && !pricesVerified)
           // Approved base only, scoped to its exact quantity so search
-          // engines never read 200/250 as a per-piece or any-quantity price.
+          // engines never read it as a per-piece or any-quantity price.
           return {offers:{'@type':'Offer',priceCurrency:'EGP',price:base.price,url,
             eligibleQuantity:{'@type':'QuantitativeValue',minValue:base.quantity,maxValue:base.quantity,unitText:'قطعة'}}};
         if(!pricesVerified) return {};

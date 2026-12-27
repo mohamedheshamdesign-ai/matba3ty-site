@@ -693,7 +693,12 @@ function HomeSections({ catalog, content, slice }: {
   const lead = content?.description || catalog.settings.description ||
     "اختار مطبوعاتك، شوف السعر وانت بتختار، واطلب على واتساب. شغل خاص؟ اطلب عرض سعر وهنأكد معاك كل حاجة قبل التنفيذ.";
   const featured = slice.featured;
-  const faq = visibleHomeFaq(content?.faq);
+  const anchorOf = (piece?: CardItem) =>
+    piece?.price ? { price: piece.price.price, quantity: 100, unitLabel: "" } : null;
+  const faq = visibleHomeFaq(content?.faq, {
+    cards: anchorOf(slice.heroPieces[0]),
+    flyers: anchorOf(slice.heroPieces[1]),
+  });
   const designCategory = categories.find((c) => c.id === "design-services");
   const sectorCards = sectors
     .map((sector) => ({ ...sector, count: slice.sectorCounts[sector.id] ?? 0 }))
@@ -728,7 +733,13 @@ function HomeSections({ catalog, content, slice }: {
                 </a>
               )}
             </div>
-            <p className="hero-price-anchor">كروت شخصية من <strong>200 جنيه للمية</strong> · فلاير من <strong>250 جنيه للمية</strong></p>
+            {(slice.heroPieces[0]?.price || slice.heroPieces[1]?.price) && (
+              <p className="hero-price-anchor">
+                {slice.heroPieces[0]?.price && <>كروت شخصية من <strong>{slice.heroPieces[0].price.price} جنيه للمية</strong></>}
+                {slice.heroPieces[0]?.price && slice.heroPieces[1]?.price && " · "}
+                {slice.heroPieces[1]?.price && <>فلاير من <strong>{slice.heroPieces[1].price.price} جنيه للمية</strong></>}
+              </p>
+            )}
           </div>
           <HeroVisual pieces={slice.heroPieces} image={content?.heroImage || undefined} />
         </section>

@@ -9,7 +9,7 @@ import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { trackConversion } from "@/lib/analytics-events";
 import { storedAttributionRef } from "@/lib/attribution";
 import { readCart, updateCart, type CartItem } from "./cart";
-import { isApprovedBaseLine } from "@/lib/approved-prices";
+import { anchorBase, anchorBases, isApprovedBaseLine } from "@/lib/approved-prices";
 import {
   canStepCartTier, stepCartTier, type CartTierProduct,
 } from "@/lib/cart-tiers";
@@ -81,16 +81,18 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     });
   };
 
-  // Approved bases only (owner 2026-12-22): cards 100 = 200, flyers
-  // 100 = 250. Every other line, tier or surcharge is preliminary and
-  // the cart is the one place that label belongs.
+  // Approved base only: the anchor product's exact default line, derived
+  // from its catalog data (same number everywhere). Every other line,
+  // tier or surcharge is preliminary; the cart is where that label belongs.
   const approvedLine = (item: CartItem) => {
-    const slug = tiers[item.productId]?.slug
-      ?? catalog.products.find((product) => product.id === item.productId)?.slug
-      ?? catalog.inquiries.find((product) => product.id === item.productId)?.slug;
+    const product =
+      catalog.products.find((entry) => entry.id === item.productId) ??
+      catalog.inquiries.find((entry) => entry.id === item.productId);
+    const slug = tiers[item.productId]?.slug ?? product?.slug;
     return (item.packs ?? 1) === 1 &&
-      isApprovedBaseLine(slug, item.quantity, Number(item.price));
+      isApprovedBaseLine(slug, item.quantity, Number(item.price), anchorBase(product));
   };
+  const anchors = anchorBases([...catalog.products, ...catalog.inquiries]);
   const linePreliminary = (item: CartItem) =>
     !catalog.settings.pricesVerified &&
     linePrice(item) !== null && !approvedLine(item);
@@ -283,7 +285,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 )}
                 {total > 0 && (
                   <small className="muted">{preliminary
-                    ? "بيتأكد على واتساب قبل التنفيذ. سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية معتمد، وأي كمية أو إضافة تانية مبدئية. الإجمالي قبل الشحن."
+                    ? `بيتأكد على واتساب قبل التنفيذ.${anchors.cards && anchors.flyers ? ` سعر الكروت الأساسي ${anchors.cards.price} جنيه للمية والفلاير ${anchors.flyers.price} جنيه للمية معتمد، وأي كمية أو إضافة تانية مبدئية.` : ""} الإجمالي قبل الشحن.`
                     : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
                 )}
                 <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>

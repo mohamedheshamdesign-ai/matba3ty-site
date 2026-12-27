@@ -78,7 +78,7 @@ describe("ui rebuild v2: honest price and one clear path", () => {
       expect(source).not.toContain("الدفع عند الاستلام متاح");
       expect(source).not.toContain("ادفع أونلاين");
     }
-    expect(storefront).toContain("visibleHomeFaq(content?.faq)");
+    expect(storefront).toContain("visibleHomeFaq(content?.faq, {");
     expect(read("src/lib/home-faq.ts")).toContain("مفيش دفع أونلاين");
     expect(product).toContain("مفيش دفع أونلاين أو دفع عند الاستلام");
   });

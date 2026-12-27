@@ -13,7 +13,7 @@ import {productData,productInfo,translated} from '@/lib/discoverability';
 import {categoryPath} from '@/lib/categories';
 import {ProductDetailsSection} from "@/components/product-details";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
-import { APPROVED_BASES } from "@/lib/approved-prices";
+import { anchorBase } from "@/lib/approved-prices";
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
@@ -34,7 +34,7 @@ export async function generateMetadata({
   const catalog = await getCatalog();
   const product = [...catalog.products,...catalog.inquiries].find(item=>item.slug===slug);
   if(!product)return {title:listings.products.find(p=>`shop-${p.slug}`===slug)?.name || 'المنتج مش موجود',robots:{index:false}};
-  const base = APPROVED_BASES[slug];
+  const base = anchorBase(product);
   const priceNote = catalog.settings.pricesVerified
     ? ''
     : base

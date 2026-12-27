@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  anchorBase,
   isApprovedBaseLine,
   priceIsPreliminary,
 } from "../src/lib/approved-prices";
@@ -19,12 +20,18 @@ const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 describe("approved bases shared by cart and single-product WhatsApp", () => {
-  it("only exact 100 cards=200 / 100 flyers=250 are approved", () => {
-    expect(isApprovedBaseLine("business-cards", 100, 200)).toBe(true);
-    expect(isApprovedBaseLine("printing-flyers", 100, 250)).toBe(true);
-    expect(isApprovedBaseLine("business-cards", 200, 280)).toBe(false);
-    expect(isApprovedBaseLine("business-cards", 100, 275)).toBe(false);
-    expect(isApprovedBaseLine("stickers", 100, 200)).toBe(false);
+  it("only the exact default line from product data is approved", () => {
+    const cards = anchorBase({ slug: "business-cards", startingPrice: "200", startingPriceUnit: "100 قطعة" });
+    const flyers = anchorBase({ slug: "printing-flyers", startingPrice: "310", startingPriceUnit: "100 قطعة" });
+    expect(cards).toEqual({ price: 200, quantity: 100, unitLabel: "100 كارت" });
+    expect(flyers?.price).toBe(310);
+    expect(isApprovedBaseLine("business-cards", 100, 200, cards)).toBe(true);
+    expect(isApprovedBaseLine("printing-flyers", 100, 310, flyers)).toBe(true);
+    expect(isApprovedBaseLine("printing-flyers", 100, 250, flyers)).toBe(false);
+    expect(isApprovedBaseLine("business-cards", 200, 280, cards)).toBe(false);
+    expect(isApprovedBaseLine("business-cards", 100, 275, cards)).toBe(false);
+    expect(isApprovedBaseLine("stickers", 100, 200, cards)).toBe(false);
+    expect(anchorBase({ slug: "stickers", startingPrice: "200", startingPriceUnit: "100 قطعة" })).toBeNull();
   });
 
   it("approved line carries no preliminary label; larger tier does", () => {
@@ -33,7 +40,7 @@ describe("approved bases shared by cart and single-product WhatsApp", () => {
       quantity: 100,
       price: 200,
       preliminary: priceIsPreliminary({
-        pricesVerified: false, slug: "business-cards", quantity: 100, price: 200,
+        pricesVerified: false, slug: "business-cards", quantity: 100, price: 200, base: anchorBase({ slug: "business-cards", startingPrice: "200", startingPriceUnit: "100 قطعة" }),
       }),
     });
     expect(approved).toContain("*الإجمالي قبل الشحن:* 200 جنيه");
@@ -51,7 +58,7 @@ describe("approved bases shared by cart and single-product WhatsApp", () => {
 
     const cart = buildWhatsAppCartMessage({
       preliminary: priceIsPreliminary({
-        pricesVerified: false, slug: "flyers", quantity: 100, price: 250,
+        pricesVerified: false, slug: "flyers", quantity: 100, price: 250, base: anchorBase({ slug: "flyers", startingPrice: "250", startingPriceUnit: "100 قطعة" }),
       }),
       lines: [{ productName: "فلايرات وبروشور", quantity: 100, price: 250 }],
     });
@@ -66,8 +73,12 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     expect(schema.mainEntity.map((q) => q.name)).toEqual(
       visibleHomeFaq(undefined).map((item) => item.question),
     );
-    expect(JSON.stringify(schema)).toContain("200 جنيه للمية");
-    expect(JSON.stringify(schema)).toContain("250 جنيه للمية");
+    const anchored = homeFaqSchema(undefined, {
+      cards: { price: 200, quantity: 100, unitLabel: "100 كارت" },
+      flyers: { price: 310, quantity: 100, unitLabel: "100 فلاير" },
+    });
+    expect(JSON.stringify(anchored)).toContain("200 جنيه للمية");
+    expect(JSON.stringify(anchored)).toContain("310 جنيه للمية");
     expect(JSON.stringify(schema)).toContain("24–48 ساعة");
   });
 
@@ -76,10 +87,10 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     expect(visibleHomeFaq(owner)).toEqual(owner);
     expect(homeFaqSchema(owner).mainEntity[0].name).toBe("سؤال المالك؟");
     expect(read("src/components/v2/storefront.tsx")).toContain(
-      "visibleHomeFaq(content?.faq)",
+      "visibleHomeFaq(content?.faq, {",
     );
     expect(read("src/app/(ar)/page.tsx")).toContain(
-      "homeFaqSchema(catalog.settings.home?.faq)",
+      "homeFaqSchema(catalog.settings.home?.faq, anchorBases(",
     );
   });
 });
@@ -87,8 +98,8 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
 describe("llms and sitemap approved wording", () => {
   it("llms states approved bases exact and the rest preliminary", () => {
     const llms = read("src/app/llms.txt/route.ts");
-    expect(llms).toContain("200 جنيه لعدد 100 كارت، تنفيذ 24–48 ساعة");
-    expect(llms).toContain("250 جنيه لعدد 100 فلاير، ووقت التنفيذ يُأكد على واتساب");
+    expect(llms).toContain("anchorBase(p)");
+    expect(llms).not.toContain("250 جنيه لعدد 100 فلاير");
     expect(llms).toContain("باقي الأسعار الظاهرة مبدئية");
   });
 

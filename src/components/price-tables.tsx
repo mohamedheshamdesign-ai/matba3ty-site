@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, egp } from "@/lib/client";
+import { api } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { RowMenu } from "./row-menu";
 
@@ -62,8 +62,8 @@ export function PriceTablesEditor({
         <p>
           الجداول دي من ملف الإكسل اللي رفعته، وكل أسعارها{" "}
           <strong>مبدئية</strong> لحد ما تعتمد سعر المنتج من مركز الأسعار.
-          عدّل أي خلية زي الإكسل وبعدين احفظ. الأسعار المعتمدة ثابتة:
-          الكروت {egp("200")} للمية والفلاير {egp("250")} للمية.
+          عدّل أي خلية زي الإكسل وبعدين احفظ. سعر الكروت والفلاير الأساسي
+          بييجي من بيانات المنتج نفسه وبيظهر هو هو في كل حتة.
         </p>
         <label className="field">
           بحث في الجداول

@@ -1,6 +1,7 @@
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { site } from "@/lib/discoverability";
+import { anchorBase, anchorBases } from "@/lib/approved-prices";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +12,15 @@ export async function GET() {
   const catalog = publicCatalogForState(await readState());
   const base = site.origin;
   const categories = catalog.categories.map((c) => c.name).join("، ");
+  const anchors = anchorBases([...catalog.products, ...catalog.inquiries]);
   const priceText = (p: (typeof catalog.inquiries)[number]) => {
-    // Owner-approved bases (2026-12-22) are exact; everything else
-    // preliminary until he verifies it.
-    if (p.slug === "business-cards" || p.slug === "printing-business-cards")
-      return " — 200 جنيه لعدد 100 كارت، تنفيذ 24–48 ساعة من اعتماد التصميم";
-    if (p.slug === "flyers" || p.slug === "printing-flyers")
-      return " — 250 جنيه لعدد 100 فلاير، ووقت التنفيذ يُأكد على واتساب";
+    // Anchor bases derive from the product's own data — the same number
+    // the card and product page show; everything else preliminary.
+    const base = anchorBase(p);
+    if (base && (p.slug === "business-cards" || p.slug === "printing-business-cards"))
+      return ` — ${base.price} جنيه لعدد 100 كارت، تنفيذ 24–48 ساعة من اعتماد التصميم`;
+    if (base)
+      return ` — ${base.price} جنيه لعدد 100 فلاير، ووقت التنفيذ يُأكد على واتساب`;
     if (!catalog.settings.pricesVerified)
       return " — سعر مبدئي على صفحة المنتج يُأكد على واتساب";
     if (p.startingPrice && Number(p.startingPrice) > 0)
@@ -68,8 +71,8 @@ ${products}
 
 ## أسئلة شائعة
 - إزاي أطلب؟ اختار المنتج واختياراتك، شوف السعر، ودوس «أكد على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.
-- سعر الكروت الشخصية كام؟ 200 جنيه لعدد 100 كارت، والتنفيذ 24–48 ساعة من اعتماد التصميم.
-- سعر الفلاير كام؟ 250 جنيه لعدد 100 فلاير، ووقت التنفيذ يُأكد على واتساب حسب الشغل.
+- سعر الكروت الشخصية كام؟ ${anchors.cards ? `${anchors.cards.price} جنيه لعدد 100 كارت` : "السعر الأساسي على صفحة المنتج"}، والتنفيذ 24–48 ساعة من اعتماد التصميم.
+- سعر الفلاير كام؟ ${anchors.flyers ? `${anchors.flyers.price} جنيه لعدد 100 فلاير` : "السعر الأساسي على صفحة المنتج"}، ووقت التنفيذ يُأكد على واتساب حسب الشغل.
 - السعر اللي شايفه نهائي؟ سعر الكروت والفلاير الأساسي معتمد. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد على واتساب قبل التنفيذ.
 - أدفع إزاي؟ مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. طريقة الدفع وشروطها بتتفق عليها على واتساب قبل التنفيذ.
 - معنديش تصميم جاهز؟ اختار «محتاج مساعدة في التصميم» وانت بتطلب، أو اطلب خدمة تصميم، وهنراجع الملف معاك قبل الطباعة.
@@ -77,7 +80,7 @@ ${products}
 ## ملاحظات دقيقة
 ${catalog.settings.pricesVerified
     ? "- الأسعار الظاهرة على صفحات المنتجات حسب الاختيارات والكمية، والتأكيد النهائي على واتساب قبل التنفيذ."
-    : "- سعر الكروت الأساسي 200 جنيه للمية والفلاير 250 جنيه للمية معتمد. باقي الأسعار الظاهرة مبدئية وتُأكد على واتساب قبل التنفيذ."}
+    : `- سعر الكروت الأساسي ${anchors.cards?.price ?? ""} جنيه للمية والفلاير ${anchors.flyers?.price ?? ""} جنيه للمية معتمد. باقي الأسعار الظاهرة مبدئية وتُأكد على واتساب قبل التنفيذ.`}
 - كل الأسعار بالجنيه المصري.
 - النسخة الإنجليزية: ${base}/en
 `;

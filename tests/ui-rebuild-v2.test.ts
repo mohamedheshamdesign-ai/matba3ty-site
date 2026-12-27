@@ -32,8 +32,8 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
     expect(storefront).toContain('origin: "floating"');
     expect(storefront).toContain('origin: "contact"');
     expect(storefront).toContain('origin: "home"');
-    expect(read("src/components/checkout.tsx")).toContain('origin: "cart"');
-    expect(read("src/components/checkout.tsx")).toContain("customerName: customer.name");
+    expect(read("src/components/v2/cart-page.tsx")).toContain('origin: "cart"');
+    expect(read("src/components/v2/cart-page.tsx")).toContain("customerName: customer.name");
     expect(read("src/components/quote-request.tsx")).toContain('origin: "quote"');
     expect(read("src/components/quote-request.tsx")).toContain("customerName: contact.name");
     for (const page of [

@@ -20,8 +20,8 @@ export interface OwnerVideo {
 }
 
 const motion = (name: string, alt: string): ProductVideo => ({
-  src: `/shop/motion/${name}.mp4`,
-  poster: `/shop/motion/${name}-poster.webp`,
+  src: `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/motion/${name}.mp4`,
+  poster: `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/motion/${name}-poster.webp`,
   alt,
 });
 

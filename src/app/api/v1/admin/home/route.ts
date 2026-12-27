@@ -1,6 +1,7 @@
 import { body, handle, json } from "@/lib/http";
 import { guardOrigin, staff } from "@/lib/security";
 import { mutate } from "@/lib/storage";
+import { revalidateShop } from "@/lib/revalidate-shop";
 import { saveHome } from "@/lib/home-publishing";
 
 export function PATCH(request: Request) {
@@ -8,6 +9,8 @@ export function PATCH(request: Request) {
     await guardOrigin(request);
     const person = await staff("settings");
     const input = await body(request);
-    return json(await mutate(state => saveHome(state, input, person)));
+    const result = await mutate(state => saveHome(state, input, person));
+    revalidateShop();
+    return json(result);
   });
 }

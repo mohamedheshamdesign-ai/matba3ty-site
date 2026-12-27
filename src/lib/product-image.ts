@@ -120,7 +120,7 @@ export function isBundledImage(id: string): boolean {
  * descriptive SEO filename. */
 export function imagePath(id: string): string {
   if (!id) return "";
-  if (isBundledImage(id)) return `/shop/${id}.webp`;
+  if (isBundledImage(id)) return `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/${id}.webp`;
   if (id.startsWith("media-")) return `/api/v1/media/${id}`;
   return `/api/v1/media/${id}.webp`;
 }

@@ -37,7 +37,7 @@
   }
   var Decimal = null;
   if (typeof module !== 'undefined' && module.exports) {
-    try { Decimal = require('./decimal.js'); } catch (e) { Decimal = globalDecimal(); }
+    try { Decimal = require('decimal.js'); } catch (e) { Decimal = globalDecimal(); }
   } else {
     Decimal = globalDecimal();
   }

@@ -1,0 +1,68 @@
+# Duplicate product images (same bytes, different names)
+
+- appointment-cards-printing-egypt-size.webp.b64, bookmarks-printing-egypt-size.webp.b64
+- aprons-printing-egypt-size.webp.b64, uniforms-printing-egypt-size.webp.b64
+- banners-printing-egypt-detail.webp.b64, fabric-banners-printing-egypt-detail.webp.b64
+- banners-printing-egypt-main.webp.b64, fabric-banners-printing-egypt-main.webp.b64
+- banners-printing-egypt-size.webp.b64, fabric-banners-printing-egypt-size.webp.b64
+- booklets-catalogues-printing-egypt-detail.webp.b64, catalogue-design-egypt-detail.webp.b64
+- booklets-catalogues-printing-egypt-main.webp.b64, catalogue-design-egypt-main.webp.b64
+- booklets-catalogues-printing-egypt-size.webp.b64, catalogue-design-egypt-size.webp.b64, presentation-folders-printing-egypt-size.webp.b64
+- bottle-jar-labels-printing-egypt-detail.webp.b64, roll-labels-printing-egypt-detail.webp.b64, waterproof-roll-labels-printing-egypt-detail.webp.b64
+- bottle-jar-labels-printing-egypt-main.webp.b64, roll-labels-printing-egypt-main.webp.b64, waterproof-roll-labels-printing-egypt-main.webp.b64
+- bottle-jar-labels-printing-egypt-size.webp.b64, roll-labels-printing-egypt-size.webp.b64, see-through-sticker-printing-egypt-size.webp.b64, waterproof-roll-labels-printing-egypt-size.webp.b64
+- boxes-printing-egypt-detail.webp.b64, custom-boxes-design-egypt-detail.webp.b64, food-boxes-printing-egypt-detail.webp.b64, mailer-boxes-printing-egypt-detail.webp.b64, rigid-gift-boxes-printing-egypt-detail.webp.b64, shipping-boxes-printing-egypt-detail.webp.b64
+- boxes-printing-egypt-main.webp.b64, custom-boxes-design-egypt-main.webp.b64, food-boxes-printing-egypt-main.webp.b64, mailer-boxes-printing-egypt-main.webp.b64, rigid-gift-boxes-printing-egypt-main.webp.b64, shipping-boxes-printing-egypt-main.webp.b64
+- boxes-printing-egypt-size.webp.b64, custom-boxes-design-egypt-size.webp.b64, food-boxes-printing-egypt-size.webp.b64, mailer-boxes-printing-egypt-size.webp.b64, pizza-boxes-printing-egypt-size.webp.b64, rigid-gift-boxes-printing-egypt-size.webp.b64, shipping-boxes-printing-egypt-size.webp.b64, wrapping-paper-printing-egypt-size.webp.b64
+- brochures-printing-egypt-detail.webp.b64, print-design-egypt-detail.webp.b64
+- brochures-printing-egypt-main.webp.b64, print-design-egypt-main.webp.b64
+- bubble-mailers-printing-egypt-detail.webp.b64, poly-mailers-printing-egypt-detail.webp.b64
+- bubble-mailers-printing-egypt-main.webp.b64, poly-mailers-printing-egypt-main.webp.b64
+- bubble-mailers-printing-egypt-size.webp.b64, poly-mailers-printing-egypt-size.webp.b64
+- calendars-printing-egypt-detail.webp.b64, desk-calendars-printing-egypt-detail.webp.b64
+- calendars-printing-egypt-main.webp.b64, desk-calendars-printing-egypt-main.webp.b64
+- calendars-printing-egypt-size.webp.b64, desk-calendars-printing-egypt-size.webp.b64
+- canvas-printing-egypt-size.webp.b64, photo-magnets-keychains-printing-egypt-size.webp.b64
+- certificates-printing-egypt-size.webp.b64, loyalty-cards-printing-egypt-size.webp.b64
+- coasters-printing-egypt-size.webp.b64, printed-mugs-printing-egypt-size.webp.b64, tumblers-bottles-printing-egypt-size.webp.b64
+- die-cut-stickers-printing-egypt-detail.webp.b64, sealing-stickers-printing-egypt-detail.webp.b64, stickers-printing-egypt-detail.webp.b64, uv-dtf-stickers-printing-egypt-detail.webp.b64
+- die-cut-stickers-printing-egypt-main.webp.b64, sealing-stickers-printing-egypt-main.webp.b64, stickers-printing-egypt-main.webp.b64, uv-dtf-stickers-printing-egypt-main.webp.b64
+- die-cut-stickers-printing-egypt-size.webp.b64, sealing-stickers-printing-egypt-size.webp.b64, static-clings-printing-egypt-size.webp.b64, stickers-printing-egypt-size.webp.b64, uv-dtf-stickers-printing-egypt-size.webp.b64
+- door-hangers-printing-egypt-size.webp.b64, menus-printing-egypt-size.webp.b64
+- envelopes-printing-egypt-detail.webp.b64, paper-mailers-printing-egypt-detail.webp.b64
+- envelopes-printing-egypt-main.webp.b64, paper-mailers-printing-egypt-main.webp.b64
+- envelopes-printing-egypt-size.webp.b64, thank-you-cards-printing-egypt-size.webp.b64
+- event-invitations-printing-egypt-detail.webp.b64, invitations-printing-egypt-detail.webp.b64, sebaa-invitations-printing-egypt-detail.webp.b64, wedding-invitations-printing-egypt-detail.webp.b64
+- event-invitations-printing-egypt-main.webp.b64, invitations-printing-egypt-main.webp.b64, sebaa-invitations-printing-egypt-main.webp.b64, wedding-invitations-printing-egypt-main.webp.b64
+- event-invitations-printing-egypt-size.webp.b64, invitations-printing-egypt-size.webp.b64, sebaa-invitations-printing-egypt-size.webp.b64, wedding-invitations-printing-egypt-size.webp.b64
+- facebook-post-design-egypt-detail.webp.b64, instagram-post-design-egypt-detail.webp.b64
+- facebook-post-design-egypt-main.webp.b64, instagram-post-design-egypt-main.webp.b64
+- facebook-post-design-egypt-size.webp.b64, instagram-post-design-egypt-size.webp.b64
+- flyers-printing-egypt-size.webp.b64, print-design-egypt-size.webp.b64
+- foam-board-signs-printing-egypt-detail.webp.b64, pvc-signs-printing-egypt-detail.webp.b64, welcome-boards-printing-egypt-detail.webp.b64
+- foam-board-signs-printing-egypt-main.webp.b64, pvc-signs-printing-egypt-main.webp.b64, welcome-boards-printing-egypt-main.webp.b64
+- foam-board-signs-printing-egypt-size.webp.b64, welcome-boards-printing-egypt-size.webp.b64
+- gift-tags-printing-egypt-detail.webp.b64, hang-tags-printing-egypt-detail.webp.b64
+- gift-tags-printing-egypt-main.webp.b64, hang-tags-printing-egypt-main.webp.b64
+- gift-tags-printing-egypt-size.webp.b64, hang-tags-printing-egypt-size.webp.b64
+- id-cards-printing-egypt-size.webp.b64, promotional-pens-printing-egypt-size.webp.b64
+- invoice-books-printing-egypt-detail.webp.b64, receipt-books-printing-egypt-detail.webp.b64
+- invoice-books-printing-egypt-main.webp.b64, receipt-books-printing-egypt-main.webp.b64
+- invoice-books-printing-egypt-size.webp.b64, logo-design-egypt-size.webp.b64, receipt-books-printing-egypt-size.webp.b64
+- keychains-printing-egypt-detail.webp.b64, photo-magnets-keychains-printing-egypt-detail.webp.b64
+- keychains-printing-egypt-main.webp.b64, photo-magnets-keychains-printing-egypt-main.webp.b64
+- keychains-printing-egypt-size.webp.b64, mouse-pads-printing-egypt-size.webp.b64
+- letterheads-printing-egypt-detail.webp.b64, visual-identity-design-egypt-detail.webp.b64
+- letterheads-printing-egypt-main.webp.b64, visual-identity-design-egypt-main.webp.b64
+- light-box-sign-egypt-size.webp.b64, pvc-signs-printing-egypt-size.webp.b64
+- notebook-covers-printing-egypt-detail.webp.b64, notebooks-printing-egypt-detail.webp.b64
+- notebook-covers-printing-egypt-main.webp.b64, notebooks-printing-egypt-main.webp.b64
+- notebook-covers-printing-egypt-size.webp.b64, notebooks-printing-egypt-size.webp.b64
+- paper-bag-design-egypt-detail.webp.b64, paper-bags-printing-egypt-detail.webp.b64, takeaway-bags-printing-egypt-detail.webp.b64
+- paper-bag-design-egypt-main.webp.b64, paper-bags-printing-egypt-main.webp.b64, takeaway-bags-printing-egypt-main.webp.b64
+- paper-bag-design-egypt-size.webp.b64, paper-bags-printing-egypt-size.webp.b64, paper-mailers-printing-egypt-size.webp.b64, takeaway-bags-printing-egypt-size.webp.b64, tote-bags-printing-egypt-size.webp.b64
+- posters-printing-egypt-detail.webp.b64, wall-graphics-printing-egypt-detail.webp.b64
+- posters-printing-egypt-main.webp.b64, wall-graphics-printing-egypt-main.webp.b64
+- see-through-sticker-printing-egypt-detail.webp.b64, static-clings-printing-egypt-detail.webp.b64, window-stickers-printing-egypt-detail.webp.b64
+- see-through-sticker-printing-egypt-main.webp.b64, static-clings-printing-egypt-main.webp.b64, window-stickers-printing-egypt-main.webp.b64
+- vinyl-printing-egypt-size.webp.b64, wall-graphics-printing-egypt-size.webp.b64

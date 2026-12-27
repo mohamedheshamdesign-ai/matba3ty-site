@@ -127,7 +127,7 @@ describe("dashboard redesign: WhatsApp order recording", () => {
   it("order buttons record the click and dashboard lists leads", () => {
     const store = read("src/components/v2/storefront.tsx") + read("src/components/v2/product.tsx");
     expect(store).toContain("recordWhatsAppClick");
-    expect(read("src/components/checkout.tsx")).toContain("recordWhatsAppClick");
+    expect(read("src/components/v2/cart-page.tsx")).toContain("recordWhatsAppClick");
     expect(read("src/components/quote-request.tsx")).toContain("recordWhatsAppClick");
     const admin = read("src/components/admin.tsx");
     expect(admin).toContain("طلبات واتساب");
@@ -142,7 +142,7 @@ describe("dashboard redesign: WhatsApp order recording", () => {
     // cart + tracking, quote, contact, policies, English product.
     expect(store).toContain('origin: "floating"');
     expect(store).toContain('origin: "home"');
-    expect(read("src/components/checkout.tsx")).toContain("customerName: customer.name");
+    expect(read("src/components/v2/cart-page.tsx")).toContain("customerName: customer.name");
     expect(read("src/components/quote-request.tsx")).toContain("customerName: contact.name");
     expect(read("src/app/(ar)/contact/page.tsx")).toContain("WhatsAppLeadLink");
     expect(read("src/app/(ar)/policies/page.tsx")).toContain("WhatsAppLeadLink");

@@ -1,4 +1,4 @@
-import { Tracking } from "@/components/checkout";
+import { Tracking } from "@/components/tracking";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 export const dynamic = "force-dynamic";

@@ -8,7 +8,7 @@ import { api, uploadFile, normalizePhone } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame, WhatsAppIcon } from "./v2/storefront";
-import { CopyButton } from "./checkout";
+import { CopyButton } from "./tracking";
 import { type Quote, QuoteSummary } from "./quote-summary";
 import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";

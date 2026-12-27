@@ -106,7 +106,8 @@ export function Artwork({
   eager?: boolean;
   alt?: string;
 }) {
-  if (!image) return <div className="artwork missing-photo">الصورة غير متاحة</div>;
+  const [broken, setBroken] = useState(false);
+  if (!image || broken) return <div className="artwork missing-photo">الصورة غير متاحة</div>;
   return (
     <div
       className={`artwork art-${kind} ${hero ? "hero-art" : ""}`}
@@ -124,6 +125,7 @@ export function Artwork({
             : "(max-width:700px) 70vw, 460px"
         }
         loading={eager || hero ? "eager" : "lazy"}
+        onError={() => setBroken(true)}
       />
     </div>
   );
@@ -388,12 +390,12 @@ export function Header({
               </Link>
             ))}
             <span className="nav-group-label">{en ? "Matba3ty" : "مطبعتي"}</span>
-            <Link href="/products">{en ? "All print products (Arabic)" : "كل المطبوعات"}</Link>
-            {catalog.requestsOpen && <Link href="/quote">{en ? "Request a quote (Arabic)" : "اطلب عرض سعر"}</Link>}
-            <Link href={en ? "/en/guide" : "/guide"}>{en ? "How to order" : "إزاي تطلب؟"}</Link>
-            <Link href="/track">{en ? "Track your request (Arabic)" : "تتبّع طلبك"}</Link>
+            <Link href="/products">{en ? "All Products" : "كل المطبوعات"}</Link>
+            {catalog.requestsOpen && <Link href="/quote">{en ? "Quote" : "اطلب عرض سعر"}</Link>}
+            <Link href={en ? "/en/guide" : "/guide"}>{en ? "Guide" : "إزاي تطلب؟"}</Link>
+            <Link href="/track">{en ? "Track" : "تتبّع طلبك"}</Link>
             <Link href="/policies" className="nav-extra">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
-            <Link href="/contact">{en ? "Contact (Arabic)" : "تواصل معانا"}</Link>
+            <Link href="/contact">{en ? "Contact" : "تواصل معانا"}</Link>
             <Link href="/about" className="nav-extra">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
           </nav>
           <div className="header-actions">
@@ -431,7 +433,7 @@ export function Header({
         </div>
         {/* When the shrinking header hides the strip, inert takes its links
             out of keyboard focus and the accessibility tree too. */}
-        <div className="category-strip" inert={stripHidden} aria-hidden={stripHidden || undefined}>
+        {!en && <div className="category-strip" inert={stripHidden} aria-hidden={stripHidden || undefined}>
           <div className="container">
             <nav aria-label={en ? "Print categories (Arabic)" : "تصنيفات المطبوعات"}>
               {categories.map((category) => (
@@ -445,7 +447,7 @@ export function Header({
               ))}
             </nav>
           </div>
-        </div>
+        </div>}
       </header>
     </>
   );
@@ -477,9 +479,9 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
         </nav>
         <nav aria-label={en ? "Help" : "مساعدة"}>
           <h3>{en ? "Help" : "خلّينا نساعدك"}</h3>
-          <Link href={en ? "/en/guide" : "/guide"}>{en ? "How to order & prepare artwork" : "إزاي تطلب وتجهّز تصميمك؟"}</Link>
-          {catalog.requestsOpen && <Link href="/quote">{en ? "Request a quote (Arabic)" : "اطلب عرض سعر"}</Link>}
-          <Link href="/track">{en ? "Track your request (Arabic)" : "تتبّع طلبك"}</Link>
+          <Link href={en ? "/en/guide" : "/guide"}>{en ? "Guide & prepare artwork" : "إزاي تطلب وتجهّز تصميمك؟"}</Link>
+          {catalog.requestsOpen && <Link href="/quote">{en ? "Quote" : "اطلب عرض سعر"}</Link>}
+          <Link href="/track">{en ? "Track" : "تتبّع طلبك"}</Link>
           <Link href="/policies">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
           <Link href="/about">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
         </nav>
@@ -564,7 +566,7 @@ export function RelatedProducts({ catalog, product }: {
       <h2>ممكن يعجبك كمان</h2>
       <div className="product-grid">
         {related.map((item) => (
-          <ProductCard key={item.id} product={cardItem(item, catalog)} />
+          <ProductCard key={item.id} product={cardItem(item, catalog)} eager />
         ))}
       </div>
     </section>
@@ -624,7 +626,7 @@ export function ProductPhotos({ product }: { product: Listing }) {
             <button type="button" key={image.id} aria-pressed={index === active}
               aria-label={image.label}
               onClick={() => { setActive(index); setZoomed(false); }}>
-              <Artwork thumbnail image={image.id} kind={product.artwork} />
+              <Artwork eager thumbnail image={image.id} kind={product.artwork} alt={image.label} />
             </button>
           ))}
         </div>
@@ -781,7 +783,7 @@ function HomeSections({ catalog, content, slice }: {
         </div>
         <div className="product-grid">
           {featured.map((product, index) => (
-            <ProductCard key={product.id} product={product} eager={index < 2} />
+            <ProductCard key={product.id} product={product} eager={index < 8} />
           ))}
         </div>
       </section>
@@ -1073,7 +1075,7 @@ function Listing({
             <div className="product-grid" aria-busy={busy}>
               {items.map((product, index) => (
                 <ProductCard key={product.id} product={product}
-                  query={query} eager={index === 0} />
+                  query={query} eager={index < 8} />
               ))}
             </div>
             {total > items.length && (
@@ -1101,7 +1103,7 @@ function Listing({
                 <a className="button whatsapp" target="_blank" rel="noreferrer"
                   href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(withAttributionRef(query ? `أهلًا مطبعتي، بدور على «${query}» ومش لاقيه في الموقع.` : "أهلًا مطبعتي، محتاج مساعدة في اختيار مطبوعات.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`}
                   onClick={() => recordWhatsAppClick({ origin: "home", notes: query ? `بحث بلا نتائج: ${query}` : "قائمة فاضية" })}>
-                  <WhatsAppIcon size={20} /> أكد على واتساب وهنساعدك
+                  <WhatsAppIcon size={20} /> اسألنا على واتساب
                 </a>
               )}
             </div>

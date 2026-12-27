@@ -52,3 +52,10 @@ describe("WhatsApp cart message", () => {
     expect(message).not.toContain("الموبايل:");
   });
 });
+
+describe("phase1 cart quantity dedupe", () => {
+  it("prints quantity exactly once per line", () => {
+    const msg = buildWhatsAppCartMessage({ lines: [{ productName: "كروت", options: "وش واحد · الكمية: 500", quantity: 500, price: 450 }] });
+    expect(msg.match(/الكمية/g)).toHaveLength(1);
+  });
+});

@@ -63,12 +63,12 @@ export interface WhatsAppLead {
   page?: string;
 }
 
-const text = (max: number) => z.string().trim().max(max).optional().default("");
+const text = (max: number) => z.string().trim().transform((v) => v.slice(0, max)).optional().default("");
 export const whatsappLeadInput = z.object({
   origin: z.enum(["product", "cart", "quote", "floating", "contact", "home"]),
   productId: text(70),
-  productName: text(300),
-  choices: text(1000),
+  productName: text(600),
+  choices: text(4000),
   quantity: z.number().int().positive().max(1000000).optional(),
   shownPrice: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).optional(),
   preliminaryPrice: z.boolean().optional(),

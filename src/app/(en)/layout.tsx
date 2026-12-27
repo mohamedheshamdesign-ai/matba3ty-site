@@ -9,12 +9,7 @@ export default function EnglishRootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <RootDocument lang="en" dir="ltr">
-      {/* The shop chrome (header/footer) is Arabic; tag and lay it out as
-          such while the document itself is English LTR. English article
-          content re-declares lang="en" dir="ltr" inside. */}
-      <div lang="ar" dir="rtl">
-        {children}
-      </div>
+      {children}
     </RootDocument>
   );
 }

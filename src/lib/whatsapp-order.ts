@@ -162,7 +162,8 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
   let hasQuote = false;
   order.lines.forEach((line, index) => {
     parts.push("", `*${index + 1}. ${line.productName}*`);
-    const options = (line.options ?? "").split(" · ").map(tidyOption).filter(Boolean);
+    const options = (line.options ?? "").split(" · ").map(tidyOption).filter(Boolean)
+      .filter((opt) => !(opt.replace(/[^0-9٠-٩]/g, "") === String(line.quantity) && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
     for (const opt of options) parts.push(`• ${opt}`);
     parts.push(`• الكمية: ${line.quantity} قطعة`);
     if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);

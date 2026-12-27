@@ -202,11 +202,12 @@ tbody tr:last-child td { border-bottom: 0; }
   background: var(--surface); border-bottom: 1px solid var(--line);
 }
 .header-row {
-  display: flex; align-items: center; gap: 16px; min-height: 68px; padding-block: 8px;
+  display: flex; align-items: center; gap: 16px; min-height: 68px; padding-block: 8px; min-width: 0;
 }
+.header-row > * { min-width: 0; }
 .wordmark { min-height: 48px; display: inline-flex; align-items: center; flex: none; }
 .wordmark img { height: 40px; width: auto; }
-.catalog-search { position: relative; flex: 1; max-width: 420px; display: flex; }
+.catalog-search { position: relative; flex: 1; min-width: 0; max-width: 420px; display: flex; }
 .catalog-search input { min-height: 48px; border-radius: var(--radius-pill); padding-inline: 20px 52px; background: var(--paper); }
 .catalog-search > button[type="submit"] {
   position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
@@ -530,7 +531,8 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 .gallery button[aria-pressed="true"] { border-color: var(--magenta-600); }
 .gallery button .artwork { width: 76px; aspect-ratio: 4 / 3; border-radius: var(--radius-s); }
-.config { display: flex; flex-direction: column; gap: 24px; }
+.config { display: flex; flex-direction: column; gap: 24px; min-width: 0; max-width: 100%; }
+.product-layout > * { min-width: 0; max-width: 100%; }
 .config-head { display: flex; flex-direction: column; gap: 8px; }
 .config-head .lead { color: var(--slate-600); font-size: 17px; }
 .config-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14.5px; font-weight: 700; color: var(--slate-600); }
@@ -551,7 +553,7 @@ tbody tr:last-child td { border-bottom: 0; }
   transition: border-color 0.15s ease-out, background 0.15s ease-out;
 }
 .choice-option:hover { border-color: var(--navy-600); }
-.choice-option input { position: absolute; opacity: 0; width: 48px; height: 48px; inset: 0; margin: 0; cursor: pointer; }
+.choice-option input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
 .choice-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .choice-option.selected { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
 .choice-option.selected .choice-hint, .choice-option.selected .choice-delta { color: #c9d2e4; }
@@ -562,7 +564,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .choice-label { font-weight: 800; line-height: 1.4; padding-inline-end: 20px; }
 .choice-hint { color: var(--slate-600); font-size: 13.5px; line-height: 1.55; }
 .choice-delta { color: var(--magenta-600); font-weight: 800; font-size: 13.5px; }
-.quantity-table { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-l); overflow: hidden; }
+.quantity-table { width: 100%; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-l); overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .quantity-table table { min-width: 0; }
 .quantity-table th, .quantity-table td { padding: 10px 16px; }
 .quantity-table tbody tr { cursor: pointer; }
@@ -2010,3 +2012,20 @@ th, td { padding: 16px 18px; font-size: 16.5px; line-height: 1.7; }
 @media (min-width: 900px) { .admin-edit-page { padding: 32px; } }
 .price-table-grid { min-width: 640px; }
 .price-table-grid .cell-input { width: 110px !important; max-width: 110px; }
+
+/* Phase 1 audit fixes */
+@media (max-width: 719px) {
+  .site-header.compact .catalog-search { display: none; }
+  .site-header.compact .category-strip { display: none; }
+  .site-header.compact .header-row { flex-wrap: nowrap; min-height: 56px; }
+  .category-card-body { padding: 12px; }
+  .category-card strong { font-size: 15.5px; }
+  .quantity-table th, .quantity-table td { padding: 10px; }
+}
+.skeleton-page { padding-block: 32px 72px; }
+.skeleton-block { border-radius: var(--radius-l); background: linear-gradient(100deg, var(--paper) 40%, #eef1f8 50%, var(--paper) 60%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s infinite; }
+.skeleton-title { height: 42px; max-width: 420px; margin-bottom: 20px; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.skeleton-card { height: 240px; }
+@keyframes skeleton-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-block { animation: none; } }

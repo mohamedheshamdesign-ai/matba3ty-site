@@ -245,6 +245,8 @@ export function QuoteRequest({
         return setError(
           "اكتب العرض والارتفاع مع بعض بالمليمتر، أو سيب الاتنين فاضيين.",
         );
+      if (items.some((i) => !Number(i.quantity) || Number(i.quantity) < 1))
+        return setError("اكتب الكمية المطلوبة لكل مطبوع قبل المراجعة.");
       if (items.some((i) => !i.product && !i.notes.trim()))
         return setError("اوصف الطلب المخصص في الملاحظات.");
       setReview(true);
@@ -285,7 +287,10 @@ export function QuoteRequest({
   const summaryLines = items.map((item) => {
     const product = products.find((p) => p.id === item.product);
     const labels = choiceLabels(resolvedChoices(product), item.selectedChoices);
-    return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", labels.join(" · "), item.notes]
+    const labelText = labels.join(" · ");
+    let cleanNotes = item.notes.trim();
+    if (labelText && cleanNotes.startsWith(labelText)) cleanNotes = cleanNotes.slice(labelText.length).replace(/^[\s·—-]+/, "");
+    return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", labelText, cleanNotes]
       .filter(Boolean).join(" — ");
   });
   const quoteWhatsApp = catalog.settings.whatsapp
@@ -365,7 +370,7 @@ export function QuoteRequest({
                 <p className="muted">تقدر تعدّل أي حاجة تحت قبل الإرسال، أو تبعت نفس الملخص على واتساب على طول.</p>
               </section>
             )}
-            <form className="stack" onSubmit={submit}>
+            <form className="stack" onSubmit={submit} noValidate>
               {review ? (
                 <section className="panel stack">
                   {items.map((i) => (
@@ -493,7 +498,7 @@ export function QuoteRequest({
                       {(() => {
                         const groups = resolvedChoices(
                           products.find((p) => p.id === i.product),
-                        );
+                        ).filter((g) => !g.values.every((v) => v.quantity));
                         if (!groups.length) return null;
                         return (
                           <>

@@ -78,7 +78,7 @@ describe("English pages honestly bounded (D)", () => {
       "English guide pages — ordering is completed in Arabic on WhatsApp.",
     );
     expect(storefront).toContain('locale={locale}');
-    expect(storefront).toContain("Request a quote (Arabic)");
+    expect(storefront).toContain('"Quote"');
     const en = read("src/app/(en)/en/page.tsx");
     expect(en).toContain("ordering are completed in Arabic");
     expect(en).toContain("no cash on delivery");

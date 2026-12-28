@@ -1,7 +1,12 @@
 import { revalidatePath } from "next/cache";
-/** Instant cache invalidation after owner edits (Phase 4). */
+
+/** Show a dashboard save on the store at once instead of after a minute.
+ * Pages with a parameter are named by their folder, route group included. */
 export function revalidateShop() {
-  for (const p of ["/", "/products", "/en", "/sitemap.xml"]) revalidatePath(p);
-  revalidatePath("/products/[slug]", "page");
-  revalidatePath("/categories/[slug]", "page");
+  for (const path of ["/", "/products", "/en", "/sitemap.xml"]) revalidatePath(path);
+  for (const page of [
+    "/(ar)/products/[slug]",
+    "/(ar)/categories/[id]",
+    "/(en)/en/products/[slug]",
+  ]) revalidatePath(page, "page");
 }

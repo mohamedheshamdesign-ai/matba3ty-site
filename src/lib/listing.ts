@@ -7,6 +7,9 @@ import {
   startingPriceInfo,
   type Listing,
 } from "./discovery";
+import { anchorBases } from "./approved-prices";
+import type { AnchorPair } from "./home-faq";
+import type { HomeContent } from "./home-content";
 import { sectors } from "./categories";
 import { turnaroundFor } from "./turnaround";
 
@@ -20,6 +23,7 @@ import { turnaroundFor } from "./turnaround";
 export interface CardPrice {
   price: number;
   basis: string;
+  quantity?: number;
   perPiece?: number;
 }
 
@@ -84,6 +88,7 @@ export function cardItem(
       ? {
           price: info.price,
           basis: info.basis,
+          ...(info.quantity ? { quantity: info.quantity } : {}),
           ...(info.perPiece ? { perPiece: info.perPiece } : {}),
         }
       : null,
@@ -231,6 +236,8 @@ export function listingQueryParams(query: ListingQuery): URLSearchParams {
  * category covers, featured eight, sector counts), never the full set. */
 export interface HomeSlice {
   featured: CardItem[];
+  /** Base prices of cards and flyers, for the hero line and the FAQ. */
+  anchors: AnchorPair;
   heroPieces: CardItem[];
   categoryCovers: Record<string, CardItem | undefined>;
   categoryCounts: Record<string, number>;
@@ -240,32 +247,30 @@ export interface HomeSlice {
   slugs: string[];
 }
 
-export function homeSlice(catalog: PublicCatalog, featuredIdsOverride?: string[]): HomeSlice {
+export function homeSlice(
+  catalog: PublicCatalog,
+  /** The dashboard's unpublished draft, when previewing one. */
+  home: Pick<HomeContent, "featured" | "count"> | undefined = catalog.settings.home,
+): HomeSlice {
   const all: (CatalogItem & { instant: boolean })[] = [
     ...catalog.products.map((p) => ({ ...p, instant: catalog.checkoutOpen })),
     ...catalog.inquiries.map((p) => ({ ...p, instant: false })),
   ];
   const byId = new Map(all.map((item) => [item.id, item]));
   const card = (item: (typeof all)[number]) => cardItem(item, catalog);
-  const featuredIds = featuredIdsOverride?.length
-    ? featuredIdsOverride
-      : catalog.settings.home?.featured?.length
-        ? catalog.settings.home.featured
-        : [
-        "printing-business-cards", "business-cards", "printing-flyers", "flyers",
-        "printing-stickers", "printing-menus", "printing-boxes", "printing-roll-up",
-      ];
-  const featured: CardItem[] = [];
-  for (const id of featuredIds) {
-    const item = byId.get(id);
-    if (item && !featured.some((f) => f.id === item.id)) featured.push(card(item));
-    if (featured.length >= 8) break;
-  }
-  if (featured.length < 8)
-    for (const item of all) {
-      if (!featured.some((f) => f.id === item.id)) featured.push(card(item));
-      if (featured.length >= 8) break;
-    }
+  const limit = home?.count ?? 8;
+  const picked = home?.featured ?? [];
+  // The owner's own list is shown as chosen. With no list, start from the
+  // best-known products and fill up from the catalog.
+  const candidates = picked.some((id) => byId.has(id)) ? picked : [
+    "printing-business-cards", "business-cards", "printing-flyers", "flyers",
+    "printing-stickers", "printing-menus", "printing-boxes", "printing-roll-up",
+    ...all.map((item) => item.id),
+  ];
+  const featured = [...new Set(candidates)]
+    .flatMap((id) => byId.get(id) ?? [])
+    .slice(0, limit)
+    .map(card);
   const pick = (ids: string[]) => ids.map((id) => byId.get(id)).find(Boolean);
   const heroPieces = [
     pick(["business-cards", "printing-business-cards"]),
@@ -287,6 +292,7 @@ export function homeSlice(catalog: PublicCatalog, featuredIdsOverride?: string[]
     sectorCounts[sector.id] = sector.productIds.filter((id) => byId.has(id)).length;
   return {
     featured,
+    anchors: anchorBases(all, catalog.categories),
     heroPieces,
     categoryCovers,
     categoryCounts,
@@ -311,5 +317,60 @@ export function shellCatalog(catalog: PublicCatalog): PublicCatalog {
     categories: catalog.categories.filter((c) =>
       all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
     ),
+  };
+}
+
+/** Product page: the opened product whole, the master rows it can use, and
+ * at most four cards from its category. Nothing else leaves the server. */
+export function productPage(catalog: PublicCatalog, slug: string) {
+  const all = [...catalog.products, ...catalog.inquiries];
+  const product = all.find((item) => item.slug === slug);
+  if (!product) return null;
+  const full = catalog.products.find((item) => item.id === product.id);
+  return {
+    product,
+    catalog: {
+      ...shellCatalog(catalog),
+      papers: catalog.papers.filter((item) => full?.paperIds.includes(item.id)),
+      sizes: catalog.sizes.filter((item) => full?.sizeIds.includes(item.id)),
+      finishing: catalog.finishing.filter((item) => full?.finishingIds.includes(item.id)),
+    },
+    related: all
+      .filter((item) => item.id !== product.id && item.categoryId === product.categoryId)
+      .slice(0, 4)
+      .map((item) => cardItem(item, catalog)),
+  };
+}
+
+const GUIDE_SAMPLES = ["business-cards", "printing-business-cards", "flyers", "printing-flyers"];
+/** The two sample products shown beside the print guide. */
+export function guideSamples(catalog: PublicCatalog) {
+  return [...catalog.products, ...catalog.inquiries]
+    .filter((item) => GUIDE_SAMPLES.includes(item.id))
+    .slice(0, 2)
+    .map(({ id, slug, name, englishName, englishDescription, image, imageAlt, artwork }) =>
+      ({ id, slug, name, englishName, englishDescription, image, imageAlt, artwork }));
+}
+
+/** Quote form: every product stays pickable and searchable with its choices,
+ * but page-only content (details, galleries, price tables, SEO copy) never
+ * leaves the server. */
+export function quoteFormCatalog(catalog: PublicCatalog): PublicCatalog {
+  const slim = <T extends CatalogItem>(item: T): T => ({
+    id: item.id,
+    slug: item.slug,
+    name: item.name,
+    englishName: item.englishName,
+    shortDescription: item.shortDescription,
+    description: item.description,
+    categoryId: item.categoryId,
+    otherCategories: item.otherCategories,
+    saleMode: item.saleMode,
+    customerChoices: item.customerChoices,
+  }) as unknown as T;
+  return {
+    ...shellCatalog(catalog),
+    products: catalog.products.map(slim),
+    inquiries: catalog.inquiries.map(slim),
   };
 }

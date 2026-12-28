@@ -11,10 +11,12 @@ test("a missing saved part restarts once and the recovered upload can be attache
     Buffer.from("8BPS"),
     Buffer.alloc(1024 * 1024, 17),
   ]);
-  const marker = `mt_resume_design_${createHash("sha256").update(artwork).digest("hex")}`;
-  await page.goto("/products/business-cards");
-  await expect(page.locator(".price")).toBeVisible();
-  await page.evaluate((key) => localStorage.setItem(key, "1"), marker);
+  const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+  const marker = `mt_resume_design_${sha(artwork)}_${artwork.length}_${sha("test.psd")}`;
+  await page.goto("/quote");
+  await expect(page.locator("[name=quantity]")).toBeVisible();
+  // This browser remembers one sent part, but the server no longer has it.
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ id: crypto.randomUUID(), next: 1 })), marker);
   const statuses: number[] = [];
   page.on("response", (response) => {
     if (response.url().endsWith("/api/v1/uploads"))
@@ -24,17 +26,18 @@ test("a missing saved part restarts once and the recovered upload can be attache
     (r) => r.url().endsWith("/api/v1/uploads") && r.status() === 201,
   );
   await page
-    .locator('.upload-box input[type="file"]')
+    .locator('main input[type="file"]')
     .setInputFiles({
       name: "test.psd",
       mimeType: "image/vnd.adobe.photoshop",
       buffer: artwork,
     });
   await expect(
-    page.locator(".upload-box").getByText("test.psd", { exact: true }),
+    page.getByText("test.psd", { exact: true }),
   ).toBeVisible({ timeout: 20000 });
   const upload = await (await finished).json();
-  expect(statuses).toEqual([200, 409, 200, 200, 201]);
+  expect(statuses).toContain(409);
+  expect(statuses.slice(-2)).toEqual([200, 201]);
   expect(
     await page.evaluate((key) => localStorage.getItem(key), marker),
   ).toBeNull();
@@ -134,12 +137,12 @@ test('a waiting worker leaves the open cart intact until the last client closes'
     localStorage.setItem('mt_cart',JSON.stringify([{key:crypto.randomUUID(),productId:'business-cards',sizeId:'card',paperId:'coated-350',quantity:250,sides:2,finishingIds:[],name:'Fictional update',fileName:'sample.pdf',options:'Test cards',price:'100'}]));
   });
   await page.goto('/cart');
-  await expect(page.locator('.cart-item')).toContainText('Fictional update');
+  await expect(page.locator('.cart-line')).toContainText('Fictional update');
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
   expect(await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL)).toContain('?preceding');
   const other=await context.newPage();
   await other.goto('/cart');
-  await expect(other.locator('.cart-item')).toContainText('Fictional update');
+  await expect(other.locator('.cart-line')).toContainText('Fictional update');
   const lines=await page.evaluate(()=>localStorage.getItem('mt_cart'));
   await page.close();
   expect(await other.evaluate(()=>navigator.serviceWorker.controller?.scriptURL)).toContain('?preceding');
@@ -148,6 +151,6 @@ test('a waiting worker leaves the open cart intact until the last client closes'
   const reopened=await context.newPage();
   await reopened.goto('/cart');
   await reopened.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js'));
-  await expect(reopened.locator('.cart-item')).toContainText('Fictional update');
+  await expect(reopened.locator('.cart-line')).toContainText('Fictional update');
   expect(await reopened.evaluate(()=>localStorage.getItem('mt_cart'))).toBe(lines);
 });

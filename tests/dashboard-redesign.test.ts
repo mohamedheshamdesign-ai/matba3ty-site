@@ -126,18 +126,18 @@ describe("dashboard redesign: WhatsApp order recording", () => {
 
   it("order buttons record the click and dashboard lists leads", () => {
     const store = read("src/components/v2/storefront.tsx") + read("src/components/v2/product.tsx");
-    expect(store).toContain("recordWhatsAppClick");
-    expect(read("src/components/v2/cart-page.tsx")).toContain("recordWhatsAppClick");
-    expect(read("src/components/quote-request.tsx")).toContain("recordWhatsAppClick");
-    const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("طلبات واتساب");
+    expect(read("src/components/whatsapp-lead-link.tsx")).toContain("recordWhatsAppClick");
+    expect(store).toContain("WhatsAppLeadLink");
+    expect(read("src/components/v2/cart-page.tsx")).toContain("WhatsAppLeadLink");
+    expect(read("src/components/quote-request.tsx")).toContain("lead={quoteLead}");
+    expect(read("src/components/admin.tsx")).toContain("<LeadList");
+    const admin = read("src/components/lead-list.tsx");
     expect(admin).toContain("admin/whatsapp-leads");
     // Complete follow-up view: contact, source, honest click labelling.
-    expect(admin).toContain("الاسم والتليفون هيبانوا في واتساب");
     expect(admin).toContain("lead.customerPhone");
     expect(admin).toContain("lead.source");
     expect(admin).toContain("lead.referrer");
-    expect(admin).toContain("الرسالة غير مؤكدة");
+    expect(admin).toContain("ده لسه استفسار، مش طلب مؤكد ولا بيع");
     // Every entry point records: product/sticky/floating/footer/home,
     // cart + tracking, quote, contact, policies, English product.
     expect(store).toContain('origin: "floating"');
@@ -155,9 +155,11 @@ describe("dashboard redesign: WhatsApp order recording", () => {
 });
 
 describe("dashboard redesign: simple dashboard", () => {
-  it("product editor is 3 steps with no specs step", () => {
+  it("product editor is one page of plain parts with no specs step", () => {
     const manager = read("src/components/product-manager.tsx");
-    expect(manager).toContain('const steps = ["المنتج والصور", "اختيارات العميل", "التسعير والنشر"]');
+    for (const part of ["parts.basics", "parts.photos", "parts.choices", "parts.prices", "parts.more"])
+      expect(manager).toContain(`<h3>{${part}}`);
+    expect(manager).toContain("العميل هيشوف");
     expect(manager).not.toContain('"المواصفات", "اختيارات العميل"');
     expect(manager).not.toContain("كود الماكينة");
     expect(manager).not.toContain("أكواد الورق");
@@ -165,24 +167,25 @@ describe("dashboard redesign: simple dashboard", () => {
 
   it("pricing modes are explained in one line each", () => {
     const editor = read("src/components/customer-choices-editor.tsx");
-    expect(editor).toContain("أوتوماتيك — السيستم يحسب");
-    expect(editor).toContain("سعر ثابت — أكتبه بنفسي");
-    expect(editor).toContain("متقدم — تكاليف ومقاسات داخلية");
+    expect(editor).toContain('"أكتبه بنفسي", "سعر ثابت لكل اختيار في جدول."');
+    expect(editor).toContain('"السيستم يحسبه", "أوتوماتيك من التكلفة ونسبة ربحك."');
   });
 
   it("accounts list style with manager/limited and you badge", () => {
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("إضافة حساب");
-    expect(admin).toContain("بحث في الحسابات");
-    expect(admin).toContain("أنت");
-    expect(admin).toContain("مدير — كل الصلاحيات");
-    expect(admin).toContain("محدود — يشوف اللي تسمح بيه بس");
-    expect(admin).toContain("admin/staff/password");
+    expect(admin).toContain("<StaffAccounts");
+    const accounts = read("src/components/staff-accounts.tsx");
+    expect(accounts).toContain("إضافة حساب");
+    expect(accounts).toContain('type="search"');
+    expect(accounts).toContain(">أنت<");
+    expect(accounts).toContain("سوبر أدمن");
+    expect(accounts).toContain("شغله إيه؟");
+    expect(accounts).toContain("admin/staff/password");
   });
 
   it("production sections are searchable lists", () => {
-    const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("لسه مش متسعّر");
-    expect(admin).toContain("listSection");
+    const lists = read("src/components/resource-editor.tsx");
+    expect(lists).toContain('type="search"');
+    expect(lists).toContain("admin-table");
   });
 });

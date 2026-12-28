@@ -8,6 +8,21 @@ import type { Staff } from "./schema";
 import { isPrelaunch } from "./prelaunch";
 import { isSafeUploadPath } from "./upload-path";
 
+/** The readable part of a PDF, without its compressed streams. Artwork is
+ * mostly compressed pictures, and random bytes in them spell "/JS" often
+ * enough to refuse a perfectly good large file. */
+function documentText(bytes: Buffer): string {
+  const text = bytes.toString("latin1");
+  const parts: string[] = [];
+  for (let from = 0; ;) {
+    const start = text.slice(from).search(/\bstream\r?\n/) + from;
+    const end = start < from ? -1 : text.indexOf("endstream", start + 6);
+    if (end < 0) return parts.join("\n") + text.slice(from);
+    parts.push(text.slice(from, start));
+    from = end + 9;
+  }
+}
+
 export function validateFile(
   name: string,
   bytes: Buffer,
@@ -41,11 +56,8 @@ export function validateFile(
       !["application/pdf", "image/png", "image/jpeg"].includes(mime))
   )
     throw new HttpError(400, "راجع البيانات وحاول تاني.");
-  if (
-    (pdf || postscript) &&
-    /\/(JavaScript|JS|Launch|EmbeddedFile)\b/.test(bytes.toString("latin1"))
-  )
-    throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if ((pdf || postscript) && /\/(JavaScript|JS|Launch|EmbeddedFile)\b/.test(documentText(bytes)))
+    throw new HttpError(400, "الملف فيه أوامر أو مرفقات جواه. احفظه PDF عادي من برنامج التصميم وارفعه تاني.");
   return mime;
 }
 export async function storeUpload(

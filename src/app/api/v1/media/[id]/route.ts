@@ -28,16 +28,29 @@ export async function GET(
     }
     let bytes = Buffer.from(item.data, "base64");
     if (item.kind === "video") {
-      return new Response(new Uint8Array(bytes), {
-        headers: {
-          "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",
-          "Cache-Control": publishedMedia(state, item)
-            ? "public, max-age=86400, stale-while-revalidate=604800"
-            : "no-store",
-          "X-Content-Type-Options": "nosniff",
-          "Cross-Origin-Resource-Policy": "same-origin",
-        },
-      });
+      const headers = {
+        "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",
+        "Cache-Control": publishedMedia(state, item)
+          ? "public, max-age=86400, stale-while-revalidate=604800"
+          : "no-store",
+        "Accept-Ranges": "bytes",
+        "X-Content-Type-Options": "nosniff",
+        "Cross-Origin-Resource-Policy": "same-origin",
+      };
+      // iPhones ask for a video in pieces and refuse to play it otherwise.
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+      if (range && (range[1] || range[2])) {
+        const last = bytes.length - 1;
+        const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), last) : last;
+        if (start > end)
+          return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${bytes.length}` } });
+        return new Response(new Uint8Array(bytes.subarray(start, end + 1)), {
+          status: 206,
+          headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${bytes.length}` },
+        });
+      }
+      return new Response(new Uint8Array(bytes), { headers });
     }
     // Responsive variant on demand (?w=400|800|1200), derived from the
     // stored original so uploads need no manual resizing step.

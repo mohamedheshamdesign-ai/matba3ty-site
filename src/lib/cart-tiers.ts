@@ -4,6 +4,8 @@
 // the cart are fetched (GET /api/v1/cart-tiers?ids=…), so the cart page
 // payload stays a shell. Pure helpers, unit-tested with fake data.
 import type { PublicCatalog } from "./pricing";
+import { selectionKey as keyOf } from "./combination-price";
+import { addMoney, priceOf } from "./money";
 
 export interface CartTierProduct {
   id: string;
@@ -24,9 +26,6 @@ export interface CartTierProduct {
 type CatalogItem =
   | PublicCatalog["products"][number]
   | PublicCatalog["inquiries"][number];
-
-const keyOf = (selections: { groupId: string; valueId: string }[]) =>
-  selections.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|");
 
 /** Tier data for the requested products only; products without a real
  * quantity choice or priced combinations are omitted (their cart line
@@ -107,7 +106,7 @@ export function stepCartTier<T extends CartTierLine>(
     .reduce<number | null>((sum, pick) => {
       if (sum === null) return null;
       const delta = tiers.deltas[`${pick.groupId}:${pick.valueId}`];
-      return delta === null || delta === undefined ? null : sum + delta;
+      return addMoney(sum, delta);
     }, 0);
   if (outsideDelta === null) return null;
 
@@ -128,9 +127,10 @@ export function stepCartTier<T extends CartTierLine>(
         ? 0
         : tiers.deltas[`${tiers.quantityGroupId}:${tier.valueId}`];
       if (quantityDelta === null || quantityDelta === undefined) return null;
-      return { ...tier, total: combo.price + outsideDelta + quantityDelta };
+      const total = priceOf(addMoney(combo.price, outsideDelta, quantityDelta));
+      return total === null ? null : { ...tier, total };
     })
-    .filter((tier): tier is NonNullable<typeof tier> => !!tier && tier.total > 0)
+    .filter((tier): tier is NonNullable<typeof tier> => !!tier)
     .sort((a, b) => a.quantity - b.quantity);
   if (!priced.length) return null;
 
@@ -158,7 +158,7 @@ export function stepCartTier<T extends CartTierLine>(
 
   return {
     quantity: target.quantity,
-    price: String(Math.round(target.total * 100) / 100),
+    price: String(target.total),
     options: parts.join(" · "),
     selectedChoices,
   };

@@ -82,16 +82,22 @@ export async function authenticatedStaff(
   options: { allowPasswordChange?: true } = {},
 ): Promise<StaffIdentity> {
   const jar = await cookies();
-  if (isDemo() && jar.get("mt_demo")?.value === "owner")
-    return {
-      demo: true,
-      person: {
+  const demoSession = isDemo() ? jar.get("mt_demo")?.value : undefined;
+  // The local demo signs in as the owner, or as a fictional limited account
+  // made in the dashboard, so its access can be tried before going live.
+  const demoPerson = demoSession === "owner"
+    ? {
         id: "00000000-0000-4000-8000-000000000001",
         name: "مالك تجريبي",
-        role: "owner",
+        role: "owner" as const,
         permissions: [],
         active: true,
-      },
+      }
+    : demoSession ? (await readState()).staff.find((item) => item.id === demoSession && item.active) : undefined;
+  if (demoPerson)
+    return {
+      demo: true,
+      person: demoPerson,
       user: null,
       token: null,
       accountRecoveryRequired: false,
@@ -168,6 +174,7 @@ export async function guardOrigin(request: Request) {
   if (!origin || !expected || origin !== new URL(expected).origin)
     throw new HttpError(403, "راجع البيانات وحاول تاني.");
 }
+const tooMany = "محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.";
 const buckets = new Map<string, { count: number; until: number }>();
 export async function rateLimit(
   scope: string,
@@ -184,8 +191,11 @@ export async function rateLimit(
       max_requests: limit,
       window_seconds: seconds,
     });
-    if (error || data !== true)
-      throw new HttpError(429, "راجع البيانات وحاول تاني.");
+    if (error) {
+      console.error("[rate limit] counter unavailable", error.code ?? "");
+      throw new HttpError(503, "حصلت مشكلة عندنا. جرّب تاني بعد شوية.");
+    }
+    if (data !== true) throw new HttpError(429, tooMany);
     return;
   }
   const now = Date.now();
@@ -195,6 +205,5 @@ export async function rateLimit(
   const bucket = buckets.get(key);
   if (!bucket || bucket.until < now)
     buckets.set(key, { count: 1, until: now + seconds * 1000 });
-  else if (++bucket.count > limit)
-    throw new HttpError(429, "راجع البيانات وحاول تاني.");
+  else if (++bucket.count > limit) throw new HttpError(429, tooMany);
 }

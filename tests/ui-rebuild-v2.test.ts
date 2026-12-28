@@ -11,15 +11,16 @@ const choices = read("src/components/v2/choices.tsx");
 const css = read("src/app/v2.css");
 
 describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
-  it("product primary, sticky bar and escape link all record the full lead", () => {
-    // One recordOrder() carries product/choices/quantity/price/design and
-    // is wired to the primary button, sticky bar and escape link in both
-    // the detailed and the inquiry builders.
-    expect(product.match(/onClick=\{recordOrder\}/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(product.match(/onOrderClick=\{recordOrder\}/g)).toHaveLength(2);
-    expect(product).toContain("shownPrice: displayPrice");
-    expect(product).toContain("preliminaryPrice: priceIsPreliminary({");
-    expect(product).toContain('notes: designNote(design, "")');
+  it("product order buttons share one recorded link with the full lead", () => {
+    // One confirm link (panel + sticky bar) and the "other specs" link; both
+    // go through WhatsAppLeadLink, which records before wa.me opens.
+    expect(product.match(/<WhatsAppLeadLink/g)).toHaveLength(2);
+    expect(product).not.toContain("wa.me");
+    expect(product).toContain("lead={orderLead}");
+    expect(product).toContain("shownPrice: price");
+    expect(product).toContain("preliminaryPrice: price !== null && preliminary");
+    expect(product).toContain("lines: quoteMode ? undefined");
+    expect(product).toContain("notes: `التصميم: ${designText(design)}`");
     // Owner edit 2026-12-23: the multi-product/upload block is removed;
     // cart + WhatsApp actions stay in the price panel.
     expect(product).not.toContain("عايز تطلب أكتر من منتج مع بعض؟");
@@ -44,27 +45,39 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
     ]) {
       expect(read(page)).toContain("WhatsAppLeadLink");
     }
-    // No wa.me link in the new UI bypasses recording.
-    for (const source of [storefront, product]) {
-      const waLinks = source.match(/wa\.me/g) ?? [];
-      const records = source.match(/recordWhatsAppClick|recordOrder/g) ?? [];
-      expect(records.length).toBeGreaterThan(waLinks.length);
+    // No customer page builds its own wa.me link: whatsappUrl builds it and
+    // WhatsAppLeadLink records the click before it opens.
+    for (const path of [
+      "src/components/v2/storefront.tsx",
+      "src/components/v2/product.tsx",
+      "src/components/v2/cart-page.tsx",
+      "src/components/quote-request.tsx",
+      "src/components/tracking.tsx",
+      "src/app/(ar)/contact/page.tsx",
+      "src/app/(ar)/policies/page.tsx",
+      "src/app/(ar)/not-found.tsx",
+      "src/app/(ar)/products/[slug]/page.tsx",
+      "src/app/(en)/en/products/[slug]/page.tsx",
+      "src/app/global-not-found.tsx",
+    ]) {
+      expect(read(path), path).not.toContain("wa.me/");
+      expect(read(path), path).toContain("WhatsAppLeadLink");
     }
   });
 
   it("design answer rides in the WhatsApp message, not a generic question", () => {
     expect(choices).toContain("عندي تصميم جاهز");
     expect(choices).toContain("محتاج مساعدة في التصميم");
-    expect(product).toContain("`التصميم: ${answer}.`");
+    expect(product).toContain("design: designText(design)");
     expect(read("src/components/quote-request.tsx")).toContain("DesignQuestion");
   });
 });
 
 describe("ui rebuild v2: honest price and one clear path", () => {
-  it("card starting price carries basis and per-piece, no repeated preliminary line", () => {
+  it("card starting price is one line, per-piece price is on the product page", () => {
     expect(storefront).toContain("ابتداءً من");
     expect(storefront).not.toContain("سعر مبدئي يُأكد على واتساب");
-    expect(storefront).toContain("لقطعة".replace("لقطعة", "للقطعة"));
+    expect(product).toContain("للقطعة");
     expect(storefront).toContain("turnaround.text");
   });
 
@@ -78,7 +91,7 @@ describe("ui rebuild v2: honest price and one clear path", () => {
       expect(source).not.toContain("الدفع عند الاستلام متاح");
       expect(source).not.toContain("ادفع أونلاين");
     }
-    expect(storefront).toContain("visibleHomeFaq(content?.faq, {");
+    expect(storefront).toContain("visibleHomeFaq(content?.faq, slice.anchors)");
     expect(read("src/lib/home-faq.ts")).toContain("مفيش دفع أونلاين");
     expect(product).toContain("مفيش دفع أونلاين أو دفع عند الاستلام");
   });
@@ -86,8 +99,8 @@ describe("ui rebuild v2: honest price and one clear path", () => {
   it("home is single-purpose sections without repeating the catalog", () => {
     for (const marker of [
       "hero-band", "trust-strip", "اتصفح حسب التصنيف",
-      "منتجات مختارة", "بتطبع لمين؟", "التصميم مش هيعطّلك", "أسئلة شائعة",
-      "مش لاقي اللي بتدور عليه؟",
+      "منتجات مختارة", "بتطبع لمين؟", "أسئلة شائعة",
+      "مش لاقي طلبك، أو محتاج تصميم؟",
     ]) {
       expect(storefront).toContain(marker);
     }
@@ -100,21 +113,17 @@ describe("ui rebuild v2: honest price and one clear path", () => {
 describe("ui rebuild v2: design tokens and dashboard shape", () => {
   it("identity colours keep their roles", () => {
     expect(css).toContain("--navy-800: #172039");
-    expect(css).toContain("--magenta-600: #ae007d");
-    expect(css).toContain("--gold-500: #ffcd38");
-    // Magenta is the primary action only; gold is never body text on light.
+    // Owner rule: navy and white lead, never gold and no second accent.
+    expect(css).toContain("--accent: #172039");
+    expect(css).not.toMatch(/ffcd38|ae007d|--gold|--magenta|--lime/i);
     expect(css).toContain(".button {\n  display: inline-flex;");
-    expect(css).not.toMatch(/\.button \{[^}]*background: var\(--gold/);
   });
 
-  it("dashboard navigation is four calm groups, nothing behind متقدم", () => {
+  it("dashboard navigation is seven plain places, nothing behind متقدم", () => {
     const admin = read("src/components/admin.tsx");
-    for (const group of ["شغل كل يوم", "المنتجات والأسعار", "الإنتاج والتسليم", "المتجر والحسابات"])
-      expect(admin).toContain(group);
+    for (const group of ["الرئيسية", "الطلبات", "العملاء", "المنتجات", "شكل المتجر", "الفلوس", "الإعدادات"])
+      expect(admin).toContain(`{ label: "${group}", icon:`);
     expect(admin).not.toContain('className="admin-advanced"');
-    // Product editor stays 3 steps with no specs step.
-    const manager = read("src/components/product-manager.tsx");
-    expect(manager).toContain('const steps = ["المنتج والصور", "اختيارات العميل", "التسعير والنشر"]');
   });
 
   it("touch targets and focus meet the spec", () => {

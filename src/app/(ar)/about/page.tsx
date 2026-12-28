@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { StoreFrame } from "@/components/v2/storefront";
 import { publicCatalogForState } from "@/lib/pricing";
+import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/about','عن مطبعتي','اتعرّف على مطبعتي في مصر وطريقة اختيار المطبوعات وطلب التسعير ومراجعة التصميم.');
 export default async function About() {
-  const catalog = publicCatalogForState(await readState());
+  const catalog = shellCatalog(publicCatalogForState(await readState()));
   return (
     <StoreFrame catalog={catalog}>
       <article className="panel reading stack">

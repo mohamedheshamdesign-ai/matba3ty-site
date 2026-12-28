@@ -94,9 +94,12 @@ test("direct admin mutation and private file requests enforce the public-record 
   expect((await getFile(new Request("https://fictional.example.invalid"), { params: Promise.resolve({ id: file.id }) })).status).toBe(200);
   expect(fixture.downloads).toBe(1);
 });
-test("public staff creation is disabled before any provider creation", async () => {
+test("only the super admin creates accounts on the public site, and bad input stops before the provider", async () => {
   publicMode(); const before = JSON.stringify(fixture.state);
-  expect((await createStaff(new Request("https://fictional.example.invalid/api/v1/admin/staff", { method: "POST", body: "{}" }))).status).toBe(403);
+  const request = () => new Request("https://fictional.example.invalid/api/v1/admin/staff", { method: "POST", body: "{}" });
+  expect((await createStaff(request())).status).toBe(400);
+  fixture.actor = { ...fixture.actor, role: "sales", permissions: ["staff"] };
+  expect((await createStaff(request())).status).toBe(403);
   expect(JSON.stringify(fixture.state)).toBe(before);
 });
 test("a password-change hold introduced after media encoding prevents insertion and deduplication", async () => {

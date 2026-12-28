@@ -7,6 +7,7 @@ import { readState } from "@/lib/storage";
 export function POST(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
+    await rateLimit("order-recovery-ip", 120, 900);
     const identity = await session();
     await rateLimit("order-recovery", 30, 900, identity);
     const input = checkoutSchema.parse(await body(request));

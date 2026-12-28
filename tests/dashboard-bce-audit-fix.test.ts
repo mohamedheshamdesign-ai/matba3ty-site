@@ -58,15 +58,14 @@ describe("B: price centre wording and separate counts", () => {
     expect(priceStateHeadline(states)).toContain("من غير سعر");
   });
 
-  it("price centre shows the four counts and a guided empty state", () => {
+  it("price centre counts every state and guides the empty state", () => {
     const center = read("src/components/price-center.tsx");
     for (const label of [
-      "منتج نشط ظاهر في المتجر",
-      "بسعر مباشر ظاهر للعميل",
-      "لسه مش معتمد",
-      "بعرض سعر على واتساب",
-      "لا توجد منتجات بسعر مباشر معتمد لسه",
-      "افتح قسم المنتجات",
+      'missing: "من غير سعر"',
+      'waiting: "مستني موافقتك"',
+      'approved: "معتمد"',
+      'quote: "بعرض سعر"',
+      "لسه مفيش منتجات ظاهرة في المتجر",
     ]) expect(center).toContain(label);
   });
 });
@@ -76,12 +75,11 @@ describe("B: home editor draft vs published", () => {
   it("never labels synthesized defaults as the published copy", () => {
     expect(editor).toContain("publishedExists");
     expect(editor).toContain("لسه ما اتنشرش محتوى من المحرر ده");
-    expect(editor).toContain("المحتوى الافتراضي");
   });
   it("labels drafts, explains the mismatch, and never auto-publishes", () => {
     expect(editor).toContain("بتعدّل مسودة محفوظة — مش ظاهرة للعميل");
     expect(editor).toContain("draftDifferences");
-    expect(editor).toContain("حفظ المسودة ما بينشرش حاجة، ومفيش نشر تلقائي");
+    expect(editor).toContain("الحفظ مش بينشر.");
   });
 });
 
@@ -96,14 +94,13 @@ describe("C: quick order and simulator guidance", () => {
     expect(sales).toContain("مفيش حاجة هتتفعّل لوحدها");
   });
 
-  it("simulator reports specific missing fields beside them, with aria and focus", () => {
-    const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("validateFields");
-    expect(admin).toContain("aria-invalid");
-    expect(admin).toContain("aria-describedby");
-    expect(admin).toContain("[aria-invalid='true']");
-    expect(admin).toContain("لسه ما اتحددش");
-    expect(admin).toContain("مش مربوط بماكينة");
+  it("the price calculator names what is missing beside its field, and guesses nothing", () => {
+    const calculator = read("src/components/price-calculator.tsx");
+    expect(calculator).toContain("aria-invalid");
+    expect(calculator).toContain("aria-describedby");
+    expect(calculator).toContain("لسه ما اتحددش");
+    expect(calculator).toContain("لسه مفيش ماكينة مسجلة");
+    expect(calculator).toContain('paperSheetPrice: "0", clickCost: "0"');
   });
 
   it("duplicate choice groups are disambiguated by linked products, not IDs", () => {
@@ -119,7 +116,7 @@ describe("E: WhatsApp lead follow-up, activity, accounts, sales wording", () => 
     expect(whatsappLeadStatuses).toEqual([
       "new", "contacted", "waiting_details", "quote_created", "done",
     ]);
-    const admin = read("src/components/admin.tsx");
+    const admin = read("src/components/work-queue.tsx");
     for (const label of ["تم الرد", "بانتظار التفاصيل", "تم إنشاء عرض"])
       expect(admin).toContain(label);
     expect(read("src/app/api/v1/admin/whatsapp-leads/route.ts"))
@@ -139,7 +136,7 @@ describe("E: WhatsApp lead follow-up, activity, accounts, sales wording", () => 
     // The report input has no leads field at all; the UI says so plainly.
     expect(read("src/lib/admin.ts")).not.toContain("whatsappLeads: state.whatsappLeads, report");
     expect(read("src/components/admin.tsx"))
-      .toContain("استفسارات واتساب وعروض الأسعار مش بتتحسب مبيعات");
+      .toContain("استفسارات واتساب وعروض الأسعار مش مبيعات");
   });
 
   it("a config edit records both price history and activity (fixture-verified wiring)", () => {
@@ -158,13 +155,15 @@ describe("E: WhatsApp lead follow-up, activity, accounts, sales wording", () => 
   it("accounts show a readable name/role and hide internal IDs", () => {
     const admin = read("src/components/admin.tsx");
     expect(admin).toContain("accountDisplayName");
-    expect(admin).toContain("الاسم الظاهر في لوحة الإدارة");
     expect(admin).toContain("auditDetailsLabel");
+    const accounts = read("src/components/staff-accounts.tsx");
+    expect(accounts).toContain("الاسم الظاهر");
+    expect(accounts).not.toMatch(/<bdi[^>]*>\{(item|person)\.id\}/);
   });
 
-  it("sales/profit wording stays honest in the simulator", () => {
-    const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("مش صافي ربح");
-    expect(admin).not.toContain('"الربح قبل الشحن"');
+  it("profit wording stays honest in the price card", () => {
+    const ticket = read("src/components/price-ticket.tsx");
+    expect(ticket).toContain("مش صافي ربح");
+    expect(ticket).toContain("قبل الشحن");
   });
 });

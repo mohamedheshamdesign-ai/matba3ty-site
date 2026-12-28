@@ -2,14 +2,18 @@
 import { useId } from "react";
 import {
   deltaOf,
+  deriveLineFields,
   normalizeSelections,
+  resolvedChoices,
+  type ChoiceLine,
   type CustomerChoiceGroup,
   type CustomerChoiceValue,
   type SelectedChoice,
 } from "../options";
+import { ChoiceArt } from "./choice-art";
 
-// V2 customer-choice picker: numbered plain-language groups, large radio
-// cards, selected = navy + check (never colour alone). Choice semantics
+// Customer-choice picker: plain-language groups of radio cards, each with a
+// small drawing where one helps. Selected = outline + check, never colour alone. Choice semantics
 // (blank delta = unpriced, "0" = included) live in ../options and are
 // unchanged; this file is presentation only.
 function deltaText(value: CustomerChoiceValue): string {
@@ -23,7 +27,7 @@ function deltaText(value: CustomerChoiceValue): string {
   const amount = Math.abs(delta).toLocaleString("ar-EG-u-nu-latn", {
     maximumFractionDigits: 2,
   });
-  return `${delta > 0 ? "+" : "−"}${amount} جنيه تقريبًا على إجمالي الطلب`;
+  return `${delta > 0 ? "+" : "−"}${amount}`;
 }
 
 export function CustomerChoices({
@@ -31,17 +35,21 @@ export function CustomerChoices({
   selected,
   onChange,
   disabled = false,
-  numbered = false,
   hideQuantityGroup = false,
+  pricedGroupIds = [],
+  productSlug,
 }: {
   groups: CustomerChoiceGroup[];
   selected: SelectedChoice[] | undefined;
   onChange: (selected: SelectedChoice[]) => void;
   disabled?: boolean;
-  /** Number the groups (product configurator) so the customer sees steps. */
-  numbered?: boolean;
   /** Quantity gets its own price table on the product page. */
   hideQuantityGroup?: boolean;
+  /** Groups whose price already sits in the combination table: their
+   * stored addition is not added again, so it is not advertised either. */
+  pricedGroupIds?: string[];
+  /** Lets a size picture show the right product (box or bag). */
+  productSlug?: string;
 }) {
   const uid = useId();
   const picks = normalizeSelections(groups, selected);
@@ -51,16 +59,13 @@ export function CustomerChoices({
   if (!visible.length) return null;
   return (
     <div className="customer-choices stack">
-      {visible.map((group, index) => {
+      {visible.map((group) => {
         const current = picks.find((pick) => pick.groupId === group.groupId)!.valueId;
         return (
           <fieldset className="choice-group" key={group.groupId} disabled={disabled}>
-            <legend>
-              {numbered && <span className="choice-step" aria-hidden="true">{index + 1}</span>}
-              {group.name}
-            </legend>
+            <legend>{group.name}</legend>
             {group.description && <p className="choice-description">{group.description}</p>}
-            <div className="choice-options">
+            <div className="choice-options" data-count={group.values.length}>
               {group.values.map((value) => (
                 <label
                   key={value.id}
@@ -81,16 +86,20 @@ export function CustomerChoices({
                       )
                     }
                   />
+                  <ChoiceArt groupId={group.groupId} value={value} productSlug={productSlug} />
                   <span className="choice-label">{value.label}</span>
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
-                  {deltaText(value) && (
+                  {!pricedGroupIds.includes(group.groupId) && deltaText(value) && (
                     <small className="choice-delta">
-                      <bdi dir="ltr">{deltaText(value).split(" جنيه")[0]}</bdi> جنيه تقريبًا على إجمالي الطلب
+                      <bdi dir="ltr">{deltaText(value)}</bdi> جنيه
                     </small>
                   )}
                 </label>
               ))}
             </div>
+            {!pricedGroupIds.includes(group.groupId) && group.values.some(deltaText) && (
+              <p className="choice-delta-note">الفرق المكتوب تقريبي، وبيتحسب على إجمالي الطلب كله.</p>
+            )}
           </fieldset>
         );
       })}
@@ -110,20 +119,15 @@ export type DesignStateId = (typeof DESIGN_STATES)[number]["id"];
 export function DesignQuestion({
   value,
   onChange,
-  step,
 }: {
   value: DesignStateId;
   onChange: (value: DesignStateId) => void;
-  step?: number;
 }) {
   const uid = useId();
   return (
     <fieldset className="choice-group design-question">
-      <legend>
-        {step !== undefined && <span className="choice-step" aria-hidden="true">{step}</span>}
-        التصميم جاهز؟
-      </legend>
-      <div className="choice-options">
+      <legend>التصميم جاهز؟</legend>
+      <div className="choice-options" data-count={DESIGN_STATES.length}>
         {DESIGN_STATES.map((state) => (
           <label key={state.id} className={`choice-option${value === state.id ? " selected" : ""}`}>
             <input
@@ -140,11 +144,6 @@ export function DesignQuestion({
     </fieldset>
   );
 }
-
-import {
-  deriveLineFields, resolvedChoices,
-  type ChoiceLine,
-} from "../options";
 
 type LineProduct = {
   listed?: boolean;

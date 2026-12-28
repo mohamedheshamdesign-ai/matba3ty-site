@@ -8,13 +8,20 @@ test('the phone menu releases the first shop action when keyboard focus leaves t
   await expect(page.locator('#shop-menu a').first()).toBeFocused();
   await toggle.focus();
   await page.keyboard.press('Tab');
-  await expect(page.locator('main a[href]').first()).toBeFocused();
-  await expect(toggle).toHaveAttribute('aria-expanded','false');
-  expect(await page.evaluate(() => {
+  // Every stop is visible, and leaving the header closes the menu.
+  const visible = () => page.evaluate(() => {
     const el = document.activeElement!;
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
-  })).toBe(true);
+  });
+  const inHeader = () => page.evaluate(() => Boolean(document.activeElement?.closest('header')));
+  for (let stop = 0; stop < 12 && await inHeader(); stop++) {
+    expect(await visible()).toBe(true);
+    await page.keyboard.press('Tab');
+  }
+  expect(await inHeader()).toBe(false);
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  expect(await visible()).toBe(true);
 });
 test("legacy links reach their own destinations and product pages fit the screen", async ({
   request,
@@ -45,8 +52,8 @@ test("legacy links reach their own destinations and product pages fit the screen
 test('discovery suggests a supported quantity and restores focus',async({page},info)=>{
   await page.goto('/');
   const search=page.locator('input[type=search]');
-  await search.fill('كروت شخصية ٢٥٠');
-  const card=page.locator('.catalog-search a[href="/products/business-cards?qty=250"]');
+  await search.fill('كروت شخصية ٥٠٠');
+  const card=page.locator('.catalog-search a[href="/products/business-cards?qty=500"]');
   await expect(card).toBeVisible();
   await search.press('ArrowDown');
   await expect(card).toBeFocused();
@@ -54,15 +61,14 @@ test('discovery suggests a supported quantity and restores focus',async({page},i
   await card.press('Escape');
   await expect(search).toBeFocused();
   await expect(card).toHaveCount(0);
-  await search.fill('business cards 250');
+  await search.fill('business cards 500');
   await search.press('Enter');
-  const result=page.locator('a.product-card[href="/products/business-cards?qty=250"]');
+  const result=page.locator('main a[href="/products/business-cards?qty=500"]').first();
   await expect(result).toBeVisible();
   await expect(page.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
   await result.click();
-  await expect(page.getByRole('radio', { name: '250', exact: true })).toBeChecked();
-  await expect(page.locator('.price-row .price')).toBeVisible();
-  await expect(page.locator('.price-row')).toContainText('250');
+  await expect(page.getByRole('button', { name: 'اختيار كمية 500', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('ملخص السعر والطلب')).toContainText('500');
 });
 
 test('guides link both languages and public product data avoids speculative offers',async({page,baseURL})=>{
@@ -76,7 +82,10 @@ test('guides link both languages and public product data avoids speculative offe
     }else{
       const data=JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
       expect(data['@graph'][0]).toMatchObject({'@type':'Product',name:await page.locator('h1').innerText()});
-      expect(data['@graph'][0]).not.toHaveProperty('offers');
+      // Only a price the owner approved may be published as an offer.
+      const { offers } = data['@graph'][0];
+      if (path.endsWith('stickers')) expect(offers).toBeUndefined();
+      else if (offers) await expect(page.locator('.quantity-table')).toContainText(String(offers.price));
       expect(data['@graph'][1]['@type']).toBe('BreadcrumbList');
     }
   }

@@ -7,7 +7,7 @@ import {
 } from "../src/lib/approved-prices";
 import { homeFaqSchema, visibleHomeFaq } from "../src/lib/home-faq";
 import { publicPaths, sitemapEntries } from "../src/lib/discoverability";
-import { shellCatalog, type PublicCatalog } from "../src/lib/pricing";
+import type { PublicCatalog } from "../src/lib/pricing";
 import { cartTiersFor, canStepCartTier, stepCartTier } from "../src/lib/cart-tiers";
 import { turnaroundFor, turnaroundLabel } from "../src/lib/turnaround";
 import {
@@ -87,7 +87,7 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     expect(visibleHomeFaq(owner)).toEqual(owner);
     expect(homeFaqSchema(owner).mainEntity[0].name).toBe("سؤال المالك؟");
     expect(read("src/components/v2/storefront.tsx")).toContain(
-      "visibleHomeFaq(content?.faq, {",
+      "visibleHomeFaq(content?.faq, slice.anchors)",
     );
     expect(read("src/app/(ar)/page.tsx")).toContain(
       "homeFaqSchema(catalog.settings.home?.faq, anchorBases(",
@@ -109,31 +109,6 @@ describe("llms and sitemap approved wording", () => {
       (entry) => entry.url,
     );
     expect(urls).toContain("https://www.matba3ty.store/products");
-  });
-});
-
-describe("shell catalog payload", () => {
-  it("keeps the cheapest combination, not the first", () => {
-    const catalog = {
-      products: [{
-        slug: "x", description: "d", shortDescription: "s", details: {},
-        gallery: ["a"], video: {}, customerChoices: [{ id: "g" }],
-        combinationPrices: [
-          { selections: [], price: "500" },
-          { selections: [], price: "200" },
-          { selections: [], price: "350" },
-        ],
-      }],
-      inquiries: [],
-    } as unknown as PublicCatalog;
-    const shell = shellCatalog(catalog);
-    expect(shell.products[0].combinationPrices).toEqual([
-      { selections: [], price: "200" },
-    ]);
-    expect(shell.products[0].customerChoices).toEqual([]);
-    expect(JSON.stringify(shell).length).toBeLessThan(
-      JSON.stringify(catalog).length,
-    );
   });
 });
 
@@ -229,14 +204,12 @@ describe("dashboard launch fixes", () => {
     expect(manager).toContain("اعرض منتجات أكتر");
   });
 
-  it("price centre: one magenta primary, approved bases معتمد, no blank prev", () => {
+  it("price centre: one next action per row, approved prices say معتمد", () => {
     const center = read("src/components/price-center.tsx");
-    expect(center).toContain("isApprovedSlug(currentItem.slug)");
-    expect(center).toContain("سعر أساسي معتمد");
-    expect(center).not.toContain('verified ? "button secondary" : "button"');
-    expect(center).toContain("{index > 0 && (");
-    // The review «تمام، اللي بعده» is the only primary in the centre.
-    expect(center.match(/className="button"/g)).toHaveLength(1);
+    expect(center).toContain('approved: "معتمد"');
+    // «اعتمد» shows only while the price waits, «حط سعر» only when it is missing.
+    expect(center).toContain('state === "waiting" && approveBasePrice');
+    expect(center).toContain('state === "missing" ? "button" : "button secondary"');
   });
 
   it("settings hide manual transfer and group sections", () => {
@@ -245,7 +218,6 @@ describe("dashboard launch fixes", () => {
       'name === "transferEnabled" || name === "transferInstructions") return null',
     );
     expect(editor).toContain("settings-groups");
-    expect(editor).toContain("الطلب والتأكيد على واتساب بس");
   });
 
   it("dashboard says أكد على واتساب, DESIGN.md points at v2.css", () => {
@@ -255,12 +227,11 @@ describe("dashboard launch fixes", () => {
     expect(read("DESIGN.md")).not.toContain("admin.css");
   });
 
-  it("home collapses readiness/reports and demotes jump search", () => {
+  it("home folds readiness away and keeps search small", () => {
     const queue = read("src/components/work-queue.tsx");
     expect(queue).toContain("readiness-details");
-    expect(queue).toContain("home-details home-reports");
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("admin-jump-details");
+    expect(admin).toContain("admin-jump");
     expect(admin).toContain("admin-demoted-notice");
   });
 
@@ -282,10 +253,8 @@ describe("dashboard launch fixes", () => {
   });
 
   it("storefront small text floor and delta wrap in CSS", () => {
-    const css = read("src/app/v2.css");
-    expect(css).toContain(".product-badge, .eyebrow, .choice-hint, .choice-delta");
-    expect(css).toContain("font-size: 14px;");
-    const delta = css.slice(css.lastIndexOf(".choice-delta {"));
-    expect(delta).toContain("white-space: normal");
+    const css = read("src/app/shop.css");
+    expect(css).toMatch(/\.choice-hint, \.choice-delta \{ font-size: 14px/);
+    expect(css).not.toMatch(/\.choice-delta[^{]*\{[^}]*white-space: nowrap/);
   });
 });

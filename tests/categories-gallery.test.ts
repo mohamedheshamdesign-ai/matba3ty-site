@@ -13,7 +13,9 @@ import {
 import { productGallery } from "../src/lib/product-image";
 import { publicCatalog } from "../src/lib/pricing";
 import { sitemapEntries } from "../src/lib/discoverability";
-import { startingPrice } from "../src/components/v2/storefront";
+import { startingPriceInfo } from "../src/lib/discovery";
+
+const startingPrice = (item: Parameters<typeof startingPriceInfo>[0]) => startingPriceInfo(item)?.price ?? null;
 
 describe("categories", () => {
   it("covers all 147 products exactly once with sensible counts", () => {
@@ -99,7 +101,7 @@ describe("gallery", () => {
       expect(gallery[2].id).toBe(gallery[0].id.replace(/-main$/, "-size"));
       expect(gallery.every((image) => image.alt.trim())).toBe(true);
       expect(product.imageAlt).toContain("من مطبعتي");
-      expect(gallery[2].alt).toContain("دليل مقاس");
+      expect(gallery[2].alt).toMatch(/دليل مقاس|من زاوية تانية/);
     }
     const entries = sitemapEntries(config, "https://example.com");
     const cards = entries.find((e) => e.url.endsWith("/products/business-cards"))!;

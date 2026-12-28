@@ -1,16 +1,17 @@
 import { expect, test } from './staff-fixture';
 import { randomUUID } from 'node:crypto';
+import { openQuote, openWorkList, picks } from './helpers';
 
 test('convert one accepted brief, keep the exact price, and return to the same queue', async ({employee,page,baseURL})=>{
   const headers={Origin:new URL(baseURL!).origin};
   const staff=await employee.newPage();
   try {
     const name=`Fictional conversion ${randomUUID().slice(0,8)}`;
-    const brief=await page.request.post('/api/v1/quotations',{headers,data:{key:randomUUID(),name,phone:'01000000000',destination:'Sample Cairo 123',items:[{product:'business-cards',quantity:100,width:90,height:50,files:[],notes:'One side'}]}});
+    const brief=await page.request.post('/api/v1/quotations',{headers,data:{key:randomUUID(),name,phone:'01000000000',destination:'Sample Cairo 123',items:[{product:'business-cards',quantity:100,width:90,height:50,files:[],notes:'One side',selectedChoices:await picks(page.request,'business-cards',{sides:'one-side'})}]}});
     expect(brief.status()).toBe(201);
     const {number}=await brief.json();
     const catalog=await (await page.request.get('/api/v1/catalog')).json();
-    const price=await (await page.request.post('/api/v1/quote',{headers,data:{productId:'business-cards',quantity:100,sizeId:'card',sides:1,paperId:'coated-350',finishingIds:[]}})).json();
+    const price=await (await page.request.post('/api/v1/quote',{headers,data:{productId:'business-cards',quantity:100,sizeId:'card',sides:1,paperId:'coated-350',finishingIds:[],selectedChoices:await picks(page.request,'business-cards',{sides:'one-side'})}})).json();
     const freight=catalog.shipping[0].fee;
     const total=(Number(price.price)+Number(freight)).toFixed(2);
     const published=await staff.request.patch('/api/v1/admin/quotations',{headers,data:{number,version:1,message:'Demo terms only',total,amounts:[price.price,freight]}});
@@ -18,13 +19,12 @@ test('convert one accepted brief, keep the exact price, and return to the same q
     const accept=await page.request.patch('/api/v1/quotations',{headers,data:{number,version:2,decision:'accepted'}});
     expect(accept.ok()).toBe(true);
     await staff.goto('/admin');
-    await staff.locator('.offer-sheet .text-link').click();
-    const quote=staff.locator('article.brief').filter({hasText:number});
+    const quote=await openQuote(staff, number);
     await quote.getByRole('button',{name:/حوّل العرض/}).click();
     await expect(staff.locator('input[name=name]')).toHaveValue(name);
     await staff.locator('input[name=design]').setInputFiles({name:'final-sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 fictional artwork')});
     await staff.getByRole('button',{name:'أضف للطلب'}).click();
-    await expect(staff.locator('main fieldset')).toContainText('final-sample.pdf');
+    await expect(staff.locator('main fieldset.stack')).toContainText('final-sample.pdf');
     await staff.getByRole('button',{name:'راجع الإجمالي'}).click();
     await staff.locator('[name=confirmedTerms]').check();
     const submission=staff.waitForRequest(r=>r.url().endsWith('/api/v1/admin/orders')&&r.method()==='POST');
@@ -38,7 +38,7 @@ test('convert one accepted brief, keep the exact price, and return to the same q
     expect(guestAttempt.status()).toBe(403);
     await staff.reload();
     // Production filters live on the production screen, not home.
-    await staff.locator('#admin-navigation button[data-section="production"]').click();
+    await openWorkList(staff);
     await staff.locator('.work-filter select').selectOption('new');
     await staff.locator('.queue-filters input').fill(order);
     const row=staff.locator('[data-work-id]');
@@ -49,7 +49,7 @@ test('convert one accepted brief, keep the exact price, and return to the same q
     await staff.getByRole('button',{name:'رجوع لقائمة العمل'}).click();
     await expect(row).toBeFocused();
     await expect(staff.locator('.work-filter select')).toHaveValue('new');
-    await staff.locator('.offer-sheet .text-link').click();
+    await openQuote(staff, number);
     await expect(quote).toContainText(order);
     await expect(quote.getByRole('button',{name:/حوّل العرض/})).toHaveCount(0);
   } finally {await staff.close()}
@@ -63,13 +63,13 @@ for (const outcome of ['saved', 'unsent'] as const) {
       const name = `Fictional interrupted ${outcome} ${randomUUID().slice(0, 8)}`;
       const brief = await buyer.request.post('/api/v1/quotations', { headers, data: {
         key: randomUUID(), name, phone: '01000000000', destination: 'Fictional Cairo street 123',
-        items: [{ product: 'business-cards', quantity: 100, width: 90, height: 50, files: [], notes: 'One side, final file supplied separately' }],
+        items: [{ product: 'business-cards', quantity: 100, width: 90, height: 50, files: [], notes: 'One side, final file supplied separately', selectedChoices:await picks(buyer.request,'business-cards',{sides:'one-side'}) }],
       } });
       expect(brief.status()).toBe(201);
       const { number: quoteNumber, token: quoteToken } = await brief.json();
       const catalog = await (await buyer.request.get('/api/v1/catalog')).json();
       const pricing = await buyer.request.post('/api/v1/quote', { headers, data: {
-        productId: 'business-cards', quantity: 100, sizeId: 'card', sides: 1, paperId: 'coated-350', finishingIds: [],
+        productId: 'business-cards', quantity: 100, sizeId: 'card', sides: 1, paperId: 'coated-350', finishingIds: [], selectedChoices:await picks(buyer.request,'business-cards',{sides:'one-side'}),
       } });
       expect(pricing.ok()).toBe(true);
       const { price } = await pricing.json();
@@ -83,14 +83,7 @@ for (const outcome of ['saved', 'unsent'] as const) {
       } })).ok()).toBe(true);
 
       await staff.goto('/admin');
-      const openSection = async (section: string) => {
-        await expect(staff.locator('.admin-main')).toBeVisible();
-        const menu = staff.locator('.admin-menu-button');
-        if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click();
-        await staff.locator(`#admin-navigation [data-section=${section}]`).click();
-      };
-      await openSection('quotations');
-      const quote = staff.locator('article.brief').filter({ hasText: quoteNumber });
+      const quote = await openQuote(staff, quoteNumber);
       await quote.getByRole('button', { name: /حوّل العرض/ }).click();
       await expect(staff.locator('[name=name]')).toHaveValue(name);
       const artwork = Buffer.from(`%PDF-1.7 fictional conversion artwork ${randomUUID()}`);
@@ -147,14 +140,15 @@ for (const outcome of ['saved', 'unsent'] as const) {
       if (outcome === 'saved') await expect(result).toContainText('راجع المسؤول لتنسيق اعتماد التصميم مع العميل');
       expect({ creates, checks, uploads, previews }).toEqual({ creates: outcome === 'saved' ? 1 : 2, checks: 2, uploads: 0, previews: 0 });
       const submission = JSON.parse(originalBody);
-      expect(submission).toMatchObject({ sourceQuote: { number: quoteNumber }, confirmedTerms: true, customer: { name }, payment: 'cod' });
+      expect(submission).toMatchObject({ sourceQuote: { number: quoteNumber }, confirmedTerms: true, customer: { name }, payment: 'whatsapp' });
       expect(Number(submission.expectedTotal)).toBe(Number(total));
       const queue = await (await staff.request.get('/api/v1/admin')).json();
       const matching = queue.orders.filter((order: { sourceQuote?: { number: string } }) => order.sourceQuote?.number === quoteNumber);
       expect(matching).toHaveLength(1);
       const [order] = matching;
       expect(order).toMatchObject({ number: orderNumber, sourceQuote: submission.sourceQuote, total: submission.expectedTotal, status: 'new', paymentVerified: false,
-        customer: submission.customer, lines: [{ input: submission.lines[0] }] });
+        customer: submission.customer, // The server names the paper behind the customer's choice.
+        lines: [{ input: { ...submission.lines[0], paperId: expect.any(String) } }] });
       expect(order.proof).toBeUndefined();
       expect(order.history.map((entry: { status: string }) => entry.status)).toEqual(['new']);
       expect(queue.quotations.find((q: { number: string }) => q.number === quoteNumber).orderNumber).toBe(orderNumber);
@@ -188,8 +182,9 @@ for (const outcome of ['saved', 'unsent'] as const) {
         await buyer.goto('/track');
         const tracking = buyer.locator('.tracking-wrap > form');
         await tracking.locator('input').first().fill(orderNumber);
+        await tracking.getByRole('button', { name: /اكتب رمز التتبّع/ }).click();
         await tracking.locator('input').last().fill(token);
-        await tracking.getByRole('button').click();
+        await tracking.getByRole('button', { name: 'تتبّع الطلب' }).click();
         await expect(buyer.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(orderNumber);
       }
       // The original buyer's accepted-quotation capability completes handoff
@@ -202,11 +197,12 @@ for (const outcome of ['saved', 'unsent'] as const) {
       expect((await staff.request.post('/api/v1/tracking', { headers, data: { ...linkedAccess, sourceQuote: { number: quoteNumber, token: '' } } })).status()).toBe(404);
       await buyer.goto('/track#quotes');
       await buyer.locator('[name=quoteNumber]').fill(quoteNumber);
-      await buyer.locator('[name=quoteNumber]').locator('xpath=ancestor::form').getByRole('button').click();
+      await buyer.locator('[name=quoteNumber]').locator('xpath=ancestor::form').getByRole('button', { name: 'راجع عرض السعر' }).click();
+      expect(await buyer.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await buyer.getByRole('button', { name: /متابعة الطلب المرتبط/ }).click();
       await expect(buyer.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(orderNumber);
       await staff.screenshot({ path: info.outputPath('conversion-recovered.png'), fullPage: true, mask: [result.locator('code.token')] });
-      await openSection('quotations');
+      await openQuote(staff, quoteNumber);
       await expect(quote.getByRole('button', { name: /حوّل العرض/ })).toHaveCount(0);
       const linked = quote.getByRole('button', { name: /عرض الطلب المرتبط/ });
       await expect(linked).toContainText(orderNumber);

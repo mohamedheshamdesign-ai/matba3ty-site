@@ -128,7 +128,7 @@ export function PasswordChange({
     else if (currentPassword.length > 300)
       next.currentPassword = "كلمة المرور الحالية أطول من الحد المسموح. راجعها وحاول تاني.";
     if (newPassword.length < 12 || newPassword.length > 128)
-      next.newPassword = "اختار كلمة مرور من ١٢ لحد ١٢٨ حرف.";
+      next.newPassword = "اختار كلمة مرور من 12 لحد 128 حرف.";
     else if (newPassword === currentPassword)
       next.newPassword = "اختار كلمة مرور مختلفة عن الحالية.";
     if (!confirmPassword || confirmPassword !== newPassword)
@@ -220,7 +220,7 @@ export function PasswordChange({
       <Link className="wordmark" href="/" aria-disabled={busy !== null}
         style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}
         onNavigate={(event) => { if (!canLeave()) event.preventDefault(); }}>
-        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+        <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
       </Link>
       <h1 id="password-change-heading" ref={heading} tabIndex={-1}
         style={{ lineHeight: 1.4, letterSpacing: "normal" }}>غيّر كلمة المرور قبل الدخول</h1>

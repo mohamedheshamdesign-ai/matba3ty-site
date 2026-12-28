@@ -10,7 +10,7 @@ async function readImage(request: Request) {
     throw new HttpError(400, "راجع حجم الصورة.");
   const limit = length === null ? maxBytes : Number(length);
   if (limit > maxBytes)
-    throw new HttpError(413, "حجم الصورة أكبر من ٣ ميجابايت.");
+    throw new HttpError(413, "حجم الصورة أكبر من 3 ميجابايت.");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "اختار صورة للرفع.");
 

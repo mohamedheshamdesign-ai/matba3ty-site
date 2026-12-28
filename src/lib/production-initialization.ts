@@ -1708,7 +1708,12 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     // that already carries the marker is returned exactly as stored.
     const seeded = applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))))))));
     const reseeded = configSchema.safeParse(seeded);
-    return repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
+    const complete = repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
+    // Seeding can add the very papers a blank mapping was waiting for. Fill
+    // them now: otherwise the next read differs from this one, and the first
+    // dashboard save after any other write is refused as a conflict.
+    enrichSeededChoiceMappings(complete);
+    return complete;
   }
 
   // A stored section is malformed: keep the valid records, repair broken

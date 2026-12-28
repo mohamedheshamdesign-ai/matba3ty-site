@@ -26,3 +26,9 @@ await decodeDir(
   path.join(process.cwd(), "public", "shop", "motion"),
   [".mp4.b64", ".webp.b64"],
 );
+// Photo-like pictures of the customer choices (scripts/blender/choice_images.py).
+await decodeDir(
+  path.join(process.cwd(), "assets", "choice-images"),
+  path.join(process.cwd(), "public", "shop", "choices"),
+  [".webp.b64"],
+);

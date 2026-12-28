@@ -22,3 +22,14 @@ public/shop/*-size.webp
 
 # Generated at build from assets/product-videos/*.b64
 public/shop/motion/
+
+# Generated from assets/choice-images/*.b64
+public/shop/choices/
+
+# Raw collected web text (untrusted, may be copyrighted)
+marketing/research/raw/
+# Video tool caches and drafts
+marketing/video/**/node_modules/
+marketing/video/**/drafts/
+marketing/video/**/.hyperframes/
+marketing/video/**/*.mp4

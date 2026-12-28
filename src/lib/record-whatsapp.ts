@@ -2,6 +2,7 @@
 // available at click time — in the dashboard without ever blocking or
 // breaking the wa.me redirect. Fire-and-forget with keepalive so the
 // request survives the new tab opening.
+import type { ChoiceLine } from "@/components/options";
 import { storedAttributionForLead } from "./attribution";
 
 export interface WhatsAppLeadClick {
@@ -18,6 +19,9 @@ export interface WhatsAppLeadClick {
   destination?: string;
   notes?: string;
   orderRef?: string;
+  /** The exact configured lines. The server prices them again and records
+   * its own total, so the dashboard never depends on a browser number. */
+  lines?: { key: string; packs?: number; line: ChoiceLine }[];
 }
 
 type AnalyticsWindow = Window & {
@@ -69,7 +73,7 @@ export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
       origin: lead.origin,
       productId: lead.productId ?? "",
       productName: (lead.productName ?? "").slice(0, 300),
-      choices: (lead.choices ?? "").slice(0, 1000),
+      choices: (lead.choices ?? "").slice(0, 4000),
       ...(lead.quantity ? { quantity: lead.quantity } : {}),
       ...(price && /^\d+(\.\d{1,2})?$/.test(price) ? { shownPrice: price } : {}),
       ...(lead.preliminaryPrice ? { preliminaryPrice: true } : {}),
@@ -78,6 +82,7 @@ export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
       customerEmail: (lead.customerEmail ?? "").slice(0, 160),
       destination: (lead.destination ?? "").slice(0, 300),
       notes: (lead.notes ?? "").slice(0, 1000),
+      ...(lead.lines?.length ? { lines: lead.lines } : {}),
       orderRef: (lead.orderRef ?? "").slice(0, 60),
       source: (source ?? "").slice(0, 600),
       referrer: (referrer ?? "").slice(0, 200),

@@ -10,7 +10,7 @@ export function normalizePhone(value: string) {
 
 export class UnconfirmedResponse extends Error {
   constructor(
-    message = "تعذّر الاتصال. راجع التتبّع قبل إعادة الإرسال أو الدفع.",
+    message = "الاتصال اتقطع. اتأكد من النت وجرّب تاني.",
   ) {
     super(message);
   }
@@ -24,7 +24,11 @@ export async function api<T>(
   method = "POST",
 ): Promise<T> {
   const interrupted = (): never => {
-    throw new UnconfirmedResponse();
+    throw new UnconfirmedResponse(
+      url.startsWith("admin") ? "الاتصال اتقطع ومش متأكدين إن التغيير اتحفظ. حدّث البيانات وراجعها قبل ما تحفظ تاني."
+      : url.startsWith("orders") ? "تعذّر الاتصال. راجع التتبّع قبل إعادة الإرسال."
+      : undefined,
+    );
   };
   const response = await fetch(`/api/v1/${url}`, {
     method,
@@ -76,7 +80,7 @@ export async function uploadFile(
   retainForRetry = false,
 ) {
   if (file.size < 8 || file.size > 20 * 1024 * 1024)
-    throw new Error("اختار ملف غير فارغ بحجم لحد ٢٠ ميجا.");
+    throw new Error("اختار ملف غير فارغ بحجم لحد 20 ميجا.");
   if (
     !(
       purpose === "design"

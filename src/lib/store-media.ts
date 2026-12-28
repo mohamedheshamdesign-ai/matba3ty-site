@@ -1,6 +1,8 @@
+import { isShown } from "./product-visibility";
 import "server-only";
 import type { Staff } from "./schema";
 import { currentStaff, digest, HttpError } from "./security";
+import { maxRegistryBytes, maxVideoBytes, maxWebpBytes, mediaId, mediaIsIntact } from "./media-id";
 import { audit, mutate, type State } from "./storage";
 import { isBundledImage } from "./product-image";
 import { arabicImageAlt, seoMediaId, type ImageKind } from "./image-seo";
@@ -19,10 +21,6 @@ export type StoreMedia = {
   width?: number;
   height?: number;
 };
-
-const maxWebpBytes = 200 * 1024;
-export const maxVideoBytes = 1024 * 1024;
-const maxRegistryBytes = 4 * 1024 * 1024;
 
 // Bundled public/shop/*.webp basenames are shared between scopes.
 
@@ -97,10 +95,6 @@ async function encodeImage(bytes: Buffer, mime: string) {
   throw new HttpError(413, "الصورة كبيرة بعد الضغط. اختار صورة أصغر.");
 }
 
-function mediaId(scope: StoreMedia["scope"], data: string) {
-  return `media-${digest(`${scope}:${data}`)}`;
-}
-
 export interface MediaSeoHint {
   slug?: string;
   name?: string;
@@ -156,10 +150,10 @@ export async function saveStoreVideo(
   if (!isMp4 && !isWebm)
     throw new HttpError(415, "اختار فيديو MP4 أو WebM.");
   if (bytes.length > maxVideoBytes)
-    throw new HttpError(413, "الفيديو أكبر من ١ ميجابايت. اختار Loop قصير مضغوط.");
+    throw new HttpError(413, "الفيديو أكبر من 1 ميجابايت. اختار Loop قصير مضغوط.");
   const data = bytes.toString("base64");
   const id = seo.slug
-    ? `${seo.slug}-printing-egypt-video-${digest(`catalog:${data}`).slice(0, 8)}`
+    ? `${seo.slug.slice(0, 40)}-printing-egypt-video-${digest(`catalog:${data}`).slice(0, 8)}`
     : mediaId("catalog", data);
   const alt = seo.name ? `فيديو توضيحي ل${seo.name} من مطبعتي` : undefined;
   return mutate((state) => {
@@ -183,7 +177,7 @@ export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
   if (scope === "catalog")
     return config.products.some(
       (product) =>
-        (product.active || product.inquiries) &&
+        isShown(product) &&
         (product.image === id || product.gallery?.includes(id) ||
           product.video?.src === `/api/v1/media/${id}` ||
           product.video?.poster === `/api/v1/media/${id}`),
@@ -197,15 +191,6 @@ export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
 
 export function readStoreMedia(state: State, id: string) {
   const item = state.media?.find((record) => record.id === id);
-  if (
-    !item ||
-    (item.scope !== "settings" && item.scope !== "catalog") ||
-    typeof item.data !== "string" ||
-    !item.data ||
-    Buffer.byteLength(item.data, "base64") > (item.kind === "video" ? maxVideoBytes : maxWebpBytes) ||
-    (mediaId(item.scope, item.data) !== id &&
-      !id.endsWith(`-${digest(`${item.scope}:${item.data}`).slice(0, 8)}`))
-  )
-    return;
+  if (!item || !mediaIsIntact(item)) return;
   return item;
 }

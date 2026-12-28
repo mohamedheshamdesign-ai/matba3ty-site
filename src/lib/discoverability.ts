@@ -1,3 +1,4 @@
+import { isShown } from "./product-visibility";
 import type { Metadata } from 'next';
 import { isStaging } from './staging';
 import type { Listing } from './discovery';
@@ -6,6 +7,7 @@ import { imagePath, productImage, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
 import { resolveProductVideo } from './product-video';
 import { anchorBase } from './approved-prices';
+import { guidePath, guides } from './guides';
 
 const vercelPreviewHost = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview' &&
   /^matba3ty-site-[a-z0-9-]+\.vercel\.app$/.test(process.env.VERCEL_URL || '')
@@ -17,7 +19,7 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 /** Last storefront content revision; bump when page content/structure
  * changes so sitemap lastmod stays honest instead of claiming daily edits. */
-export const CONTENT_LAST_MODIFIED = new Date('2026-12-24T00:00:00Z');
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-29T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
@@ -39,9 +41,10 @@ export function translated(product:{englishName?:string;englishDescription?:stri
 }
 
 export function publicPaths(config:ShopConfig) {
-  const products=config.products.filter(p=>p.active || p.inquiries);
+  const products=config.products.filter(isShown);
   const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   return ['/', '/products', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
+    ...guides.map(guide=>guidePath(guide.slug)),
     ...categories.map(c=>categoryPath(c.id)),
     ...products.map(p=>`/products/${p.slug}`),
     ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
@@ -114,7 +117,7 @@ export function productData(product:Listing,copy:string,english=false,category?:
  * products are included through the same availability rule as publicPaths;
  * hidden drafts never appear. */
 export function sitemapEntries(config:ShopConfig, base:string|URL) {
-  const products=config.products.filter(p=>p.active || p.inquiries);
+  const products=config.products.filter(isShown);
   const imagesByRoute=new Map<string,string[]>();
   for (const product of products) {
     const images=[...new Set([productImage(product.id, product.image), ...(product.gallery ?? [])].filter(Boolean))]

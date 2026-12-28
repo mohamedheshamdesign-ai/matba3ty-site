@@ -1,194 +1,203 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
+import type { LinePrice } from "@/lib/line-prices";
 import { egp } from "@/lib/client";
+import { addMoney, priceOf } from "@/lib/money";
+import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
+import { fetchLinePrices } from "@/lib/fetch-line-prices";
+import { GOVERNORATES } from "@/lib/governorates";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
-import { recordWhatsAppClick } from "@/lib/record-whatsapp";
 import { trackConversion } from "@/lib/analytics-events";
-import { storedAttributionRef } from "@/lib/attribution";
-import { readCart, updateCart, type CartItem } from "./cart";
-import { anchorBase, anchorBases, isApprovedBaseLine } from "@/lib/approved-prices";
-import {
-  canStepCartTier, stepCartTier, type CartTierProduct,
-} from "@/lib/cart-tiers";
+import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
+import { WhatsAppLeadLink } from "../whatsapp-lead-link";
+import { readCartState, updateCart, type CartItem } from "./cart";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
 
-// WhatsApp cart (owner request 2026-12-21): collect several products, then
-// send ONE WhatsApp message with every item, the total and the customer's
-// name/phone/address. No online payment, no cash on delivery — the final
-// price, payment method and delivery are confirmed on WhatsApp.
+// WhatsApp cart: collect several products, then send ONE message with every
+// item, the total and the customer's details. The cart stores choices; the
+// server prices them again on every visit and every change, so an old saved
+// price is never shown as current, added up or sent.
 
-const GOVERNORATES = [
-  "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية",
-  "الغربية", "المنوفية", "البحيرة", "كفر الشيخ", "دمياط", "بورسعيد",
-  "الإسماعيلية", "السويس", "الفيوم", "بني سويف", "المنيا", "أسيوط",
-  "سوهاج", "قنا", "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد",
-  "مطروح", "شمال سيناء", "جنوب سيناء",
-];
+/** What the server needs to price a saved line; changes only when the
+ * customer's selection does. */
+const lineOf = (item: CartItem) => ({
+  key: item.key,
+  packs: item.packs ?? 1,
+  line: {
+    productId: item.productId, sizeId: item.sizeId, paperId: item.paperId,
+    sides: item.sides, finishingIds: item.finishingIds,
+    // Repeated lines keep the quantity of one repeat.
+    quantity: (item.packs ?? 1) > 1
+      ? item.baseQuantity ?? Math.max(1, Math.round(item.quantity / item.packs!))
+      : item.quantity,
+    packId: item.packId, ink: item.ink, turnaround: item.turnaround,
+    selectedChoices: item.selectedChoices,
+  },
+});
 
-const CUSTOMER_KEY = "mt_customer";
-
-function linePrice(item: CartItem): number | null {
-  if (item.priceState === "quote") return null;
-  const value = Number(item.price);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
+const emptyMessages: Record<LinePrice["status"], string> = {
+  priced: "",
+  quote: "اطلب عرض سعر — السعر بيتأكد على واتساب",
+  unavailable: "المنتج ده مش متاح دلوقتي. احذفه أو اسأل عنه على واتساب.",
+  changed: "اختيارات المنتج اتغيّرت. عدّل الاختيارات عشان تشوف السعر الجديد.",
+};
 
 export function CartPage({ catalog }: { catalog: PublicCatalog }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "", notes: "" });
+  const [items, setItems] = useState<CartItem[] | null>(null);
+  const [damaged, setDamaged] = useState(0);
+  const [customer, setCustomer] = useState<CustomerDraft>(emptyCustomer);
   const [error, setError] = useState("");
   const [tiers, setTiers] = useState<Record<string, CartTierProduct>>({});
+  const [answer, setAnswer] = useState<{ key: string; prices?: Map<string, LinePrice> } | null>(null);
+  const [previous, setPrevious] = useState<Record<string, number>>({});
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const load = () => { setItems(readCart()); setLoaded(true); };
-    const timer = window.setTimeout(() => {
-      load();
-      try {
-        const saved = JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "null");
-        if (saved && typeof saved === "object")
-          setCustomer((current) => ({ ...current, ...saved }));
-      } catch { /* a broken saved draft never blocks the cart */ }
-    }, 0);
+    const load = () => {
+      const state = readCartState();
+      setItems(state.items);
+      setDamaged((count) => Math.max(count, state.damaged));
+    };
+    const timer = window.setTimeout(() => { load(); setCustomer(readCustomer()); }, 0);
     window.addEventListener("cart-change", load);
-    return () => { window.clearTimeout(timer); window.removeEventListener("cart-change", load); };
+    window.addEventListener("storage", load);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("cart-change", load);
+      window.removeEventListener("storage", load);
+    };
   }, []);
 
-  const tierIds = [...new Set(items.map((item) => item.productId))].join(",");
+  const request = items?.length ? JSON.stringify(items.map(lineOf)) : "";
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort("timeout"), 8000);
+    let current = true;
+    fetchLinePrices(JSON.parse(request), controller.signal)
+      .then((prices) => {
+        if (!current) return;
+        setAnswer({ key: request, prices });
+        // Remember what a line used to cost so a change is said out loud,
+        // then store the current figures for the header and next visit.
+        const saved = readCartState().items;
+        const moved = saved.flatMap((item) => {
+          const now = priceOf(prices.get(item.key)?.price);
+          const before = item.priceState === "quote" ? null : priceOf(item.price);
+          return now !== null && before !== null && now !== before ? [[item.key, before] as const] : [];
+        });
+        if (moved.length) setPrevious((known) => ({ ...known, ...Object.fromEntries(moved) }));
+        const outdated = saved.some((item) => {
+          const line = prices.get(item.key);
+          return line?.status === "priced" && (line.price !== item.price || line.name !== item.name ||
+            line.options !== item.options || item.priceState === "quote");
+        });
+        if (outdated)
+          void updateCart((cart) => cart.map((item) => {
+            const line = prices.get(item.key);
+            return line?.status === "priced"
+              ? { ...item, name: line.name!, options: line.options!, price: line.price!, priceState: "confirmed" as const }
+              : item;
+          })).catch(() => undefined);
+      })
+      .catch(() => { if (current) setAnswer({ key: request }); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      current = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [request, attempt]);
+
+  const tierIds = [...new Set(items?.map((item) => item.productId))].join(",");
   useEffect(() => {
     if (!tierIds) return;
     const controller = new AbortController();
-    fetch(`/api/v1/cart-tiers?ids=${encodeURIComponent(tierIds)}`, {
-      signal: controller.signal,
-    })
+    fetch(`/api/v1/cart-tiers?ids=${encodeURIComponent(tierIds)}`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { tiers?: CartTierProduct[] } | null) => {
-        if (data?.tiers)
-          setTiers(Object.fromEntries(data.tiers.map((tier) => [tier.id, tier])));
+        if (data?.tiers) setTiers(Object.fromEntries(data.tiers.map((tier) => [tier.id, tier])));
       })
-      .catch(() => { /* pack scaling still works without tiers */ });
+      .catch(() => { /* quantity can still be changed from the product page */ });
     return () => controller.abort();
   }, [tierIds]);
 
-  const setField = (field: keyof typeof customer, value: string) => {
-    setCustomer((current) => {
-      const next = { ...current, [field]: value };
-      try { localStorage.setItem(CUSTOMER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  };
+  const prices = answer?.key === request ? answer.prices : undefined;
+  const checking = Boolean(request) && answer?.key !== request;
+  const unverified = !checking && Boolean(request) && !prices;
+  const quoteOf = (item: CartItem) => prices?.get(item.key);
+  // Only a server answer counts as a price. When the shop cannot be reached
+  // the saved figure is shown as unconfirmed and stays out of the message.
+  const linePrice = (item: CartItem) => priceOf(quoteOf(item)?.price);
+  const linePreliminary = (item: CartItem) => quoteOf(item)?.preliminary ?? false;
+  const lines = items ?? [];
+  const total = addMoney(...lines.map((item) => linePrice(item) ?? 0)) ?? 0;
+  const preliminary = lines.some((item) => linePrice(item) !== null && linePreliminary(item));
+  const hasQuote = lines.some((item) => linePrice(item) === null);
 
-  // Approved base only: the anchor product's exact default line, derived
-  // from its catalog data (same number everywhere). Every other line,
-  // tier or surcharge is preliminary; the cart is where that label belongs.
-  const approvedLine = (item: CartItem) => {
-    const product =
-      catalog.products.find((entry) => entry.id === item.productId) ??
-      catalog.inquiries.find((entry) => entry.id === item.productId);
-    const slug = tiers[item.productId]?.slug ?? product?.slug;
-    return (item.packs ?? 1) === 1 &&
-      isApprovedBaseLine(slug, item.quantity, Number(item.price), anchorBase(product));
-  };
-  const anchors = anchorBases([...catalog.products, ...catalog.inquiries]);
-  const linePreliminary = (item: CartItem) =>
-    !catalog.settings.pricesVerified &&
-    linePrice(item) !== null && !approvedLine(item);
-  const preliminary = items.some(linePreliminary);
-  const total = useMemo(
-    () => items.reduce((sum, item) => sum + (linePrice(item) ?? 0), 0),
-    [items],
-  );
-  const hasQuote = items.some((item) => linePrice(item) === null);
-  const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
+  const setField = (field: keyof CustomerDraft) =>
+    (event: { target: { value: string } }) => {
+      const next = { ...customer, [field]: event.target.value };
+      setCustomer(next);
+      saveCustomer(next);
+    };
 
-  async function changePacks(item: CartItem, delta: number) {
-    const baseQuantity = item.baseQuantity ?? item.quantity / (item.packs ?? 1);
-    const basePrice = item.basePrice ?? String(Number(item.price) / (item.packs ?? 1));
-    const packs = Math.min(50, Math.max(1, (item.packs ?? 1) + delta));
-    if (packs === (item.packs ?? 1)) return;
+  const edit = useCallback(async (change: (current: CartItem[]) => CartItem[]) => {
+    setError("");
     try {
-      const next = await updateCart((current) => current.map((entry) =>
-        entry.key === item.key
-          ? { ...entry, packs, baseQuantity, basePrice,
-              quantity: baseQuantity * packs,
-              price: String(Math.round(Number(basePrice) * packs * 100) / 100) }
-          : entry));
-      setItems(next);
-    } catch { setError("تعذّر تعديل السلة. حدّث الصفحة وجرّب تاني."); }
-  }
-
-  // Real tiers first: 100 -> 200 cards re-prices to the 200-tier price.
-  // Lines without a priced tier fall back to pack scaling (minus) or
-  // stay put — the + control is never a dead button.
-  async function stepQuantity(item: CartItem, delta: 1 | -1) {
-    const stepped = stepCartTier(item, tiers[item.productId], delta);
-    if (!stepped) {
-      if (delta === -1 && (item.packs ?? 1) > 1) await changePacks(item, -1);
-      return;
+      setItems(await updateCart(change));
+    } catch {
+      setError("تعذّر تعديل السلة. اسمح بالتخزين في المتصفح أو حدّث الصفحة وجرّب تاني.");
     }
-    try {
-      const next = await updateCart((current) => current.map((entry) =>
-        entry.key === item.key
-          ? { ...entry, ...stepped, packs: 1,
-              baseQuantity: stepped.quantity, basePrice: stepped.price }
-          : entry));
-      setItems(next);
-    } catch { setError("تعذّر تعديل السلة. حدّث الصفحة وجرّب تاني."); }
-  }
+  }, []);
 
-  async function remove(item: CartItem) {
-    try {
-      setItems(await updateCart((current) => current.filter((entry) => entry.key !== item.key)));
-    } catch { setError("تعذّر تعديل السلة. حدّث الصفحة وجرّب تاني."); }
+  /** 100 to 200 cards moves to the real 200 tier; it never doubles the
+   * price of 100. Older repeated lines can only be reduced. */
+  function stepQuantity(item: CartItem, direction: 1 | -1) {
+    const stepped = stepCartTier(item, tiers[item.productId], direction);
+    const { quantity, packs } = { quantity: lineOf(item).line.quantity, packs: item.packs ?? 1 };
+    if (!stepped && !(direction === -1 && packs > 1)) return;
+    setPrevious((known) => { const next = { ...known }; delete next[item.key]; return next; });
+    void edit((current) => current.map((entry) => entry.key !== item.key ? entry
+      : stepped ? { ...entry, ...stepped, packs: 1, baseQuantity: undefined, basePrice: undefined }
+      : { ...entry, packs: packs - 1, baseQuantity: quantity, quantity: quantity * (packs - 1),
+          price: String(priceOf(entry.basePrice) ?? 0) }));
   }
 
   const whatsapp = catalog.settings.whatsapp;
-  const orderUrl = whatsapp && items.length
-    ? whatsappCartUrl(whatsapp, {
-        preliminary,
-        customer,
-        sourceRef: typeof window !== "undefined" ? storedAttributionRef() : undefined,
-        lines: items.map((item) => ({
-          productName: item.name,
-          options: item.options,
-          quantity: item.quantity,
-          price: linePrice(item),
-          preliminary: linePreliminary(item),
-          design: item.design,
-        })),
-      })
-    : undefined;
-
-  const record = () => { trackConversion("cart_send", { items: items.length, value: total > 0 ? total : undefined }); recordWhatsAppClick({
-    origin: "cart",
-    productName: items.map((item) => item.name).join(" + "),
-    choices: items.map((item) =>
-      `${item.name} — ${item.options} — الكمية ${item.quantity}${linePrice(item) ? ` — ${egp(linePrice(item)!)}` : " — سعر بيتأكد"}`,
-    ).join(" | "),
-    quantity: pieces,
-    shownPrice: total > 0 ? total : null,
-    preliminaryPrice: preliminary,
-    customerName: customer.name,
-    customerPhone: customer.phone,
-    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
-    notes: customer.notes,
-  }); };
+  const orderUrl = whatsapp && lines.length ? whatsappCartUrl(whatsapp, {
+    preliminary,
+    customer,
+    lines: lines.map((item) => ({
+      productName: item.name,
+      options: item.options,
+      quantity: item.quantity,
+      price: linePrice(item),
+      preliminary: linePreliminary(item),
+      design: item.design,
+    })),
+  }) : undefined;
 
   return (
     <StoreFrame catalog={catalog}>
-      <section className="container cart-page" aria-labelledby="cart-title">
+      <section className="cart-page" aria-labelledby="cart-title">
         <h1 id="cart-title">سلة الطلب</h1>
         <p className="muted">
           اجمع أكتر من منتج وابعت طلبك كله في رسالة واتساب واحدة.
           السعر النهائي وموعد التسليم بيتأكدوا على واتساب قبل التنفيذ.
         </p>
+        {damaged > 0 && (
+          <p className="notice" role="alert">
+            {damaged === 1 ? "بند واحد محفوظ" : `${damaged} بنود محفوظة`} في السلة ماقدرناش نقراها، فممكن تحتاج تضيفها تاني. باقي السلة زي ما هي.
+          </p>
+        )}
 
-        {!loaded ? (
-          <p className="muted">بنراجع سلّتك…</p>
-        ) : !items.length ? (
+        {items === null ? (
+          <p className="muted" role="status">بنراجع سلّتك…</p>
+        ) : !lines.length ? (
           <div className="panel stack cart-empty">
             <ShoppingBag size={36} aria-hidden="true" />
             <h2>السلّة فاضية</h2>
@@ -198,44 +207,69 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
         ) : (
           <div className="cart-layout">
             <div className="stack">
-              {items.map((item, index) => {
+              <p className="muted" role="status">
+                {checking ? "بنراجع الأسعار الحالية…" : ""}
+              </p>
+              {unverified && (
+                <div className="notice stack" role="alert">
+                  <p>تعذّر مراجعة الأسعار دلوقتي. طلبك محفوظ، وتقدر تجرّب تاني أو تبعته ونأكد السعر على واتساب.</p>
+                  <button type="button" className="button secondary"
+                    onClick={() => { setAnswer(null); setAttempt((value) => value + 1); }}>راجع الأسعار تاني</button>
+                </div>
+              )}
+              {lines.map((item, index) => {
+                const quote = quoteOf(item);
                 const price = linePrice(item);
+                const before = previous[item.key];
+                const productTiers = tiers[item.productId];
+                const canAdd = canStepCartTier(item, productTiers, 1);
+                const canReduce = canStepCartTier(item, productTiers, -1) || (item.packs ?? 1) > 1;
                 return (
-                  <article key={item.key} className="panel cart-line">
+                  <article key={item.key} className="panel cart-line" aria-label={item.name}>
                     <div className="cart-line-head">
                       <h2>{index + 1}. {item.name}</h2>
-                      <button type="button" className="text-link cart-remove"
-                        onClick={() => void remove(item)}
-                        aria-label={`احذف ${item.name} من السلة`}>
-                        <Trash2 size={18} aria-hidden="true" /> احذف
-                      </button>
+                      <strong className="cart-line-price" aria-busy={checking}>
+                        {checking ? "…" : price !== null ? <bdi>{egp(price)}</bdi> : ""}
+                      </strong>
                     </div>
                     {item.options && <p className="muted">{item.options}</p>}
                     {item.design && <p className="muted">التصميم: {item.design}</p>}
+                    {price !== null && (
+                      <p className="cart-line-note">
+                        {linePreliminary(item) ? "مبدئي — يُأكد على واتساب" : "سعر معتمد"}
+                      </p>
+                    )}
+                    {quote && price === null && <p className="cart-line-note">{emptyMessages[quote.status]}</p>}
+                    {price !== null && before !== undefined && before !== price && (
+                      <p className="notice" role="status">
+                        السعر اتحدّث من <bdi>{egp(before)}</bdi> إلى <bdi>{egp(price)}</bdi>.
+                      </p>
+                    )}
                     <div className="cart-line-foot">
                       <span className="packs-control" role="group" aria-label={`كمية ${item.name}`}>
-                        <button type="button" onClick={() => void stepQuantity(item, -1)}
-                          disabled={!canStepCartTier(item, tiers[item.productId], -1) && (item.packs ?? 1) <= 1}
+                        <button type="button" onClick={() => stepQuantity(item, -1)} disabled={!canReduce}
                           aria-label={`قلّل كمية ${item.name}`}>
                           <Minus size={18} aria-hidden="true" />
                         </button>
                         <strong><bdi>{item.quantity}</bdi> قطعة</strong>
-                        <button type="button" onClick={() => void stepQuantity(item, 1)}
-                          disabled={!canStepCartTier(item, tiers[item.productId], 1)}
-                          title={canStepCartTier(item, tiers[item.productId], 1)
-                            ? "زوّد للكمية اللي بعدها بسعرها الحقيقي"
-                            : "دي أكبر كمية مسعّرة — كمية أكبر اختارها من صفحة المنتج أو أكدها على واتساب"}
+                        <button type="button" onClick={() => stepQuantity(item, 1)} disabled={!canAdd}
                           aria-label={`زوّد كمية ${item.name}`}>
                           <Plus size={18} aria-hidden="true" />
                         </button>
                       </span>
-                      <strong className="cart-line-price">
-                        {price ? <><bdi>{egp(price)}</bdi>{" "}
-                          <small>{linePreliminary(item)
-                            ? "مبدئي — يُأكد على واتساب"
-                            : approvedLine(item) ? "سعر معتمد" : ""}</small></>
-                          : "اطلب عرض سعر — السعر بيتأكد على واتساب"}
-                      </strong>
+                      <span className="cart-line-actions">
+                        {quote?.slug && (
+                          <Link className="text-link" href={`/products/${quote.slug}?edit=${encodeURIComponent(item.key)}`}
+                            aria-label={`عدّل اختيارات ${item.name}`}>
+                            <Pencil size={18} aria-hidden="true" /> عدّل
+                          </Link>
+                        )}
+                        <button type="button" className="text-link cart-remove"
+                          onClick={() => void edit((current) => current.filter((entry) => entry.key !== item.key))}
+                          aria-label={`احذف ${item.name} من السلة`}>
+                          <Trash2 size={18} aria-hidden="true" /> احذف
+                        </button>
+                      </span>
                     </div>
                   </article>
                 );
@@ -246,65 +280,77 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
 
             <aside className="panel stack cart-summary" aria-label="بياناتك وإجمالي الطلب">
               <h2>بياناتك</h2>
-              <p className="muted">اكتبها هنا عشان توصلك الرسالة جاهزة، وهنأكدها معاك على واتساب.</p>
+              <p className="muted">اختيارية، بس بتخلّي الرسالة جاهزة والتأكيد أسرع.</p>
               <label className="field">الاسم
-                <input autoComplete="name" maxLength={80} value={customer.name}
-                  onChange={(e) => setField("name", e.target.value)} placeholder="اسمك" />
+                <input autoComplete="name" maxLength={80} value={customer.name} onChange={setField("name")} />
               </label>
               <label className="field">رقم الموبايل
                 <input type="tel" autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15}
-                  value={customer.phone}
-                  onChange={(e) => setField("phone", e.target.value)} placeholder="01xxxxxxxxx" />
+                  value={customer.phone} onChange={setField("phone")} placeholder="01xxxxxxxxx" />
+                {phoneNote(customer.phone) && <small role="status">{phoneNote(customer.phone)}</small>}
               </label>
               <label className="field">المحافظة
-                <select value={customer.governorate}
-                  onChange={(e) => setField("governorate", e.target.value)}>
+                <select value={customer.governorate} onChange={setField("governorate")}>
                   <option value="">اختار المحافظة</option>
-                  {GOVERNORATES.map((name) => <option key={name} value={name}>{name}</option>)}
+                  {GOVERNORATES.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </label>
               <label className="field">عنوان التسليم بالتفصيل
-                <textarea rows={2} maxLength={300} value={customer.address}
-                  onChange={(e) => setField("address", e.target.value)}
+                <textarea rows={2} maxLength={300} value={customer.address} onChange={setField("address")}
                   placeholder="المدينة / الحي، الشارع، رقم العمارة، علامة مميزة" />
               </label>
-              <label className="field">ملاحظات (اختياري)
-                <textarea rows={2} maxLength={300} value={customer.notes}
-                  onChange={(e) => setField("notes", e.target.value)} />
+              <label className="field">ملاحظات
+                <textarea rows={2} maxLength={300} value={customer.notes} onChange={setField("notes")} />
               </label>
 
-              <div className="cart-total">
-                <span>{items.length} {items.length === 1 ? "منتج" : "منتجات"} · <bdi>{pieces}</bdi> قطعة</span>
+              <div className="cart-total" aria-live="polite">
+                <span>{lines.length === 1 ? "بند واحد" : lines.length === 2 ? "بندين" : `${lines.length} ${lines.length <= 10 ? "بنود" : "بند"}`}</span>
                 <strong>
-                  {total > 0
+                  {checking ? "بنراجع الإجمالي…" : total > 0
                     ? <>{preliminary ? "إجمالي مبدئي" : "إجمالي الطباعة"}: <bdi>{egp(total)}</bdi></>
                     : "الإجمالي بيتأكد على واتساب"}
                 </strong>
-                {hasQuote && total > 0 && (
+                {!checking && hasQuote && total > 0 && (
                   <small className="muted">من غير البنود اللي سعرها بيتأكد على واتساب.</small>
                 )}
-                {total > 0 && (
-                  <small className="muted">{preliminary
-                    ? `بيتأكد على واتساب قبل التنفيذ.${anchors.cards && anchors.flyers ? ` سعر الكروت الأساسي ${anchors.cards.price} جنيه للمية والفلاير ${anchors.flyers.price} جنيه للمية معتمد، وأي كمية أو إضافة تانية مبدئية.` : ""} الإجمالي قبل الشحن.`
-                    : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
+                {!checking && total > 0 && (
+                  <small className="muted">إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب.</small>
                 )}
                 <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>
               </div>
 
-              {orderUrl ? (
-                <a className="button whatsapp cart-order" href={orderUrl}
-                  target="_blank" rel="noreferrer" onClick={record}>
-                  <WhatsAppIcon size={22} /> أكد على واتساب
-                  {/* Never present a preliminary/partial total as final on
-                      the confirm button; the labelled total sits above. */}
-                  {total > 0 && !preliminary && !hasQuote &&
-                    <span aria-hidden="true">· {egp(total)}</span>}
-                </a>
-              ) : (
+              {!orderUrl ? (
                 <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
+              ) : checking ? (
+                <button type="button" className="button whatsapp cart-order" disabled>
+                  <WhatsAppIcon size={22} /> أكد على واتساب
+                </button>
+              ) : (
+                <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
+                  onClick={() => trackConversion("cart_send", { items: lines.length, value: total > 0 ? total : undefined })}
+                  lead={() => ({
+                    origin: "cart",
+                    productName: lines.map((item) => item.name).join(" + "),
+                    choices: lines.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "),
+                    quantity: lines.reduce((sum, item) => sum + item.quantity, 0),
+                    shownPrice: total > 0 ? total : null,
+                    preliminaryPrice: preliminary,
+                    lines: lines.map(lineOf),
+                    customerName: customer.name,
+                    customerPhone: customer.phone,
+                    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
+                    notes: [customer.notes, ...lines.map((item, index) =>
+                      item.design ? `تصميم ${index + 1}: ${item.design}` : "")].filter(Boolean).join(" · "),
+                  })}>
+                  <WhatsAppIcon size={22} /> أكد على واتساب
+                  {/* A preliminary or partial total never sits on the
+                      confirm button; the labelled total is above it. */}
+                  {total > 0 && !preliminary && !hasQuote && <span aria-hidden="true">· {egp(total)}</span>}
+                </WhatsAppLeadLink>
               )}
               <small className="muted">
-                مفيش دفع أونلاين أو دفع عند الاستلام — التأكيد والدفع بيتموا على واتساب.
+                الرسالة هتتفتح في واتساب وانت اللي بتبعتها. السلة هتفضل محفوظة لحد ما تمسحها،
+                والطلب بيتأكد لما نرد عليك. مفيش دفع أونلاين أو دفع عند الاستلام.
               </small>
             </aside>
           </div>

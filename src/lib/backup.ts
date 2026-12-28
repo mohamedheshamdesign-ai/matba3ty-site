@@ -3,6 +3,9 @@ import { z } from "zod";
 import { configSchema, lineSchema, staffSchema } from "./schema";
 import { homeSchema } from "./home-content";
 import { authChangeSchema } from "./auth-policy";
+import { maxRegistryBytes, mediaIsIntact } from "./media-id";
+import { isBundledImage } from "./product-image";
+import { storedExpenses, storedMaterials, storedPayments, storedRollRates } from "./books";
 import type { State } from "./storage";
 import { isSafeUploadPath } from "./upload-path";
 
@@ -27,7 +30,10 @@ const snapshot = z.object({
     .refine(changes => new Set(changes.map(change => change.userId)).size === changes.length).optional(),
   homeDraft: homeSchema.optional(),
   previousHome: homeSchema.optional(),
-  media: z.array(z.object({id:z.string().regex(/^media-[a-f0-9]{64}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1).max(273068)})).default([]),
+  media: z.array(z.object({id:z.string().regex(/^[a-z0-9-]{1,200}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1),kind:z.enum(["image","video"]).optional()})).default([]),
+  expenses: storedExpenses.optional(),
+  materials: storedMaterials.optional(),
+  rollRates: storedRollRates.optional(),
   config: configSchema,
   staff: z.array(staffSchema),
   audit: z.array(z.object({ action: z.string(), date: z.string() })),
@@ -42,6 +48,7 @@ const snapshot = z.object({
         .min(1),
       receiptId: z.uuid().optional(),
       proof: z.object({ id: z.uuid() }).optional(),
+      payments: storedPayments.optional(),
     }),
   ),
   quotations: z
@@ -106,13 +113,14 @@ export function checkBackup(raw: unknown) {
   if (uploads.some(file => !isSafeUploadPath(file)))
     throw new Error("Invalid private upload path");
   const assets = new Map(media.map(item=>[item.id,item.scope]));
-  if (assets.size!==media.length || Buffer.byteLength(JSON.stringify(media))>4*1024*1024 || media.some(item=>
-    item.id!==`media-${createHash("sha256").update(`${item.scope}:${item.data}`).digest("hex")}`))
+  if (assets.size!==media.length || Buffer.byteLength(JSON.stringify(media))>maxRegistryBytes || !media.every(mediaIsIntact))
     throw new Error("Invalid storefront image registry");
+  // Uploaded pictures carry a content hash in their name; the rest ship with the site.
+  const uploaded=(key:string)=>/^media-[a-f0-9]{64}$|-printing-egypt-[a-z-]+-[a-f0-9]{8}$/.test(key)&&!isBundledImage(key);
   for(const product of config.products) for(const key of [product.image,...(product.gallery||[])])
-    if(key.startsWith("media-")&&assets.get(key)!=="catalog")throw new Error("Missing product image");
+    if(uploaded(key)&&assets.get(key)!=="catalog")throw new Error("Missing product image");
   for(const home of [config.settings.home,homeDraft,previousHome]) if(home) for(const key of [home.heroImage,home.promoImage])
-    if(key.startsWith("media-")&&assets.get(key)!=="settings")throw new Error("Missing homepage image");
+    if(uploaded(key)&&assets.get(key)!=="settings")throw new Error("Missing homepage image");
   const files = new Map(uploads.map((file) => [file.id, file]));
   const orderIds = new Set(orders.map((order) => order.id));
   const quoteNumbers = new Set(quotations.map((quote) => quote.number));

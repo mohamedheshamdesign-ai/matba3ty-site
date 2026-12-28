@@ -5,12 +5,27 @@ import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { orderView } from "@/lib/admin";
 import type { LineInput } from "@/lib/schema";
-import { firstLine } from "./options";
+import { deriveLineFields, firstLine, normalizeSelections, resolvedChoices } from "./options";
 import { Options } from "./v2/choices";
 
-// Staff quick orders price from the technical specs below, not from the
-// customer-facing choice layer (whose unpriced values mean quote-on-WhatsApp).
-const initial = (product: Parameters<typeof firstLine>[0]) => firstLine(product, false);
+type CatalogProduct = PublicCatalog["products"][number];
+type SourceItem = Pick<ReturnType<typeof staffView>["items"][number], "product" | "quantity"> & {
+  choices: { groupId: string; valueId: string }[];
+  /** An earlier order's own size, paper and finishing. */
+  same?: Partial<LineInput>;
+};
+const hasChoices = (product: CatalogProduct) => resolvedChoices(product).length > 0;
+// A product with customer choices is ordered by the same choices, so staff and
+// customers always get one price. Only the rest use the technical fields.
+const initial = (product: CatalogProduct, item?: SourceItem): LineInput => {
+  const line = firstLine(product, hasChoices(product));
+  if (!item) return line;
+  const groups = resolvedChoices(product);
+  if (!groups.length) return { ...line, ...item.same, quantity: item.quantity };
+  const asked = item.choices.map(({ groupId, valueId }) => ({ groupId, valueId }));
+  const selectedChoices = normalizeSelections(groups, asked.length ? asked : line.selectedChoices);
+  return { ...line, ...deriveLineFields(groups, selectedChoices), selectedChoices };
+};
 import { statusLabels } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StagingPaymentSimulator } from "./staging-controls";
@@ -47,7 +62,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
         </h1>
         <p>
           {order.number} ·{" "}
-          {new Date(order.createdAt).toLocaleDateString("ar-EG")}
+          {new Date(order.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}
         </p>
         {job ? (
           <p>
@@ -92,6 +107,9 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
               الشحن {egp(order.shipping)}
             </p>
             <strong>{requestOnly ? "الإجمالي التقديري" : "الإجمالي"} {egp(order.total)}</strong>
+            {kind === "invoice" && !requestOnly && !isStaging() && Number(order.money.paid) > 0 && (
+              <p>المدفوع {egp(order.money.paid)} · {Number(order.money.rest) > 0 ? `الباقي ${egp(order.money.rest)}` : "مدفوع بالكامل"}</p>
+            )}
             {kind === "invoice" && (
               <p>
                 {requestOnly ? "لا دفع أو تحصيل خلال الإطلاق الأولي" : isStaging()
@@ -129,14 +147,23 @@ type Submission = {
   expectedTotal:string;
   reviewId:string;
 };
+/** What an earlier order would look like if the customer asked for it again. */
+function itemsOf(order: ReturnType<typeof orderView>): SourceItem[] {
+  return order.lines.flatMap(({ input, quantity }) => {
+    if (!input) return [];
+    const { productId, sizeId, paperId, sides, finishingIds, packId, selectedChoices = [] } = input;
+    return [{ product: productId, quantity, choices: selectedChoices, same: { sizeId, paperId, sides, finishingIds, ...(packId && { packId }) } }];
+  });
+}
 export function QuickOrder({
-  source, clearSource,
+  source, repeated, clearSource,
   catalog,
   refresh,
   onPending,
   openSection,
 }: {
   source?: ReturnType<typeof staffView>;
+  repeated?: ReturnType<typeof orderView>;
   clearSource: ()=>void;
   catalog: PublicCatalog;
   refresh: () => Promise<void>;
@@ -144,11 +171,14 @@ export function QuickOrder({
   /** Guided setup links when the quick order cannot start yet. */
   openSection?: (section: "products" | "shipping") => void;
 }) {
+  // Products no longer sold directly are left out, and the note says so.
+  const [items] = useState<SourceItem[]>(() => source?.items ??
+    (repeated ? itemsOf(repeated).filter((item) => catalog.products.some((product) => product.id === item.product)) : []));
   const [line, setLine] = useState<LineInput | undefined>(
     () => {
-      const item = source?.items[0];
+      const item = items[0];
       const first = item ? catalog.products.find(p=>p.id===item.product) : catalog.products[0];
-      return first && {...initial(first),...(item && {quantity:item.quantity})};
+      return first && initial(first, item);
     },
   );
   const product = catalog.products.find((item) => item.id === line?.productId);
@@ -265,7 +295,7 @@ export function QuickOrder({
             setError("");
           })}
         >
-          طلب جديد
+          ابدأ طلب تاني
         </button>
       </section>
     );
@@ -330,6 +360,12 @@ export function QuickOrder({
       <p>أضف البنود بنفس الترتيب. راجع المقاسات والخامات والتشطيب والعنوان مع العميل وارفع التصميم النهائي لكل بند. مرفقات العرض للمراجعة فقط.</p>
       <button className="text-link" disabled={busy || !!earlier.length} onClick={()=>{if(!lines.length || window.confirm('تخرج من التحويل وتترك البنود الحالية؟'))clearSource()}}>إلغاء التحويل</button>
     </section>}
+    {repeated && <section className="panel stack">
+      <h2>تكرار الطلب <bdi dir="ltr">{repeated.number}</bdi></h2>
+      <p>الاختيارات وبيانات العميل جاهزة زي المرة اللي فاتت، والسعر هيتحسب بأسعار النهاردة. راجعهم وارفع التصميم{items.length > 1 && ` لكل بند من ${items.length} بنود`}.</p>
+      {items.length < repeated.lines.length && <p className="notice">فيه منتج من الطلب القديم مش متاح للبيع المباشر دلوقتي، فمش موجود هنا.</p>}
+      <button type="button" className="text-link" disabled={busy || !!earlier.length} onClick={()=>{if(!lines.length || window.confirm('تسيب التكرار والبنود اللي اتضافت؟'))clearSource()}}>ابدأ طلب فاضي بدل كده</button>
+    </section>}
     <div className="grid two">
       <form
         className="panel stack"
@@ -355,9 +391,9 @@ export function QuickOrder({
                 },
               ]);
               invalidateReview();
-              const next = source?.items[lines.length+1];
+              const next = items[lines.length+1];
               const nextProduct = next && catalog.products.find(p=>p.id===next.product);
-              if (nextProduct) setLine({...initial(nextProduct),quantity:next.quantity});
+              if (nextProduct) setLine(initial(nextProduct, next));
               form.reset();
             });
         }}
@@ -379,8 +415,8 @@ export function QuickOrder({
             </button>
           ))}
         </div>
-        <Options line={line} product={product} change={setLine} includeCustomerChoices={false} />
-        {!product.listed && (
+        <Options line={line} product={product} change={setLine} />
+        {!product.listed && !hasChoices(product) && (
           <>
             <label className="field">
               المقاس
@@ -532,11 +568,11 @@ export function QuickOrder({
         ))}
         <label>
           اسم العميل
-          <input name="name" defaultValue={restore?.customer.name ?? source?.name} readOnly={!!source} required />
+          <input name="name" defaultValue={restore?.customer.name ?? source?.name ?? repeated?.customer?.name} readOnly={!!source} required />
         </label>
         <label>
           الموبايل
-          <input name="phone" defaultValue={restore?.customer.phone ?? source?.phone} readOnly={!!source} required type="tel" />
+          <input name="phone" defaultValue={restore?.customer.phone ?? source?.phone ?? repeated?.customer?.phone} readOnly={!!source} required type="tel" />
         </label>
         <label>
           المحافظة
@@ -550,7 +586,7 @@ export function QuickOrder({
         </label>
         <label>
           العنوان
-          <input name="address" defaultValue={restore?.customer.address ?? source?.destination} minLength={10} required />
+          <input name="address" defaultValue={restore?.customer.address ?? source?.destination ?? repeated?.customer?.address} minLength={10} required />
         </label>
         {previousChecks}
         {review && !currentReview && <p role="status">اتحدّثت البيانات. راجع الشحن والإجمالي من جديد.</p>}

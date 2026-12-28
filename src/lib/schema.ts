@@ -34,6 +34,12 @@ export const machineSchema = z.object({
   setupSheets: z.number().int().min(0).max(10000),
   runWastePct: z.number().min(0).max(100),
   finishingWastePct: z.number().min(0).max(100),
+  // Offset presses are priced by plates and by every started thousand
+  // sheets instead of by click. Absent = digital, as before.
+  method: z.enum(["digital", "offset"]).optional(),
+  plateCost: money.optional(),
+  thousandCost: money.optional(),
+  minCharge: money.optional(),
 });
 export const finishingSchema = z.object({
   id,
@@ -42,6 +48,11 @@ export const finishingSchema = z.object({
   price: money,
   setupCost: money,
   minCharge: money,
+  // Cheaper (or dearer) unit cost from a given number of sheets/pieces up.
+  // The whole quantity takes the price of the band it falls in.
+  tiers: z.array(z.object({ from: z.number().int().min(2).max(1_000_000), price: money })).max(10)
+    .refine((rows) => rows.every((row, i) => !i || row.from > rows[i - 1].from), "رتّب شرائح الكمية من الصغير للكبير، ومن غير تكرار.")
+    .optional(),
 });
 // Customer-choice layer: plain-language options the customer picks, mapped
 // behind the scenes to dashboard master data. A blank priceDelta means the
@@ -124,6 +135,9 @@ export const autoPricingSchema = z.object({
   // Shared/gang sheet: fractional sheets (quantity/ups), no make-ready —
   // how standard products (cards/flyers) actually price at market.
   sharedSheet: z.boolean().default(false),
+  // Linked press: sheet size, printing cost, set-up and waste then come from
+  // the machine record, so one edit there moves every product using it.
+  machineId: z.union([id, z.literal("")]).optional(),
   minPrice: money.default("100"),
   roundingStep: z.union([z.literal(1), z.literal(5), z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).default(10),
 });
@@ -163,6 +177,8 @@ export const productSchema = z.object({
   seoTitleEn: z.string().trim().max(120).optional(),
   seoDescriptionEn: z.string().trim().max(300).optional(),
   inquiries: z.boolean().default(false),
+  /** Archived or draft. Only written by the dashboard; see isShown(). */
+  hidden: z.boolean().optional(),
   // "quote" products are browsable with their choices but never carry a
   // direct price; "detailed" products price from packs or the calculator.
   saleMode: z.enum(["quote", "detailed"]).default("detailed"),
@@ -512,6 +528,8 @@ export const configSchema = z
         ) ||
         (product.autoPricing.paperId &&
           !config.papers.some((item) => item.id === product.autoPricing.paperId)) ||
+        (product.autoPricing.machineId &&
+          !config.machines.some((item) => item.id === product.autoPricing.machineId)) ||
         product.autoPricing.finishingIds.some(
           (value) => !config.finishing.some((item) => item.id === value),
         )

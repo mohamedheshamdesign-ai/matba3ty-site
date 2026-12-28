@@ -1,6 +1,6 @@
 "use client";
 import { isPrelaunch } from "@/lib/prelaunch";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -8,13 +8,14 @@ import { statusLabels } from "@/lib/schema";
 import type { OrderStatus } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StoreFrame } from "./v2/storefront";
-import { cartSnapshot, updateCart, type CartItem } from "./v2/cart";
+import { readCart, updateCart, type CartItem } from "./v2/cart";
 import { api, egp } from "@/lib/client";
 import { QuoteSummary, quoteMessage, quoteLabels, type Quote } from "./quote-summary";
 import { StagingPaymentSimulator } from "./staging-controls";
 import { StagingMessage } from "./staging-message";
 import { appendUniqueByKey } from "@/lib/cart-items";
-import { recordWhatsAppClick } from "@/lib/record-whatsapp";
+import { whatsappUrl } from "@/lib/whatsapp-order";
+import { WhatsAppLeadLink } from "./whatsapp-lead-link";
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -38,6 +39,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
 // One client-side navigation only. Never put the private tracking code in a URL.
 
 let trackingHandoff = "";
+const tidyNumber = (value: string) => value.replace(/\s+/g, "").toUpperCase();
 interface Tracked {
   payment: string;
   paymentVerified: boolean;
@@ -142,8 +144,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
     setError("");
     try {
       if (action === "reorder") {
-        const cart = cartSnapshot();
-        if (!cart) throw new Error("تعذّر قراءة السلة المحفوظة. راجع السلة الأول.");
+        const cart = readCart();
         const storageKey = `mt_reorder_${order.number}`;
         let saved: string | null;
         try {
@@ -155,7 +156,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           throw new Error("تعذّر استعادة محاولة إعادة الطلب. راجع السلة قبل المتابعة.");
         }
         if (!saved && cart.length + order.lines.length > 20)
-          throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+          throw new Error("السلة تسع 20 منتج. راجع السلة الأول.");
         const reorderKey = saved || crypto.randomUUID();
         if (!saved) {
           try { localStorage.setItem(storageKey, reorderKey); }
@@ -169,7 +170,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         await updateCart(current => {
           const next = appendUniqueByKey(current, items);
           if (next.length > 20)
-            throw new Error("السلة تسع ٢٠ منتج. راجع السلة الأول.");
+            throw new Error("السلة تسع 20 منتج. راجع السلة الأول.");
           return next;
         });
         localStorage.removeItem(storageKey);
@@ -201,11 +202,18 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const numberInput = useRef<HTMLInputElement>(null);
+  const quoteInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    // On a slow phone the customer can type before the page is ready. Keep it.
+    const typed = tidyNumber(numberInput.current?.value ?? "");
+    const typedQuote = tidyNumber(quoteInput.current?.value ?? "");
     const timer = window.setTimeout(() => {
+      if (typed) setNumber((current) => current || typed);
+      if (typedQuote) setQNumber((current) => current || typedQuote);
       const requested = trackingHandoff;
       trackingHandoff = "";
-      if (requested) setNumber(requested);
+      if (requested && !typed) setNumber(requested);
       try {
         const last = JSON.parse(
           localStorage.getItem("mt_last_order") || "null",
@@ -240,7 +248,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   }
   const shopWhatsApp = (text: string) =>
     catalog.settings.whatsapp
-      ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(text)}`
+      ? whatsappUrl(catalog.settings.whatsapp, text)
       : undefined;
   return (
     <StoreFrame catalog={catalog}>
@@ -290,6 +298,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           <label className="field track-number-field">
             رقم الطلب
             <input
+              ref={numberInput}
               required
               dir="ltr"
               value={number}
@@ -299,7 +308,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               autoComplete="off"
               onChange={(event) => {
                 setOrder(undefined);
-                setNumber(event.target.value.replace(/\s+/g, "").toUpperCase());
+                setNumber(tidyNumber(event.target.value));
                 setFeedback("");
                 setReviewed("");
               }}
@@ -351,15 +360,11 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           {shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.") && (
             <p className="muted">
               مش لاقي رقم الطلب؟{" "}
-              <a
-                className="text-link"
-                target="_blank"
-                rel="noreferrer"
-                href={shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.")}
-                onClick={() => recordWhatsAppClick({ origin: "contact", notes: "العميل مش لاقي رقم الطلب وبيتابع برقم موبايله" })}
-              >
+              <WhatsAppLeadLink className="text-link"
+                href={shopWhatsApp("أهلًا مطبعتي، مش لاقي رقم الطلب وعايز أتابع طلبي برقم موبايلي.")!}
+                lead={{ origin: "contact", notes: "العميل مش لاقي رقم الطلب وبيتابع برقم موبايله" }}>
                 كلمنا واتساب برقم موبايلك وهنوصلك بطلبك
-              </a>
+              </WhatsAppLeadLink>
             </p>
           )}
         </form>
@@ -379,15 +384,11 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 </p>
               )}
               {shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`) && (
-                <a
-                  className="button secondary"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`)}
-                  onClick={() => recordWhatsAppClick({ origin: "contact", orderRef: order.number, notes: `استفسار عن طلب — الحالة وقت الضغطة: ${statusLabels[order.status]}` })}
-                >
+                <WhatsAppLeadLink className="button whatsapp"
+                  href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`)!}
+                  lead={{ origin: "contact", orderRef: order.number, notes: `استفسار عن طلب — الحالة وقت الضغطة: ${statusLabels[order.status]}` }}>
                   اسأل عن طلبك على واتساب
-                </a>
+                </WhatsAppLeadLink>
               )}
             </div>
             {order.status === "cancelled" ? (
@@ -411,7 +412,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                           <small>{stage.currentLabel[order.status]}</small>
                         )}
                         {entry && (
-                          <small>{new Date(entry.date).toLocaleString("ar-EG")}</small>
+                          <small>{new Date(entry.date).toLocaleString("ar-EG-u-nu-latn")}</small>
                         )}
                       </span>
                     </li>
@@ -541,6 +542,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             <label>
               رقم عرض السعر
               <input
+                ref={quoteInput}
                 name="quoteNumber"
                 dir="ltr"
                 required
@@ -550,7 +552,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 placeholder="Q-A1B2C3D4E5F6"
                 autoComplete="off"
                 onChange={(e) => {
-                  setQNumber(e.target.value.trim().toUpperCase());
+                  setQNumber(tidyNumber(e.target.value));
                   setQuote(undefined);
                 }}
               />

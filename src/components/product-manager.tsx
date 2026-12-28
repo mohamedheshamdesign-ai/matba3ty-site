@@ -1,19 +1,26 @@
 import Image from "next/image";
-import { type Ref, type RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { isShown } from "@/lib/product-visibility";
+import { type Ref, type RefObject, useCallback, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Calculator, Check, ChevronDown,
-  FilePenLine, MessageSquare, Plus, Star,
+  ArrowRight, Calculator, Check, FilePenLine, MessageSquare, Plus, Star, X,
 } from "lucide-react";
 import { api, egp, UnconfirmedResponse } from "@/lib/client";
+import { plainNumber } from "@/lib/number-input";
+import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
 import { priceApprovalSummary } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
-import { RowMenu, EditPage } from "./row-menu";
+import { RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
-import { ProductChoicesEditor, productChoiceSummary } from "./customer-choices-editor";
-import { bundledVideos, MAX_VIDEO_BYTES } from "@/lib/product-video";
+import { PricingModeEditor } from "./customer-choices-editor";
+import { ProductChoices, ProductPrices } from "./product-choice-tables";
+import { SearchAdd } from "./search-add";
+import { autoCombinationPrices } from "@/lib/auto-pricing";
+import { resolveCustomerChoices } from "@/lib/customer-choices";
+import { startingPriceInfo } from "@/lib/discovery";
+import { MAX_VIDEO_BYTES, resolveProductVideo } from "@/lib/product-video";
 
 type Product = ShopConfig["products"][number];
 type ManagerProps = {
@@ -23,23 +30,26 @@ type ManagerProps = {
   refresh: () => Promise<void>;
   featured: string[];
 };
-type Save = (products: Product[], message: string) => Promise<void>;
+/** One product, or (for an Excel import) the full list. */
+type Save = (change: Product | Product[], message: string) => Promise<void>;
 type Session = { initial: Product; original?: Product; version: string };
 type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown" };
 
 const modes = {
   draft: { label: "مسودة", hint: "مخفي من المتجر. تقدر تعدّله وتنشره بعدين.", icon: FilePenLine },
   inquiry: { label: "طلب عرض سعر", hint: "شغل خاص: العميل يبعت المواصفات والسعر يتأكد معاه على واتساب.", icon: MessageSquare },
-  detailed: { label: "سعر مفصل", hint: "منتج قياسي ظاهر باختياراته وأسعار تركيباته، لسه مش مفتوح للطلب.", icon: Calculator },
-  instant: { label: "بيع فوري", hint: "العميل يختار التركيبة ويشوف سعرها ويطلب على طول.", icon: Calculator },
+  detailed: { label: "سعر مفصل", hint: "منتج قياسي ظاهر باختياراته وأسعاره، والتأكيد على واتساب.", icon: Calculator },
+  instant: { label: "بيع فوري", hint: "العميل يختار التركيبة ويشوف سعرها ويأكد على واتساب.", icon: Calculator },
 };
-const steps = ["المنتج والصور", "اختيارات العميل", "التسعير والنشر"];
+/** The parts of the product page, in the order the work happens. */
+const parts = { basics: "الاسم والوصف", photos: "الصور", choices: "اللي العميل بيختاره", prices: "الأسعار", more: "تفاصيل زيادة" };
+type Part = keyof typeof parts;
 
 function mode(product: Product) {
   // A quote-mode product is browsable as a quote request even if the legacy
   // inquiries flag was never set, so it never reads as a hidden draft.
   if (product.active) return "instant";
-  if (!product.inquiries) return "draft";
+  if (!isShown(product)) return "draft";
   return product.saleMode === "quote" ? "inquiry" : "detailed";
 }
 
@@ -48,7 +58,7 @@ function newProduct(config: ShopConfig): Product {
   return {
     id, slug: id, name: "", description: "", image: "", gallery: [],
     categoryId: config.categories[0].id, otherCategories: [],
-    color: "#fafbfe", artwork: "cards", active: false, inquiries: false,
+    color: "#fafbfe", artwork: "cards", active: false, inquiries: false, hidden: true,
     saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
     pricingMode: "auto", autoPricing: { ...defaultAutoPricing(), sharedSheet: true }, startingPrice: "", startingPriceUnit: "", seededPrice: false, turnaroundText: "",
     colors: [], turnaround: [], packs: [],
@@ -69,14 +79,14 @@ function ProductVideoField({ product, update }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const video = product.video ?? { src: "", poster: "", alt: "", enabled: true };
-  const bundled = bundledVideos[product.id] ?? bundledVideos[product.slug];
+  const bundled = resolveProductVideo({ id: product.id, slug: product.slug, name: product.name });
   const set = (patch: Partial<typeof video>) => update({ video: { ...video, ...patch } });
   async function upload(file: File) {
     setError("");
     if (!["video/mp4", "video/webm"].includes(file.type))
       return setError("اختار فيديو MP4 أو WebM.");
     if (file.size > MAX_VIDEO_BYTES)
-      return setError("الفيديو أكبر من ١ ميجابايت. اختار Loop قصير مضغوط.");
+      return setError("الفيديو أكبر من 1 ميجابايت. اختار Loop قصير مضغوط.");
     setBusy(true);
     try {
       const params = new URLSearchParams({ scope: "catalog", slug: product.slug, name: product.name });
@@ -96,7 +106,7 @@ function ProductVideoField({ product, update }: {
   }
   return (
     <fieldset className="pm-video">
-      <legend>فيديو المنتج</legend>
+      <legend className="sr-only">فيديو المنتج</legend>
       <p>
         {video.src
           ? "في فيديو مرفوع منك هيظهر في صفحة المنتج."
@@ -104,12 +114,12 @@ function ProductVideoField({ product, update }: {
             ? "في فيديو توضيحي جاهز للمنتج ده هيظهر في صفحته. ارفع فيديو من عندك لو عايز تبدّله."
             : "مفيش فيديو للمنتج ده. ارفع Loop قصير لو عايز يظهر في صفحته."}
       </p>
-      <label className="field">
-        <input type="checkbox" checked={video.enabled !== false}
+      <label className="cc-check">
+        <input type="checkbox" role="switch" checked={video.enabled !== false}
           onChange={(e) => set({ enabled: e.target.checked })} />
         إظهار فيديو المنتج في صفحته
       </label>
-      <label className="field">رفع أو استبدال الفيديو (MP4 أو WebM، لحد ١ ميجابايت)
+      <label className="field">رفع أو استبدال الفيديو (MP4 أو WebM، لحد 1 ميجابايت)
         <input type="file" accept="video/mp4,video/webm" disabled={busy}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
       </label>
@@ -160,8 +170,12 @@ function confirmArchive(product: Product) {
   return window.confirm(`أرشفة «${product.name}»؟ هيختفي من المتجر ويتوقف البيع والاستفسارات. تقدر تعيد نشره من المسودات.`);
 }
 
-export function ProductManager({ config, version, editorGuard, refresh, featured }: ManagerProps) {
-  const [session, setSession] = useState<Session>();
+export function ProductManager({ config, version, editorGuard, refresh, featured, openId }: ManagerProps & { openId?: string }) {
+  // Coming from the price review lands on that product's own page.
+  const [session, setSession] = useState<Session | undefined>(() => {
+    const original = openId ? config.products.find((item) => item.id === openId) : undefined;
+    return original && { version, original, initial: original };
+  });
   const [filters, setFiltersState] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
   // Render 24 at a time: 147 full rows made the list heavy to open/scroll.
   const [visibleCount, setVisibleCount] = useState(24);
@@ -200,13 +214,13 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     }
   }
 
-  async function save(completeProducts: Product[], message: string) {
+  async function save(change: Product | Product[], message: string) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;
     lock.current = true;
     setBusy(true);
     report(undefined);
     try {
-      await api("admin", { section: "products", value: completeProducts, version }, "PATCH");
+      await api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH");
     } catch (error) {
       lock.current = false;
       setBusy(false);
@@ -241,20 +255,30 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     const copy = {
       // Choices and their per-product overrides copy over; the copy starts
       // as a hidden draft, so saleMode returns to detailed until published.
-      ...product, active: false, inquiries: false,
+      ...product, active: false, inquiries: false, hidden: true,
       customerChoices: structuredClone(product.customerChoices),
       customerChoicesInitialized: true, id: `product-${suffix}`,
       image: productImage(product.id, product.image),
       slug: `${product.slug.slice(0, 56)}-copy-${suffix}`,
       name: `نسخة من ${product.name}`.slice(0, 120),
     };
-    void save([...config.products, copy], `اتحفظت «${copy.name}» كمسودة بكود ورابط جديدين، وبنفس اختيارات العميل.`);
+    void save(copy, `اتحفظت «${copy.name}» كمسودة بكود ورابط جديدين، وبنفس اختيارات العميل.`);
   }
 
   function archive(product: Product) {
     if (!confirmArchive(product)) return;
-    void save(config.products.map((p) => p.id === product.id ? { ...p, active: false, inquiries: false } : p),
+    void save({ ...product, active: false, inquiries: false, hidden: true },
       `تمت أرشفة «${product.name}». تقدر تلاقيه في المسودات.`);
+  }
+
+  function publish(product: Product) {
+    void save({ ...product, inquiries: true, hidden: false }, `«${product.name}» ظاهر في المتجر دلوقتي.`);
+  }
+
+  const outside = outsideLaunch(config.products);
+  function launchOnly() {
+    if (!window.confirm(`تحويل ${outside.length} منتج لمسودة؟ هيختفوا من المتجر وبياناتهم وصورهم وأسعارهم هتفضل محفوظة، وتقدر تنشر أي منتج منهم في أي وقت.`)) return;
+    void save(keepLaunchOnly(config.products), `المتجر بيعرض منتجات الإطلاق بس. ${outside.length} منتج بقوا مسودة.`);
   }
 
   const categories = new Map(config.categories.map((item) => [item.id, item.name]));
@@ -264,7 +288,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   const priceById = new Map(priceSummary.priced.map(({ product, price }) => [product.id, price]));
   const missingIds = new Set(priceSummary.missing.map(({ product }) => product.id));
   const priceState = (p: Product): { label: string; price?: number } => {
-    if (!p.active && !p.inquiries) return { label: "مخفي من المتجر" };
+    if (!isShown(p)) return { label: "مخفي من المتجر" };
     if (p.saleMode === "quote") return { label: "عرض سعر على واتساب" };
     if (missingIds.has(p.id) || !priceById.has(p.id)) return { label: "من غير سعر" };
     return {
@@ -275,7 +299,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     };
   };
   const hasVideo = (p: Product) =>
-    Boolean(p.video?.src) || Boolean((bundledVideos as Record<string, unknown>)[p.id]);
+    Boolean(resolveProductVideo(p));
   const query = filters.query.trim().toLowerCase();
   const results = session ? [] : config.products.filter((p) =>
     (!filters.status || filters.status === mode(p)) &&
@@ -283,6 +307,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     (!filters.quick ||
       (filters.quick === "no-price" && priceState(p).label === "من غير سعر") ||
       (filters.quick === "no-video" && !hasVideo(p)) ||
+      (filters.quick === "launch" && LAUNCH_PRODUCT_IDS.has(p.id)) ||
       (filters.quick === "hidden" && mode(p) === "draft") ||
       (filters.quick === "quote" && p.saleMode === "quote")) &&
     (!query || [p.name, p.englishName, p.id, p.slug, categories.get(p.categoryId),
@@ -320,11 +345,17 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
         ) : (
           <div ref={list} className="pm-stack">
             <div className="pm-row pm-between">
-              <h2>دليل المنتجات <bdi>({config.products.length})</bdi></h2>
+              <h2>كل المنتجات <bdi>({config.products.length})</bdi></h2>
               <button className="button" type="button" data-action="create" onClick={() => open()}>
                 <Plus size={18} aria-hidden />إضافة منتج
               </button>
             </div>
+            {outside.length > 0 && (
+              <div className="pm-launch">
+                <p>فيه <bdi>{outside.length}</bdi> منتج ظاهر للعميل ومش في قايمة الإطلاق.</p>
+                <button type="button" className="button secondary" onClick={launchOnly}>حوّل الباقي لمسودة</button>
+              </div>
+            )}
             <div className="pm-filters">
               <label className="field">بحث في المنتجات
                 <input type="search" placeholder="الاسم، الكود، الرابط أو التصنيف" value={filters.query}
@@ -342,43 +373,48 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                   {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
-              <label className="field">فلتر سريع
-                <select value={filters.quick} onChange={(e) => setFilters({ ...filters, quick: e.target.value })}>
-                  <option value="">الكل</option>
-                  <option value="no-price">من غير سعر</option>
-                  <option value="no-video">من غير فيديو</option>
-                  <option value="hidden">مخفي</option>
-                  <option value="quote">بعرض سعر</option>
-                </select>
-              </label>
-              <label className="field">ترتيب حسب
-                <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
-                  <option value="catalog">ترتيب المتجر</option>
-                  <option value="asc">الاسم من أ إلى ي</option>
-                  <option value="desc">الاسم من ي إلى أ</option>
-                  <option value="status">حالة النشر</option>
-                </select>
-              </label>
+              <details className="pm-more-filters">
+                <summary>فلاتر تانية{filters.quick || filters.sort !== "catalog" ? " •" : ""}</summary>
+                <div>
+                  <label className="field">فلتر سريع
+                    <select value={filters.quick} onChange={(e) => setFilters({ ...filters, quick: e.target.value })}>
+                      <option value="">الكل</option>
+                      <option value="launch">منتجات الإطلاق</option>
+                      <option value="no-price">من غير سعر</option>
+                      <option value="no-video">من غير فيديو</option>
+                      <option value="hidden">مخفي</option>
+                      <option value="quote">بعرض سعر</option>
+                    </select>
+                  </label>
+                  <label className="field">ترتيب حسب
+                    <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
+                      <option value="catalog">ترتيب المتجر</option>
+                      <option value="asc">الاسم من أ إلى ي</option>
+                      <option value="desc">الاسم من ي إلى أ</option>
+                      <option value="status">حالة النشر</option>
+                    </select>
+                  </label>
+                </div>
+              </details>
             </div>
             {(query || filters.status || filters.quick || filters.category) && <div className="pm-row pm-between">
               <span role="status">{results.length ? `نتائج البحث (${results.length})` : "مفيش منتجات مطابقة."}</span>
               <button className="text-link" type="button" onClick={() => setFilters({ ...filters, query: "", status: "", quick: "", category: "" })}>عرض الكل</button>
             </div>}
             <div className="admin-table-wrap">
-              <table className="admin-table">
+              <table className="admin-table product-table">
                 <thead><tr><th>الصورة</th><th>المنتج</th><th>التصنيف</th><th>السعر الأساسي</th><th>حالة النشر</th><th>إجراءات</th></tr></thead>
                 <tbody>
                   {results.slice(0, visibleCount).map((p) => (
                     <tr key={p.id} data-product-id={p.id}>
-                      <td><Photo product={p} /></td>
-                      <td>
+                      <td data-label="الصورة"><Photo product={p} /></td>
+                      <td data-label="المنتج">
                         <strong><bdi>{p.name}</bdi></strong>
-                        <br /><small dir="ltr">{p.id}</small>
-                        {featured.includes(p.id) && <><br /><small><Star size={15} aria-hidden /> مختار للرئيسية</small></>}
-                        <br /><small>اختيارات العميل: {p.customerChoices.length}</small>
+                        {featured.includes(p.id) && <> <Star size={14} role="img" aria-label="مختار للرئيسية" className="pm-star" /></>}
+                        <br /><small>{p.customerChoices.length ? `${p.customerChoices.length} مجموعات اختيار` : "من غير اختيارات"}</small>
                       </td>
-                      <td>{categories.get(p.categoryId)}</td>
-                      <td>
+                      <td data-label="التصنيف">{categories.get(p.categoryId)}</td>
+                      <td data-label="السعر الأساسي">
                         <span className="pm-price-state" data-state={priceState(p).label}>
                           {priceState(p).price !== undefined
                             ? <>يبدأ من <bdi>{egp(priceState(p).price!)}</bdi><br /><small>{priceState(p).label}</small></>
@@ -390,23 +426,23 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                             defaultValue={p.startingPrice}
                             placeholder="يبدأ من"
                             onBlur={(event) => {
-                              const value = event.target.value.trim();
+                              const value = plainNumber(event.target.value);
+                              event.target.value = value;
                               if (value !== p.startingPrice)
-                                void save(config.products.map((item) => item.id === p.id
-                                  ? { ...item, startingPrice: value, seededPrice: true } : item),
-                                  `اتعدّل سعر «يبدأ من» ل${p.name} ولسه مبدئي للاعتماد.`);
+                                void save({ ...p, startingPrice: value },
+                                  `اتعدّل سعر «يبدأ من» ل${p.name}.`);
                             }} /></>
                         )}
                       </td>
-                      <td><Status product={p} /></td>
-                      <td>
+                      <td data-label="حالة النشر"><Status product={p} /></td>
+                      <td data-label="إجراءات">
                         <RowMenu label={`إجراءات ${p.name}`} items={[
                           { label: "تعديل كامل", onSelect: () => open(p) },
                           { label: "معاينة في المتجر", href: `/products/${p.slug}` },
                           { label: "نسخ كمسودة", onSelect: () => duplicate(p) },
                           ...(mode(p) !== "draft"
                             ? [{ label: "إيقاف (أرشفة)", danger: true, onSelect: () => archive(p) }]
-                            : []),
+                            : [{ label: "نشر في المتجر", onSelect: () => publish(p) }]),
                         ]} />
                       </td>
                     </tr>
@@ -486,50 +522,54 @@ function ProductWorkbook({ version, save }: { version: string; save: Save }) {
 }
 
 function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
-  const errors = new Map<number, string>();
+  const errors = new Map<Part, string>();
   const parsed = productSchema.safeParse(p);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0]);
       if (["gallery", "image", "artwork", "color"].includes(field))
-        errors.set(0, "راجع صورة الغلاف ولون العرض. أضف لحد ٥ صور إضافية.");
+        errors.set("photos", "راجع صورة الغلاف ولون العرض. أضف لحد 5 صور إضافية.");
       else if (["quantities", "sides", "colors", "turnaround"].includes(field))
-        errors.set(1, "حدّد الأوجه وكميات صحيحة من ١ إلى ١٠٠٠٠٠، وكل اختيار في حدود ١٢٠ حرف.");
+        errors.set("choices", "حدّد الأوجه وكميات صحيحة من 1 إلى 100000، وكل اختيار في حدود 120 حرف.");
       else if (field === "packs")
-        errors.set(2, `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
+        errors.set("prices", `راجع كود واسم وسعر وتكلفة الباقة رقم ${Number(issue.path[1]) + 1}.`);
       else if (["pricing", "priceBreaks", "overheadPct"].includes(field))
-        errors.set(2, "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
+        errors.set("prices", "راجع نسب الربح والتشغيل. بداية كل شريحة لازم تكون عدد صحيح موجب.");
       else if (field === "customerChoices" || field === "saleMode")
-        errors.set(1, "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
+        errors.set("choices", "راجع اختيارات العميل: كل إضافة سعر خاصة لازم تكون فاضية (يُأكد على واتساب) أو رقم بالجنيه.");
       else if (field === "seoTitle" || field === "seoDescription")
-        errors.set(2, "راجع طول عنوان ووصف محركات البحث.");
-      else if (field === "details") errors.set(0, "راجع تفاصيل صفحة المنتج: كل سؤال شائع محتاج سؤال وإجابة، أو احذفه.");
-      else if (field === "name") errors.set(0, "اكتب اسم المنتج بالعربي.");
-      else errors.set(0, "راجع بيانات المنتج. الكود والرابط يقبلوا حروف إنجليزية صغيرة وأرقام وشرطات فقط.");
+        errors.set("more", "راجع طول عنوان ووصف محركات البحث.");
+      else if (field === "details") errors.set("more", "راجع تفاصيل صفحة المنتج: كل سؤال شائع محتاج سؤال وإجابة، أو احذفه.");
+      else if (field === "name") errors.set("basics", "اكتب اسم المنتج بالعربي.");
+      else if (["autoPricing", "combinationPrices", "startingPrice", "startingPriceUnit", "pricingMode", "turnaroundText"].includes(field))
+        errors.set("prices", "راجع أرقام التسعير: كل خانة سعر تقبل رقم بس، زي 12.5، والنسب من 0 إلى 100.");
+      else if (["shortDescription", "description", "video", "imageAlt"].includes(field))
+        errors.set("basics", "راجع طول الوصف ووصف الصورة أو الفيديو.");
+      else errors.set("more", "راجع بيانات المنتج. الكود والرابط يقبلوا حروف إنجليزية صغيرة وأرقام وشرطات فقط.");
     }
   }
   if (config.products.some((item) => item.id !== original?.id && (p.id === item.id || p.slug === item.slug)))
-    errors.set(0, "الكود أو الرابط مستخدم لمنتج تاني. اختار قيمة مختلفة.");
+    errors.set("more", "الكود أو الرابط مستخدم لمنتج تاني. اختار قيمة مختلفة.");
   const matrixPriced = p.combinationPrices.length > 0 && p.combinationPrices.every((entry) => Number(entry.price) > 0);
   if (p.listed && !matrixPriced) {
     if ((p.active && !p.packs.length) || p.packs.some((pack) => !pack.name.trim() || Number(pack.price) <= 0))
-      errors.set(2, "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
+      errors.set("prices", "أضف باقة واحدة على الأقل. اكتب اسم كل باقة وسعر أكبر من صفر.");
     else if (new Set(p.packs.map((pack) => pack.id)).size !== p.packs.length)
-      errors.set(2, "استخدم كود مختلف لكل باقة.");
+      errors.set("prices", "استخدم كود مختلف لكل باقة.");
     else if (p.active && p.packs.some((pack) => !pack.cost))
-      errors.set(2, "اكتب تكلفة كل باقة قبل البيع الفوري أو اختار طلب عرض سعر في خطوة اختيارات العميل.");
+      errors.set("prices", "اكتب تكلفة كل باقة قبل البيع الفوري أو خلي حالة المنتج «طلب عرض سعر».");
   }
   for (const assignment of p.customerChoices) {
     const group = config.choiceGroups.find((item) => item.id === assignment.groupId);
     if (!group) {
-      errors.set(3, "فيه مجموعة اختيارات مربوطة بالمنتج مش موجودة في المكتبة. شيلها من خطوة اختيارات العميل.");
+      errors.set("choices", "فيه مجموعة اختيارات مربوطة بالمنتج مش موجودة في المكتبة. شيلها من «اللي العميل بيختاره».");
       break;
     }
     const disabled = new Set(
       assignment.valueOverrides.filter((o) => o.enabled === false).map((o) => o.valueId),
     );
     if (group.values.every((value) => disabled.has(value.id))) {
-      errors.set(1, `كل اختيارات «${group.name}» موقوفة على المنتج ده. فعّل اختيار واحد على الأقل أو شيل المجموعة.`);
+      errors.set("choices", `لسه ما اخترتش حاجة من «${group.name}». ضيف واحد على الأقل، أو شيل «${group.name}» من المنتج.`);
       break;
     }
   }
@@ -539,9 +579,9 @@ function reviewProduct(p: Product, config: ShopConfig, original?: Product) {
 type ProductFields = { product: Product; update: (values: Partial<Product>) => void };
 /** Rich per-product detail sections shown below the order area. Every
  * field is optional: clearing a field (or deleting every FAQ) hides that
- * section on the storefront. Specs rows themselves come from the
- * customer choices in step 4, so they never drift from the real options;
- * the specs note here is only extra owner text under them. */
+ * section on the storefront. Specs rows themselves come from the customer
+ * choices, so they never drift from the real options; the specs note here
+ * is only extra owner text under them. */
 function ProductDetailsEditor({ product, update }: ProductFields) {
   const details = product.details ?? {
     about: "", specs: "", included: "", designRequirements: "", faqs: [],
@@ -556,9 +596,9 @@ function ProductDetailsEditor({ product, update }: ProductFields) {
   ] as const;
   return (
     <details data-section="product-details">
-      <summary>تفاصيل صفحة المنتج (عن المنتج، المواصفات، الأسئلة الشائعة)</summary>
+      <summary>كلام صفحة المنتج والأسئلة الشائعة</summary>
       <div className="pm-stack">
-        <small>الأقسام دي بتظهر تحت منطقة الطلب في صفحة المنتج. سيب أي خانة فاضية عشان القسم يختفي. صفوف المواصفات نفسها بتتاخد تلقائيًا من اختيارات العميل في خطوة «اختيارات العميل».</small>
+        <small>بيظهر تحت منطقة الطلب. أي خانة فاضية قسمها بيختفي.</small>
         {fields.map(([key, label, max, rows]) => (
           <label className="field" key={key}>{label}
             <textarea name={`details-${key}`} rows={rows} maxLength={max}
@@ -596,15 +636,13 @@ function ProductDetailsEditor({ product, update }: ProductFields) {
 }
 
 
-function PricingFields({ product, update, switchMethod }: ProductFields & { switchMethod: () => void }) {
-  const { pricing, packs } = product;
-  const rate = pricing.method === "markup" ? pricing.markupPct : pricing.marginPct;
-
+function PackFields({ product, update }: ProductFields) {
+  const { packs } = product;
   function setPack(index: number, values: Partial<Product["packs"][number]>) {
     update({ packs: packs.map((item, i) => i === index ? { ...item, ...values } : item) });
   }
 
-  if (product.listed) return (
+  return (
     <>
       <p>اكتب السعر بالجنيه للباقة كاملة. التكلفة مطلوبة للبيع الفوري فقط. استخدم نقطة للكسور.</p>
       {packs.map((pack, index) => (
@@ -615,10 +653,10 @@ function PricingFields({ product, update, switchMethod }: ProductFields & { swit
           </label>
           <div className="pm-pair">
             <label className="field">سعر الباقة بالجنيه
-              <input name="price" dir="ltr" inputMode="decimal" value={pack.price} onChange={(e) => setPack(index, { price: e.target.value })} />
+              <input name="price" dir="ltr" inputMode="decimal" value={pack.price} onChange={(e) => setPack(index, { price: plainNumber(e.target.value) })} />
             </label>
             <label className="field">تكلفة الباقة بالجنيه
-              <input name="cost" dir="ltr" inputMode="decimal" value={pack.cost} onChange={(e) => setPack(index, { cost: e.target.value })} />
+              <input name="cost" dir="ltr" inputMode="decimal" value={pack.cost} onChange={(e) => setPack(index, { cost: plainNumber(e.target.value) })} />
             </label>
           </div>
           <label className="field">كود الباقة
@@ -632,79 +670,29 @@ function PricingFields({ product, update, switchMethod }: ProductFields & { swit
       })}><Plus aria-hidden size={18} />أضف باقة</button>
     </>
   );
-
-  return (
-    <>
-      <p>المتجر بيحسب السعر من تكلفة الورق والطباعة والتشطيب ونسب التشغيل والربح. راجع النسب قبل النشر.</p>
-      <label className="field">طريقة حساب الربح
-        <select name="method" value={pricing.method} onChange={switchMethod}>
-          <option value="markup">زيادة على التكلفة</option>
-          <option value="target_margin">هامش من سعر البيع</option>
-        </select>
-      </label>
-      <div className="pm-pair">
-        <label className="field">{pricing.method === "markup" ? "زيادة على التكلفة %" : "هامش من سعر البيع %"}
-          <input type="number" dir="ltr" step="any" min={0} max={pricing.method === "markup" ? 1000 : 95}
-            name={pricing.method === "markup" ? "markupPct" : "marginPct"} value={Number.isFinite(rate) ? rate : ""}
-            onChange={(e) => update({ pricing: pricing.method === "markup"
-              ? { method: "markup", markupPct: e.target.valueAsNumber }
-              : { method: "target_margin", marginPct: e.target.valueAsNumber } })} />
-        </label>
-        <label className="field">مصاريف تشغيل %
-          <input name="overheadPct" type="number" dir="ltr" step="any" min={0} max={1000}
-            value={Number.isFinite(product.overheadPct) ? product.overheadPct : ""}
-            onChange={(e) => update({ overheadPct: e.target.valueAsNumber })} />
-        </label>
-      </div>
-      {pricing.method === "markup" ? (
-        <Editor name="priceBreaks" path="product-priceBreaks" value={product.priceBreaks}
-          onChange={(value) => update({ priceBreaks: value as Product["priceBreaks"] })} />
-      ) : <small>أقصى هامش ٩٥٪. شرائح الكمية تخص الزيادة على التكلفة وبتفضل محفوظة لو رجعت لها.</small>}
-    </>
-  );
 }
 
-function ProductReview({ product, config }: { product: Product; config: ShopConfig }) {
-  const names = (items: { id: string; name: string }[], ids: string[]) =>
-    ids.map((id) => items.find((item) => item.id === id)?.name).filter(Boolean).join("، ");
+function ProductPreview({ product, config }: { product: Product; config: ShopConfig }) {
+  // Typing must stay light, so the example price follows a beat later.
+  const settled = useDeferredValue(product);
+  const from = useMemo(() => startingPriceInfo({
+    ...settled,
+    customerChoices: resolveCustomerChoices(config, settled),
+    combinationPrices: settled.saleMode !== "detailed" ? []
+      : settled.pricingMode === "auto" ? autoCombinationPrices(config, settled).entries : settled.combinationPrices,
+  }), [settled, config]);
   return (
-    <div className="pm-preview pm-stack" data-testid="product-preview">
-      <Photo product={product} large />
-      {!!product.gallery?.length && <div className="pm-row">
-        {product.gallery.map((image, i) => <Photo key={`${image}-${i}`} product={product} image={image} />)}
-      </div>}
-      <div>
-        <small>{names(config.categories, [product.categoryId, ...product.otherCategories])}</small>
-        <h4><bdi>{product.name || "منتج بدون اسم"}</bdi></h4>
-        {product.englishName && <bdi dir="ltr" lang="en">{product.englishName}</bdi>}
-        <small><bdi dir="ltr">/products/{product.slug}</bdi></small>
-      </div>
-      {product.shortDescription && <strong>{product.shortDescription}</strong>}
-      {product.description && <p>{product.description}</p>}
-      <Status product={product} />
-      <p>{modes[mode(product)].hint}</p>
-      <p><strong>{product.saleMode === "quote" ? "طلب عرض سعر" : "سعر مفصل"}</strong>
-        {product.saleMode === "quote"
-          ? " — العميل يختار والسعر النهائي يُأكد على واتساب."
-          : product.pricingMode === "auto"
-            ? " — السعر بيتحسب أوتوماتيك من اختيارات العميل."
-            : " — السعر الثابت اللي كتبته لكل تركيبة."}</p>
-      {product.customerChoices.length ? (
-        <ul className="pm-choice-summary">
-          {productChoiceSummary(config, product).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
-        </ul>
-      ) : <p>مفيش اختيارات عميل مربوطة بالمنتج ده.</p>}
-      {product.active && !config.settings.pricesVerified && <p className="notice">الشراء خارج بيئة التجربة محتاج اعتماد أسعار المتجر.</p>}
-      <dl className="pm-facts">
-        <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.pricingMode === "auto" ? "أوتوماتيك من الاختيارات" : "سعر ثابت أكتبه بنفسي"}</dd></div>
-        {!!product.colors.length && <div><dt>الألوان</dt><dd>{product.colors.join("، ")}</dd></div>}
-        {!!product.turnaround.length && <div><dt>التجهيز</dt><dd>{product.turnaround.join("، ")}</dd></div>}
-      </dl>
-      {product.active && <small>المعاينة من غير سعر. بعد الحفظ راجع السعر الفعلي في محاكي الأسعار.</small>}
+    <div className="pe-preview" data-testid="product-preview">
+      {product.image || !product.id.startsWith("product-") ? <Photo product={product} large /> : <div className="pm-empty-photo">لسه مفيش صورة</div>}
+      <strong><bdi>{product.name.trim() || "منتج من غير اسم"}</bdi></strong>
+      {from ? <span>ابتداءً من <b>{egp(from.price)}</b>{from.basis && <small>{from.basis}</small>}</span>
+        : <span>السعر يُأكد على واتساب</span>}
     </div>
   );
 }
 
+/** One page for one product: the everyday parts open, the rare ones folded,
+ * and the save button in sight the whole time. */
 function ProductEditor({ session, config, stale, featured, editorGuard, confirmed, cancel, save, busy }: {
   session: Session; config: ShopConfig; stale: boolean; featured: string[];
   editorGuard: Ref<EditorGuard>; confirmed: RefObject<boolean>;
@@ -712,36 +700,46 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
 }) {
   const { original, initial } = session;
   const [product, setProduct] = useState(initial);
-  const [step, setStep] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-  const [alternatePricing, setAlternatePricing] = useState<Product["pricing"]>(
-    initial.pricing.method === "markup" ? { method: "target_margin", marginPct: 0 } : { method: "markup", markupPct: 0 },
-  );
+  // Problems show after the first try to save, then follow the edits.
+  const [tried, setTried] = useState(false);
+  const page = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [step]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); page.current?.scrollIntoView({ block: "start" }); }, []);
   const changed = useCallback(() => initial !== product && JSON.stringify(initial) !== JSON.stringify(product), [initial, product]);
-  const uploading = useCallback(() => step === 0 && !!heading.current?.parentElement?.querySelector("progress"), [step]);
+  const uploading = useCallback(() => !!page.current?.querySelector("progress"), []);
   useImperativeHandle(editorGuard, (): EditorGuard => ({
     section: "products", version: session.version, changed: () => !confirmed.current && (changed() || uploading()),
   }), [session.version, confirmed, changed, uploading]);
-  const reviewing = step === steps.length - 1;
-  const errors = reviewing ? reviewProduct(product, config, original) : new Map<number, string>();
-  const chosen = featured.includes(product.id);
+  const errors = tried ? reviewProduct(product, config, original) : new Map<Part, string>();
   const images = [product.image, ...(product.gallery || [])].filter(Boolean);
-  const category = config.categories.find((c) => c.id === product.categoryId)?.name;
-  const archiving = !!original && mode(original) !== "draft" && mode(product) === "draft";
+  const current = mode(product);
+  const dirty = changed();
 
   function update(values: Partial<Product>) {
-    setProduct((current) => ({ ...current, ...values }));
+    setProduct((now) => ({ ...now, ...values }));
   }
+  const goTo = (part: Part) => {
+    const target = page.current?.querySelector<HTMLElement>(`#pe-${part}`);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   function submit() {
-    if (!reviewing || errors.size || stale || busy) return;
-    if (original && archiving && !confirmArchive(original)) return;
+    if (stale || busy) return;
+    if (uploading()) return window.alert("استنى الصورة لما تخلّص رفع، وبعدها احفظ.");
+    const problems = reviewProduct(product, config, original);
+    if (problems.size) {
+      setTried(true);
+      return goTo([...problems.keys()][0]);
+    }
+    if (original && mode(original) !== "draft" && current === "draft" && !confirmArchive(original)) return;
     // Technical mapping is derived internally from the customer choices —
     // the owner never picks paper/machine codes in the editor.
-    const assignedGroups = config.choiceGroups.filter((group) =>
-      product.customerChoices.some((item) => item.groupId === group.id));
+    const assignedGroups = product.customerChoices.flatMap((item) => {
+      const group = config.choiceGroups.find((entry) => entry.id === item.groupId);
+      const off = new Set(item.valueOverrides.filter((entry) => entry.enabled === false).map((entry) => entry.valueId));
+      return group ? [{ values: group.values.filter((value) => !off.has(value.id)) }] : [];
+    });
     const mappedPaperIds = [...new Set(assignedGroups.flatMap((group) =>
       group.values.map((value) => value.paperId).filter(Boolean)))];
     const mappedFinishingIds = [...new Set(assignedGroups.flatMap((group) =>
@@ -762,215 +760,207 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
       sides: choiceSides.length ? choiceSides : product.sides,
       quantities: choiceQuantities.length ? choiceQuantities : product.quantities,
     };
-    const products = original
-      ? config.products.map((p) => p.id === original.id ? { ...saved, id: original.id } : p)
-      : [...config.products, saved];
-    void save(products, `اتحفظ «${product.name}» بحالة «${modes[mode(product)].label}».`);
-  }
-
-  function canLeaveStep() {
-    return !uploading() || window.confirm("الصورة لسه بتترفع. إلغاء الرفع ومغادرة الخطوة؟");
-  }
-
-  function changeStep(index: number) {
-    if (index !== step && canLeaveStep()) setStep(index);
+    void save(original ? { ...saved, id: original.id } : saved, `اتحفظ «${product.name}» بحالة «${modes[current].label}».`);
   }
 
   function leave() {
-    if (canLeaveStep() && (!changed() || window.confirm("الرجوع للقائمة من غير حفظ التعديلات؟"))) cancel();
+    if (uploading() && !window.confirm("الصورة لسه بتترفع. تلغي الرفع وترجع؟")) return;
+    if (!changed() || window.confirm("الرجوع للقائمة من غير حفظ التعديلات؟")) cancel();
   }
 
+  const title = original ? product.name.trim() || original.name : product.name.trim() || "منتج جديد";
+  const problem = (part: Part) => errors.has(part) && <p role="alert" className="error">{errors.get(part)}</p>;
   return (
-    <EditPage title={original ? `تعديل منتج: ${product.name.trim() || original.name}` : "إضافة منتج"}
-      backLabel="رجوع لجدول المنتجات" onBack={leave}>
-      <div className="pm-stack" data-testid="product-editor">
-      <div className="pm-editor-head">
-        <h2>{original ? `تعديل: ${product.name.trim() || original.name}` : "إضافة منتج"}</h2>
-        <span className="pm-status">{modes[mode(product)].label}{product.seededPrice && !config.settings.pricesVerified ? " · سعر أساسي مبدئي" : ""}</span>
-        <p>3 خطوات بس: المنتج والصور، اختيارات العميل، التسعير والنشر. كل خطوة مجموعات واضحة، واحفظ من آخر خطوة.</p>
-      </div>
-      <nav aria-label="خطوات المنتج" className="pm-steps">
-        {steps.map((label, index) => (
-          <button type="button" key={label} onClick={() => changeStep(index)} aria-current={step === index ? "step" : undefined}>
-            <span>{index + 1}</span>{label}
-          </button>
+    <section className="pe" ref={page} aria-label={original ? `تعديل منتج: ${title}` : "إضافة منتج"} data-testid="product-editor">
+      <header className="pe-bar">
+        <button type="button" className="admin-icon-button" aria-label="رجوع لجدول المنتجات" title="رجوع لجدول المنتجات" onClick={leave}><ArrowRight size={19} aria-hidden /></button>
+        <div className="pe-title">
+          <h2 tabIndex={-1} ref={heading}><bdi>{title}</bdi></h2>
+          <small role="status" data-dirty={dirty || undefined}>{errors.size ? `فيه ${errors.size === 1 ? "حاجة محتاجة" : `${errors.size} حاجات محتاجة`} مراجعة`
+            : dirty ? "فيه تعديلات لسه ما اتحفظتش" : original ? "كل حاجة محفوظة" : "اكتب الاسم والسعر واحفظ"}</small>
+        </div>
+        {original && isShown(original) && <a className="button secondary pe-view" href={`/products/${original.slug}`} target="_blank" rel="noreferrer">شوفه في المتجر</a>}
+        <button type="button" className="button" data-action="save" onClick={submit} disabled={stale || busy}>
+          <Check size={18} aria-hidden />{busy ? "جاري الحفظ…" : "حفظ"}
+        </button>
+      </header>
+      {stale && <p role="alert" className="error">بيانات المتجر اتغيّرت من مكان تاني. انسخ تعديلاتك وارجع للقائمة وافتح المنتج من جديد.</p>}
+      <nav className="pe-nav" aria-label="أجزاء المنتج">
+        {(Object.keys(parts) as Part[]).map((part) => (
+          <button type="button" key={part} data-error={errors.has(part) || undefined} onClick={() => goTo(part)}>{parts[part]}</button>
         ))}
-        <progress aria-label="تقدّم خطوات المنتج" value={step + 1} max={steps.length} />
       </nav>
-      {stale && <p role="alert" className="error">بيانات المتجر اتغيّرت. احتفظ بتعديلاتك وارجع للقائمة وافتح المنتج تاني لمراجعة النسخة الجديدة.</p>}
-      <div className="pm-bench">
-        <aside className="pm-summary" aria-label="ملخص المنتج">
-          <button type="button" className="pm-expand" aria-expanded={expanded} aria-controls="pm-summary-body"
-            onClick={() => setExpanded(!expanded)}>
-            ملخص المنتج <Status product={product} /><ChevronDown aria-hidden size={18} />
-          </button>
-          <div id="pm-summary-body" className="pm-summary-body" data-expanded={expanded}>
-            {!original && !product.image ? <div className="pm-empty-photo">اختار صورة الغلاف تحت</div> : <Photo product={product} large />}
-            <div>
-              <strong><bdi>{product.name.trim() || "منتج جديد"}</bdi></strong>
-              <small>{category}</small>
-              <Status product={product} />
-            </div>
-            <dl className="pm-facts">
-              <div><dt>الصور</dt><dd>{images.length || "صورة بديلة"}</dd></div>
-              <div><dt>التسعير</dt><dd>{product.saleMode === "quote" ? "طلب عرض سعر" : product.pricingMode === "auto" ? "أوتوماتيك من الاختيارات" : "سعر ثابت"}</dd></div>
-              <div><dt>اختيارات العميل</dt><dd>{product.customerChoices.length} مجموعة</dd></div>
-            </dl>
-          </div>
-        </aside>
-        <div className="pm-sheet pm-stack" data-step={step + 1}>
-          <h3 tabIndex={-1} ref={heading}>الخطوة {step + 1} من {steps.length} · {steps[step]}</h3>
-          {step === 0 && <>
-            <h4 className="pm-group-title">بيانات المنتج</h4>
+      <div className="pe-grid">
+        <div className="pe-main">
+          <section className="panel" id="pe-basics">
+            <h3>{parts.basics}</h3>
+            {problem("basics")}
             <div className="pm-pair">
-              <label className="field">اسم المنتج بالعربي
+              <label className="field">اسم المنتج
                 <input name="name" required maxLength={120} value={product.name} onChange={(e) => update({ name: e.target.value })} />
               </label>
-              <label className="field">الاسم بالإنجليزية (اختياري)
-                <input name="englishName" dir="ltr" lang="en" maxLength={120} value={product.englishName || ""} onChange={(e) => update({ englishName: e.target.value })} />
+              <label className="field">التصنيف
+                <select name="categoryId" value={product.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
+                  {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
+                </select>
               </label>
             </div>
-            <label className="field">التصنيف الرئيسي
-              <select name="categoryId" value={product.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
-                {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
-              </select>
+            <label className="field">وصف قصير للعميل
+              <textarea name="description" rows={3} maxLength={1500} value={product.description} onChange={(e) => update({ description: e.target.value })} />
             </label>
-            <details>
-              <summary>تصنيفات إضافية ({product.otherCategories.length})</summary>
-              <Editor name="otherCategories" value={product.otherCategories} config={config}
-                onChange={(value) => update({ otherCategories: value as string[] })} />
-            </details>
-            <label className="field">وصف مختصر (اختياري)
-              <textarea name="shortDescription" rows={2} maxLength={250} value={product.shortDescription || ""}
-                onChange={(e) => update({ shortDescription: e.target.value })} />
-            </label>
-            <label className="field">وصف المنتج
-              <textarea name="description" rows={4} maxLength={1500} value={product.description} onChange={(e) => update({ description: e.target.value })} />
-            </label>
-            <ProductDetailsEditor product={product} update={update} />
-            <details data-section="identifiers">
-              <summary>رابط المنتج والكود الداخلي</summary>
-              <div className="pm-pair">
-                <label className="field">رابط المنتج
-                  <input dir="ltr" name="slug" required maxLength={70} value={product.slug} onChange={(e) => update({ slug: e.target.value })} />
-                </label>
-                <label className="field">الكود الداخلي
-                  <input dir="ltr" name="id" required={!original} readOnly={!!original} maxLength={70} value={product.id}
-                    onChange={original ? undefined : (e) => update({ id: e.target.value })} />
-                </label>
-              </div>
-              <small>{original ? "الكود ثابت بعد الحفظ. تغيير الرابط ممكن يعطّل الروابط القديمة." : "الرابط والكود بيتولّدوا تلقائيًا. لو هتعدّلهم استخدم حروف إنجليزية صغيرة وأرقام وشرطات."}</small>
-            </details>
-          <h4 className="pm-group-title">صور المنتج</h4>
-            <p>أول صورة هي الغلاف. أضف لحد ٥ صور إضافية توضّح الورق والمقاس والتشطيب.</p>
+          </section>
+
+          <section className="panel" id="pe-photos">
+            <h3>{parts.photos}</h3>
+            {problem("photos")}
             <MediaPicker scope="catalog" values={images}
               seoSlug={product.slug} seoName={product.name}
               onUpload={({ alt, index }) => { if (index === 0 && alt && !product.imageAlt) update({ imageAlt: alt }); }}
-              onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt:image===product.image?product.imageAlt:'' })} />
-            <label className="field">وصف صورة الغلاف للقارئ الصوتي
-              <input name="imageAlt" value={product.imageAlt || ''} maxLength={170} onChange={e=>update({imageAlt:e.target.value})}/>
-              <small>اوصف اللي ظاهر في الصورة، زي شكل الحواف وترتيب الوش والضهر.</small>
-            </label>
-            <ProductVideoField product={product} update={update} />
-            <details>
-              <summary>استخدام صورة من ملفات المتجر</summary>
-              <form className="pm-stack" onSubmit={(event) => {
-                event.preventDefault();
-                const input = new FormData(event.currentTarget).get("photo");
-                if (typeof input === "string" && canLeaveStep()) update({ image: input, imageAlt:input===product.image?product.imageAlt:'' });
-              }}>
-                <label className="field">اسم صورة المنتج
-                  <input dir="ltr" name="photo" required maxLength={70} pattern="(?!media-)[a-z0-9\-]+"
-                    defaultValue={product.image.startsWith("media-") ? "" : product.image} key={product.image} />
-                </label>
-                <small>اكتب اسم ملف موجود في <bdi dir="ltr">/shop/</bdi> من غير امتداد <bdi>.webp</bdi>. استبدال الغلاف بيحافظ على باقي الصور.</small>
-                <button type="submit" className="button secondary">استخدام كغلاف</button>
-              </form>
-            </details>
-            <div className="pm-pair">
-              <Editor name="artwork" value={product.artwork} onChange={(value) => update({ artwork: value as Product["artwork"] })} />
-              <label className="field">لون عرض المنتج
-                <input type="color" name="color" value={product.color} onChange={(e) => update({ color: e.target.value })} />
-              </label>
+              onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt: image === product.image ? product.imageAlt : "" })} />
+          </section>
+
+          <section className="panel" id="pe-choices">
+            <h3>{parts.choices}</h3>
+            {problem("choices")}
+            <ProductChoices config={config} product={product} update={update} />
+          </section>
+
+          <section className="panel" id="pe-prices">
+            <h3>{parts.prices}{product.seededPrice && !config.settings.pricesVerified && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
+            {problem("prices")}
+            <PricingModeEditor config={config} product={product} update={update} />
+            {product.saleMode === "detailed" && product.pricingMode === "fixed" && <ProductPrices config={config} product={product} update={update} />}
+            {product.listed && <details><summary>باقات قديمة (سعر ثابت لكل باقة)</summary><PackFields product={product} update={update} /></details>}
+          </section>
+
+          <details className="panel pe-more" id="pe-more" open={errors.has("more") || undefined}>
+            <summary><h3>{parts.more}</h3><small>أسئلة شائعة، فيديو، جوجل، والنسخة الإنجليزية</small></summary>
+            <div className="pm-stack">
+              {problem("more")}
+              <ProductDetailsEditor product={product} update={update} />
+              <details>
+                <summary>فيديو المنتج</summary>
+                <ProductVideoField product={product} update={update} />
+              </details>
+              <details>
+                <summary>جوجل والمشاركة</summary>
+                <div className="pm-stack">
+                  <small>كلها اختيارية. الفاضي بيتاخد من اسم المنتج ووصفه.</small>
+                  <label className="field">العنوان في جوجل
+                    <input name="seoTitle" maxLength={120} value={product.seoTitle || ""} onChange={(e) => update({ seoTitle: e.target.value })} />
+                  </label>
+                  <label className="field">الوصف في جوجل
+                    <textarea name="seoDescription" rows={2} maxLength={300} value={product.seoDescription || ""} onChange={(e) => update({ seoDescription: e.target.value })} />
+                  </label>
+                  <label className="field">وصف صورة الغلاف
+                    <input name="imageAlt" value={product.imageAlt || ""} maxLength={170} onChange={(e) => update({ imageAlt: e.target.value })} />
+                    <small>جملة بتوصف اللي ظاهر في الصورة، لجوجل وللي مش بيشوف.</small>
+                  </label>
+                  <label className="field">كلام بيساعد البحث جوه الموقع
+                    <textarea name="shortDescription" rows={2} maxLength={250} value={product.shortDescription || ""} onChange={(e) => update({ shortDescription: e.target.value })} />
+                  </label>
+                  {textFields(product, update, [["socialTitle", "عنوان المشاركة على فيسبوك وواتساب", 120], ["socialDescription", "وصف المشاركة", 300]])}
+                </div>
+              </details>
+              <details>
+                <summary>النسخة الإنجليزية</summary>
+                <div className="pm-stack">
+                  <small>صفحة المنتج الإنجليزي بتظهر لما تكتب الاسم والوصف بالإنجليزي.</small>
+                  {textFields(product, update, [["englishName", "الاسم بالإنجليزي", 120], ["englishDescription", "الوصف بالإنجليزي", 800], ["seoTitleEn", "العنوان في جوجل بالإنجليزي", 120], ["seoDescriptionEn", "الوصف في جوجل بالإنجليزي", 300]])}
+                </div>
+              </details>
+              <details data-section="identifiers">
+                <summary>الرابط والتصنيفات الإضافية</summary>
+                <div className="pm-stack">
+                  <div className="pm-pair">
+                    <label className="field">رابط المنتج
+                      <input dir="ltr" name="slug" required maxLength={70} value={product.slug} onChange={(e) => update({ slug: e.target.value })} />
+                      <small>{original ? "تغييره بيوقف الروابط القديمة اللي اتبعتت لعملاء." : "بيتعمل لوحده. لو هتغيّره اكتب إنجليزي صغير وأرقام وشرطات."}</small>
+                    </label>
+                    <label className="field">الكود الداخلي
+                      <input dir="ltr" name="id" required={!original} readOnly={!!original} maxLength={70} value={product.id}
+                        onChange={original ? undefined : (e) => update({ id: e.target.value })} />
+                    </label>
+                  </div>
+                  {!!product.otherCategories.length && <div className="sadd-picked" role="group" aria-label="التصنيفات الإضافية">
+                    {product.otherCategories.map((id) => {
+                      const name = config.categories.find((item) => item.id === id)?.name ?? id;
+                      return <button type="button" key={id} aria-label={`شيل ${name}`} onClick={() => update({ otherCategories: product.otherCategories.filter((item) => item !== id) })}>{name}<X aria-hidden size={15} /></button>;
+                    })}
+                  </div>}
+                  <SearchAdd title="اعرضه في تصنيف تاني كمان" placeholder="ابحث في التصنيفات"
+                    items={config.categories.filter((item) => item.id !== product.categoryId && !product.otherCategories.includes(item.id)).map((item) => ({ id: item.id, label: item.name }))}
+                    onAdd={(id) => update({ otherCategories: [...product.otherCategories, id] })} />
+                </div>
+              </details>
+              <details>
+                <summary>صورة جاهزة من ملفات المتجر</summary>
+                <form className="pm-stack" onSubmit={(event) => {
+                  event.preventDefault();
+                  const input = new FormData(event.currentTarget).get("photo");
+                  if (typeof input === "string") update({ image: input, imageAlt: input === product.image ? product.imageAlt : "" });
+                }}>
+                  <label className="field">اسم ملف الصورة
+                    <input dir="ltr" name="photo" required maxLength={70} pattern="(?!media-)[a-z0-9\-]+"
+                      defaultValue={product.image.startsWith("media-") ? "" : product.image} key={product.image} />
+                    <small>اسم ملف موجود في <bdi dir="ltr">/shop/</bdi> من غير <bdi>.webp</bdi>.</small>
+                  </label>
+                  <button type="submit" className="button secondary">استخدمها كغلاف</button>
+                </form>
+                <div className="pm-pair">
+                  <Editor name="artwork" value={product.artwork} onChange={(value) => update({ artwork: value as Product["artwork"] })} />
+                  <label className="field">لون الخلفية لو مفيش صورة
+                    <input type="color" name="color" value={product.color} onChange={(e) => update({ color: e.target.value })} />
+                  </label>
+                </div>
+              </details>
             </div>
-            <small>لو مفيش غلاف، المتجر بيستخدم صورة بديلة حسب شكل العرض.</small>
-          </>}
-          {step === 1 && <ProductChoicesEditor config={config} product={product} update={update} section="choices" />}
-          {step === 2 && <>
-            <ProductChoicesEditor config={config} product={product} update={update} section="pricing" />
-            {product.listed && <details><summary>باقات قديمة (سعر ثابت لكل باقة)</summary>
-              <PricingFields product={product} update={update} switchMethod={() => {
-                setAlternatePricing(product.pricing);
-                update({ pricing: alternatePricing });
-              }} />
-            </details>}
-            <fieldset className="pm-modes">
-              <legend>إزاي يظهر المنتج في المتجر؟</legend>
-              {Object.entries(modes).map(([key, { label, hint }]) => (
-                <label key={key}>
-                  <input type="radio" name="mode" value={key} checked={mode(product) === key}
-                    onChange={() => update({
-                      active: key === "instant",
-                      inquiries: key !== "draft",
-                    })} />
-                  <span><strong>{label}</strong><small>{hint}</small></span>
-                </label>
-              ))}
-            </fieldset>
-            {product.active && !config.settings.pricesVerified && <p className="notice">أسعار المتجر لسه مش معتمدة. الشراء خارج بيئة التجربة محتاج اعتماد الأسعار من الإعدادات.</p>}
-            <p>{chosen && "المنتج مختار للرئيسية. "}اختيار المنتجات المميزة بيتم بشكل مستقل من محرر واجهة المتجر.</p>
-            <label className="field">وقت التنفيذ (اختياري)
-              <input name="turnaroundText" maxLength={120} placeholder="فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب" value={product.turnaroundText || ""} onChange={(e) => update({ turnaroundText: e.target.value })} />
-              <small>اكتبه بصياغتك زي «2–3 أيام عمل». طول ما هو فاضي العميل هيشوف الوقت المبدئي للتصنيف موسوم إنه يُأكد على واتساب.</small>
-            </label>
-            <details>
-              <summary>محركات البحث (اختياري — سيبها فاضية وهنستخدم اسم المنتج)</summary>
-              <div className="pm-stack">
-                <label className="field">عنوان محركات البحث
-                  <input name="seoTitle" maxLength={120} value={product.seoTitle || ""} onChange={(e) => update({ seoTitle: e.target.value })} />
-                </label>
-                <label className="field">وصف محركات البحث
-                  <textarea name="seoDescription" rows={3} maxLength={300} value={product.seoDescription || ""} onChange={(e) => update({ seoDescription: e.target.value })} />
-                </label>
-              </div>
-            </details>
-            <details><summary>المشاركة والنسخة الإنجليزية</summary>
-              <p>صفحة المنتج الإنجليزية بتظهر لما تضيف الاسم بالإنجليزية في الخطوة الأولى والوصف هنا. اختيار المواصفات والطلب بالعربي.</p>
-              {([['socialTitle','عنوان المشاركة',120],['socialDescription','وصف المشاركة',300],['englishDescription','وصف المنتج بالإنجليزية',800],['seoTitleEn','عنوان البحث بالإنجليزية',120],['seoDescriptionEn','وصف البحث بالإنجليزية',300]] as const).map(([key,label,max])=><label className="field" key={key}>{label}
-                <textarea name={key} maxLength={max} rows={max>120?3:1} dir={key.startsWith('social')?'auto':'ltr'} value={product[key]||''} onChange={e=>update({[key]:e.target.value})}/>
-              </label>)}
-            </details>
-            <ul className="muted">
-              {!product.seoTitle?.trim() && <li>هنستخدم اسم المنتج في نتائج البحث.</li>}
-              {!product.description.trim() && <li>ضيف وصف يوضّح الاستخدام قبل النشر.</li>}
-              {product.image && !product.imageAlt?.trim() && <li>صورة الغلاف محتاجة وصف في خطوة المنتج والصور.</li>}
-              {(!product.englishName?.trim() || !product.englishDescription?.trim()) && <li>الترجمة غير مكتملة. الصفحة العربية بس هي اللي هتظهر.</li>}
-              {config.products.some(p=>p.id!==product.id && (p.seoTitle||p.name)===(product.seoTitle||product.name)) && <li>عنوان البحث مستخدم لمنتج تاني. وضّح الفرق بينهم.</li>}
-            </ul>
-          </>}
-          {reviewing && <>
-            {errors.size > 0 && <div className="error" role="alert">
-              <strong>قبل الحفظ، راجع الخطوات دي</strong>
-              {Array.from(errors, ([index, message]) => (
-                <button key={index} type="button" className="text-link" onClick={() => changeStep(index)}>{steps[index]} · {message}</button>
-              ))}
-            </div>}
-            <ProductReview product={product} config={config} />
-          </>}
-          <div className="pm-row pm-between pm-footer">
-            <span className="pm-row">
-              {step > 0 && <button type="button" className="button secondary" onClick={() => changeStep(step - 1)}><ArrowRight size={17} aria-hidden />السابق</button>}
-              <button type="button" className="button secondary" onClick={leave}>إلغاء من غير حفظ</button>
-            </span>
-            {reviewing ? <button key="save" type="button" className="button" data-action="save" onClick={submit} disabled={!!errors.size || stale || busy}>
-              <Check size={18} aria-hidden />{busy ? "جاري الحفظ…" : archiving ? "تأكيد الأرشفة" : mode(product) === "draft" ? "حفظ كمسودة" : "حفظ ونشر المنتج"}
-            </button> : <button key="next" className="button" type="button" data-action="next" onClick={() => changeStep(step + 1)}>
-              التالي · {steps[step + 1]}<ArrowLeft size={18} aria-hidden />
-            </button>}
-          </div>
+          </details>
         </div>
+
+        <aside className="pe-side" aria-label="حالة المنتج وشكله">
+          <section className="panel">
+            <label className="field">حالته في المتجر
+              <select name="mode" value={current} onChange={(event) => {
+                const key = event.target.value as keyof typeof modes;
+                update({
+                  active: key === "instant",
+                  inquiries: key !== "draft",
+                  hidden: key === "draft",
+                  // The choice is the promise the customer sees, so it also
+                  // decides between a price and a quote request.
+                  ...(key === "inquiry" && { saleMode: "quote" as const }),
+                  ...((key === "detailed" || key === "instant") && { saleMode: "detailed" as const }),
+                });
+              }}>
+                {Object.entries(modes).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <small>{modes[current].hint}</small>
+            </label>
+            <label className="field">وقت التنفيذ
+              <input name="turnaroundText" maxLength={120} placeholder="مثلًا: 2–3 أيام عمل" value={product.turnaroundText || ""} onChange={(e) => update({ turnaroundText: e.target.value })} />
+              <small>لو فاضي، العميل يشوف وقت التصنيف المبدئي ومكتوب إنه يُأكد على واتساب.</small>
+            </label>
+          </section>
+          <section className="panel">
+            <h3>العميل هيشوف</h3>
+            <ProductPreview product={product} config={config} />
+            {featured.includes(product.id) && <small>المنتج ده معروض في الصفحة الرئيسية.</small>}
+            {product.active && !config.settings.pricesVerified && <small>أسعار المتجر لسه محتاجة اعتمادك من «مراجعة الأسعار».</small>}
+          </section>
+        </aside>
       </div>
-      </div>
-    </EditPage>
+    </section>
   );
+}
+
+function textFields(product: Product, update: ProductFields["update"],
+  fields: ["socialTitle" | "socialDescription" | "englishName" | "englishDescription" | "seoTitleEn" | "seoDescriptionEn", string, number][]) {
+  return fields.map(([key, label, max]) => {
+    const shared = {
+      name: key, maxLength: max, value: product[key] || "", dir: key.startsWith("social") ? "auto" as const : "ltr" as const,
+      onChange: (event: { target: { value: string } }) => update({ [key]: event.target.value }),
+    };
+    return <label className="field" key={key}>{label}{max > 120 ? <textarea rows={2} {...shared} /> : <input {...shared} />}</label>;
+  });
 }

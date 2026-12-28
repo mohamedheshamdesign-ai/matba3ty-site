@@ -183,7 +183,7 @@ describe("PR #23 fixes: price approval center", () => {
     // The server enforces the same lock on the settings save.
     const admin = read("src/lib/admin.ts");
     expect(admin).toContain("priceApprovalSummary(after)");
-    expect(admin).toContain("كمّل أسعارهم من مركز اعتماد الأسعار");
+    expect(admin).toContain("كمّل أسعارهم من «مراجعة الأسعار» الأول");
   });
 });
 
@@ -219,20 +219,19 @@ describe("PR #23 fixes: stored claim, footer number, title, header, cards", () =
 
   it("hidden category strip is inert and targets stay 44px; cards stay calm", () => {
     const storefront = read("src/components/v2/storefront.tsx");
-    expect(storefront).toContain("inert={stripHidden}");
-    const css = read("src/app/v2.css");
-    expect(css).toContain('.site-header.compact .catalog-search > button[type="submit"] { width: 44px; height: 44px; }');
+    expect(storefront).toContain("inert={stripHidden || open}");
+    const css = read("src/app/v2.css") + read("src/app/shop.css");
+    expect(css).toMatch(/\.catalog-search > button\[type="submit"\] \{[^}]*(width|min-width): 4[4-8]px/);
     expect(css).not.toContain("font-size: 11.5px");
     expect(css).not.toMatch(/\.card-desc \{ display: none/);
     expect(css).toContain("visibility: hidden");
   });
 
-  it("automatic editor leads with three levers and a real-choice example", () => {
+  it("automatic pricing has three levers and a real-choice example", () => {
     const editor = read("src/components/customer-choices-editor.tsx");
-    expect(editor).toContain("ظبط 3 حاجات بس");
+    expect(editor).toContain("auto-levers");
     expect(editor).toContain("ده السعر اللي العميل هيشوفه");
     expect(editor).toContain("autoPriceForSelection");
-    expect(editor).toContain("التبديل بين الطريقتين مش بيضيّع");
     // No duplicated lever fields inside the advanced area.
     expect(editor.match(/نسبة الربح ٪/g)).toHaveLength(1);
     expect(editor.match(/أقل سعر للشغلانة/g)).toHaveLength(1);

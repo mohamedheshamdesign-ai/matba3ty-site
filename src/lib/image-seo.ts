@@ -38,5 +38,7 @@ export function arabicImageAlt(productName: string, kind: ImageKind = "main"): s
  * the served filename itself describes the image, e.g.
  * business-cards-printing-egypt-main-a1b2c3d4.webp */
 export function seoMediaId(slugOrName: string, kind: ImageKind, hash: string): string {
-  return `${seoImageBase(slugOrName)}-${kind}-${hash.slice(0, 8)}`.slice(0, 70);
+  // Shorten the name, never the hash: the hash is what proves the content.
+  const ending = `-${kind}-${hash.slice(0, 8)}`;
+  return seoImageBase(slugOrName).slice(0, 70 - ending.length).replace(/-+$/, "") + ending;
 }

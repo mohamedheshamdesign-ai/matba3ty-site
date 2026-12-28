@@ -1,6 +1,8 @@
+import { homeCopy } from "./home-copy";
+import { isShown } from "./product-visibility";
 import "server-only";
 import { z } from "zod";
-import { sections, homeSchema, type HomeContent } from "./home-content";
+import { homeSchema, type HomeContent } from "./home-content";
 import { currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
 import { audit, canAcceptRequests, type State } from "./storage";
@@ -18,20 +20,23 @@ export function homeEditor(state: State) {
   const catalog = publicCatalog(state.config, canAcceptRequests(state));
   const {settings:s} = catalog;
   const products = [...catalog.products,...catalog.inquiries];
+  const copy = homeCopy(s.headline, s.description);
   const initial: HomeContent = state.config.settings.home ?? {
-    headline: catalog.demo ? "عايز تطبع إيه؟" : s.headline,
-    description: catalog.demo ? "اختار مطبوعاتك وحدّد الكمية عشان تحسب السعر بالجنيه. محتار في المقاس أو الخامة؟ ابعت لنا فكرتك للتسعير." : s.description,
-    englishHeading:"Ordering print in Egypt", button:"كل المطبوعات", link:"/#products",
+    headline: copy.headline,
+    description: copy.lead,
+    englishHeading:"Ordering print in Egypt", button:"اتفرج على المطبوعات", link:"/#products",
     secondary:"اطلب عرض سعر",secondaryLink:"/quote",heroImage:"",
     announce:!!s.banner && !catalog.demo,announcement:catalog.demo?"":s.banner,announcementEn:"",announcementLink:"",
     featured:["business-cards","flyers","printing-stickers","printing-presentation-folders"].flatMap(id=>{
       const item = products.find(p=>p.id===id) ?? products.find(p=>p.id===`printing-${id}`);
       return item?[item.id]:[];
-    }),featuredTitle:"",count:4,categories:[],categoryTitle:"اختار القسم",
-    promoTitle:"",promoText:"",promoImage:"",promoLink:"/quote",stepsTitle:"من الملف للمطبعة",
-    steps:["اختار المواصفات وشوف السعر أو اطلب تسعير من الفريق.","ارفع ملفك، وفريقنا يراجعه قبل دخول الطباعة.","تابع طلبك وراجع النسخة النهائية قبل ما نبدأ الطباعة."],
-    faqTitle:"أسئلة متكررة",faq:[],footer:"أفكارك تستاهل تطلع للنور. وإحنا نطبعها على ذوقك.",social:"",
-    email:s.email,whatsapp:s.whatsapp,address:s.address,order:[...sections],hidden:["promo","faq","categories"],
+    }),featuredTitle:"منتجات مختارة",count:4,categories:[],categoryTitle:"اتصفح حسب التصنيف",
+    promoTitle:"",promoText:"",promoImage:"",promoLink:"/quote",stepsTitle:"إزاي تطلب؟",
+    steps:["اختار المنتج واختياراتك وشوف السعر.","دوس «أكد على واتساب» وابعت الرسالة الجاهزة.","نأكد معاك السعر النهائي والتنفيذ قبل ما نبدأ."],
+    faqTitle:"أسئلة شائعة",faq:[],footer:"أفكارك تستاهل تطلع للنور. وإحنا نطبعها على ذوقك.",social:"",
+    email:s.email,whatsapp:s.whatsapp,address:s.address,// What the home page already shows before the first save, so opening the
+    // editor and publishing without a change changes nothing.
+    order:["hero","categories","featured","promo","steps","faq"],hidden:["promo","steps"],
   };
   return {catalog,initial,draft:state.homeDraft,previous:state.previousHome,version:homeVersion(state)};
 }
@@ -45,7 +50,7 @@ export function saveHome(state:State, raw:unknown, person:Staff) {
   if (action==="draft") state.homeDraft=value;
   else {
     const {products,categories,settings} = state.config;
-    const eligible=products.filter(p=>p.active||p.inquiries);
+    const eligible=products.filter(isShown);
     const links=[value.link,value.secondaryLink,value.promoLink,value.announcementLink];
     if (value.featured.some(id=>!eligible.some(p=>p.id===id)) ||
         value.categories.some(id=>!categories.some(c=>c.id===id)) ||

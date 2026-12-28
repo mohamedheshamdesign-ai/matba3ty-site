@@ -72,7 +72,7 @@ describe("quick wins 2026-12-20", () => {
     expect(store).toContain("{catalog.cartOpen && (");
     expect(store).not.toContain('className="mobile-track"');
     expect(store).toContain("trust-strip-list");
-    expect(store).toContain("أسرع طباعة بدون تعقيد");
+    expect(read("src/lib/home-copy.ts")).toContain("أسرع طباعة بدون تعقيد");
     expect(store).not.toContain("موصى به");
   });
 
@@ -104,7 +104,7 @@ describe("quick wins 2026-12-20", () => {
   it("dashboard home shows the WhatsApp leads queue", () => {
     const queue = read("src/components/work-queue.tsx");
     expect(queue).toContain("whatsapp-queue");
-    expect(queue).toContain("جديد لسه ما اتابعتش");
+    expect(queue).toContain('open("leads")');
   });
 });
 
@@ -130,7 +130,7 @@ describe("audit round 2", () => {
       .toContain("يُؤكد على واتساب");
   });
   it("add-on delta states its unit and offline bar never mentions payment", () => {
-    expect(read("src/components/v2/choices.tsx")).toContain("جنيه تقريبًا على إجمالي الطلب");
+    expect(read("src/components/v2/choices.tsx")).toContain("تقريبي، وبيتحسب على إجمالي الطلب كله");
     const status = read("src/components/app-status.tsx");
     expect(status).toContain("النت فصل");
     expect(status).not.toContain("حالة الطلب والدفع");

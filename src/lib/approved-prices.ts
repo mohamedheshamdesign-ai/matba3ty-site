@@ -6,19 +6,22 @@
 // all derive from anchorBase(product), so editing the product price in
 // the dashboard moves every surface together.
 import { startingPriceInfo } from "./discovery";
+import { turnaroundFor } from "./turnaround";
 
 export interface AnchorBase {
   price: number;
   quantity: number;
   unitLabel: string;
+  /** The time shown on the product card, so no other text can disagree. */
+  turnaround?: string;
 }
 
-/** Slugs whose exact default line is the approved base (not preliminary). */
+/** Anchor products and the word for one piece of each. */
 const ANCHOR_UNIT: Record<string, string> = {
-  "business-cards": "100 كارت",
-  "printing-business-cards": "100 كارت",
-  flyers: "100 فلاير",
-  "printing-flyers": "100 فلاير",
+  "business-cards": "كارت",
+  "printing-business-cards": "كارت",
+  flyers: "فلاير",
+  "printing-flyers": "فلاير",
 };
 
 export const isApprovedSlug = (slug: string | undefined | null): boolean =>
@@ -27,6 +30,8 @@ export const isApprovedSlug = (slug: string | undefined | null): boolean =>
 type AnchorProduct = {
   slug: string;
   saleMode?: string;
+  categoryId?: string;
+  turnaroundText?: string;
   startingPrice?: string;
   startingPriceUnit?: string;
   combinationPrices?: { selections?: { groupId: string; valueId: string }[]; price: string }[];
@@ -40,16 +45,25 @@ export function anchorBase(product: AnchorProduct | null | undefined): AnchorBas
   if (!product || !isApprovedSlug(product.slug)) return null;
   const info = startingPriceInfo(product);
   if (!info || !(info.price > 0) || !info.quantity) return null;
-  return { price: info.price, quantity: info.quantity, unitLabel: ANCHOR_UNIT[product.slug] };
+  return { price: info.price, quantity: info.quantity, unitLabel: `${info.quantity} ${ANCHOR_UNIT[product.slug]}` };
 }
 
 /** Both anchors from a catalog product list, for hero/FAQ/cart copy. */
-export function anchorBases(products: readonly AnchorProduct[]): {
+export function anchorBases(
+  products: readonly AnchorProduct[],
+  categories: readonly { id: string; turnaroundText?: string }[] = [],
+): {
   cards: AnchorBase | null;
   flyers: AnchorBase | null;
 } {
-  const find = (slugs: string[]) =>
-    anchorBase(products.find((p) => slugs.includes(p.slug)));
+  const find = (slugs: string[]) => {
+    const product = products.find((p) => slugs.includes(p.slug));
+    const base = anchorBase(product);
+    if (!base || !product) return null;
+    const categoryId = product.categoryId ?? "";
+    const { text } = turnaroundFor({ ...product, categoryId }, categories.find((c) => c.id === categoryId));
+    return { ...base, turnaround: text };
+  };
   return {
     cards: find(["business-cards", "printing-business-cards"]),
     flyers: find(["flyers", "printing-flyers"]),

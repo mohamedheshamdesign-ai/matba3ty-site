@@ -50,14 +50,17 @@ test("current storefront and authorized dashboard fit six viewport widths with c
   const readyImages = async (loadAll: boolean) =>
     page.evaluate(async (loadAll) => {
       await document.fonts.ready;
-      const images = [...document.images];
+      const images = [...document.images].filter((image) => image.checkVisibility());
       const selected = loadAll
         ? images
         : images.filter((image) => {
             const rect = image.getBoundingClientRect();
             return rect.bottom > 0 && rect.top < innerHeight;
           });
-      for (const image of selected) image.scrollIntoView({ block: "center" });
+      for (const image of selected) {
+        image.scrollIntoView({ block: "center" });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
       const failed: string[] = [];
       await Promise.all(selected.map(async (image) => {
         if (!image.complete) {
@@ -102,7 +105,7 @@ test("current storefront and authorized dashboard fit six viewport widths with c
       });
 
       await page.goto("/products/flyers");
-      await expect(page.locator(".product-detail h1")).toBeVisible();
+      await expect(page.locator("main h1")).toBeVisible();
       expect(await noOverflow(), `product overflow at ${width}px`).toBe(true);
       const missingProductImages = await readyImages(fullPage);
       expect(missingProductImages, `missing product images at ${width}px`).toEqual([]);

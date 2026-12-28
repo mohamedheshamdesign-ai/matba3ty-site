@@ -55,7 +55,8 @@ const config: NextConfig = {
   devIndicators: false,
   // Keep the canonical and share tags in the initial head. A fast navigation
   // can otherwise retain streamed category tags in the product page body.
-  htmlLimitedBots: /bot|crawler|spider|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|slackbot|discordbot/i,
+  // Every visitor and checker gets them there, not only known bots.
+  htmlLimitedBots: /.*/,
   experimental: { globalNotFound: true },
   outputFileTracingRoot: process.cwd(),
   turbopack: { root: process.cwd() },

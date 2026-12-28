@@ -2,6 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { audit, mutate } from "./storage";
+import type { ShopConfig, Staff } from "./schema";
+import { currentStaff, HttpError } from "./security";
+import { linePricesInput, priceLines } from "./line-prices";
+import { addMoney } from "./money";
 
 // WhatsApp order/lead recording: clicking «اطلب على واتساب» records the
 // complete request in the dashboard BEFORE wa.me opens — customer name and
@@ -77,15 +81,53 @@ export const whatsappLeadInput = z.object({
   customerEmail: text(160),
   destination: text(300),
   notes: text(1000),
+  /** Configured lines; when present the server's own price is recorded. */
+  lines: linePricesInput.shape.lines.optional(),
   orderRef: text(60),
   source: text(600),
   referrer: text(200),
   page: text(200),
 });
 
+type LeadInput = z.infer<typeof whatsappLeadInput>;
+
+/** Replace browser-reported product text and price with what the shop's own
+ * data says for the same lines. Lines without a current price are named as
+ * such and never counted in the total. */
+export function verifiedLeadLines(
+  config: ShopConfig,
+  input: Pick<LeadInput, "lines" | "productName" | "choices" | "quantity">,
+): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "preliminaryPrice">> {
+  const lines = input.lines?.length ? priceLines(config, input.lines) : [];
+  if (!lines.length || lines.some((line) => line.status === "unavailable" || line.status === "changed"))
+    // The product changed under the customer: keep their words, but a price
+    // the shop cannot reproduce is not recorded as a price.
+    return lines.length ? { shownPrice: undefined, preliminaryPrice: undefined } : {};
+  const total = addMoney(...lines.map((line) => line.price ?? 0)) ?? 0;
+  return {
+    productName: lines.map((line) => line.name).join(" + "),
+    choices: lines.length === 1
+      ? lines[0].options
+      : lines.map((line, index) =>
+          `${index + 1}. ${line.name} — ${line.options} — الكمية ${line.quantity} — ${line.price ? `${line.price} جنيه` : "سعر بيتأكد"}`,
+        ).join(" | "),
+    quantity: lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0),
+    shownPrice: total > 0 ? String(total) : undefined,
+    preliminaryPrice: lines.some((line) => line.preliminary) || undefined,
+  };
+}
+
+/** Keep every open lead: finished ones leave the list first. */
+export function trimLeads(leads: WhatsAppLead[], limit = 1000): WhatsAppLead[] {
+  let excess = leads.length - limit;
+  if (excess <= 0) return leads;
+  const kept = leads.filter((lead) => lead.status !== "done" || excess-- <= 0);
+  return kept.slice(-limit);
+}
+
 export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
   const input = whatsappLeadInput.parse(raw);
-  const lead: WhatsAppLead = {
+  let lead: WhatsAppLead = {
     id: randomUUID(),
     createdAt: new Date().toISOString(),
     status: "new",
@@ -107,24 +149,24 @@ export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
     ...(input.page ? { page: input.page } : {}),
   };
   await mutate((state) => {
-    state.whatsappLeads = [...(state.whatsappLeads ?? []), lead].slice(-1000);
-    audit(state, "whatsapp", "whatsapp.lead", lead.productName || lead.origin);
+    // The lead is its own dated record. It stays out of the staff audit log,
+    // which customer clicks would otherwise push out of its 500 entries.
+    lead = JSON.parse(JSON.stringify({ ...lead, ...verifiedLeadLines(state.config, input) }));
+    state.whatsappLeads = trimLeads([...(state.whatsappLeads ?? []), lead]);
   });
   return lead;
 }
 
 export async function updateWhatsAppLeadStatus(
-  actorName: string,
+  actor: Staff,
   id: string,
   status: WhatsAppLeadStatus,
-): Promise<boolean> {
-  let found = false;
+): Promise<void> {
   await mutate((state) => {
+    const person = currentStaff(state.staff, actor, "leads", state.authChanges);
     const lead = (state.whatsappLeads ?? []).find((item) => item.id === id);
-    if (!lead) return;
+    if (!lead) throw new HttpError(404, "طلب الواتساب ده مش موجود.");
     lead.status = status;
-    found = true;
-    audit(state, actorName, "whatsapp.lead.status", `${id}:${status}`);
+    audit(state, person.name, "whatsapp.lead.status", `${id}:${status}`);
   });
-  return found;
 }

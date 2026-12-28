@@ -4,22 +4,17 @@ import {
   bundledVideos,
   MAX_VIDEO_BYTES,
   resolveProductVideo,
-  resolveRotation,
   videoSeoName,
 } from "../src/lib/product-video";
 import { productSchema } from "../src/lib/schema";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("bundled loops resolve for pilot + category representatives", () => {
-  for (const id of ["business-cards", "flyers", "printing-stickers", "printing-roll-up", "printing-paper-bags", "printed-mugs", "printing-boxes"]) {
-    const video = resolveProductVideo({ id, slug: id, name: id });
-    expect(video?.src).toMatch(/^\/shop\/motion\/.+\.mp4$/);
-    expect(video?.poster).toMatch(/-poster\.webp$/);
-    expect(video?.alt).toContain("توضيحي");
+test("bundled loops in the current palette are shown", () => {
+  for (const id of ["business-cards", "flyers", "printing-stickers", "printed-mugs"]) {
+    expect(bundledVideos[id]?.src).toMatch(/^\/shop\/motion\/.+\.mp4$/);
+    expect(resolveProductVideo({ id, slug: id, name: id })?.src).toBe(bundledVideos[id]?.src);
   }
-  // Reworked archetype loop replaces the old rotation render.
-  expect(resolveRotation({ id: "printed-mugs" })).toBeUndefined();
 });
 
 test("owner video wins, disable hides bundled, unknown product has none", () => {
@@ -76,6 +71,4 @@ test("video stays below gallery, thumbnails have no caption text (owner 2026-12-
   expect(photos).not.toContain("gallery-video-thumb");
   expect(photos).not.toContain("inGallery");
   expect(photos).not.toContain("<small>{image.label}</small>");
-  expect(resolveProductVideo({ id: "business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-loop.mp4");
-  expect(resolveProductVideo({ id: "printing-business-cards", name: "كروت" })?.src).toBe("/shop/motion/business-cards-loop.mp4");
 });

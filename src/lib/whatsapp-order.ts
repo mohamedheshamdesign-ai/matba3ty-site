@@ -1,3 +1,5 @@
+import { addMoney } from "./money";
+
 // Builds the customer WhatsApp confirmation message for a saved order.
 // Pure helper so it can be unit tested with fake data.
 export interface WhatsAppOrderLine {
@@ -59,8 +61,12 @@ export function buildWhatsAppOrderMessage(order: WhatsAppOrderDetails): string {
     );
   return parts.join("\n");
 }
+/** The only place a customer WhatsApp link is built. */
+export function whatsappUrl(whatsapp: string, text = ""): string {
+  return `https://wa.me/${whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
 export function whatsappOrderUrl(whatsapp: string, order: WhatsAppOrderDetails): string {
-  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppOrderMessage(order))}`;
+  return whatsappUrl(whatsapp, buildWhatsAppOrderMessage(order));
 }
 
 export interface WhatsAppCustomer {
@@ -95,6 +101,8 @@ export interface WhatsAppProductOrder {
   preliminary?: boolean;
   sourceRef?: string;
   customer?: WhatsAppCustomer;
+  /** The customer's answer to «التصميم جاهز؟». */
+  design?: string;
 }
 
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
@@ -125,7 +133,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
     parts.push(`*${order.preliminary ? "الإجمالي المبدئي قبل الشحن" : "الإجمالي قبل الشحن"}:* ${egp(String(order.price))}`);
   else parts.push("*السعر:* محتاج تأكيد على واتساب");
-  parts.push(DESIGN_PLACEHOLDER);
+  parts.push(order.design?.trim() ? `التصميم: ${order.design.trim()}.` : DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
   parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
@@ -133,7 +141,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
 }
 
 export function whatsappProductUrl(whatsapp: string, order: WhatsAppProductOrder): string {
-  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppProductMessage(order))}`;
+  return whatsappUrl(whatsapp, buildWhatsAppProductMessage(order));
 }
 
 export interface WhatsAppCartLine {
@@ -168,7 +176,7 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
     parts.push(`• الكمية: ${line.quantity} قطعة`);
     if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);
     if (line.price !== null && Number.isFinite(line.price) && line.price > 0) {
-      total += line.price;
+      total = addMoney(total, line.price) ?? total;
       const linePreliminary = line.preliminary ?? order.preliminary;
       parts.push(`• ${linePreliminary ? "سعر البند المبدئي" : "سعر البند"}: ${egp(String(line.price))}`);
     } else {
@@ -190,5 +198,5 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
 }
 
 export function whatsappCartUrl(whatsapp: string, order: WhatsAppCartOrder): string {
-  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(buildWhatsAppCartMessage(order))}`;
+  return whatsappUrl(whatsapp, buildWhatsAppCartMessage(order));
 }

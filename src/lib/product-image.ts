@@ -1,7 +1,8 @@
+import studioPhotos from "./studio-photos.json";
 import { vistaprintProductSeeds } from "./vistaprint-catalog";
 
 // Product photography v4 (2026-12-18 launch round): every product ships a
-// main / detail / size-guide gallery with descriptive SEO filenames
+// main / detail / third-view gallery with descriptive SEO filenames
 // (e.g. business-cards-printing-egypt-main.webp) and Arabic alt text.
 // Files live in public/shop, decoded at build from
 // assets/product-images/*.webp.b64. Owner-uploaded images get the same
@@ -109,7 +110,8 @@ export const legacyBundledImages = new Set([
 ]);
 
 export function isBundledImage(id: string): boolean {
-  return bundledProductImages.has(id) || legacyBundledImages.has(id) ||
+  // life-*: prints in real places (life-photos.ts).
+  return bundledProductImages.has(id) || /^life-[a-z-]+$/.test(id) || legacyBundledImages.has(id) ||
     [...legacyBundledImages].some(
       (base) => id === `${base}-detail` || id === `${base}-size`,
     );
@@ -131,6 +133,10 @@ export function productImage(id: string, image: string) {
   if (image) return image;
   return bundledGalleries[id]?.main ?? "";
 }
+
+/** Launch products photographed in the Blender studio (28 December 2026).
+ * Their third picture is another angle of the product, not a size guide. */
+const studioAngles = new Set(Object.values(studioPhotos).flat().map((name) => `${name}-size`));
 
 export type GalleryKind = "main" | "detail" | "size" | "extra";
 
@@ -171,7 +177,7 @@ export function productGallery(product: {
         : kind === "detail"
           ? "تفاصيل قريبة"
           : kind === "size"
-            ? "دليل المقاس"
+            ? studioAngles.has(image) ? "من زاوية تانية" : "دليل المقاس"
             : `صورة إضافية ${index + 1}`;
     const alt =
       kind === "main"
@@ -181,7 +187,7 @@ export function productGallery(product: {
         : kind === "detail"
           ? `تفاصيل قريبة لخامة وتشطيب ${product.name} من مطبعتي`
           : kind === "size"
-            ? `دليل مقاس ${product.name} من مطبعتي`
+            ? studioAngles.has(image) ? `${product.name} من زاوية تانية، تصميم للتوضيح` : `دليل مقاس ${product.name} من مطبعتي`
             : `${product.name} — صورة إضافية ${index + 1} من مطبعتي`;
     return { id: image, kind, label, alt };
   });

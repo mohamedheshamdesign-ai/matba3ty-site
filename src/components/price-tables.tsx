@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { RowMenu } from "./row-menu";
+import { plainNumber } from "@/lib/number-input";
+import type { EditorGuard } from "./admin";
 
 type PriceTable = ShopConfig["priceTables"][number];
 
@@ -18,7 +20,9 @@ export function PriceTablesEditor({
   version,
   busy,
   action,
+  editorGuard,
 }: {
+  editorGuard: Ref<EditorGuard>;
   config: ShopConfig;
   version: string;
   busy: boolean;
@@ -30,12 +34,17 @@ export function PriceTablesEditor({
   const [selectedId, setSelectedId] = useState(config.priceTables[0]?.id ?? "");
   const [query, setQuery] = useState("");
   const dirty = JSON.stringify(tables) !== JSON.stringify(config.priceTables);
+  const saved = useRef(false);
+  useImperativeHandle(editorGuard, (): EditorGuard => ({
+    version, changed: () => !saved.current && dirty,
+  }), [version, dirty]);
   const selected = tables.find((table) => table.id === selectedId) ?? tables[0];
   const visible = tables.filter((table) =>
     table.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
   function patchCell(tableId: string, rowIndex: number, cellIndex: number, value: string) {
+    saved.current = false;
     setTables((current) =>
       current.map((table) =>
         table.id !== tableId
@@ -56,12 +65,12 @@ export function PriceTablesEditor({
   }
 
   return (
-    <section className="stack" aria-label="جداول أسعار الملف">
+    <section className="stack" aria-label="أسعار ملف الإكسل">
       <div className="panel stack">
         <h2>جداول أسعار ملفك ({tables.length} جدول)</h2>
         <p>
           الجداول دي من ملف الإكسل اللي رفعته، وكل أسعارها{" "}
-          <strong>مبدئية</strong> لحد ما تعتمد سعر المنتج من مركز الأسعار.
+          <strong>مبدئية</strong> لحد ما تعتمد سعر المنتج من «مراجعة الأسعار».
           عدّل أي خلية زي الإكسل وبعدين احفظ. سعر الكروت والفلاير الأساسي
           بييجي من بيانات المنتج نفسه وبيظهر هو هو في كل حتة.
         </p>
@@ -88,7 +97,7 @@ export function PriceTablesEditor({
             <tbody>
               {visible.map((table) => (
                 <tr key={table.id} aria-current={selected?.id === table.id || undefined}>
-                  <td>
+                  <td data-label="الجدول">
                     <strong>{table.name}</strong>
                     {table.note && (
                       <>
@@ -97,12 +106,12 @@ export function PriceTablesEditor({
                       </>
                     )}
                   </td>
-                  <td>{table.productSlug || "—"}</td>
-                  <td>{table.rows.length}</td>
-                  <td>
+                  <td data-label="المنتج المرتبط">{table.productSlug || "—"}</td>
+                  <td data-label="الصفوف">{table.rows.length}</td>
+                  <td data-label="الحالة">
                     <span className="pm-status">سعر مبدئي للاعتماد</span>
                   </td>
-                  <td>
+                  <td data-label="إجراءات">
                     <RowMenu
                       label={`إجراءات جدول ${table.name}`}
                       items={[
@@ -143,7 +152,7 @@ export function PriceTablesEditor({
         <div className="panel stack">
           <div className="row between">
             <h2>{selected.name}</h2>
-            <span className="pm-status">أسعار مبدئية — الاعتماد من مركز الأسعار</span>
+            <span className="pm-status">أسعار مبدئية — الاعتماد من «مراجعة الأسعار»</span>
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table price-table-grid">
@@ -170,7 +179,7 @@ export function PriceTablesEditor({
                           value={row.cells[cellIndex] ?? ""}
                           placeholder="—"
                           onChange={(event) =>
-                            patchCell(selected.id, rowIndex, cellIndex, event.target.value)
+                            patchCell(selected.id, rowIndex, cellIndex, plainNumber(event.target.value))
                           }
                         />
                       </td>
@@ -194,7 +203,10 @@ export function PriceTablesEditor({
           disabled={busy || !dirty}
           onClick={() =>
             void action(
-              () => api("admin", { section: "priceTables", value: tables, version }, "PATCH"),
+              async () => {
+                await api("admin", { section: "priceTables", value: tables, version }, "PATCH");
+                saved.current = true;
+              },
               "اتحفظت جداول الأسعار. لسه مبدئية لحد الاعتماد.",
             )
           }

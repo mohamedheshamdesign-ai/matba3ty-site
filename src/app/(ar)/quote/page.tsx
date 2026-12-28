@@ -1,5 +1,6 @@
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
+import { quoteFormCatalog } from "@/lib/listing";
 import { QuoteRequest } from "@/components/quote-request";
 import { quoteFields } from "@/lib/quote-handoff";
 
@@ -25,7 +26,7 @@ export default async function QuotePage({
     <QuoteRequest
       key={JSON.stringify([product?.id, fields])}
       fields={fields}
-      catalog={catalog}
+      catalog={quoteFormCatalog(catalog)}
       initial={product?.id ?? ""}
     />
   );

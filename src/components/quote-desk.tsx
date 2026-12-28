@@ -3,8 +3,9 @@ import { isStaging } from "@/lib/staging";
 import { StagingMessage } from "./staging-message";
 import { useState } from "react";
 import type { staffView } from "@/lib/quotations";
-import { api, egp } from "@/lib/client";
+import { api, egp, UnconfirmedResponse } from "@/lib/client";
 import { QuoteSummary, quoteLabels, quoteMessage } from "./quote-summary";
+import { ArrowRight } from "lucide-react";
 import type { OfferDraft } from "@/lib/job-management";
 type Attempts = Record<string, {total:string;message:string}>;
 
@@ -155,7 +156,7 @@ function OfferForm({
         />
       </label>
       {!!terms && terms.trim().length < 3 && (
-        <p role="alert">اكتب شروط العرض في ٣ حروف على الأقل.</p>
+        <p role="alert">اكتب شروط العرض في 3 حروف على الأقل.</p>
       )}
       {explain && (
         <div className="offer-preview">
@@ -215,6 +216,15 @@ export function QuoteDesk({
   const [query, setQuery] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // Every offer opened stays mounted, so a half-written price is still there
+  // after a look at the list.
+  const [current, setCurrent] = useState(() => quotes.find((q) => q.number === initialQuery)?.number ?? "");
+  const [opened, setOpened] = useState<string[]>(() => (current ? [current] : []));
+  const show = (number: string) => {
+    setMessage("");
+    setCurrent(number);
+    setOpened((list) => (!number || list.includes(number) ? list : [...list, number]));
+  };
   const visible = quotes.filter(
     (q) =>
       (!filter || q.status === filter) &&
@@ -225,41 +235,43 @@ export function QuoteDesk({
   );
   return (
     <section className="stack quote-queue">
-      <div className="grid two">
-        <label>
-          بحث بالاسم أو الرقم
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      {!current && !!quotes.length && <div className="list-filters">
+        <label className="list-search"><span className="sr-only">بحث بالاسم أو الرقم</span>
+          <input type="search" value={query} placeholder="ابحث بالاسم أو الموبايل أو رقم العرض…" onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <label>
-          حالة العرض
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">الكل</option>
-            {Object.entries(quoteLabels).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
+        <select aria-label="حالة العرض" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">كل الحالات</option>
+          {Object.entries(quoteLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>}
+      {!current && !visible.length && <p className="admin-empty" role="status">{quotes.length ? "مفيش عروض كده. غيّر البحث أو الحالة." : "لسه محدش طلب عرض سعر. أول طلب من صفحة «اطلب عرض سعر» هيظهر هنا."}</p>}
+      {!current && !!visible.length && <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead><tr><th>العميل</th><th>طالب إيه</th><th>التاريخ</th><th>السعر</th><th>الحالة</th><th><span className="sr-only">افتح</span></th></tr></thead>
+          <tbody>
+            {visible.map((q) => (
+              <tr key={q.number}>
+                <td data-label="العميل"><button type="button" className="cell-link" onClick={() => show(q.number)}><bdi>{q.name}</bdi></button><small className="lead-when" dir="ltr">{q.number}</small></td>
+                <td data-label="طالب إيه"><span>{(!q.items[0]?.product && q.items[0]?.notes.split("\n")[0].slice(0, 60)) || q.items[0]?.title} × {q.items[0]?.quantity}{q.items.length > 1 && <small> و{q.items.length - 1} كمان</small>}</span></td>
+                <td data-label="التاريخ">{new Date(q.createdAt).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" })}</td>
+                <td data-label="السعر">{q.offer ? <bdi>{egp(q.offer.total)}</bdi> : q.draft?.total ? <small>مسودة</small> : "—"}</td>
+                <td data-label="الحالة"><span className="lead-status" data-tone={{ pending: "orange", offered: "violet", accepted: "green", declined: "red" }[q.status]}>{quoteLabels[q.status]}</span></td>
+                <td className="cell-action"><button type="button" className={q.status === "pending" ? "button" : "button secondary"} aria-label={`افتح عرض ${q.number}`} onClick={() => show(q.number)}>{q.status === "pending" ? "سعّره" : "افتحه"}</button></td>
+              </tr>
             ))}
-          </select>
-        </label>
-      </div>
-      {message && (
-        <p className="notice" role="status">
-          {message}
-        </p>
-      )}
-      {!visible.length && <p>مفيش عروض مطابقة حاليًا.</p>}
-      {visible.map((q) => (
-        <article key={q.number} className="panel stack brief">
+          </tbody>
+        </table>
+      </div>}
+      {current && <button type="button" className="text-link admin-back" onClick={() => show("")}><ArrowRight size={16} aria-hidden />كل العروض</button>}
+      {message && <p className="notice" role="status">{message}</p>}
+      {quotes.filter((q) => opened.includes(q.number)).map((q) => (
+        <article key={q.number} className="panel stack brief" style={q.number === current ? undefined : { display: "none" }}>
           <div className="row between">
             <h2>{q.name}</h2>
             {isStaging() ? <StagingMessage channel="phone" /> : <a dir="ltr" href={`tel:${q.phone}`}>
               {q.phone}
             </a>}
-            <time>{new Date(q.createdAt).toLocaleDateString("ar-EG")}</time>
+            <time>{new Date(q.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}</time>
           </div>
           <QuoteSummary quote={q} />
           {q.items.map((i, n) =>
@@ -283,8 +295,6 @@ export function QuoteDesk({
                     if (!current) throw new Error("تعذّر تأكيد حالة العرض. جرّب تحديث الحالة تاني.");
                     const attempt = uncertain[q.number];
                     setUncertain((items) => { const copy = {...items}; delete copy[q.number]; return copy; });
-                    setFilter("");
-                    setQuery(q.number);
                     setMessage(!current.offer ? "العرض لسه بانتظار التسعير. راجع المسودة قبل النشر." :
                       current.offer.total === attempt.total && current.offer.message === attempt.message
                         ? "العرض محفوظ بالفعل. راجع الحالة الحالية من غير إعادة النشر."
@@ -313,13 +323,14 @@ export function QuoteDesk({
                       "PATCH",
                     );
                     await published(saved);
-                    setFilter("");
-                    setQuery(saved.number);
                     setMessage("العرض متاح للعميل في التتبّع. بلّغه بمراجعته.");
-                  } catch {
+                  } catch (error) {
+                    // A clear refusal has a reason; only a lost reply is uncertain.
+                    if (!(error instanceof UnconfirmedResponse)) {
+                      setMessage((error as Error).message);
+                      return;
+                    }
                     setUncertain((items) => ({...items,[q.number]:{total,message}}));
-                    setQuery(q.number);
-                    setFilter("");
                     setMessage("لازم نتأكد من الحالة المحفوظة قبل أي نشر تاني.");
                   } finally {
                     setBusy(false);

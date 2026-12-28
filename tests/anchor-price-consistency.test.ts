@@ -46,6 +46,17 @@ describe("anchor price consistency (one source)", () => {
     expect(JSON.stringify(schema)).toContain("310 جنيه للمية");
   });
 
+  it("the FAQ repeats the card time written in the dashboard", () => {
+    const written = { ...cards, turnaroundText: "أسبوع لعشر أيام" };
+    const text = JSON.stringify(homeFaqSchema(undefined, anchorBases([written, flyers])));
+    expect(text).toContain("أسبوع لعشر أيام");
+    expect(text).not.toContain("24–48");
+    // Nothing written: the time the owner approved stays.
+    expect(JSON.stringify(homeFaqSchema(undefined, anchorBases([cards, flyers])))).toContain("24–48 ساعة");
+    // A time written for the whole category counts too.
+    expect(anchorBases([{ ...cards, slug: "printing-business-cards", categoryId: "cards" }], [{ id: "cards", turnaroundText: "3 أيام" }]).cards?.turnaround).toBe("3 أيام");
+  });
+
   it("JSON-LD offer price is the derived base, scoped to 100", () => {
     const ld = JSON.parse(productData(flyers as never, "فلاير").__html);
     const product = ld["@graph"][0];

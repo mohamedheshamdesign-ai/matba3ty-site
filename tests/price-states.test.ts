@@ -106,11 +106,12 @@ describe("dashboard wording and home order", () => {
   const queue = read("src/components/work-queue.tsx");
   const center = read("src/components/price-center.tsx");
 
-  it("home order: intervention, readiness, price centre, today queue, reports", () => {
-    const order = ["إيه اللي محتاجك دلوقتي؟", "جاهزية البيع", "{!production && children}", "طابور التشغيل اليوم", "home-reports"];
+  it("home order: what needs you first, then today queue, readiness folded", () => {
+    const order = ["إيه اللي محتاجك دلوقتي؟", "whatsapp-queue"];
     const positions = order.map((text) => queue.indexOf(text));
     expect(positions.every((pos) => pos >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(queue).toContain("readiness-details");
   });
 
   it("readiness groups blocking vs improving, products as success", () => {
@@ -124,25 +125,24 @@ describe("dashboard wording and home order", () => {
     expect(queue).toContain("{work && production && <div className=\"queue-filters\">");
   });
 
-  it("four approval buttons with explanations, wired to real actions", () => {
+  it("one table with an approve, edit or set price action, wired to real actions", () => {
     for (const label of [
-      "مراجعة الأسعار منتجًا منتجًا",
-      "اعتماد السعر الأساسي",
-      "اعتماد سياسة ظهور السعر",
-      "فتح بيانات الورق والتشطيب الناقصة",
+      "مستني موافقتك",
+      "حط سعر",
+      "خلي الأسعار نهائية",
     ]) expect(center).toContain(label);
     const admin = read("src/components/admin.tsx");
     expect(admin).toContain("approveBasePrice=");
     expect(admin).toContain("seededPrice: false");
-    expect(admin).toContain("priceStateHeadline(homePriceSummary.states)");
+    // Final prices stay locked while any product has no price.
+    expect(center).toContain("disabled={blocked}");
   });
 
   it("storefront: one clarification, shipping line, no repeated preliminary", () => {
     const product = read("src/components/v2/product.tsx");
     const cart = read("src/components/v2/cart-page.tsx");
     const storefront = read("src/components/v2/storefront.tsx");
-    expect(product).toContain("إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب");
-    expect(product).toContain("الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب");
+    expect(product).toContain("قبل الشحن. الشحن بيتأكد على واتساب حسب عنوانك.");
     expect(cart).toContain("إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب");
     expect(cart).toContain("الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب");
     expect(cart).not.toContain("الإجمالي المبدئي");
@@ -151,12 +151,10 @@ describe("dashboard wording and home order", () => {
     expect(storefront).not.toContain("تكلفة مبدئية بتظهر");
   });
 
-  it("dashboard text is big in screens, popups and scroll areas", () => {
-    const css = read("src/app/v2.css");
-    expect(css).toContain(".admin-shell { font-size: 17.5px");
-    expect(css).toContain(".admin-modal {");
-    expect(css).toContain("font-size: 17.5px; line-height: 1.75;");
-    expect(css).toContain(".product-editor-modal");
-    expect(css).toContain("scrollbar-width: thin");
+  it("dashboard text stays readable without filling the screen", () => {
+    const css = read("src/app/admin.css");
+    expect(css).toMatch(/\.admin-shell \{[^}]*font-size: 15px/);
+    const sizes = [...css.matchAll(/font-size: ([\d.]+)px/g)].map((match) => Number(match[1]));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   });
 });

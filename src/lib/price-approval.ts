@@ -76,7 +76,8 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const priced: PriceApprovalSummary["priced"] = [];
   const quote: Product[] = [];
   const missing: PriceApprovalSummary["missing"] = [];
-  const active = config.products.filter((item) => item.active);
+  // Everything a customer can see, whether or not direct sale is open.
+  const active = config.products.filter((item) => item.active || item.inquiries);
   for (const product of active) {
     if (product.saleMode === "quote") {
       quote.push(product);

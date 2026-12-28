@@ -30,6 +30,17 @@ export function fixProductName(name: string): string {
   return fixed.replace(/\s+/g, " ").trim();
 }
 
+/** Old imported packs carry the form's own placeholder («كام x كام user will
+ * enter») where the customer was meant to write a value. The stored pack
+ * stays as it is; customers read a plain phrase instead. */
+export function fixPackName(name: string): string {
+  return name
+    .replace(/كام\s*[x×]\s*كام\s*user will enter/gi, "المقاس حسب طلبك")
+    .replace(/ما تريد تصميمه\s*user will enter/gi, "التصميم حسب طلبك")
+    .replace(/\s*user will enter/gi, " حسب طلبك")
+    .replace(/\s+/g, " ").trim();
+}
+
 export function fixImageAlt(alt: string | undefined): string | undefined {
   if (!alt) return alt;
   let fixed = fixProductName(alt);
@@ -41,3 +52,7 @@ export function fixImageAlt(alt: string | undefined): string | undefined {
   fixed = fixed.replace(/^(تصميم [^—]*?)\s+مطبوعة(?=\s|—|$)/, "$1");
   return fixed;
 }
+
+/** One digit style on screen: Arabic-Indic digits become 0-9. */
+export const plainDigits = (text = "") =>
+  text.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632));

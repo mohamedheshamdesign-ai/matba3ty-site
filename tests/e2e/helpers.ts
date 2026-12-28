@@ -1,0 +1,62 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+
+type Group = { id: string; defaultValueId: string; values: { id: string }[] };
+
+/** One pick per customer choice, as the shop sends it. */
+export async function picks(request: APIRequestContext, productId: string, wanted: Record<string, string> = {}) {
+  const catalog = await (await request.get("/api/v1/catalog")).json();
+  const product = [...catalog.products, ...(catalog.inquiries ?? [])]
+    .find((item: { id: string }) => item.id === productId);
+  return (product.customerChoices as Group[]).map((group) => ({
+    groupId: group.id, valueId: wanted[group.id] ?? group.defaultValueId,
+  }));
+}
+
+/** Shows the dashboard side list, which a phone keeps behind a button. */
+export async function openMenu(page: Page) {
+  await expect(page.locator(".admin-main")).toBeVisible();
+  const menu = page.locator(".admin-menu-button");
+  if (await menu.isVisible() && await menu.getAttribute("aria-expanded") === "false") await menu.click();
+}
+
+const places: Record<string, string[]> = {
+  "الطلبات": ["leads", "orders", "quotations", "production", "pos"],
+  "العملاء": ["customers"],
+  "المنتجات": ["products", "prices", "choiceGroups", "categories"],
+  "شكل المتجر": ["storefront"],
+  "الفلوس": ["money", "stock", "reports"],
+};
+
+/** Opens a dashboard section on a phone or a desktop: its place in the side
+ * list first, then its tab (or its row on the settings page). */
+export async function openSection(page: Page, id: string) {
+  await openMenu(page);
+  const place = Object.keys(places).find((name) => places[name].includes(id)) ?? "الإعدادات";
+  await page.locator("#admin-navigation button[data-section]").filter({ hasText: place }).click();
+  const tab = page.locator(`#main button[data-section="${id}"]`).first();
+  if (await page.locator("#main").getAttribute("data-tab") !== id && await tab.isVisible()) await tab.click();
+}
+
+/** Opens one quotation from the list and returns its page. */
+export async function openQuote(page: Page, number: string) {
+  await openSection(page, "quotations");
+  const record = page.locator("article.brief").filter({ hasText: number });
+  if (!(await record.isVisible())) await page.getByRole("button", { name: new RegExp(`عرض ${number}`) }).first().click();
+  await expect(record).toBeVisible();
+  return record;
+}
+
+/** Uses the 3-dot menu of one table row. */
+export async function rowAction(page: Page, row: string | RegExp, action: string) {
+  await page.getByRole("button", { name: row }).first().click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+export const openOrder = (page: Page, number: string) =>
+  rowAction(page, `إجراءات الطلب ${number}`, "فتح التفاصيل والتعديل");
+
+/** The production page opens on the board; the filters live in the list. */
+export async function openWorkList(page: Page) {
+  await openSection(page, "production");
+  await page.getByRole("button", { name: "قايمة", exact: true }).click();
+}

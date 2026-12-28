@@ -213,7 +213,10 @@ export function calculateAutoPrice(
         .plus(auto.setupSheets);
   const sheetsTotal = sheetsGood.plus(wasteSheets);
 
-  const masterPaper = masterSheetPrice(input.paper, auto);
+  // Cutting a bought sheet into press sheets applies only once the owner links
+  // the product to a press. Without one the paper price counts per press
+  // sheet, so an existing price never moves on its own.
+  const masterPaper = machine ? masterSheetPrice(input.paper, auto) : boughtSheetPrice(input.paper, auto);
   const paperSheetPrice = masterPaper ?? dec(auto.paperSheetPrice);
   if (!paperSheetPrice.greaterThan(0)) missing.push("سعر فرخ الورق لسه ما اتحددش.");
   const [boughtW, boughtH] = (input.paper?.sizeCm || "").split("x").map((cm) => Number(cm) * 10).sort((x, y) => x - y);
@@ -261,7 +264,7 @@ export function calculateAutoPrice(
     paperSheetPrice: round2(paperSheetPrice),
     paperFromMaster: masterPaper !== null,
     paperCost: round2(paperCost),
-    sheetsPerParent: masterPaper ? sheetsPerParent(input.paper?.sizeCm, auto) : 1,
+    sheetsPerParent: masterPaper && machine ? sheetsPerParent(input.paper?.sizeCm, auto) : 1,
     printCost: round2(printCost),
     platesCost: round2(platesCost),
     plates,

@@ -119,3 +119,13 @@ it("the price card's parts always add up to the price", () => {
     expect(parts.reduce((sum, part) => sum + part.amount, 0)).toBeCloseTo(result.total, 1);
   }
 });
+
+describe("prices already on the live site", () => {
+  it("keeps charging the paper price per press sheet until a press is linked", () => {
+    const auto = { ...demoConfig.products[0].autoPricing, sheetW: 350, sheetH: 500, sharedSheet: false, minPrice: "" };
+    const bought = { id: "p", name: "p", unit: "sheet", pricePerUnit: "20", sizeCm: "70x100", sheetsPerReam: undefined, gsm: 80 } as never;
+    const result = calculateAutoPrice(auto, { quantity: 100, sides: 1, paper: bought });
+    expect(result.paperSheetPrice).toBe(20);
+    expect(result.sheetsPerParent).toBe(1);
+  });
+});

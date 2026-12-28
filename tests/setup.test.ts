@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, expect, it, vi } from "vitest";
+import { seoMediaId } from "../src/lib/image-seo";
+import { mediaHash } from "../src/lib/media-id";
 import { initialize, reconcilePasswordChange } from "../src/lib/setup";
 import { cleanProductionState, productionProject, setupRecoveryMessage } from "../src/lib/production-initialization";
 
@@ -372,4 +374,18 @@ it("offers owner setup for a partial config with real settings, preserving them"
   expect(saved.config.settings.shopName).toBe("مطبعة تجريبية");
   expect(saved.config.settings.whatsapp).toBe("201515775759");
   expect(saved.config.products.length).toBeGreaterThan(0);
+});
+
+it("opens the dashboard after a product picture was uploaded, and even when one is damaged", async () => {
+  const data = Buffer.from("fictional picture").toString("base64");
+  const id = seoMediaId("printing-business-cards", "main", mediaHash("catalog", data));
+  const value = {
+    ...cleanProductionState(),
+    staff: [{ id: randomUUID(), name: "Test Owner", role: "owner", active: true, permissions: [] }],
+    media: [{ id, scope: "catalog", data }],
+  };
+  const { needsSetup } = await import("../src/lib/setup");
+  await expect(needsSetup(backend({ value, revision: 3 }).client)).resolves.toBe("ready");
+  value.media[0].data = "ZGFtYWdlZA==";
+  await expect(needsSetup(backend({ value, revision: 3 }).client)).resolves.toBe("ready");
 });

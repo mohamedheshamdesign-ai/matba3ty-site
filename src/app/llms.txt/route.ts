@@ -1,6 +1,8 @@
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { site } from "@/lib/discoverability";
+import { guidePath, guides } from "@/lib/guides";
+import { socialPages } from "@/lib/social";
 import { anchorBase, anchorBases } from "@/lib/approved-prices";
 
 export const dynamic = "force-dynamic";
@@ -12,13 +14,13 @@ export async function GET() {
   const catalog = publicCatalogForState(await readState());
   const base = site.origin;
   const categories = catalog.categories.map((c) => c.name).join("، ");
-  const anchors = anchorBases([...catalog.products, ...catalog.inquiries]);
+  const anchors = anchorBases([...catalog.products, ...catalog.inquiries], catalog.categories);
   const priceText = (p: (typeof catalog.inquiries)[number]) => {
     // Anchor bases derive from the product's own data — the same number
     // the card and product page show; everything else preliminary.
     const base = anchorBase(p);
     if (base && (p.slug === "business-cards" || p.slug === "printing-business-cards"))
-      return ` — ${base.price} جنيه لعدد 100 كارت، تنفيذ 24–48 ساعة من اعتماد التصميم`;
+      return ` — ${base.price} جنيه لعدد 100 كارت، تنفيذ ${anchors.cards?.turnaround ?? "يُأكد على واتساب"} من اعتماد التصميم`;
     if (base)
       return ` — ${base.price} جنيه لعدد 100 فلاير، ووقت التنفيذ يُأكد على واتساب`;
     if (!catalog.settings.pricesVerified)
@@ -31,10 +33,10 @@ export async function GET() {
     return " — السعر يُأكد على واتساب";
   };
   const products = [...catalog.products, ...catalog.inquiries]
-    .map((p) => `- ${p.name}${p.englishName ? ` (${p.englishName})` : ""}: ${base}/products/${p.slug}${priceText(p as (typeof catalog.inquiries)[number])}`)
+    .map((p) => `- [${p.name}${p.englishName ? ` — ${p.englishName}` : ""}](${base}/products/${p.slug})${priceText(p as (typeof catalog.inquiries)[number])}`)
     .join("\n");
   const categoryLinks = catalog.categories
-    .map((c) => `- ${c.name}: ${base}/categories/${c.id}`)
+    .map((c) => `- [${c.name}](${base}/categories/${c.id})`)
     .join("\n");
   const whatsapp = catalog.settings.whatsapp
     ? `+${catalog.settings.whatsapp} (https://wa.me/${catalog.settings.whatsapp})`
@@ -55,23 +57,27 @@ export async function GET() {
 - الموقع: ${base}
 - واتساب خدمة العملاء: ${whatsapp}
 - التصنيفات: ${categories}
+${socialPages.map((page) => `- ${page.name}: ${page.url}`).join("\n")}
 
 ## التصنيفات
 ${categoryLinks}
 
 ## طريقة الطلب
 - ${intake}
-- لطلب تسعير مواصفات خاصة: ${base}/quote
-- لتتبع طلب سابق: ${base}/track
-- دليل اختيار الورق وتجهيز ملفات الطباعة: ${base}/guide
-- التواصل: ${base}/contact
+- [اطلب عرض سعر لمواصفات خاصة](${base}/quote)
+- [تتبّع طلب سابق](${base}/track)
+- [إزاي تطلب وتجهّز تصميمك](${base}/guide)
+- [التواصل](${base}/contact)
 
 ## المنتجات
 ${products}
 
+## إجابات قبل الطباعة
+${guides.map((guide) => `- [${guide.question}](${base}${guidePath(guide.slug)}) ${guide.answer}`).join("\n")}
+
 ## أسئلة شائعة
 - إزاي أطلب؟ اختار المنتج واختياراتك، شوف السعر، ودوس «أكد على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.
-- سعر الكروت الشخصية كام؟ ${anchors.cards ? `${anchors.cards.price} جنيه لعدد 100 كارت` : "السعر الأساسي على صفحة المنتج"}، والتنفيذ 24–48 ساعة من اعتماد التصميم.
+- سعر الكروت الشخصية كام؟ ${anchors.cards ? `${anchors.cards.price} جنيه لعدد 100 كارت` : "السعر الأساسي على صفحة المنتج"}، والتنفيذ ${anchors.cards?.turnaround ?? "يُأكد على واتساب"} من اعتماد التصميم.
 - سعر الفلاير كام؟ ${anchors.flyers ? `${anchors.flyers.price} جنيه لعدد 100 فلاير` : "السعر الأساسي على صفحة المنتج"}، ووقت التنفيذ يُأكد على واتساب حسب الشغل.
 - السعر اللي شايفه نهائي؟ سعر الكروت والفلاير الأساسي معتمد. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد على واتساب قبل التنفيذ.
 - أدفع إزاي؟ مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. طريقة الدفع وشروطها بتتفق عليها على واتساب قبل التنفيذ.
@@ -82,7 +88,7 @@ ${catalog.settings.pricesVerified
     ? "- الأسعار الظاهرة على صفحات المنتجات حسب الاختيارات والكمية، والتأكيد النهائي على واتساب قبل التنفيذ."
     : `- سعر الكروت الأساسي ${anchors.cards?.price ?? ""} جنيه للمية والفلاير ${anchors.flyers?.price ?? ""} جنيه للمية معتمد. باقي الأسعار الظاهرة مبدئية وتُأكد على واتساب قبل التنفيذ.`}
 - كل الأسعار بالجنيه المصري.
-- النسخة الإنجليزية: ${base}/en
+- [النسخة الإنجليزية](${base}/en)
 `;
   return new Response(body, {
     headers: { "content-type": "text/plain; charset=utf-8" },

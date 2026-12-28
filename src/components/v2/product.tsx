@@ -3,133 +3,82 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardList, ShoppingBag } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
-import { description, saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
-import { categoryPath } from "@/lib/categories";
+import type { LinePrice } from "@/lib/line-prices";
+import { saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
 import { egp } from "@/lib/client";
+import { combinationPriceFor } from "@/lib/combination-price";
+import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
+import { fetchLinePrices } from "@/lib/fetch-line-prices";
+import { GOVERNORATES } from "@/lib/governorates";
+import { priceOf } from "@/lib/money";
 import { quoteLink } from "@/lib/quote-handoff";
-import { whatsappProductUrl, DESIGN_PLACEHOLDER } from "@/lib/whatsapp-order";
-import { recordWhatsAppClick } from "@/lib/record-whatsapp";
-import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
-import { anchorBase, priceIsPreliminary } from "@/lib/approved-prices";
-import { isPrelaunch } from "@/lib/prelaunch";
+import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
+import { whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
 import { debugEvent } from "@/lib/staging";
 import { trackConversion } from "@/lib/analytics-events";
 import {
-  choiceLabels, defaultSelections, deriveLineFields, firstLine,
-  normalizeSelections, resolvedChoices, saleModeOf, selectionDelta,
+  choiceLabels, deriveLineFields, firstLine, normalizeSelections, resolvedChoices,
   type ChoiceLine, type CustomerChoiceGroup, type SelectedChoice,
 } from "../options";
+import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./choices";
-import { ProductPhotos, RelatedProducts, StoreFrame, WhatsAppIcon } from "./storefront";
-import { updateCart } from "./cart";
-import { ProductDetailsSection } from "../product-details";
+import { WhatsAppIcon } from "./storefront";
+import { CART_LIMIT, readCart, updateCart } from "./cart";
 
-// Product configurator v2. Pricing authority is unchanged: instant display
-// uses the same combination + delta formula as before and the server
-// /api/v1/quote revalidates (priceLine). Every WhatsApp entry point here
-// (primary, sticky bar, escape link) records the full lead first.
+// One configurator for every product. The combination table in the page
+// gives an instant price while the customer picks; the server then prices
+// the same line from the current dashboard data and its answer always wins.
+// A price is only ever shown, sent or saved for the exact line on screen.
 
-type PublicQuote = {
-  price: string | null;
-  unitPrice: string | null;
-  options: string;
-  quantity?: number;
-  priceState?: "quote" | "confirmed";
-};
+type FullProduct = PublicCatalog["products"][number];
+/** Technical fields exist only on direct-priced products. */
+type ConfigProduct = Listing & Partial<Pick<FullProduct,
+  "sizeIds" | "paperIds" | "finishingIds" | "sides" | "quantities">>;
 
-function quoteHrefFor(line: ChoiceLine): string {
-  const href = quoteLink(line);
-  const picks = line.selectedChoices ?? [];
-  if (!picks.length || href.includes("choice=")) return href;
-  const extra = picks
-    .map((pick) => `choice=${encodeURIComponent(`${pick.groupId}:${pick.valueId}`)}`)
-    .join("&");
-  return `${href}${href.includes("?") ? "&" : "?"}${extra}`;
-}
+const designText = (design: DesignStateId) =>
+  DESIGN_STATES.find((state) => state.id === design)?.message ?? "";
 
-function whatsappHref(catalog: PublicCatalog, text: string): string | undefined {
-  return catalog.settings.whatsapp
-    ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(text)}`
-    : undefined;
-}
-
-/** Ready WhatsApp order carrying the customer's actual design answer
- * (the shared message builder asks the question generically; here the
- * customer already answered it in the configurator). */
-function productOrderUrl(
-  catalog: PublicCatalog,
-  order: Parameters<typeof whatsappProductUrl>[1],
-  design: DesignStateId,
-): string | undefined {
-  if (!catalog.settings.whatsapp) return undefined;
-  const url = new URL(whatsappProductUrl(catalog.settings.whatsapp, order));
-  const answer = DESIGN_STATES.find((state) => state.id === design)?.message ?? "";
-  const text = (url.searchParams.get("text") ?? "").replace(
-    DESIGN_PLACEHOLDER,
-    `التصميم: ${answer}.`,
-  );
-  url.searchParams.set("text", text);
-  return url.toString();
-}
-
-function designNote(design: DesignStateId, note: string): string {
-  const answer = DESIGN_STATES.find((state) => state.id === design)?.message ?? "";
-  return [note.trim(), `التصميم: ${answer}`].filter(Boolean).join(" · ");
-}
-
-/** Mobile sticky order bar: live total + the one next step. Appears only
- * when the price panel is out of view, so WhatsApp never competes with
- * itself (and the floating button hides while it is visible). */
-function StickyOrderBar({ priceText, unitText, href, hrefLabel, external, onOrderClick, panelRef }: {
+/** Mobile order bar: the running total and the one next step, visible
+ * whenever the price panel itself is not, so the customer sees the price
+ * move while choosing. */
+function StickyOrderBar({ priceText, unitText, panelRef, children }: {
   priceText: string;
-  unitText?: string;
-  href: string;
-  hrefLabel: string;
-  external?: boolean;
-  onOrderClick?: () => void;
+  unitText: string;
   panelRef: React.RefObject<HTMLElement | null>;
+  children: React.ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
-      ([entry]) => setVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      ([entry]) => setVisible(!entry.isIntersecting),
       { threshold: 0 },
     );
     observer.observe(panel);
     return () => observer.disconnect();
   }, [panelRef]);
   return (
-    <div className={`sticky-order-bar${visible ? " visible" : ""}`} role="region" aria-label="ملخص الطلب" aria-hidden={!visible} {...(!visible ? { inert: true } as Record<string, unknown> : {})}>
+    <div className={`sticky-order-bar${visible ? " visible" : ""}`} role="region"
+      aria-label="ملخص الطلب" inert={!visible}>
       <span className="sticky-price">
-        <strong aria-live="polite"><bdi>{priceText}</bdi></strong>
-        {unitText && <small>{unitText}</small>}
+        <strong><bdi>{priceText}</bdi></strong>
+        <small>{unitText}</small>
       </span>
-      {external ? (
-        <a className="button" href={href} target="_blank" rel="noreferrer" onClick={onOrderClick}>
-          <WhatsAppIcon size={20} /> {hrefLabel}
-        </a>
-      ) : (
-        <Link className="button" href={href}>{hrefLabel}</Link>
-      )}
+      {children}
     </div>
   );
 }
 
-/** Quantity ladder with the real price, per-piece price and computed
- * saving for each rung (from the same combination table the server
- * prices from — never a marketing number). */
-function QuantityTable({
-  group, picks, priceFor, onPick, step,
-}: {
+/** Quantity ladder with the real total, the per-piece price and the
+ * computed saving for each rung. Every number comes from the product's own
+ * price table; none is a marketing figure. */
+function QuantityTable({ group, current, priceFor, onPick }: {
   group: CustomerChoiceGroup;
-  picks: SelectedChoice[];
+  current?: string;
   priceFor: (valueId: string) => number | null;
   onPick: (valueId: string) => void;
-  step: number;
 }) {
-  const current = picks.find((pick) => pick.groupId === group.groupId)?.valueId;
   const rows = group.values
     .filter((value) => value.quantity)
     .map((value) => {
@@ -137,39 +86,35 @@ function QuantityTable({
       return { value, price, unit: price !== null ? price / value.quantity! : null };
     });
   const baseUnit = rows.find((row) => row.unit !== null)?.unit ?? null;
-  if (!rows.length) return null;
+  const savingOf = (unit: number | null) =>
+    baseUnit && unit !== null && unit < baseUnit ? Math.round((1 - unit / baseUnit) * 100) : 0;
   return (
     <fieldset className="choice-group">
-      <legend>
-        <span className="choice-step" aria-hidden="true">{step}</span>
-        {group.name}
-      </legend>
+      <legend>{group.name}</legend>
       {group.description && <p className="choice-description">{group.description}</p>}
       <div className="quantity-table">
         <table>
           <thead>
-            <tr><th>الكمية</th><th>الإجمالي</th><th>سعر القطعة</th></tr>
+            <tr><th scope="col">الكمية</th><th scope="col">الإجمالي</th><th scope="col">سعر القطعة</th></tr>
           </thead>
           <tbody>
             {rows.map(({ value, price, unit }) => {
-              const saving = baseUnit && unit !== null && unit < baseUnit
-                ? Math.round((1 - unit / baseUnit) * 100)
-                : 0;
               const selected = value.id === current;
+              const saving = savingOf(unit);
               return (
-                <tr key={value.id} className={selected ? "selected" : ""}
-                  aria-selected={selected} onClick={() => onPick(value.id)}>
+                <tr key={value.id} className={selected ? "selected" : ""} onClick={() => onPick(value.id)}>
                   <td>
                     <button type="button" aria-pressed={selected}
                       aria-label={`اختيار كمية ${value.label}`}
                       onClick={(event) => { event.stopPropagation(); onPick(value.id); }}>
-                      {selected ? "✓ " : ""}{value.label}
+                      <span className="quantity-mark" aria-hidden="true">{selected ? "✓" : ""}</span>
+                      {value.label}
                     </button>
                   </td>
-                  <td>{price !== null ? <bdi>{egp(price)}</bdi> : "يُأكد على واتساب"}</td>
+                  <td>{price !== null ? <bdi>{egp(price)}</bdi> : "على واتساب"}</td>
                   <td>
-                    {unit !== null ? <><bdi>{egp(unit)}</bdi> للقطعة</> : "—"}
-                    {saving > 0 && <span className="save"> · سعر القطعة بيقل كل ما الكمية تكبر</span>}
+                    {unit !== null ? <bdi>{egp(unit)}</bdi> : "—"}
+                    {saving > 0 && <span className="save">أوفر <bdi>{saving}٪</bdi></span>}
                   </td>
                 </tr>
               );
@@ -177,786 +122,433 @@ function QuantityTable({
           </tbody>
         </table>
       </div>
+      {rows.some((row) => savingOf(row.unit) > 0) && (
+        <p className="choice-description">سعر القطعة بيقل كل ما الكمية تكبر.</p>
+      )}
     </fieldset>
   );
 }
 
-function combinationPriceFor(
-  product: { combinationPrices?: { selections: SelectedChoice[]; price: string }[]; priceMatrixGroupIds?: string[] },
-  groups: CustomerChoiceGroup[],
-  picks: SelectedChoice[],
-): number | null {
-  const matrixIds = new Set(product.priceMatrixGroupIds ?? []);
-  const key = (list: SelectedChoice[]) =>
-    list.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|");
-  const combination = (product.combinationPrices ?? []).find(
-    (entry) => key(entry.selections) === key(picks.filter((pick) => matrixIds.has(pick.groupId))),
+/** Size, paper, sides, quantity and finishing for products sold by
+ * technical specs instead of customer choices. */
+function TechnicalFields({ catalog, product, line, change }: {
+  catalog: PublicCatalog;
+  product: ConfigProduct;
+  line: ChoiceLine;
+  change: (line: ChoiceLine) => void;
+}) {
+  const sizes = catalog.sizes.filter((item) => product.sizeIds?.includes(item.id));
+  const papers = catalog.papers.filter((item) => product.paperIds?.includes(item.id));
+  const finishing = catalog.finishing.filter((item) => product.finishingIds?.includes(item.id));
+  return (
+    <>
+      <div className="grid two">
+        <label className="field">
+          المقاس
+          <select value={line.sizeId} onChange={(event) => change({ ...line, sizeId: event.target.value })}>
+            {sizes.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          الخامة
+          <select value={line.paperId} onChange={(event) => change({ ...line, paperId: event.target.value })}>
+            {papers.map((item) => (
+              <option value={item.id} key={item.id}>{item.name}{item.gsm ? ` · ${item.gsm} جم/م²` : ""}</option>
+            ))}
+          </select>
+          <small>الجرام وزن المتر المربع، مش سُمك الورق.</small>
+        </label>
+        <label className="field">
+          الطباعة
+          <select value={line.sides} onChange={(event) => change({ ...line, sides: Number(event.target.value) as 1 | 2 })}>
+            {product.sides?.map((value) => (
+              <option value={value} key={value}>{value === 2 ? "وش وضهر" : "وش واحد"}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          الكمية
+          <select value={line.quantity} onChange={(event) => change({ ...line, quantity: Number(event.target.value) })}>
+            {product.quantities?.map((value) => <option key={value} value={value}>{value} قطعة</option>)}
+          </select>
+        </label>
+        {product.colors && product.colors.length > 1 && (
+          <label className="field">
+            الألوان
+            <select value={line.ink} onChange={(event) => change({ ...line, ink: event.target.value })}>
+              {product.colors.map((value) => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {finishing.length > 0 && (
+        <fieldset className="choice-group">
+          <legend>اللمسة الأخيرة</legend>
+          <div className="choice-options">
+            {finishing.map((item) => {
+              const checked = line.finishingIds.includes(item.id);
+              return (
+                <label key={item.id} className={`choice-option${checked ? " selected" : ""}`}>
+                  <input type="checkbox" checked={checked}
+                    onChange={() => change({
+                      ...line,
+                      finishingIds: checked
+                        ? line.finishingIds.filter((value) => value !== item.id)
+                        : [...line.finishingIds, item.id],
+                    })} />
+                  <span className="choice-label">{item.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+    </>
   );
-  const outsideDelta = selectionDelta(
-    groups.filter((group) => !matrixIds.has(group.groupId)),
-    picks,
-  );
-  return combination?.price && Number(combination.price) > 0 && outsideDelta !== null
-    ? Number(combination.price) + outsideDelta
-    : null;
 }
 
-export function ProductBuilder({
-  catalog, product, quantity,
-}: {
+/** Optional contact details. They never block WhatsApp; when filled they
+ * travel in the message and in the dashboard record. */
+function CustomerFields({ customer, onChange }: {
+  customer: CustomerDraft;
+  onChange: (customer: CustomerDraft) => void;
+}) {
+  const set = (field: keyof CustomerDraft) =>
+    (event: { target: { value: string } }) => onChange({ ...customer, [field]: event.target.value });
+  return (
+    <details className="customer-details">
+      <summary>ضيف اسمك وعنوان التسليم (اختياري — يسرّع التأكيد)</summary>
+      <div className="stack">
+        <label className="field">الاسم
+          <input autoComplete="name" maxLength={80} value={customer.name} onChange={set("name")} />
+        </label>
+        <label className="field">رقم الموبايل
+          <input type="tel" autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15}
+            value={customer.phone} onChange={set("phone")} />
+          {phoneNote(customer.phone) && <small role="status">{phoneNote(customer.phone)}</small>}
+        </label>
+        <label className="field">المحافظة
+          <select value={customer.governorate} onChange={set("governorate")}>
+            <option value="">اختار المحافظة</option>
+            {GOVERNORATES.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+        <label className="field">عنوان التسليم بالتفصيل
+          <textarea rows={2} maxLength={300} value={customer.address} onChange={set("address")}
+            placeholder="المدينة / الحي، الشارع، علامة مميزة" />
+        </label>
+      </div>
+    </details>
+  );
+}
+
+type Priced = { key: string; result?: LinePrice; failed?: boolean };
+
+export function ProductConfigurator({ catalog, product }: {
   catalog: PublicCatalog;
-  product: PublicCatalog["products"][number];
-  quantity?: number;
+  product: ConfigProduct;
 }) {
   const groups = resolvedChoices(product);
-  const hasChoices = groups.length > 0;
-  const quoteMode = saleModeOf(product) === "quote";
-  const [line, setLine] = useState<ChoiceLine>(() => {
-    const initial = firstLine(product);
-    return quantity ? { ...initial, quantity } : initial;
-  });
-  const [quote, setQuote] = useState<PublicQuote | null>(null);
-  const [updating, setUpdating] = useState(!quoteMode);
-  const [refresh, setRefresh] = useState(0);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [priceError, setPriceError] = useState("");
-  const [qtyNotice, setQtyNotice] = useState("");
-  const [design, setDesign] = useState<DesignStateId>("ready");
-  const [added, setAdded] = useState(false);
-  // Optional quick-order customer details: never block the WhatsApp button,
-  // but when filled they travel in the message and the recorded lead.
-  const [customer, setCustomer] = useState({ name: "", phone: "", governorate: "", address: "" });
-  const panelRef = useRef<HTMLElement | null>(null);
-  const category = catalog.categories.find((c) => c.id === product.categoryId);
+  const quantityGroup = groups.find((group) => group.values.some((value) => value.quantity));
+  const technical = !groups.length && !product.listed && Boolean(product.sizeIds?.length);
+  // Without choices, packs or specs there is nothing the shop can price.
+  const quoteMode = product.saleMode === "quote" ||
+    (!groups.length && !product.listed && !technical);
 
-  // The product page is ISR-cached, so a ?qty= deep link is applied here
-  // after mount instead of forcing the whole page dynamic per request.
+  const [line, setLine] = useState<ChoiceLine>(() => firstLine(product));
+  const [priced, setPriced] = useState<Priced | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [design, setDesign] = useState<DesignStateId>("ready");
+  const [customer, setCustomer] = useState<CustomerDraft>(emptyCustomer);
+  const [editingKey, setEditingKey] = useState("");
+  const [cartState, setCartState] = useState<"idle" | "busy" | "saved">("idle");
+  const [error, setError] = useState("");
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  const picks = normalizeSelections(groups, line.selectedChoices);
+  const lineKey = JSON.stringify(line);
+  const answer = priced?.key === lineKey ? priced : null;
+  const tablePrice = quoteMode || !quantityGroup ? null : combinationPriceFor(product, picks);
+  const price = quoteMode ? null
+    : answer?.result ? priceOf(answer.result.price)
+    : tablePrice;
+  const stale = answer?.result?.status === "changed" || answer?.result?.status === "unavailable";
+  const checking = !quoteMode && !answer;
+  const unreachable = Boolean(answer?.failed) && price === null;
+  const priceOnWhatsApp = quoteMode || (price === null && !checking && !unreachable && !stale);
+  // Until the server confirms this exact line, nothing is called final.
+  const preliminary = answer?.result?.status === "priced" ? answer.result.preliminary : true;
+  const quantity = answer?.result?.quantity ?? line.quantity;
+  // One pack that only says "as you ask" is not a choice: the size and the
+  // quantity above already carry the answer.
+  const openPack = product.packs?.length === 1 && /حسب طلبك/.test(product.packs[0].name);
+  const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
+  const optionsText = answer?.result?.options ||
+    [...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
+  const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
+  const hasQuantity = Boolean(quantityGroup) || technical || product.listed;
+
+  function change(next: ChoiceLine) {
+    setLine(next);
+    setCartState("idle");
+    setError("");
+  }
+  const pick = (selectedChoices: SelectedChoice[]) =>
+    change({ ...line, ...deriveLineFields(groups, selectedChoices), selectedChoices });
+  const withQuantity = (valueId: string) =>
+    picks.map((item) => item.groupId === quantityGroup?.groupId ? { ...item, valueId } : item);
+
+  // The page is cached for everyone, so what belongs to this visitor is
+  // applied after mount: an edited cart line, a searched quantity, and the
+  // contact details they typed before.
   useEffect(() => {
-    if (quantity !== undefined || product.listed) return;
-    const raw = new URLSearchParams(window.location.search).get("qty");
-    if (!raw) return;
-    const wanted = /^\d+$/.test(raw) ? Number(raw) : NaN;
     const timer = window.setTimeout(() => {
-      if (product.quantities.includes(wanted)) {
-        setLine((current) =>
-          current.quantity === wanted ? current : { ...current, quantity: wanted },
-        );
-      } else {
-        setQtyNotice("الكمية المطلوبة مش متاحة. راجع الكمية قبل الطلب.");
+      setCustomer(readCustomer());
+      const params = new URLSearchParams(window.location.search);
+      const edited = readCart().find((item) =>
+        item.key === params.get("edit") && item.productId === product.id);
+      if (edited) {
+        const selectedChoices = normalizeSelections(groups, edited.selectedChoices);
+        setEditingKey(edited.key);
+        setDesign(DESIGN_STATES.find((state) => state.message === edited.design)?.id ?? "ready");
+        setLine((current) => ({
+          ...current,
+          ...(groups.length
+            ? { ...deriveLineFields(groups, selectedChoices), selectedChoices }
+            : { sizeId: edited.sizeId, paperId: edited.paperId, sides: edited.sides,
+                quantity: edited.quantity, finishingIds: edited.finishingIds,
+                packId: edited.packId, ink: edited.ink }),
+        }));
+        return;
       }
+      const wanted = Number(params.get("qty"));
+      if (!Number.isInteger(wanted) || wanted < 1) return;
+      const value = quantityGroup?.values.find((item) => item.quantity === wanted);
+      if (value)
+        setLine((current) => {
+          const selectedChoices = normalizeSelections(groups, current.selectedChoices).map((item) =>
+            item.groupId === quantityGroup!.groupId ? { ...item, valueId: value.id } : item);
+          return { ...current, ...deriveLineFields(groups, selectedChoices), selectedChoices };
+        });
+      else if (technical && product.quantities?.includes(wanted))
+        setLine((current) => ({ ...current, quantity: wanted }));
+      else if (hasQuantity)
+        setNotice("الكمية المطلوبة مش متاحة. راجع الكمية قبل الطلب.");
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const picks = normalizeSelections(groups, line.selectedChoices);
-  const delta = selectionDelta(groups, line.selectedChoices);
-  const unpriced = delta === null;
-  const pack = product.packs?.find((item) => item.id === line.packId);
-  const packPrice =
-    pack && "price" in pack && pack.price !== null && pack.price !== undefined && pack.price !== ""
-      ? Number(pack.price)
-      : null;
-  const localPrice =
-    !quoteMode && product.listed && packPrice !== null && Number.isFinite(packPrice) && delta !== null
-      ? packPrice * Math.max(1, line.quantity) + delta
-      : null;
-  const serverPrice =
-    quote && quote.price !== null && quote.priceState !== "quote" ? Number(quote.price) : null;
-  const priceOnWhatsApp =
-    quoteMode || unpriced || quote?.priceState === "quote" || (quote !== null && quote.price === null);
-  const displayPrice = priceOnWhatsApp ? null : localPrice ?? serverPrice;
-  const optionsText = quote?.options || choiceLabels(groups, line.selectedChoices).join(" · ");
-  const quantityGroup = groups.find((group) => group.values.some((value) => value.quantity));
-
-  function change(next: ChoiceLine) {
-    const before = selectionDelta(groups, line.selectedChoices);
-    const after = selectionDelta(groups, next.selectedChoices);
-    if (
-      !quoteMode && before !== null && after !== null && after !== before &&
-      quote && quote.price !== null && quote.priceState !== "quote"
-    ) {
-      const adjusted = Number(quote.price) + (after - before);
-      setQuote({
-        ...quote,
-        price: String(adjusted),
-        unitPrice: next.quantity ? String(adjusted / next.quantity) : quote.unitPrice,
-        options: hasChoices ? choiceLabels(groups, next.selectedChoices).join(" · ") : quote.options,
-      });
-    }
-    setLine(next);
-    setAdded(false);
-    setPriceError("");
-    if (!quoteMode) setUpdating(true);
-  }
-  function pickChoices(selectedChoices: SelectedChoice[]) {
-    change({ ...line, ...deriveLineFields(groups, selectedChoices), selectedChoices });
-  }
-  function calculate() {
-    setPriceError("");
-    setUpdating(true);
-    setRefresh((previous) => previous + 1);
-  }
   useEffect(() => {
     if (quoteMode) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch("/api/v1/quote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(line),
-          signal: controller.signal,
+    const timer = window.setTimeout(() => {
+      fetchLinePrices([{ key: "line", line: JSON.parse(lineKey) as ChoiceLine }], controller.signal)
+        .then((results) => setPriced({ key: lineKey, result: results.get("line") }))
+        .catch(() => {
+          if (!controller.signal.aborted) setPriced({ key: lineKey, failed: true });
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        if (!controller.signal.aborted) {
-          setQuote(result);
-          setUpdating(false);
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setQuote(null);
-          setUpdating(false);
-          setPriceError(
-            error instanceof TypeError
-              ? "تعذّر الاتصال. جرّب تاني."
-              : (error as Error).message,
-          );
-        }
-      }
-    }, 150);
+    }, 200);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [line, refresh, quoteMode]);
+  }, [lineKey, attempt, quoteMode]);
 
-  const sourceRef = typeof window !== "undefined" ? storedAttributionRef() : undefined;
-  const escapeWhatsApp = whatsappHref(
-    catalog,
-    withAttributionRef(
-      `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
-      sourceRef,
-    ),
-  );
-  const orderWhatsApp = !quoteMode
-    ? productOrderUrl(catalog, {
-        productName: product.name,
-        options: optionsText,
-        quantity: line.quantity,
-        price: displayPrice,
-        preliminary: priceIsPreliminary({
-          pricesVerified: catalog.settings.pricesVerified,
-          slug: product.slug, quantity: line.quantity, price: displayPrice, base: anchorBase(product),
-        }),
-        sourceRef,
-        customer,
-      }, design)
-    : undefined;
-  const recordOrder = () => recordWhatsAppClick({
-    origin: "product", productId: product.id, productName: product.name,
-    choices: optionsText, quantity: line.quantity, shownPrice: displayPrice,
-    preliminaryPrice: priceIsPreliminary({
-      pricesVerified: catalog.settings.pricesVerified,
-      slug: product.slug, quantity: line.quantity, price: displayPrice, base: anchorBase(product),
-    }), notes: designNote(design, ""),
-    customerName: customer.name, customerPhone: customer.phone,
-    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
-  });
-  // WhatsApp cart: adding never waits for a design upload or shipping
-  // setup — the design answer travels with the line instead.
-  const canAdd =
-    !quoteMode && !priceOnWhatsApp && serverPrice !== null && !updating;
-  const handleAddToCart = async () => {
-    setBusy(true);
-    try {
-      await updateCart(current => {
-        if (current.length >= 20) throw new RangeError();
-        return [...current, {
-          ...line,
-          selectedChoices: hasChoices
-            ? normalizeSelections(groups, line.selectedChoices)
-            : line.selectedChoices,
-          key: crypto.randomUUID(),
-          name: product.name, fileName: "",
-          options: quote!.options || optionsText,
-          price: quote!.price!,
-          packs: 1,
-          baseQuantity: line.quantity,
-          basePrice: quote!.price!,
-          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
-          priceState: quote!.priceState ?? "confirmed",
-        }];
-      });
-    } catch (error) {
-      if (error instanceof RangeError) return setError("السلة فيها ٢٠ بند. راجع السلة الأول.");
-      setError("تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
-      return;
-    } finally {
-      setBusy(false);
-    }
-    setError("");
-    setAdded(true);
-    debugEvent("add_to_cart");
-    trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
-  };
-  const choiceStepCount = groups.filter(
-    (group) => !group.values.some((value) => value.quantity),
-  ).length + (quantityGroup ? 1 : 0);
-
-  return (
-    <StoreFrame catalog={catalog} hideFloating activeCategory={product.categoryId}>
-      <StickyOrderBar
-        panelRef={panelRef}
-        priceText={priceOnWhatsApp
-          ? quoteMode ? "السعر يُأكد على واتساب" : "سعر التركيبة على واتساب"
-          : displayPrice !== null ? egp(displayPrice) : "جاري الحساب…"}
-        unitText={displayPrice !== null && line.quantity > 1
-          ? `${egp(displayPrice / line.quantity)} للقطعة · ${line.quantity} قطعة`
-          : `${line.quantity} قطعة`}
-        href={orderWhatsApp ?? (quoteMode ? quoteHrefFor(line) : "#order-form")}
-        hrefLabel={orderWhatsApp ? "أكد على واتساب" : quoteMode ? "اطلب عرض سعر" : "كمّل الطلب"}
-        external={!!orderWhatsApp}
-        onOrderClick={recordOrder}
-      />
-      <nav className="breadcrumb" aria-label="مسار التنقل">
-        <Link href="/">الرئيسية</Link> <span aria-hidden="true">/</span>{" "}
-        <Link href="/products">المطبوعات</Link>
-        {category && (
-          <> <span aria-hidden="true">/</span> <Link href={categoryPath(category.id)}>{category.name}</Link></>
-        )}{" "}
-        <span aria-hidden="true">/</span> <span aria-current="page">{product.name}</span>
-        {product.englishName && product.englishDescription && (
-          <> · <Link lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link></>
-        )}
-      </nav>
-      {qtyNotice && <p className="notice" role="status" style={{ marginTop: 16 }}>{qtyNotice}</p>}
-      <div className="product-layout">
-        <div className="product-media">
-          <ProductPhotos product={product} />
-        </div>
-        <div className="config" id="order-form">
-          <div className="config-head">
-            <span className="eyebrow">{saleModeLabel(product)}</span>
-            <h1 className="page-title">{product.name}</h1>
-            {description(product, catalog) && <p className="lead">{description(product, catalog)}</p>}
-            <p className="config-meta">
-              <span>الطلب والتأكيد على واتساب</span>
-            </p>
-          </div>
-
-          {hasChoices && (
-            <CustomerChoices
-              groups={groups}
-              selected={line.selectedChoices}
-              onChange={pickChoices}
-              numbered
-              hideQuantityGroup={Boolean(quantityGroup)}
-            />
-          )}
-          {quantityGroup && (
-            <QuantityTable
-              group={quantityGroup}
-              picks={picks}
-              step={choiceStepCount}
-              priceFor={(valueId) => combinationPriceFor(
-                product, groups,
-                picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
-              )}
-              onPick={(valueId) => pickChoices(
-                picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
-              )}
-            />
-          )}
-
-          {product.listed && (
-            <label className="field">
-              اختار الباقة
-              <select value={line.packId} onChange={(e) => change({ ...line, packId: e.target.value })}>
-                {product.packs.map((p) => (
-                  <option value={p.id} key={p.id}>{p.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!product.listed && !hasChoices && (
-            <>
-              <div className="grid two">
-                {(
-                  [
-                    ["sizeId", "المقاس", catalog.sizes.filter((item) => product.sizeIds.includes(item.id))],
-                    ["paperId", "الخامة", catalog.papers.filter((item) => product.paperIds.includes(item.id))],
-                  ] as const
-                ).map(([key, label, items]) => (
-                  <label className="field" key={key}>
-                    {label}
-                    <select value={line[key]} onChange={(event) => change({ ...line, [key]: event.target.value })}>
-                      {items.map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.name}{"gsm" in item ? ` · ${item.gsm} جم/م²` : ""}
-                        </option>
-                      ))}
-                    </select>
-                    {key === "paperId" && <small>الجرام وزن المتر المربع، مش سُمك الورق.</small>}
-                  </label>
-                ))}
-                <label className="field">
-                  الطباعة
-                  <select
-                    value={line.sides}
-                    onChange={(event) => change({ ...line, sides: Number(event.target.value) as 1 | 2 })}
-                  >
-                    {product.sides.map((value) => (
-                      <option value={value} key={value}>{value === 2 ? "وش وضهر" : "وش واحد"}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  الكمية
-                  <select value={line.quantity} onChange={(event) => change({ ...line, quantity: Number(event.target.value) })}>
-                    {product.quantities.map((value) => (
-                      <option key={value} value={value}>{value} قطعة</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {product.finishingIds.length > 0 && (
-                <fieldset className="choice-group">
-                  <legend>اللمسة الأخيرة</legend>
-                  <div className="choice-options">
-                    {catalog.finishing
-                      .filter((item) => product.finishingIds.includes(item.id))
-                      .map((item) => {
-                        const checked = line.finishingIds.includes(item.id);
-                        return (
-                          <label key={item.id} className={`choice-option${checked ? " selected" : ""}`}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(event) => change({
-                                ...line,
-                                finishingIds: event.target.checked
-                                  ? [...line.finishingIds, item.id]
-                                  : line.finishingIds.filter((value) => value !== item.id),
-                              })}
-                            />
-                            <span className="choice-label">{item.name}</span>
-                          </label>
-                        );
-                      })}
-                  </div>
-                </fieldset>
-              )}
-            </>
-          )}
-          {!hasChoices && product.colors?.length ? (
-            <div className="grid two">
-              {([["ink", "الألوان", product.colors]] as const).map(
-                ([key, label, choices]) =>
-                  choices?.length === 1 ? (
-                    <p key={key} className="field"><span>{label}</span><strong>{choices[0]}</strong></p>
-                  ) : choices?.length ? (
-                    <label key={key} className="field">
-                      {label}
-                      <select value={line[key]} onChange={(e) => change({ ...line, [key]: e.target.value })}>
-                        {choices.map((x) => <option key={x}>{x}</option>)}
-                      </select>
-                    </label>
-                  ) : null,
-              )}
-            </div>
-          ) : null}
-
-          <DesignQuestion value={design} onChange={setDesign} step={choiceStepCount + 1} />
-
-          <section className="price-panel" ref={panelRef} aria-label="ملخص السعر والطلب">
-            <div aria-live="polite" aria-atomic="true" className="stack" style={{ gap: 8 }}>
-              {optionsText && <p className="price-summary-line">{optionsText}</p>}
-              {priceOnWhatsApp ? (
-                <>
-                  <div className="price-row">
-                    <strong>{quoteMode ? "اطلب عرض سعر" : "سعر التركيبة دي على واتساب"}</strong>
-                    <bdi className="price">يُأكد على واتساب</bdi>
-                  </div>
-                  <p className="muted">
-                    {quoteMode
-                      ? "اختار اللي يناسبك وابعت طلب عرض سعر، وهنأكد السعر والتنفيذ معاك على واتساب."
-                      : "التركيبة دي سعرها لسه ما اتعتمدش — ابعتها على واتساب وهنأكد سعرها، أو اختار تركيبة تانية."}
-                  </p>
-                </>
-              ) : displayPrice !== null ? (
-                <>
-                  <div className="price-row">
-                    <strong>{isPrelaunch() ? `التقدير · ${line.quantity} قطعة` : product.listed ? "إجمالي الباقة" : `إجمالي ${line.quantity} قطعة`}</strong>
-                    <bdi className="price">{egp(displayPrice)}</bdi>
-                  </div>
-                  <p className="price-per-piece">
-                    {line.quantity > 1 && <><bdi>{egp(displayPrice / line.quantity)}</bdi> للقطعة · </>}
-                    إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب
-                  </p>
-                  <p className="price-shipping-note">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب</p>
-                  {updating && <p className="muted" role="status">جاري تحديث السعر…</p>}
-                </>
-              ) : (
-                <p>{priceError || "جاري حساب السعر…"}</p>
-              )}
-            </div>
-            {priceError && !priceOnWhatsApp && (
-              <button className="button secondary" onClick={calculate}>إعادة حساب السعر</button>
-            )}
-            {quoteMode ? (
-              <Link className="button" href={quoteHrefFor(line)}>
-                <ClipboardList size={20} aria-hidden="true" /> اطلب عرض سعر
-              </Link>
-            ) : orderWhatsApp ? (
-              <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-                <WhatsAppIcon size={22} /> أكد على واتساب
-                {displayPrice !== null && <span aria-hidden="true">· {egp(displayPrice)}</span>}
-              </a>
-            ) : (
-              <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
-            )}
-            {!quoteMode && catalog.cartOpen && !priceOnWhatsApp && (
-              <button className={`button secondary${added ? " add-to-cart-added" : ""}`} disabled={busy || added || !canAdd}
-                onClick={handleAddToCart}>
-                <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
-              </button>
-            )}
-            {error && <p role="alert" className="error">{error}</p>}
-            {added && (
-              <p role="status" className="notice">
-                اتضاف للسلة. <Link className="text-link" href="/cart">كمّل الطلب ↖</Link>
-              </p>
-            )}
-            <small>
-              هنبعت رسالة جاهزة فيها المنتج واختياراتك والكمية والسعر الظاهر،
-              والتأكيد النهائي على واتساب قبل التنفيذ. مفيش دفع أونلاين أو دفع عند الاستلام.
-            </small>
-            {!quoteMode && (
-              <details className="customer-details">
-                <summary>ضيف اسمك وعنوان التسليم (اختياري — يسرّع التأكيد)</summary>
-                <div className="stack" style={{ marginTop: 12 }}>
-                  <label className="field">الاسم
-                    <input autoComplete="name" maxLength={80} value={customer.name}
-                      onChange={(e) => setCustomer({ ...customer, name: e.target.value })} />
-                  </label>
-                  <label className="field">رقم الموبايل
-                    <input autoComplete="tel" inputMode="tel" dir="ltr" maxLength={15} value={customer.phone}
-                      onChange={(e) => setCustomer({ ...customer, phone: e.target.value })} />
-                  </label>
-                  <label className="field">المحافظة
-                    <input maxLength={40} value={customer.governorate}
-                      onChange={(e) => setCustomer({ ...customer, governorate: e.target.value })} />
-                  </label>
-                  <label className="field">عنوان التسليم بالتفصيل
-                    <textarea rows={2} maxLength={300} value={customer.address}
-                      onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
-                      placeholder="المدينة / الحي، الشارع، علامة مميزة" />
-                  </label>
-                </div>
-              </details>
-            )}
-            {(hasChoices || quoteMode) && escapeWhatsApp && (
-              <small>
-                عايز مواصفات مختلفة؟{" "}
-                <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-                  كلمنا واتساب
-                </a>{" "}
-                وهنظبطهالك.
-              </small>
-            )}
-          </section>
-
-        </div>
-      </div>
-      <ProductDetailsSection product={product} />
-      <RelatedProducts catalog={catalog} product={product} />
-    </StoreFrame>
-  );
-}
-
-/** Quote-mode (or checkout-closed detailed) product body: assigned choices
- * + quantity carried into /quote, with an equal WhatsApp alternative.
- * The starting price stays in its own labelled box — it is never presented
- * as the price of the customer's current selection. */
-export function InquiryBuilder({
-  catalog, product, note,
-}: {
-  catalog: PublicCatalog;
-  product: Listing;
-  note?: string;
-}) {
-  const groups = resolvedChoices(product);
-  const quantities = (product as { quantities?: unknown }).quantities;
-  const quantityOptions = Array.isArray(quantities)
-    ? quantities.filter((value): value is number => typeof value === "number" && value > 0)
-    : [];
-  const packs = (product as { packs?: { id: string; name: string }[] }).packs ?? [];
-  const openingInfo = startingPriceInfo(product);
-  const [selected, setSelected] = useState<SelectedChoice[]>(() =>
-    openingInfo?.selections?.length
-      ? normalizeSelections(groups, [
-          ...defaultSelections(groups).filter(
-            (pick) => !openingInfo.selections!.some((sel) => sel.groupId === pick.groupId),
-          ),
-          ...openingInfo.selections,
-        ])
-      : defaultSelections(groups));
-  const [quantity, setQuantity] = useState(openingInfo?.quantity ?? quantityOptions[0] ?? 1);
-  const [packId, setPackId] = useState(packs[0]?.id ?? "");
-  const [design, setDesign] = useState<DesignStateId>("ready");
-  const panelRef = useRef<HTMLElement | null>(null);
-  const picks = normalizeSelections(groups, selected);
-  const choiceQuantity = picks
-    .map((pick) => groups.find((g) => g.groupId === pick.groupId)?.values.find((v) => v.id === pick.valueId)?.quantity)
-    .find((value) => value);
-  const query = new URLSearchParams({ product: product.id, qty: String(choiceQuantity ?? quantity) });
-  if (packId) query.set("pack", packId);
-  for (const pick of picks) query.append("choice", `${pick.groupId}:${pick.valueId}`);
-  const detailed = saleModeOf(product) === "detailed";
-  const combinationPrice = detailed ? combinationPriceFor(product, groups, picks) : null;
-  const packName = packs.find((pack) => pack.id === packId)?.name;
-  const orderQuantity = choiceQuantity ?? quantity;
-  const sourceRef = typeof window !== "undefined" ? storedAttributionRef() : undefined;
-  const optionsText = choiceLabels(groups, picks).join(" · ");
-  const orderWhatsApp = productOrderUrl(catalog, {
+  const whatsapp = catalog.settings.whatsapp;
+  const orderHref = whatsapp ? whatsappProductUrl(whatsapp, {
     productName: product.name,
     options: optionsText,
-    quantity: packs.length ? undefined : orderQuantity,
-    quantityLabel: packs.length ? packName : undefined,
-    price: detailed ? combinationPrice : null,
-    preliminary: priceIsPreliminary({
-      pricesVerified: catalog.settings.pricesVerified,
-      slug: product.slug, quantity: orderQuantity,
-      price: detailed ? combinationPrice : null, base: anchorBase(product),
-    }),
-    sourceRef,
-  }, design);
-  const escapeWhatsApp = whatsappHref(
-    catalog,
-    withAttributionRef(
-      `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`,
-      sourceRef,
-    ),
-  );
-  const startInfo = startingPriceInfo(product);
-  const quantityGroup = groups.find((group) => group.values.some((value) => value.quantity));
-  const choiceStepCount = groups.filter(
-    (group) => !group.values.some((value) => value.quantity),
-  ).length + (quantityGroup ? 1 : 0);
-  const recordOrder = () => recordWhatsAppClick({
-    origin: "product", productId: product.id, productName: product.name,
-    choices: optionsText, quantity: orderQuantity,
-    shownPrice: detailed ? combinationPrice : startInfo?.price ?? null,
-    preliminaryPrice: priceIsPreliminary({
-      pricesVerified: catalog.settings.pricesVerified,
-      slug: product.slug, quantity: orderQuantity,
-      price: detailed ? combinationPrice : startInfo?.price ?? null, base: anchorBase(product),
-    }),
-    notes: designNote(design, ""),
+    quantity: hasQuantity && !product.listed ? quantity : undefined,
+    quantityLabel: product.listed ? pack?.name : undefined,
+    price,
+    preliminary,
+    customer,
+    design: designText(design),
+  }) : undefined;
+  const orderLead = (): WhatsAppLeadClick => ({
+    origin: "product",
+    productId: product.id,
+    productName: product.name,
+    choices: optionsText,
+    quantity: hasQuantity ? quantity : undefined,
+    shownPrice: price,
+    preliminaryPrice: price !== null && preliminary,
+    lines: quoteMode ? undefined : [{ key: "line", line }],
+    notes: `التصميم: ${designText(design)}`,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
-  const [added, setAdded] = useState(false);
-  const [addError, setAddError] = useState("");
-  const canAddToCart = detailed && catalog.cartOpen && combinationPrice !== null;
-  const handleAddToCart = async () => {
-    if (combinationPrice === null) return;
+
+  async function saveToCart() {
+    setCartState("busy");
+    setError("");
+    const item = {
+      ...line,
+      selectedChoices: groups.length ? picks : line.selectedChoices,
+      name: product.name,
+      fileName: "",
+      options: optionsText,
+      price: String(price ?? 0),
+      packs: 1,
+      design: designText(design),
+      priceState: price === null ? "quote" as const : "confirmed" as const,
+    };
     try {
-      await updateCart(current => {
-        if (current.length >= 20) throw new RangeError();
-        return [...current, {
-          productId: product.id, sizeId: "pack", paperId: "pack",
-          sides: deriveLineFields(groups, picks).sides ?? 1,
-          quantity: orderQuantity, finishingIds: [],
-          selectedChoices: picks,
-          key: crypto.randomUUID(), name: product.name, fileName: "",
-          options: optionsText, price: String(combinationPrice),
-          packs: 1, baseQuantity: orderQuantity, basePrice: String(combinationPrice),
-          design: DESIGN_STATES.find((state) => state.id === design)?.message ?? "",
-          priceState: "confirmed" as const,
-        }];
+      await updateCart((current) => {
+        if (editingKey && current.some((entry) => entry.key === editingKey))
+          return current.map((entry) => entry.key === editingKey
+            ? { ...item, key: entry.key, uploadId: entry.uploadId, artworkNote: entry.artworkNote, fileName: entry.fileName }
+            : entry);
+        if (current.length >= CART_LIMIT) throw new RangeError();
+        return [...current, { ...item, key: crypto.randomUUID() }];
       });
-    } catch (error) {
-      setAddError(error instanceof RangeError
-        ? "السلة فيها ٢٠ بند. راجع السلة الأول."
-        : "تعذّر حفظ السلة. اسمح بالتخزين في المتصفح وجرّب تاني.");
+    } catch (cause) {
+      setCartState("idle");
+      setError(cause instanceof RangeError
+        ? "السلة فيها 20 بند. راجع السلة الأول."
+        : "تعذّر حفظ السلة. اسمح بالتخزين في المتصفح أو وفّر مساحة، وجرّب إضافة المنتج تاني.");
       return;
     }
-    setAddError("");
-    setAdded(true);
-    debugEvent("add_to_cart");
-    trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
-  };
-  const primaryIsWhatsApp = detailed || !catalog.requestsOpen;
+    setCartState("saved");
+    if (!editingKey) {
+      debugEvent("add_to_cart");
+      trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
+    }
+  }
+
+  const startInfo = quoteMode ? startingPriceInfo(product) : null;
+  const priceText = price !== null ? egp(price)
+    : checking ? "جاري الحساب…"
+    : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";
+  const confirmLink = orderHref ? (
+    <WhatsAppLeadLink className="button whatsapp" href={orderHref} lead={orderLead}>
+      <WhatsAppIcon size={22} /> أكد على واتساب
+    </WhatsAppLeadLink>
+  ) : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>;
+  const quoteForm = quoteMode && catalog.requestsOpen ? (
+    <Link className="button" href={quoteLink(line)}>
+      <ClipboardList size={20} aria-hidden="true" /> اطلب عرض سعر
+    </Link>
+  ) : null;
 
   return (
-    <div className="config" id="order-form">
-      <StickyOrderBar
-        panelRef={panelRef}
-        priceText={detailed
-          ? combinationPrice !== null ? egp(combinationPrice) : "السعر على واتساب"
-          : "السعر حسب المقاس والكمية"}
-        unitText={detailed && combinationPrice !== null && orderQuantity > 1
-          ? `${egp(combinationPrice / orderQuantity)} للقطعة · ${orderQuantity} قطعة`
-          : !detailed ? "عرض سعر لاختيارك على واتساب" : `${orderQuantity} قطعة`}
-        href={primaryIsWhatsApp ? orderWhatsApp ?? "#order-form" : `/quote?${query}`}
-        hrefLabel={primaryIsWhatsApp ? "أكد على واتساب" : "اطلب عرض سعر"}
-        external={primaryIsWhatsApp}
-        onOrderClick={recordOrder}
-      />
-      {note && <p className="notice" role="status">{note}</p>}
-      <p className="config-meta">
-        <span>{detailed ? "سعر حسب المواصفات" : "عرض سعر حسب اختيارك"}</span>
-      </p>
+    <div className="configurator" id="order-form">
+      <StickyOrderBar panelRef={panelRef} priceText={priceText}
+        unitText={price !== null && quantity > 1 && !product.listed
+          ? `${egp(price / quantity)} للقطعة · ${quantity} قطعة`
+          : hasQuantity ? quantityText : saleModeLabel(product)}>
+        {quoteForm ?? confirmLink}
+      </StickyOrderBar>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {editingKey && <p className="notice" role="status">بتعدّل بند موجود في السلة. غيّر اللي محتاجه واحفظ التعديل.</p>}
 
       {groups.length > 0 && (
-        <CustomerChoices
-          groups={groups}
-          selected={selected}
-          onChange={(next) => { setSelected(next); setAdded(false); }}
-          numbered
-          hideQuantityGroup={Boolean(quantityGroup && detailed)}
-        />
+        <CustomerChoices productSlug={product.slug} groups={groups} selected={picks} onChange={pick}
+          hideQuantityGroup={Boolean(quantityGroup) && !quoteMode}
+          pricedGroupIds={product.priceMatrixGroupIds} />
       )}
-      {quantityGroup && detailed && (
-        <QuantityTable
-          group={quantityGroup}
-          picks={picks}
-          step={choiceStepCount}
-          priceFor={(valueId) => combinationPriceFor(
-            product, groups,
-            picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
-          )}
-          onPick={(valueId) => { setAdded(false); setSelected(
-            picks.map((pick) => pick.groupId === quantityGroup.groupId ? { ...pick, valueId } : pick),
-          ); }}
-        />
+      {quantityGroup && !quoteMode && (
+        <QuantityTable group={quantityGroup}
+          current={picks.find((item) => item.groupId === quantityGroup.groupId)?.valueId}
+          priceFor={(valueId) => combinationPriceFor(product, withQuantity(valueId))}
+          onPick={(valueId) => pick(withQuantity(valueId))} />
       )}
-      {packs.length > 0 && (
+      {product.listed && product.packs && !openPack && (
         <label className="field">
           اختار الباقة
-          <select value={packId} onChange={(event) => setPackId(event.target.value)}>
-            {packs.map((pack) => (
-              <option key={pack.id} value={pack.id}>{pack.name}</option>
-            ))}
+          <select value={line.packId} onChange={(event) => change({ ...line, packId: event.target.value })}>
+            {product.packs.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
         </label>
       )}
-      {!choiceQuantity && !packs.length && (
-        <label className="field">
-          الكمية
-          {quantityOptions.length ? (
-            <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}>
-              {quantityOptions.map((value) => (
-                <option key={value} value={value}>{value} قطعة</option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="number" inputMode="numeric" min="1" max="100000" value={quantity}
-              onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))}
-            />
-          )}
-        </label>
-      )}
+      {technical && <TechnicalFields catalog={catalog} product={product} line={line} change={change} />}
 
-      <DesignQuestion value={design} onChange={setDesign} step={choiceStepCount + 1} />
+      <DesignQuestion value={design}
+        onChange={(next) => { setDesign(next); setCartState("idle"); }} />
 
       <section className="price-panel" ref={panelRef} aria-label="ملخص السعر والطلب">
-        <div aria-live="polite" aria-atomic="true" className="stack" style={{ gap: 8 }}>
-          {optionsText && <p className="price-summary-line">{optionsText}</p>}
-          {detailed ? (
+        <div aria-live="polite" className="stack">
+          {optionsText && (
+            <dl className="price-summary">
+              {optionsText.split(" · ").map((part) => {
+                const [name, ...value] = part.split(": ");
+                return <div key={part}><dt>{value.length ? name : "الاختيار"}</dt><dd>{value.join(": ") || name}</dd></div>;
+              })}
+              <div><dt>التصميم</dt><dd>{designText(design)}</dd></div>
+            </dl>
+          )}
+          <div className="price-row">
+            <strong>{quoteMode ? "السعر" : `إجمالي ${quantityText}`}</strong>
+            <bdi className="price">{priceText}</bdi>
+          </div>
+          {price !== null && (
             <>
-              <div className="price-row">
-                <strong>إجمالي {orderQuantity} قطعة</strong>
-                <bdi className="price">{combinationPrice !== null ? egp(combinationPrice) : "يُأكد على واتساب"}</bdi>
-              </div>
-              {combinationPrice !== null && (
-                <>
-                  <p className="price-per-piece">
-                    {orderQuantity > 1 && <><bdi>{egp(combinationPrice / orderQuantity)}</bdi> للقطعة · </>}
-                    إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب
-                  </p>
-                  <p className="price-shipping-note">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب</p>
-                </>
-              )}
-              {combinationPrice === null && (
-                <p className="muted">التركيبة دي سعرها لسه ما اتعتمدش — ابعتها على واتساب وهنأكد سعرها.</p>
-              )}
-            </>
-          ) : startInfo ? (
-            <>
-              <div className="price-row">
-                <strong>سعر اختيارك</strong>
-                <bdi className="price">عرض سعر</bdi>
-              </div>
-              <p className="muted">
-                التكلفة بتتحدد حسب المقاس والخامة والكمية اللي اخترتها، وبنبعتهالك على واتساب قبل التنفيذ.
-              </p>
               <p className="price-per-piece">
-                للاسترشاد فقط: الأسعار بتبدأ من <bdi>{egp(startInfo.price)}</bdi> ({startInfo.basis}) — مش بالضرورة سعر اختيارك.
+                {quantity > 1 && !product.listed && <><bdi>{egp(price / quantity)}</bdi> للقطعة · </>}
+                قبل الشحن. الشحن بيتأكد على واتساب حسب عنوانك.
               </p>
             </>
-          ) : (
-            <>
-              <div className="price-row">
-                <strong>السعر بعد مراجعة التفاصيل</strong>
-                <bdi className="price">يُأكد على واتساب</bdi>
-              </div>
-              <p className="muted">ابعت اختياراتك والكمية، وهنأكد السعر والتنفيذ معاك قبل ما نبدأ.</p>
-            </>
+          )}
+          {answer?.failed && price !== null && (
+            <p className="muted">تعذّر مراجعة السعر مع المطبعة دلوقتي. السعر المعروض هيتأكد على واتساب.</p>
+          )}
+          {unreachable && <p role="alert">تعذّر حساب السعر. راجع اتصالك وجرّب تاني، أو أكد على واتساب.</p>}
+          {stale && <p role="alert">اختيارات المنتج اتحدّثت. حدّث الصفحة عشان تشوف الاختيارات والسعر الجديد.</p>}
+          {priceOnWhatsApp && !quoteMode && (
+            <p className="muted">التركيبة دي سعرها لسه ما اتحددش — ابعتها على واتساب وهنأكد سعرها، أو اختار تركيبة تانية.</p>
+          )}
+          {quoteMode && (
+            <p className="muted">
+              التكلفة بتتحدد حسب المقاس والخامة والكمية، وبنبعتهالك قبل التنفيذ.
+              {startInfo && <> للاسترشاد: الأسعار بتبدأ من <bdi>{egp(startInfo.price)}</bdi> ({startInfo.basis})، ومش بالضرورة سعر اختيارك.</>}
+            </p>
           )}
         </div>
-        {detailed ? (
-          orderWhatsApp ? (
-            <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-              <WhatsAppIcon size={22} /> أكد على واتساب
-              {combinationPrice !== null && <span aria-hidden="true">· {egp(combinationPrice)}</span>}
-            </a>
-          ) : (
-            <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
-          )
-        ) : catalog.requestsOpen ? (
-          <div className="quote-actions">
-            <Link href={`/quote?${query}`} className="button">
-              <ClipboardList size={20} aria-hidden="true" /> اطلب عرض سعر
-            </Link>
-            {orderWhatsApp && (
-              <a className="button whatsapp" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-                <WhatsAppIcon size={20} /> أو ابعت على واتساب
-              </a>
-            )}
-          </div>
-        ) : orderWhatsApp ? (
-          <a className="button" href={orderWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-            <WhatsAppIcon size={22} /> أكد على واتساب
-          </a>
-        ) : (
-          <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
-        )}
-        {canAddToCart && (
-          <button className="button secondary" disabled={added} onClick={handleAddToCart}>
-            <ShoppingBag size={20} aria-hidden="true" /> {added ? "اتضاف إلى السلة" : "أضف إلى السلة"}
+        {unreachable && (
+          <button type="button" className="button secondary" onClick={() => { setPriced(null); setAttempt((value) => value + 1); }}>
+            إعادة حساب السعر
           </button>
         )}
-        {added && (
-          <small>اتضاف. <Link className="text-link" href="/cart">شوف السلة</Link> أو كمّل واختار منتجات تانية.</small>
+        {stale && (
+          <button type="button" className="button secondary" onClick={() => window.location.reload()}>حدّث الصفحة</button>
         )}
-        {addError && <p className="notice" role="alert">{addError}</p>}
-        <small>
-          هنجهز رسالة فيها كل اختياراتك. فريق مطبعتي بيأكد معاك السعر النهائي
-          وطريقة الدفع على واتساب قبل التنفيذ.
-          {escapeWhatsApp && (
-            <> عايز مواصفات مختلفة؟{" "}
-              <a className="text-link" href={escapeWhatsApp} target="_blank" rel="noreferrer" onClick={recordOrder}>
-                كلمنا واتساب
-              </a>.
-            </>
-          )}
-        </small>
-        {!catalog.requestsOpen && (
-          <small><Link className="text-link" href="/track">تابع طلب سابق</Link></small>
+        {quoteForm}
+        {!stale && confirmLink}
+        {!quoteMode && catalog.cartOpen && (
+          <button type="button" className="button secondary" onClick={() => void saveToCart()}
+            disabled={cartState !== "idle" || checking || stale || unreachable}>
+            <ShoppingBag size={20} aria-hidden="true" />{" "}
+            {editingKey
+              ? cartState === "saved" ? "اتحفظ التعديل" : "احفظ التعديل"
+              : cartState === "saved" ? "اتضاف إلى السلة" : "أضف إلى السلة"}
+          </button>
+        )}
+        {error && <p role="alert" className="error">{error}</p>}
+        {cartState === "saved" && (
+          <p role="status" className="notice">
+            {editingKey ? "اتحفظ التعديل." : "اتضاف للسلة."}{" "}
+            <Link className="text-link" href="/cart">شوف السلة</Link>
+          </p>
+        )}
+        <CustomerFields customer={customer}
+          onChange={(next) => { setCustomer(next); saveCustomer(next); }} />
+        <small>هنجهّزلك رسالة بكل اختياراتك، والطلب بيتأكد معاك على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.</small>
+        {whatsapp && groups.length > 0 && (
+          <small>
+            عايز مواصفات مختلفة؟{" "}
+            <WhatsAppLeadLink className="text-link"
+              href={whatsappUrl(whatsapp, `أهلًا مطبعتي، عايز ${product.name} بمواصفات مختلفة عن الاختيارات المعروضة.`)}
+              lead={{
+                origin: "product", productId: product.id, productName: product.name,
+                notes: "طالب مواصفات مختلفة عن الاختيارات المعروضة",
+              }}>
+              كلمنا واتساب
+            </WhatsAppLeadLink>{" "}
+            وهنظبطهالك.
+          </small>
         )}
       </section>
     </div>

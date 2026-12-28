@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { notifyOwner } from "@/lib/notifications";
 import { body, handle, json } from "@/lib/http";
 import { guardOrigin, rateLimit, session } from "@/lib/security";
 import { mutate, readState } from "@/lib/storage";
@@ -24,10 +26,10 @@ export function POST(request: Request) {
       return json({ ...customerView(quote), orderNumber: quote.orderNumber });
     }
     await rateLimit("quotation-create", 10, 900, identity);
-    return json(
-      await mutate((state) => requestQuote(state, input, identity)),
-      201,
-    );
+    const quote = await mutate((state) => requestQuote(state, input, identity));
+    // The notice carries the number only; details stay in the dashboard.
+    after(() => notifyOwner("quotation.created", quote.number));
+    return json(quote, 201);
   });
 }
 export function PATCH(request: Request) {

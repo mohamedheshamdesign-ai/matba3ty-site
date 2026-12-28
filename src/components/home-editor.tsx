@@ -253,7 +253,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
     if (!result.success) {
       const field = result.error.issues[0].path.join(".");
       const messages: Record<string, string> = {
-        whatsapp: "اكتب رقم واتساب من ١٢ رقم يبدأ بـ ٢٠، من غير مسافات أو علامة زائد.",
+        whatsapp: "اكتب رقم واتساب من 12 رقم يبدأ بـ 20، من غير مسافات أو علامة زائد.",
         email: "راجع صيغة البريد الإلكتروني أو سيب الخانة فاضية.",
         social: "استخدم رابط صفحة على فيسبوك أو إنستجرام أو لينكدإن يبدأ بـ https:// من غير إضافات تتبّع.",
       };
@@ -423,7 +423,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
               </select>
             </label>
           </div>
-          <small>{value.hidden.includes("featured") ? "القسم مخفي. فعّل ظهوره من ترتيب الأقسام." : `هيظهر أول ${value.count} منتجات متاحة بالترتيب. تقدر تختار لحد ١٢ منتج وتغيّر ترتيبهم بالأسهم.`}</small>
+          <small>{value.hidden.includes("featured") ? "القسم مخفي. فعّل ظهوره من ترتيب الأقسام." : `هيظهر أول ${value.count} منتجات متاحة بالترتيب. تقدر تختار لحد 12 منتج وتغيّر ترتيبهم بالأسهم.`}</small>
           <Selection name="featured" choices={products} ids={value.featured} onChange={(featured) => edit({ featured })} />
         </>;
       case "categories":
@@ -559,9 +559,9 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
               ? `دي مسودة محفوظة ومش منشورة، فالموقع الحي لسه على النسخة المنشورة. الفرق: ${draftDifferences.join("؛ ")}.`
               : "دي مسودة محفوظة ومطابقة للنسخة المنشورة حاليًا."
             : publishedExists
-              ? "دي النسخة المنشورة اللي العميل شايفها. أي تعديل هنا مش هيظهر له غير لما تحفظه مسودة وبعدين تنشره بنفسك."
-              : "لسه ما اتنشرش محتوى من المحرر ده، فالموقع الحي شغال بالمحتوى الافتراضي (عنوانه وأقسامه ممكن يختلفوا عن اللي شايفه هنا). اللي قدامك نقطة بداية للتعديل، مش النسخة اللي العميل شايفها."}
-          {" "}حفظ المسودة ما بينشرش حاجة، ومفيش نشر تلقائي — النشر زرار لوحده تحت، والمسودة المحفوظة ما بتتمسحش غير لما تنشر.
+              ? "دي النسخة المنشورة اللي العميل شايفها. "
+              : "لسه ما نشرتش حاجة من هنا، والموقع شغال بالمحتوى الأصلي."}
+          {" "}الحفظ مش بينشر. النشر زرار لوحده تحت.
         </span>
       </div>
       {feedback && (
@@ -627,7 +627,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
                 }), undefined, { ltr: true, type: "tel" })}
                 {input("email", "البريد الإلكتروني", value.email, (email) => edit({ email }), undefined, { ltr: true, type: "email" })}
               </div>
-              <small>رقم واتساب يبدأ بـ <bdi dir="ltr">20</bdi> وبعده ١٠ أرقام، من غير مسافات.</small>
+              <small>رقم واتساب يبدأ بـ <bdi dir="ltr">20</bdi> وبعده 10 أرقام، من غير مسافات.</small>
               {field("social", "رابط صفحة التواصل الاجتماعي", 160, { ltr: true, type: "url" })}
               <small>فيسبوك أو إنستجرام أو لينكدإن. ابدأ الرابط بـ <bdi dir="ltr">https://</bdi></small>
               {field("address", "عنوان المطبعة", 300, { long: true })}

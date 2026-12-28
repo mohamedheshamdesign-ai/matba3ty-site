@@ -72,7 +72,7 @@ function promptForPassword(failed: boolean) {
   return new Response(`<!doctype html><html lang="ar" dir="rtl"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow"><title>مطبعتي | معاينة خاصة</title>
-    <style>body{margin:0;background:#fafbfe;color:#172039;font:1rem/1.65 system-ui}main{max-width:24rem;margin:10vh auto;padding:1.25rem}header{background:#172039;color:white;text-align:center;padding:.6rem;font:bold .8rem/1.6 system-ui}input,button{display:block;box-sizing:border-box;width:100%;padding:.8rem;border:1px solid #646c80;border-radius:8px;font:inherit;margin:.4rem 0 1rem}button{background:#97006c;border:none;color:white;font-weight:bold;cursor:pointer}</style></head>
+    <style>body{margin:0;background:#fafbfe;color:#172039;font:1rem/1.65 system-ui}main{max-width:24rem;margin:10vh auto;padding:1.25rem}header{background:#172039;color:white;text-align:center;padding:.6rem;font:bold .8rem/1.6 system-ui}input,button{display:block;box-sizing:border-box;width:100%;padding:.8rem;border:1px solid #646c80;border-radius:8px;font:inherit;margin:.4rem 0 1rem}button{background:#172039;border:none;color:white;font-weight:bold;cursor:pointer}</style></head>
     <body><header lang="en" dir="ltr">${stagingNotice}</header><main><h1>مطبعتي | معاينة خاصة</h1>
     <p>للتجربة فقط. استخدم بيانات وملفات وهمية. مفيش دفع أو طلبات حقيقية.</p>
     ${failed ? '<p role="alert">كلمة مرور المعاينة غير صحيحة. حاول تاني.</p>' : ""}

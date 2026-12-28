@@ -1,3 +1,4 @@
+import { plainDigits } from "@/lib/display-text";
 import { resolvedChoices } from "./options";
 import type { ProductDetails } from "@/lib/schema";
 
@@ -16,10 +17,10 @@ type DetailedProduct = {
 export function ProductDetailsSection({ product }: { product: DetailedProduct }) {
   const details = product.details;
   const groups = resolvedChoices(product);
-  const about = details?.about?.trim();
-  const specsNote = details?.specs?.trim();
-  const included = details?.included?.trim();
-  const design = details?.designRequirements?.trim();
+  const about = plainDigits(details?.about);
+  const specsNote = plainDigits(details?.specs);
+  const included = plainDigits(details?.included);
+  const design = plainDigits(details?.designRequirements);
   const faqs = (details?.faqs ?? []).filter(
     (faq) => faq.question.trim() && faq.answer.trim(),
   );
@@ -69,12 +70,12 @@ export function ProductDetailsSection({ product }: { product: DetailedProduct })
         </div>
       )}
       {design && (
-        <div className="product-details-block">
-          <h2>متطلبات التصميم والملف</h2>
+        <details className="product-details-block product-specs-details">
+          <summary><h2>عندك تصميم جاهز؟ جهّز الملف كده</h2></summary>
           {design.split(/\n+/).map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
-        </div>
+        </details>
       )}
       {faqs.length > 0 && (
         <div className="product-details-block">
@@ -82,7 +83,7 @@ export function ProductDetailsSection({ product }: { product: DetailedProduct })
           {faqs.map((faq, index) => (
             <details key={index} className="product-faq">
               <summary>{faq.question}</summary>
-              <p>{faq.answer}</p>
+              <p>{plainDigits(faq.answer)}</p>
             </details>
           ))}
         </div>

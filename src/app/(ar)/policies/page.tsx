@@ -2,12 +2,14 @@ import Link from "next/link";
 import { StoreFrame } from "@/components/v2/storefront";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import { publicCatalogForState } from "@/lib/pricing";
+import { whatsappUrl } from "@/lib/whatsapp-order";
+import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
 export default async function Policies() {
-  const catalog = publicCatalogForState(await readState());
+  const catalog = shellCatalog(publicCatalogForState(await readState()));
   // VIS-03: WhatsApp-only, no COD / bank-transfer promises on the site;
   // never render a legacy owner note that promises otherwise.
   const policyNote = catalog.settings.policyNote
@@ -26,7 +28,9 @@ export default async function Policies() {
         </p>
         <h2>الشحن</h2>
         {policyNote && <p className="whitespace">{policyNote}</p>}
-        <p>الشحن وموعد التسليم يُتفق عليهما على واتساب حسب المحافظة والطلب.</p>
+        <p>{catalog.shipping.length > 0
+          ? "دي تكلفة الشحن حسب المكان. موعد التسليم بيتأكد معاك على واتساب."
+          : "تكلفة الشحن وموعد التسليم بيتأكدوا معاك على واتساب حسب المحافظة والطلب."}</p>
         {catalog.shipping.length > 0 && (
           <ul>
             {catalog.shipping.map((item) => (
@@ -51,7 +55,7 @@ export default async function Policies() {
         </p>
         {catalog.settings.whatsapp && (
           <div className="row">
-            <WhatsAppLeadLink className="button whatsapp" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent("أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")}`} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
+            <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(catalog.settings.whatsapp, "أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
             <Link className="button secondary" href="/track">تتبع طلبك</Link>
           </div>
         )}

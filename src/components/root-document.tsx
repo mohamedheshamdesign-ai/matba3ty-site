@@ -22,7 +22,8 @@ export const rootMetadata: Metadata = {
   title: { default: "مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد", template: "%s | مطبعتي" },
   description:
     "مطبعتي Matba3ty — مطبعة أونلاين في مصر. كروت شخصية وفلايرات واستيكرز وتغليف وبانرات بأسعار واضحة، واطلب على واتساب. اطبع كل حاجة من مكان واحد.",
-  alternates: { canonical: "/", languages: { "ar-EG": "/", "en-EG": "/en", "x-default": "/" } },
+  // No canonical here: every indexable page sets its own, and an inherited
+  // "/" would tell search engines that cart or tracking pages are the home.
   openGraph: {
     siteName: "مطبعتي Matba3ty",
     locale: "ar_EG",

@@ -14,24 +14,29 @@ export async function POST(request: Request) {
     // order/quote intake remains gated by canAcceptRequests elsewhere.
     const input = lineSchema.parse(await body(request));
     const actor = await staff("orders").catch(() => undefined);
-    if (actor) {
-      currentStaff(state.staff, actor, "orders", state.authChanges);
-      const priced = priceLine(config, input, { staffTechnical: true });
-      return json({
-        productName: priced.productName,
-        options: priced.options,
-        technicalOptions: priced.technicalOptions,
-        quantity: priced.quantity,
-        price: priced.price,
-        unitPrice: priced.unitPrice,
-        priceState: priced.priceState,
-        currency: "EGP",
-      });
-    }
     try {
+      if (actor) {
+        currentStaff(state.staff, actor, "orders", state.authChanges);
+        const priced = priceLine(config, input, { staffTechnical: true });
+        return json({
+          productName: priced.productName,
+          options: priced.options,
+          technicalOptions: priced.technicalOptions,
+          quantity: priced.quantity,
+          price: priced.price,
+          unitPrice: priced.unitPrice,
+          priceState: priced.priceState,
+          currency: "EGP",
+        });
+      }
       return json(publicQuote(config, input, canAcceptRequests(state)));
     } catch (error) {
-      throw new HttpError(400, (error as Error).message);
+      if (error instanceof HttpError) throw error;
+      // Pricing explains itself in Arabic; anything else is our fault, not
+      // something to show a customer.
+      const { message } = error as Error;
+      if (/[\u0600-\u06FF]/.test(message)) throw new HttpError(400, message);
+      throw error;
     }
   });
 }

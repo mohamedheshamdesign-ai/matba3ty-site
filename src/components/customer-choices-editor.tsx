@@ -17,15 +17,15 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  Calculator,
   Check,
-  MessageSquare,
   Plus,
   RotateCcw,
   Trash2,
-  X,
 } from "lucide-react";
 import { api, UnconfirmedResponse } from "@/lib/client";
+import { plainNumber } from "@/lib/number-input";
+import { NumberInput } from "./number-field";
+import { PriceTicket, SheetDrawing } from "./price-ticket";
 import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
@@ -35,8 +35,6 @@ import { RowMenu, EditPage } from "./row-menu";
 export type ChoiceGroup = ShopConfig["choiceGroups"][number];
 export type ChoiceValue = ChoiceGroup["values"][number];
 type Product = ShopConfig["products"][number];
-type Assignment = Product["customerChoices"][number];
-type Override = Assignment["valueOverrides"][number];
 
 const moneyPattern = /^\d{1,8}(\.\d{1,4})?$/;
 
@@ -78,7 +76,7 @@ export function choiceGroupErrors(groups: ChoiceGroup[]): string[] {
           value.quantity < 1 ||
           value.quantity > 100000)
       )
-        errors.push(`الكمية المرتبطة بـ«${value.label || value.id}» لازم تكون عدد صحيح من ١ إلى ١٠٠٠٠٠ أو فاضية.`);
+        errors.push(`الكمية المرتبطة بـ«${value.label || value.id}» لازم تكون عدد صحيح من 1 إلى 100000 أو فاضية.`);
     }
   }
   return errors;
@@ -97,423 +95,6 @@ function move<T>(items: T[], index: number, direction: -1 | 1): T[] {
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 }
-
-/** One-line-per-group summary of what the customer sees for a product. */
-export function productChoiceSummary(
-  config: ShopConfig,
-  product: Product,
-): string[] {
-  const groups = new Map(config.choiceGroups.map((group) => [group.id, group]));
-  const lines: string[] = [];
-  for (const assignment of product.customerChoices) {
-    const group = groups.get(assignment.groupId);
-    if (!group) continue;
-    const overrides = new Map(
-      assignment.valueOverrides.map((override) => [override.valueId, override]),
-    );
-    const enabled = group.values.filter(
-      (value) => overrides.get(value.id)?.enabled !== false,
-    );
-    const wanted = [assignment.defaultValueId, group.defaultValueId].find(
-      (candidate) => candidate && enabled.some((value) => value.id === candidate),
-    );
-    const chosen = enabled.find((value) => value.id === wanted) ?? enabled[0];
-    const labels = enabled
-      .map((value) => overrides.get(value.id)?.label ?? value.label)
-      .join(" / ");
-    lines.push(
-      `${group.name}${group.active ? "" : " (موقوفة)"}: ${labels || "مفيش اختيارات مفعّلة"}` +
-        (chosen
-          ? ` — الافتراضي: ${overrides.get(chosen.id)?.label ?? chosen.label} (${priceDeltaText(overrides.get(chosen.id)?.priceDelta ?? chosen.priceDelta)})`
-          : ""),
-    );
-  }
-  return lines;
-}
-
-// ---------------------------------------------------------------------------
-// Per-product editor (inside the product manager's choices step)
-// ---------------------------------------------------------------------------
-
-export function ProductChoicesEditor({
-  config,
-  product,
-  update,
-  section = "all",
-}: {
-  config: ShopConfig;
-  product: Product;
-  update: (values: Partial<Product>) => void;
-  /** "choices" = customer choice groups only; "pricing" = sale/pricing
-   * mode + fixed table; "all" = legacy combined rendering. */
-  section?: "all" | "choices" | "pricing";
-}) {
-  const groups = new Map(config.choiceGroups.map((group) => [group.id, group]));
-  const assignedIds = new Set(product.customerChoices.map((item) => item.groupId));
-  const available = config.choiceGroups.filter((group) => !assignedIds.has(group.id));
-
-  function setAssignments(customerChoices: Assignment[]) {
-    const assignedIds = new Set(customerChoices.map((item) => item.groupId));
-    const priceMatrixGroupIds = product.priceMatrixGroupIds.filter((groupId) =>
-      assignedIds.has(groupId),
-    );
-    const matrixKey = [...priceMatrixGroupIds].sort().join("|");
-    update({
-      customerChoices,
-      priceMatrixGroupIds,
-      combinationPrices: product.combinationPrices.filter(
-        (entry) =>
-          entry.selections.map((sel) => sel.groupId).sort().join("|") === matrixKey,
-      ),
-    });
-  }
-  function patchAssignment(index: number, values: Partial<Assignment>) {
-    setAssignments(
-      product.customerChoices.map((item, i) =>
-        i === index ? { ...item, ...values } : item,
-      ),
-    );
-  }
-  function patchOverride(
-    assignmentIndex: number,
-    valueId: string,
-    values: Partial<Override> | null,
-  ) {
-    const assignment = product.customerChoices[assignmentIndex];
-    const existing = assignment.valueOverrides.find(
-      (override) => override.valueId === valueId,
-    );
-    const merged: Override = {
-      enabled: true,
-      ...existing,
-      ...(values ?? {}),
-      valueId,
-    };
-    // Drop fields that mean "inherit from the library" so the stored
-    // override only carries real per-product differences.
-    if (!merged.label?.trim()) delete merged.label;
-    if (merged.hint === undefined || merged.hint === "") delete merged.hint;
-    const isPlain =
-      merged.enabled &&
-      merged.label === undefined &&
-      merged.hint === undefined &&
-      merged.priceDelta === undefined;
-    patchAssignment(assignmentIndex, {
-      valueOverrides: isPlain
-        ? assignment.valueOverrides.filter((override) => override.valueId !== valueId)
-        : existing
-          ? assignment.valueOverrides.map((override) =>
-              override.valueId === valueId ? merged : override,
-            )
-          : [...assignment.valueOverrides, merged],
-    });
-  }
-
-  return (
-    <div className="pm-stack cc-editor">
-      {section !== "choices" && <>
-      <fieldset className="pm-modes">
-        <legend>العميل يشوف سعر ولا يطلب عرض سعر؟</legend>
-        <label>
-          <input
-            type="radio"
-            name="saleMode"
-            value="quote"
-            checked={product.saleMode === "quote"}
-            onChange={() =>
-              update({ saleMode: "quote", active: false, inquiries: true })
-            }
-          />
-          <span>
-            <strong><MessageSquare aria-hidden size={17} /> طلب عرض سعر</strong>
-            <small>
-              شغل خاص أو مقاسات مفتوحة: العميل يشوف «يبدأ من» ويبعت طلبه،
-              والسعر النهائي يُأكد على واتساب.
-            </small>
-          </span>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="saleMode"
-            value="detailed"
-            checked={product.saleMode === "detailed"}
-            onChange={() => update({ saleMode: "detailed", inquiries: product.active ? product.inquiries : true })}
-          />
-          <span>
-            <strong><Calculator aria-hidden size={17} /> سعر ظاهر للعميل</strong>
-            <small>
-              منتج قياسي: العميل يختار الاختيارات والكمية ويشوف السعر النهائي
-              على طول، أوتوماتيك أو من جدول تركيبات ثابتة.
-            </small>
-          </span>
-        </label>
-      </fieldset>
-      {product.saleMode === "detailed" && !product.active && (
-        <small>
-          المنتج ظاهر للعميل باختياراته. بعد ما تظبط التسعير فعّل «بيع فوري»
-          تحت عشان يقدر يطلب.
-        </small>
-      )}
-      </>}
-
-      {section !== "pricing" && <>
-      <div className="pm-stack">
-        <h4>اختيارات العميل على المنتج ده ({product.customerChoices.length})</h4>
-        <small>
-          العميل يشوف الاسم والوصف القصير وإضافة السعر بس. الربط الفني بالورق
-          والتشطيب بيتظبط من قسم «اختيارات العميل» في القائمة.
-        </small>
-        {!product.customerChoices.length && (
-          <p className="notice">
-            مفيش اختيارات مربوطة بالمنتج ده. العميل هيطلب من غير ما يختار نوع
-            ورق أو حماية أو كمية. ضيف مجموعة من اللي تحت بضغطة واحدة.
-          </p>
-        )}
-        {product.customerChoices.map((assignment, index) => {
-          const group = groups.get(assignment.groupId);
-          if (!group)
-            return (
-              <div className="cc-card pm-stack" key={assignment.groupId}>
-                <p role="alert" className="error">
-                  المجموعة «{assignment.groupId}» مش موجودة في المكتبة.
-                </p>
-                <button
-                  type="button"
-                  className="text-link"
-                  onClick={() =>
-                    setAssignments(
-                      product.customerChoices.filter((_, i) => i !== index),
-                    )
-                  }
-                >
-                  إزالة الربط ده
-                </button>
-              </div>
-            );
-          const overrides = new Map(
-            assignment.valueOverrides.map((override) => [override.valueId, override]),
-          );
-          const enabledValues = group.values.filter(
-            (value) => overrides.get(value.id)?.enabled !== false,
-          );
-          return (
-            <fieldset className="cc-card pm-stack" key={assignment.groupId}>
-              <legend>
-                {group.name}
-                {!group.active && " (موقوفة من المكتبة — مش هتظهر للعميل)"}
-              </legend>
-              <div className="pm-row pm-between">
-                <label className="field cc-default">
-                  الاختيار الافتراضي على المنتج ده
-                  <select
-                    value={assignment.defaultValueId ?? ""}
-                    onChange={(event) =>
-                      patchAssignment(index, {
-                        defaultValueId: event.target.value || undefined,
-                      })
-                    }
-                  >
-                    <option value="">
-                      افتراضي المكتبة
-                      {group.defaultValueId
-                        ? ` (${group.values.find((value) => value.id === group.defaultValueId)?.label ?? group.defaultValueId})`
-                        : ""}
-                    </option>
-                    {enabledValues.map((value) => (
-                      <option key={value.id} value={value.id}>
-                        {overrides.get(value.id)?.label ?? value.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="pm-row">
-                  <button
-                    type="button"
-                    aria-label={`تقديم ${group.name}`}
-                    disabled={index === 0}
-                    onClick={() =>
-                      setAssignments(move(product.customerChoices, index, -1))
-                    }
-                  >
-                    <ArrowUp aria-hidden size={17} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`تأخير ${group.name}`}
-                    disabled={index === product.customerChoices.length - 1}
-                    onClick={() =>
-                      setAssignments(move(product.customerChoices, index, 1))
-                    }
-                  >
-                    <ArrowDown aria-hidden size={17} />
-                  </button>
-                  <button
-                    type="button"
-                    className="text-link"
-                    onClick={() =>
-                      setAssignments(
-                        product.customerChoices.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    <X aria-hidden size={17} /> إزالة من المنتج
-                  </button>
-                </div>
-              </div>
-              {!enabledValues.length && (
-                <p role="alert" className="error">
-                  كل اختيارات «{group.name}» موقوفة على المنتج ده، فالمجموعة مش
-                  هتظهر للعميل. فعّل اختيار واحد على الأقل أو شيل المجموعة.
-                </p>
-              )}
-              <ul className="cc-values">
-                {group.values.map((value) => {
-                  const override = overrides.get(value.id);
-                  const enabled = override?.enabled !== false;
-                  const ownPrice = override?.priceDelta !== undefined;
-                  return (
-                    <li key={value.id} className="cc-value pm-stack">
-                      <label className="cc-check">
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={(event) =>
-                            patchOverride(index, value.id, {
-                              enabled: event.target.checked,
-                            })
-                          }
-                        />
-                        <strong>{override?.label ?? value.label}</strong>
-                        <small>{priceDeltaText(override?.priceDelta ?? value.priceDelta)}</small>
-                      </label>
-                      {enabled && (
-                        <div className="pm-pair">
-                          <label className="field">
-                            اسم خاص بالمنتج ده (اختياري)
-                            <input
-                              maxLength={120}
-                              value={override?.label ?? ""}
-                              placeholder={value.label}
-                              onChange={(event) =>
-                                patchOverride(index, value.id, {
-                                  label: event.target.value,
-                                })
-                              }
-                            />
-                          </label>
-                          <label className="field">
-                            وصف قصير خاص بالمنتج ده (اختياري)
-                            <input
-                              maxLength={200}
-                              value={override?.hint ?? ""}
-                              placeholder={value.hint || "من غير وصف"}
-                              onChange={(event) =>
-                                patchOverride(index, value.id, {
-                                  hint: event.target.value,
-                                })
-                              }
-                            />
-                          </label>
-                        </div>
-                      )}
-                      {enabled && (
-                        <div className="pm-row">
-                          <label className="cc-check">
-                            <input
-                              type="checkbox"
-                              checked={ownPrice}
-                              onChange={(event) =>
-                                patchOverride(index, value.id, {
-                                  priceDelta: event.target.checked
-                                    ? value.priceDelta
-                                    : undefined,
-                                })
-                              }
-                            />
-                            إضافة سعر خاصة بالمنتج ده
-                          </label>
-                          {ownPrice && (
-                            <label className="field cc-price">
-                              الإضافة بالجنيه على إجمالي السطر
-                              <input
-                                dir="ltr"
-                                inputMode="decimal"
-                                value={override?.priceDelta ?? ""}
-                                placeholder="يُأكد على واتساب"
-                                onChange={(event) =>
-                                  patchOverride(index, value.id, {
-                                    priceDelta: event.target.value,
-                                  })
-                                }
-                              />
-                              <small>سيبها فاضية لو السعر يُأكد على واتساب، واكتب 0 لو من غير إضافة.</small>
-                            </label>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </fieldset>
-          );
-        })}
-      </div>
-
-      {!!available.length && (
-        <div className="pm-stack">
-          <h4>ضيف مجموعة اختيارات</h4>
-          <div className="pm-row">
-            {available.map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                className="button secondary"
-                onClick={() =>
-                  setAssignments([
-                    ...product.customerChoices,
-                    { groupId: group.id, valueOverrides: [] },
-                  ])
-                }
-              >
-                <Plus aria-hidden size={17} /> {group.name}
-                {!group.active && " (موقوفة)"}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {!config.choiceGroups.length && (
-        <p className="notice">
-          مكتبة اختيارات العميل فاضية. اعمل مجموعات من قسم «اختيارات العميل» في
-          القائمة الأول، وبعدين اربطها بالمنتجات من هنا.
-        </p>
-      )}
-
-      </>}
-      {section !== "choices" && <>
-      <PricingModeEditor config={config} product={product} update={update} />
-      {product.saleMode === "detailed" && product.pricingMode === "fixed" && !!product.customerChoices.length && (
-        <CombinationPriceEditor config={config} product={product} update={update} />
-      )}
-      </>}
-
-      {section !== "pricing" && !!product.customerChoices.length && (
-        <div className="cc-summary pm-stack" aria-label="ملخص اختيارات العميل">
-          <h4>العميل هيشوف</h4>
-          <ul>
-            {productChoiceSummary(config, product).map((line, index) => (
-              <li key={`${index}-${line}`}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-
 
 // ---------------------------------------------------------------------------
 // Pricing mode: (أ) تسعير أوتوماتيك — Print Calc engine with a live worked
@@ -543,6 +124,7 @@ export function PricingModeEditor({
       group.values[0],
   }));
   const example = autoPriceForSelection(config, product, picked);
+  const machine = config.machines.find((item) => item.id === auto.machineId);
   const patchAuto = (values: Partial<Product["autoPricing"]>) =>
     update({ autoPricing: { ...auto, ...values }, seededPrice: false });
   const numberField = (
@@ -553,8 +135,7 @@ export function PricingModeEditor({
   ) => (
     <label className="field">
       {label}
-      <input dir="ltr" inputMode="decimal" value={value}
-        onChange={(event) => onChange(Number(event.target.value) || 0)} />
+      <NumberInput value={value} onChange={onChange} />
       {hint && <small>{hint}</small>}
     </label>
   );
@@ -567,7 +148,7 @@ export function PricingModeEditor({
     <label className="field">
       {label}
       <input dir="ltr" inputMode="decimal" value={value}
-        onChange={(event) => onChange(event.target.value)} />
+        onChange={(event) => onChange(plainNumber(event.target.value))} />
       {hint && <small>{hint}</small>}
     </label>
   );
@@ -576,12 +157,8 @@ export function PricingModeEditor({
 
   if (product.saleMode === "quote") {
     return (
-      <div className="cc-card pm-stack" aria-label="سعر يبدأ من">
-        <h4>سعر «يبدأ من» اللي العميل يشوفه{product.seededPrice && " — أسعار مبدئية للمراجعة"}</h4>
-        <small>
-          العميل يشوف السعر ده كبداية، والسعر النهائي يُأكد على واتساب حسب
-          المواصفات. سيبه فاضي لو مش عايز تعرض أي سعر.
-        </small>
+      <div className="pm-stack" aria-label="سعر يبدأ من">
+        <small>العميل بيشوف «يبدأ من» السعر ده، والنهائي يتأكد على واتساب. سيبه فاضي لو مش عايز تعرض سعر.</small>
         <div className="pm-pair">
           {moneyField("يبدأ من (جنيه)", product.startingPrice, (value) =>
             update({ startingPrice: value, seededPrice: false }))}
@@ -597,44 +174,19 @@ export function PricingModeEditor({
 
   return (
     <div className="pm-stack">
-      <fieldset className="pm-modes">
-        <legend>السعر يتحسب إزاي؟{product.seededPrice && " — الأسعار الحالية مبدئية للمراجعة"}</legend>
-        <label>
-          <input type="radio" name="pricingMode" value="auto"
-            checked={product.pricingMode === "auto"}
-            onChange={() => update({ pricingMode: "auto" })} />
-          <span>
-            <strong>أوتوماتيك — السيستم يحسب</strong>
-            <small>
-              العميل يختار الورق والحماية والكمية، والسيستم يحسب التكلفة
-              والسعر لوحده. إنت تظبط الربح بس.
-            </small>
-          </span>
-        </label>
-        <label>
-          <input type="radio" name="pricingMode" value="fixed"
-            checked={product.pricingMode === "fixed"}
-            onChange={() => update({ pricingMode: "fixed" })} />
-          <span>
-            <strong>سعر ثابت — أكتبه بنفسي</strong>
-            <small>
-              تكتب سعر كل تركيبة بنفسك في جدول بسيط تحت، وهو ده اللي العميل
-              يشوفه بالظبط.
-            </small>
-          </span>
-        </label>
+      <fieldset className="pm-switch">
+        <legend className="sr-only">السعر يتحسب إزاي؟</legend>
+        {([["fixed", "أكتبه بنفسي", "سعر ثابت لكل اختيار في جدول."], ["auto", "السيستم يحسبه", "أوتوماتيك من التكلفة ونسبة ربحك."]] as const).map(([key, name, hint]) => (
+          <label key={key}>
+            <input type="radio" name="pricingMode" value={key} checked={product.pricingMode === key}
+              onChange={() => update({ pricingMode: key })} />
+            <span><strong>{name}</strong><small>{hint}</small></span>
+          </label>
+        ))}
       </fieldset>
-      <small>التبديل بين الطريقتين مش بيضيّع أي إعدادات — كل طريقة محفوظة زي ما هي.</small>
 
       {product.pricingMode === "auto" && (
-        <div className="cc-card pm-stack auto-pricing-editor" aria-label="التسعير الأوتوماتيك">
-          <div className="pm-stack">
-            <h4>ظبط 3 حاجات بس</h4>
-            <small>
-              الورق والحماية والوش والكمية اللي العميل يختارها بتتحول لوحدها
-              لتكلفة. دي المفاتيح اللي تهمك كل يوم، والباقي تحت «متقدم».
-            </small>
-          </div>
+        <div className="pm-stack auto-pricing-editor" aria-label="التسعير الأوتوماتيك">
           <div className="auto-levers">
             {numberField("نسبة الربح ٪", auto.markupPct,
               (v) => patchAuto({ markupPct: v }), "بتتزود على التكلفة كلها.")}
@@ -677,33 +229,24 @@ export function PricingModeEditor({
             ) : (
               <small>
                 المنتج ده لسه من غير اختيارات عميل، فالمثال على كمية{" "}
-                {example.quantity} قطعة. اربط اختيارات من خطوة «اختيارات العميل»
+                {example.quantity} قطعة. ضيف اختيارات من «اللي العميل بيختاره»
                 عشان تجرب الورق والحماية هنا.
               </small>
             )}
             {example.total !== null ? (
               <>
-                <div className="auto-example-price" aria-live="polite">
-                  <span>
-                    سعر العميل لـ{example.quantity} قطعة
-                    {example.quantity > 1 && (
-                      <> · {egpText(Math.round((example.total / example.quantity) * 100) / 100)} للقطعة</>
-                    )}
-                  </span>
-                  <strong>{egpText(example.total)}</strong>
+                <div className="ticket-pair">
+                  <PriceTicket title="سعر العميل" result={example.result} total={example.total} quantity={example.quantity} />
+                  <SheetDrawing auto={auto} machine={machine} />
                 </div>
-                <small>
-                  التكلفة {egpText(example.result.cost)} + ربحك{" "}
-                  {egpText(Math.max(0, Math.round((example.total - example.result.cost) * 100) / 100))}
-                  {example.delta > 0 && <> (منهم {egpText(example.delta)} إضافة اختيار لسه مش متسعّر في بياناته)</>}.
-                  غيّر أي اختيار أو نسبة الربح والسعر هيتحرك قدامك على طول.
-                </small>
+                {example.delta > 0 && <small>فيه {egpText(example.delta)} إضافة اختيار لسه مش متسعّر في بياناته، وداخلة في الربح فوق.</small>}
                 <details>
                   <summary>إزاي اتحسب؟</summary>
                   <ol>
                     {autoPriceExampleLines(auto, {
                       quantity: example.quantity,
                       sides: example.sides,
+                      machine,
                       paperName: config.papers.find(
                         (item) => item.id === (picked.map(({ value }) => value.paperId).find(Boolean) || auto.paperId),
                       )?.name,
@@ -733,9 +276,19 @@ export function PricingModeEditor({
               <div className="pm-pair">
                 {numberField("عرض المنتج (مم)", auto.itemW, (v) => patchAuto({ itemW: v }))}
                 {numberField("طول المنتج (مم)", auto.itemH, (v) => patchAuto({ itemH: v }))}
+              </div>
+              <label className="field">
+                الماكينة
+                <select value={auto.machineId ?? ""} onChange={(event) => patchAuto({ machineId: event.target.value })}>
+                  <option value="">من غير ربط — اكتب الأرقام تحت</option>
+                  {config.machines.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+                <small>{machine ? "مقاس الفرخ وتكلفة الطباعة والهالك جايين من بيانات الماكينة." : "اربطه بماكينة، وتكلفتها تتغير هناك مرة واحدة لكل المنتجات."}</small>
+              </label>
+              {!machine && <div className="pm-pair">
                 {numberField("عرض الفرخ (مم)", auto.sheetW, (v) => patchAuto({ sheetW: v }))}
                 {numberField("طول الفرخ (مم)", auto.sheetH, (v) => patchAuto({ sheetH: v }))}
-              </div>
+              </div>}
               <label className="field">
                 الورق الأساسي من بيانات الورق
                 <select value={auto.paperId} onChange={(event) => patchAuto({ paperId: event.target.value })}>
@@ -750,13 +303,13 @@ export function PricingModeEditor({
               </label>
               <div className="pm-pair">
                 {moneyField("سعر فرخ الورق (جنيه)", auto.paperSheetPrice, (v) => patchAuto({ paperSheetPrice: v }))}
-                {moneyField("سعر نقرة الطباعة للفرخ للوش (جنيه)", auto.clickCost, (v) => patchAuto({ clickCost: v }))}
-                {moneyField("تجهيز الطباعة (جنيه)", auto.setupCost, (v) => patchAuto({ setupCost: v }))}
+                {!machine && moneyField("سعر نقرة الطباعة للفرخ للوش (جنيه)", auto.clickCost, (v) => patchAuto({ clickCost: v }))}
+                {!machine && moneyField("تجهيز الطباعة (جنيه)", auto.setupCost, (v) => patchAuto({ setupCost: v }))}
                 {moneyField("تشطيب لكل فرخ (جنيه)", auto.finishingPerSheet, (v) => patchAuto({ finishingPerSheet: v }),
                   "بديل بس لو التشطيب المربوط لسه ما اتسعّرش في بياناته.")}
-                {numberField("أفرخ تجهيز (هالك ثابت)", auto.setupSheets, (v) => patchAuto({ setupSheets: Math.max(0, Math.floor(v)) }))}
-                {numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
-                {numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
+                {!machine && numberField("أفرخ تجهيز (هالك ثابت)", auto.setupSheets, (v) => patchAuto({ setupSheets: Math.max(0, Math.floor(v)) }))}
+                {!machine && numberField("هالك تشغيل ٪", auto.runWastePct, (v) => patchAuto({ runWastePct: v }))}
+                {!machine && numberField("هالك تشطيب ٪", auto.finishingWastePct, (v) => patchAuto({ finishingWastePct: v }))}
                 {numberField("مصاريف عامة ٪", auto.overheadPct, (v) => patchAuto({ overheadPct: v }))}
               </div>
               <label className="field">
@@ -788,232 +341,6 @@ export function PricingModeEditor({
 
 
 // ---------------------------------------------------------------------------
-// Combination price matrix (detailed-price products)
-// ---------------------------------------------------------------------------
-
-type CombinationEntry = Product["combinationPrices"][number];
-
-function combinationKey(selections: { groupId: string; valueId: string }[]): string {
-  return selections.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|");
-}
-
-/** Price per option combination, e.g. وش واحد/وش وضهر x 100/200/500/1000.
- * The owner picks which assigned groups form the matrix; prices start empty
- * and an empty combination never shows an invented total. */
-export function CombinationPriceEditor({
-  config,
-  product,
-  update,
-}: {
-  config: ShopConfig;
-  product: Product;
-  update: (values: Partial<Product>) => void;
-}) {
-  const [bulk, setBulk] = useState("");
-  const groups = new Map(config.choiceGroups.map((group) => [group.id, group]));
-  const assigned = product.customerChoices
-    .map((assignment) => {
-      const group = groups.get(assignment.groupId);
-      if (!group) return null;
-      const overrides = new Map(
-        assignment.valueOverrides.map((override) => [override.valueId, override]),
-      );
-      const values = group.values
-        .filter((value) => overrides.get(value.id)?.enabled !== false)
-        .map((value) => ({
-          id: value.id,
-          label: overrides.get(value.id)?.label ?? value.label,
-        }));
-      return values.length ? { id: group.id, name: group.name, values } : null;
-    })
-    .filter((item): item is NonNullable<typeof item> => !!item);
-  const dimensions = product.priceMatrixGroupIds.filter((groupId) =>
-    assigned.some((group) => group.id === groupId),
-  );
-  const dimensionGroups = dimensions
-    .map((groupId) => assigned.find((group) => group.id === groupId)!)
-    .filter(Boolean);
-  const combos: { selections: { groupId: string; valueId: string }[]; label: string }[] = [];
-  if (dimensionGroups.length) {
-    let rows: { selections: { groupId: string; valueId: string }[]; labels: string[] }[] = [
-      { selections: [], labels: [] },
-    ];
-    for (const group of dimensionGroups) {
-      rows = rows.flatMap((row) =>
-        group.values.map((value) => ({
-          selections: [...row.selections, { groupId: group.id, valueId: value.id }],
-          labels: [...row.labels, `${group.name}: ${value.label}`],
-        })),
-      );
-      if (rows.length > 128) break;
-    }
-    for (const row of rows.slice(0, 128))
-      combos.push({ selections: row.selections, label: row.labels.join(" · ") });
-  }
-  const tooMany =
-    dimensionGroups.reduce((total, group) => total * group.values.length, 1) > 128;
-  const existing = new Map(
-    product.combinationPrices.map((entry) => [combinationKey(entry.selections), entry]),
-  );
-  const filled = combos.filter(
-    (combo) => Number(existing.get(combinationKey(combo.selections))?.price) > 0,
-  ).length;
-
-  function writeEntries(next: Map<string, CombinationEntry>, dims = dimensions) {
-    update({
-      priceMatrixGroupIds: dims,
-      combinationPrices: combos.map((combo) => {
-        const entry = next.get(combinationKey(combo.selections));
-        return {
-          selections: combo.selections,
-          price: entry?.price ?? "",
-          cost: entry?.cost ?? "",
-          seeded: entry?.seeded ?? false,
-        };
-      }),
-    });
-  }
-  function setEntry(combo: (typeof combos)[number], field: "price" | "cost", value: string) {
-    const next = new Map(existing);
-    const key = combinationKey(combo.selections);
-    const entry = next.get(key) ?? { selections: combo.selections, price: "", cost: "", seeded: false };
-    // Editing a seeded launch price marks it reviewed.
-    next.set(key, { ...entry, selections: combo.selections, [field]: value, seeded: false });
-    writeEntries(next);
-  }
-  function toggleDimension(groupId: string, checked: boolean) {
-    const dims = checked
-      ? [...dimensions, groupId]
-      : dimensions.filter((item) => item !== groupId);
-    // Changing dimensions rebuilds the table; old prices only carry over
-    // when the combination key is unchanged.
-    const dimGroups = dims
-      .map((id) => assigned.find((group) => group.id === id))
-      .filter((group): group is NonNullable<typeof group> => !!group);
-    let rows: { selections: { groupId: string; valueId: string }[] }[] = [{ selections: [] }];
-    for (const group of dimGroups)
-      rows = rows.flatMap((row) =>
-        group.values.map((value) => ({
-          selections: [...row.selections, { groupId: group.id, valueId: value.id }],
-        })),
-      );
-    update({
-      priceMatrixGroupIds: dims,
-      combinationPrices: rows.slice(0, 500).map((row) => {
-        const entry = existing.get(combinationKey(row.selections));
-        return {
-          selections: row.selections,
-          price: entry?.price ?? "",
-          cost: entry?.cost ?? "",
-          seeded: entry?.seeded ?? false,
-        };
-      }),
-    });
-  }
-
-  return (
-    <div className="cc-card pm-stack" aria-label="أسعار التركيبات">
-      <h4>سعر كل تركيبة ({filled}/{combos.length} متسعّرة){product.seededPrice && " — أسعار مبدئية للمراجعة"}</h4>
-      <small>
-        اختار المجموعات اللي بتكوّن التركيبة المسعّرة، زي «وش / وش وضهر» و
-        «الكمية»، واكتب سعر كل تركيبة بالجنيه. الخانة الفاضية معناها التركيبة
-        لسه مش متسعّرة ومش هيظهر لها سعر. إضافات باقي الاختيارات (زي نوع
-        الورق والحماية) بتتزود على سعر التركيبة لو مسعّرة فوق.
-      </small>
-      <div className="pm-row">
-        {assigned.map((group) => (
-          <label key={group.id} className="cc-check">
-            <input
-              type="checkbox"
-              checked={dimensions.includes(group.id)}
-              onChange={(event) => toggleDimension(group.id, event.target.checked)}
-            />
-            {group.name}
-          </label>
-        ))}
-      </div>
-      {!dimensions.length && (
-        <p className="notice">اختار مجموعة واحدة على الأقل عشان يظهر جدول أسعار التركيبات.</p>
-      )}
-      {tooMany && (
-        <p role="alert" className="error">
-          التركيبات أكتر من 128. قلّل مجموعات الجدول أو اختياراتها عشان الجدول يفضل سهل.
-        </p>
-      )}
-      {!!combos.length && !tooMany && (
-        <>
-          <div className="pm-row">
-            <label className="field cc-price">
-              املأ الخانات الفاضية بسعر واحد (جنيه)
-              <input
-                dir="ltr"
-                inputMode="decimal"
-                value={bulk}
-                onChange={(event) => setBulk(event.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="button secondary"
-              disabled={!bulk.trim()}
-              onClick={() => {
-                const next = new Map(existing);
-                for (const combo of combos) {
-                  const key = combinationKey(combo.selections);
-                  const entry = next.get(key);
-                  if (!entry?.price)
-                    next.set(key, {
-                      selections: combo.selections,
-                      price: bulk.trim(),
-                      cost: entry?.cost ?? "",
-                      seeded: false,
-                    });
-                }
-                writeEntries(next);
-              }}
-            >
-              املأ الفاضي
-            </button>
-          </div>
-          <ul className="cc-values">
-            {combos.map((combo) => {
-              const entry = existing.get(combinationKey(combo.selections));
-              return (
-                <li key={combinationKey(combo.selections)} className="cc-value pm-stack">
-                  <strong>{combo.label}</strong>
-                  <div className="pm-pair">
-                    <label className="field">
-                      السعر بالجنيه
-                      <input
-                        dir="ltr"
-                        inputMode="decimal"
-                        placeholder="لسه مش متسعّرة"
-                        value={entry?.price ?? ""}
-                        onChange={(event) => setEntry(combo, "price", event.target.value)}
-                      />
-                    </label>
-                    <label className="field">
-                      التكلفة بالجنيه (اختياري)
-                      <input
-                        dir="ltr"
-                        inputMode="decimal"
-                        placeholder="اختياري"
-                        value={entry?.cost ?? ""}
-                        onChange={(event) => setEntry(combo, "cost", event.target.value)}
-                      />
-                    </label>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Shared library editor (its own dashboard tab)
 // ---------------------------------------------------------------------------
 
@@ -1040,9 +367,16 @@ export function ChoiceLibraryEditor({
   const confirmed = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
 
+  const [editing, setEditing] = useState<{
+    draft: ChoiceGroup;
+    isNew: boolean;
+    snapshot: string;
+  } | null>(null);
+  // An open edit page counts too: a refresh must not replace its base.
   const dirty = useMemo(
-    () => JSON.stringify(groups) !== JSON.stringify(initial),
-    [groups, initial],
+    () => JSON.stringify(groups) !== JSON.stringify(initial) ||
+      (!!editing && JSON.stringify(editing.draft) !== editing.snapshot),
+    [groups, initial, editing],
   );
   const stale = baseVersion !== version;
 
@@ -1132,12 +466,6 @@ export function ChoiceLibraryEditor({
 
 
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<{
-    draft: ChoiceGroup;
-    isNew: boolean;
-    snapshot: string;
-  } | null>(null);
-
   const visibleGroups = groups
     .map((group, index) => ({ group, index }))
     .filter(({ group }) => {
@@ -1235,11 +563,13 @@ export function ChoiceLibraryEditor({
   }
 
   function patchDraft(values: Partial<ChoiceGroup>) {
+    confirmed.current = false;
     setEditing((current) =>
       current ? { ...current, draft: { ...current.draft, ...values } } : current,
     );
   }
   function patchDraftValue(valueIndex: number, values: Partial<ChoiceValue>) {
+    confirmed.current = false;
     setEditing((current) =>
       current
         ? {
@@ -1303,11 +633,7 @@ export function ChoiceLibraryEditor({
             <Plus aria-hidden size={18} /> مجموعة جديدة
           </button>
         </div>
-        <p>
-          الاختيارات البسيطة اللي العميل بيختار منها على صفحة المنتج، وربطها
-          الفني من ورا الكواليس. دوس «تعديل» على أي مجموعة عشان تفتحها في
-          صفحة تعديل كاملة، واربط المجموعات بالمنتجات من تعديل كل منتج.
-        </p>
+        <p className="muted">كل مجموعة فيها اختيارات بيشوفها العميل، زي نوع الورق. ضيفها هنا مرة واحدة، وبعدين اختار منها في صفحة كل منتج.</p>
         {feedback && (
           <div
             className={feedback.error ? "error pm-row" : "notice pm-row"}
@@ -1370,7 +696,7 @@ export function ChoiceLibraryEditor({
         {!editing && (
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>المجموعة</th><th>مربوطة بـ</th><th>الاختيارات</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <thead><tr><th>المجموعة</th><th>مستخدمة في</th><th>الاختيارات</th><th>الحالة</th><th>إجراءات</th></tr></thead>
             <tbody>
               {visibleGroups.map(({ group, index }) => {
                 const linked = assignedProducts.get(group.id) ?? [];
@@ -1381,16 +707,16 @@ export function ChoiceLibraryEditor({
                   (item) => item.name.trim() && item.name.trim() === group.name.trim(),
                 ).length > 1;
                 const scope = attached
-                  ? `مربوطة بـ${linked.slice(0, 3).map((product) => product.name).join("، ")}${attached > 3 ? ` و${attached - 3} منتج تاني` : ""}`
+                  ? `${linked.slice(0, 3).map((product) => product.name).join("، ")}${attached > 3 ? ` و${attached - 3} منتج تاني` : ""}`
                   : "مش مربوطة بمنتج لسه";
                 return (
                   <tr key={group.id} data-choice-group-id={group.id}>
-                    <td><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
+                    <td data-label="المجموعة"><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
                       {duplicateName && <> <span className="pm-status">اسم مكرر</span></>}
                       <br /><small>{scope}</small></td>
-                    <td>{attached} منتج</td>
-                    <td>{group.values.length} اختيار<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
-                    <td>
+                    <td data-label="مستخدمة في">{attached} منتج</td>
+                    <td data-label="الاختيارات">{group.values.length} اختيار<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
+                    <td data-label="الحالة">
                       <select className="cell-select" aria-label={`حالة مجموعة ${group.name} — ${scope}`}
                         value={group.active ? "active" : "off"} disabled={busy}
                         onChange={() => toggleGroupActive(index)}>
@@ -1398,7 +724,7 @@ export function ChoiceLibraryEditor({
                         <option value="off">موقوفة</option>
                       </select>
                     </td>
-                    <td>
+                    <td data-label="إجراءات">
                       <RowMenu label={`إجراءات مجموعة ${group.name} — ${scope}`} items={[
                         { label: "تعديل كامل", disabled: busy, onSelect: () => openEdit(group) },
                         { label: "تقديم في الترتيب", disabled: index === 0 || busy, onSelect: () => { confirmed.current = false; setGroups(move(groups, index, -1)); } },

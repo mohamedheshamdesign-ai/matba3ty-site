@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultChoiceGroups } from "../src/lib/customer-choices";
+import { defaultChoiceGroups, resolveCustomerChoices } from "../src/lib/customer-choices";
 import {
   applyDefaultCatalogSeeding,
   cleanProductionState,
@@ -11,7 +11,6 @@ import { publicCatalog } from "../src/lib/pricing";
 import { sitemapEntries, productInfo } from "../src/lib/discoverability";
 import {
   choiceGroupErrors,
-  productChoiceSummary,
 } from "../src/components/customer-choices-editor";
 import type { State } from "../src/lib/storage";
 
@@ -310,11 +309,12 @@ describe("dashboard choice logic", () => {
   it("summarizes what the customer sees, including seeded price additions", () => {
     const config = cleanProductionState().config;
     const cards = config.products.find((product) => product.id === "business-cards")!;
-    const lines = productChoiceSummary(config, cards);
-    expect(lines).toHaveLength(4);
-    expect(lines[0]).toContain("ورق الكروت");
-    expect(lines[0]).toContain("الافتراضي: كوشيه 300 جرام (من غير إضافة)");
-    expect(lines[1]).toContain("الافتراضي: بدون سيلوفان (من غير إضافة)");
+    const shown = resolveCustomerChoices(config, cards);
+    expect(shown).toHaveLength(4);
+    const first = (index: number) => shown[index].values.find((value) => value.id === shown[index].defaultValueId) ?? shown[index].values[0];
+    expect(shown[0].name).toBe("ورق الكروت");
+    expect(first(0).label).toBe("كوشيه 300 جرام");
+    expect(first(1).label).toBe("بدون سيلوفان");
   });
 
   it("saves the library through the section API with cascade + markers", async () => {

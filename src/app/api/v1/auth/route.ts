@@ -33,7 +33,10 @@ export async function POST(request: Request) {
       maxAge: 3600,
     };
     if (isDemo()) {
-      jar.set("mt_demo", "owner", options);
+      const username = input.email.trim().toLowerCase();
+      const member = (await readState()).staff.find((item) => item.username === username);
+      if (member && !member.active) throw new HttpError(401, "الحساب ده موقوف.");
+      jar.set("mt_demo", member?.id ?? "owner", options);
       return json({ ok: true });
     }
     const client = supabase();

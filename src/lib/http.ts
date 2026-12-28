@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { HttpError } from "./security";
@@ -52,6 +53,14 @@ export async function handle(
         },
         400,
       );
-    return json({ error: "راجع البيانات وحاول تاني." }, 503);
+    // The visitor closed the page while sending. Nobody is waiting for a reply.
+    if ((error as NodeJS.ErrnoException)?.code === "ECONNRESET" && (error as Error).message === "aborted")
+      return json({ error: "الاتصال اتقطع. جرّب تاني." }, 400);
+    // Unexpected: leave a trace that can be matched to the reply. The
+    // request itself is never logged, because it can hold customer details.
+    const reference = randomUUID().slice(0, 8);
+    const { name, message, stack } = error instanceof Error ? error : new Error(String(error));
+    console.error(`[api ${reference}] ${name}: ${message.slice(0, 200)}`, stack?.split("\n")[1]?.trim() ?? "");
+    return json({ error: "حصلت مشكلة عندنا. جرّب تاني بعد شوية.", reference }, 503);
   }
 }

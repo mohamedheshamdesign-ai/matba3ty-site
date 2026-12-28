@@ -1,0 +1,76 @@
+"use client";
+
+// The settings page: every set-up section on one screen, each with a line
+// that says what it is for, instead of a long side list of bare names.
+import {
+  ChevronLeft, FileSpreadsheet, History, Layers, MessageCircle, Printer,
+  Ruler, ScrollText, Sparkles, Store, TicketPercent, Truck, Users,
+} from "lucide-react";
+import type { ShopConfig } from "@/lib/schema";
+
+export type SetupSection =
+  | "settings" | "shipping" | "discounts" | "staff" | "storefront"
+  | "papers" | "finishing" | "sizes" | "machines" | "priceTables" | "history" | "audit";
+
+type Row = { key: SetupSection; name: string; hint: string; icon: typeof Store; count?: (config: ShopConfig) => string };
+const groups: { title: string; note?: string; rows: Row[] }[] = [
+  {
+    title: "المتجر",
+    rows: [
+      { key: "settings", name: "بيانات المتجر", hint: "اسم المطبعة، سياسة الطلبات، وأقل طلب", icon: Store },
+      { key: "storefront", name: "رقم واتساب والتواصل", hint: "موجودين في «شكل المتجر»، آخر جزء في الصفحة", icon: MessageCircle },
+      { key: "shipping", name: "الشحن", hint: "كل محافظة ورسوم شحنها", icon: Truck, count: (config) => `${config.shipping.filter((zone) => zone.enabled).length} محافظة` },
+      { key: "discounts", name: "أكواد الخصم", hint: "كود، نسبة، وآخر يوم", icon: TicketPercent, count: (config) => `${config.discounts.filter((item) => item.active).length} شغّال` },
+      { key: "staff", name: "حسابات الموظفين", hint: "مين يدخل الداشبورد، وكل واحد يشوف إيه", icon: Users },
+    ],
+  },
+  {
+    title: "حساب تكلفة الطباعة",
+    note: "محتاجها بس لو عايز السعر يتحسب لوحده. تقدر تسيبها وتكتب السعر بنفسك في صفحة كل منتج.",
+    rows: [
+      { key: "papers", name: "الورق", hint: "الأنواع وسعر شراء كل نوع", icon: Layers, count: (config) => `${config.papers.length} نوع` },
+      { key: "finishing", name: "التشطيب", hint: "سيلوفان وقص ولزق، وتكلفة كل واحدة", icon: Sparkles, count: (config) => `${config.finishing.length} عملية` },
+      { key: "sizes", name: "مقاسات الطباعة", hint: "المقاسات اللي الحساب بيشتغل عليها", icon: Ruler, count: (config) => `${config.sizes.length} مقاس` },
+      { key: "machines", name: "الماكينات", hint: "تكلفة الضغطة والتجهيز", icon: Printer, count: (config) => `${config.machines.length} ماكينة` },
+      { key: "priceTables", name: "أسعار ملف الإكسل", hint: "جداول الأسعار اللي جت من ملفك", icon: FileSpreadsheet, count: (config) => `${config.priceTables.length} جدول` },
+    ],
+  },
+  {
+    title: "مين غيّر إيه",
+    rows: [
+      { key: "history", name: "تغييرات الأسعار", hint: "السعر القديم والجديد ومين غيّره", icon: History },
+      { key: "audit", name: "سجل النشاط", hint: "كل اللي حصل في الداشبورد بالوقت", icon: ScrollText },
+    ],
+  },
+];
+
+export function SetupHome({ config, allowed, open }: {
+  config?: ShopConfig;
+  allowed: (section: SetupSection) => boolean;
+  open: (section: SetupSection) => void;
+}) {
+  return (
+    <div className="setup-home">
+      {groups.map(({ title, note, rows }) => {
+        const visible = rows.filter((row) => allowed(row.key));
+        if (!visible.length) return null;
+        return (
+          <section key={title} aria-label={title}>
+            <h2>{title}</h2>
+            {note && <p className="muted">{note}</p>}
+            <div className="setup-rows">
+              {visible.map(({ key, name, hint, icon: Icon, count }) => (
+                <button type="button" key={key} data-section={key} onClick={() => open(key)}>
+                  <Icon size={20} strokeWidth={1.8} aria-hidden />
+                  <span><strong>{name}</strong><small>{hint}</small></span>
+                  {config && count && <em>{count(config)}</em>}
+                  <ChevronLeft size={18} aria-hidden />
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

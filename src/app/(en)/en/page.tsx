@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StoreFrame } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
+import { shellCatalog } from "@/lib/listing";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 import {translated} from '@/lib/discoverability';
@@ -9,7 +10,7 @@ export const metadata = {...pageInfo('/en','Print catalog in Egypt','Browse the 
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
   return (
-    <StoreFrame catalog={catalog} locale="en">
+    <StoreFrame catalog={shellCatalog(catalog)} locale="en">
       <article lang="en" dir="ltr" className="panel reading stack">
         <div className="row between">
           <h1 className="page-title">{catalog.settings.home?.englishHeading || "Ordering print in Egypt"}</h1>

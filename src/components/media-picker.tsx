@@ -1,10 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { ArrowLeft, ArrowRight, ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { imagePath } from "@/lib/product-image";
+import { fitImage } from "@/lib/shrink-image";
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxImageBytes = 3 * 1024 * 1024;
 const uploadError = "تعذّر رفع الصورة. اختار الملف وحاول تاني.";
 
 export type MediaPickerProps = {
@@ -58,18 +61,23 @@ export function MediaPicker({
     input.current?.click();
   }
 
-  function upload(file: File, index?: number) {
+  async function upload(chosen: File, index?: number) {
     reset();
     if (index === undefined && values.length >= limit)
       return setError("وصلت للحد الأقصى للصور. استبدل صورة أو احذفها الأول.");
-    if (!imageTypes.includes(file.type))
-      return setError("اختار صورة بصيغة JPEG أو PNG أو WebP.");
-    if (!file.size || file.size > 3 * 1024 * 1024)
-      return setError("اختار صورة غير فارغة بحجم لحد ٣ ميجابايت.");
+    if (!chosen.size) return setError("الملف فاضي. اختار صورة تانية.");
 
     const xhr = new XMLHttpRequest();
     active.current = xhr;
     setProgress(0);
+    let file = chosen;
+    try {
+      file = await fitImage(chosen, maxImageBytes, imageTypes);
+    } catch {
+      return fail("مقدرناش نفتح الصورة دي. احفظها JPG أو PNG وارفعها تاني.");
+    }
+    // Cancelled, or another picture was chosen, while this one was resized.
+    if (active.current !== xhr) return;
 
     function fail(message: string) {
       if (active.current !== xhr) return;
@@ -140,11 +148,9 @@ export function MediaPicker({
 
   return (
     <fieldset dir="rtl" className="stack" style={{ gap: 12 }}>
-      <legend>
-        الصور ({values.length} من {limit})
-      </legend>
+      <legend className="sr-only">الصور ({values.length} من {limit})</legend>
       <small id={hint} className="muted">
-        <bdi dir="ltr">JPEG، PNG، WebP</bdi> بحد أقصى ٣ ميجابايت لكل صورة.
+        {limit > 1 ? `أول صورة هي الغلاف. لحد ${limit} صور، ` : ""}ارفعها زي ما هي وإحنا بنصغّرها.
       </small>
       <input
         key={`${scope}:${limit}:${selection}`}
@@ -152,24 +158,13 @@ export function MediaPicker({
         hidden
         type="file"
         aria-label="رفع صورة"
-        accept={imageTypes.join(",")}
+        accept={[...imageTypes, "image/heic", "image/heif"].join(",")}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) upload(file, replaceAt.current);
+          if (file) void upload(file, replaceAt.current);
         }}
       />
-      {values.length < limit && (
-        <button
-          type="button"
-          className="button secondary"
-          aria-describedby={hint}
-          disabled={progress !== null}
-          onClick={() => choose()}
-        >
-          إضافة صورة
-        </button>
-      )}
       {progress !== null && (
         <div className="row" style={{ gap: 8 }}>
           <span role="status">
@@ -195,72 +190,35 @@ export function MediaPicker({
           </button>
         </div>
       )}
-      {values.map((value, index) => (
-        <div
-          key={values.indexOf(value) === index ? value : `${value}:${index}`}
-          className="row"
-          style={{
-            gap: 8,
-            borderBlockStart: "1px solid var(--line)",
-            paddingBlockStart: 12,
-          }}
-        >
-          <Image
-            unoptimized
-            src={imagePath(value)}
-            alt={`الصورة رقم ${index + 1}`}
-            width={80}
-            height={80}
-            style={{
-              width: 80,
-              height: 80,
-              objectFit: "contain",
-              borderRadius: "var(--control)",
-            }}
-          />
-          <strong>الصورة {index + 1}</strong>
-          {values.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="button secondary"
-                aria-label={`تقديم الصورة ${index + 1}`}
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-              >
-                تقديم
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                aria-label={`تأخير الصورة ${index + 1}`}
-                disabled={index === values.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                تأخير
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="button secondary"
-            aria-label={`استبدال الصورة ${index + 1}`}
-            aria-describedby={hint}
-            disabled={progress !== null}
-            onClick={() => choose(index)}
-          >
-            استبدال
-          </button>
-          <button
-            type="button"
-            className="text-link"
-            aria-label={`إزالة الصورة ${index + 1}`}
-            onClick={() => remove(index)}
-          >
-            إزالة
-          </button>
-        </div>
-      ))}
+      <ul className="media-tiles">
+        {values.map((value, index) => (
+          <li key={values.indexOf(value) === index ? value : `${value}:${index}`}>
+            <Image unoptimized src={imagePath(value)} alt={`الصورة رقم ${index + 1}`} width={200} height={150} />
+            {index === 0 && limit > 1 && <span className="media-cover">الغلاف</span>}
+            <span className="media-tools">
+              {values.length > 1 && (
+                <>
+                  <button type="button" aria-label={`تقديم الصورة ${index + 1}`} title="تقديم" disabled={index === 0}
+                    onClick={() => move(index, index - 1)}><ArrowRight size={16} aria-hidden /></button>
+                  <button type="button" aria-label={`تأخير الصورة ${index + 1}`} title="تأخير" disabled={index === values.length - 1}
+                    onClick={() => move(index, index + 1)}><ArrowLeft size={16} aria-hidden /></button>
+                </>
+              )}
+              <button type="button" aria-label={`استبدال الصورة ${index + 1}`} title="استبدال" aria-describedby={hint}
+                disabled={progress !== null} onClick={() => choose(index)}><RefreshCw size={16} aria-hidden /></button>
+              <button type="button" aria-label={`إزالة الصورة ${index + 1}`} title="إزالة"
+                onClick={() => remove(index)}><Trash2 size={16} aria-hidden /></button>
+            </span>
+          </li>
+        ))}
+        {values.length < limit && (
+          <li>
+            <button type="button" className="media-add" aria-describedby={hint} disabled={progress !== null} onClick={() => choose()}>
+              <ImagePlus size={24} strokeWidth={1.7} aria-hidden />إضافة صورة
+            </button>
+          </li>
+        )}
+      </ul>
     </fieldset>
   );
 }

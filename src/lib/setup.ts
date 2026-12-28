@@ -69,15 +69,20 @@ async function authIsEmpty(client: SupabaseClient): Promise<boolean> {
   } catch { return false; }
 }
 
-function checkedState(value: unknown): SetupState {
-  // Older writers stored partial configs (missing shipping/discounts/settings).
-  // Normalize only the config over safe defaults; every other field stays
-  // strictly validated, and unknown retained fields are preserved.
+/** Older writers stored partial configs (missing shipping/discounts/settings).
+ * Normalize only the config over safe defaults; every other field stays
+ * strictly validated, and unknown retained fields are preserved. */
+function readableState(value: unknown): SetupState {
   const record = (typeof value === "object" && value !== null && !Array.isArray(value))
     ? value as Record<string, unknown> : {};
   const normalized = { ...record, config: normalizeStoredConfig(record.config) };
   if (!stateSchema.safeParse(normalized).success) throw recovery();
-  const state = normalized as SetupState;
+  return normalized as SetupState;
+}
+
+/** For changing accounts: every record and attachment must also be consistent. */
+function checkedState(value: unknown): SetupState {
+  const state = readableState(value);
   try {
     checkBackup(shopBackup(state));
   } catch {
@@ -115,6 +120,8 @@ async function confirmedBootstrapOwner(client: SupabaseClient, state: SetupState
   } catch { return false; }
 }
 
+/** Which screen /admin opens with. It decides about the owner account only,
+ * so a broken attachment never locks the staff out of the dashboard. */
 export async function needsSetup(client: SupabaseClient, project = productionProject): Promise<"new" | "reconcile" | "password-reconcile" | "blocked" | "ready"> {
   assertProductionProject(project);
   const row = await readRow(client);
@@ -125,13 +132,13 @@ export async function needsSetup(client: SupabaseClient, project = productionPro
     if (!bootstrap.success) return "blocked";
     if (bootstrap.data.phase === "reserved") return "reconcile";
     try {
-      const state = checkedState(row.value);
+      const state = readableState(row.value);
       if (state.authChanges?.length) return "password-reconcile";
       return await confirmedBootstrapOwner(client, state, bootstrap.data) ? "ready" : "blocked";
     } catch { return "blocked"; }
   }
   try {
-    const state = isEmptyProductionBaseline(row.value) ? cleanProductionState() : checkedState(row.value);
+    const state = isEmptyProductionBaseline(row.value) ? cleanProductionState() : readableState(row.value);
     if (state.authChanges?.length) return "password-reconcile";
     if (state.staff.some(person => person.role === "owner" && person.active)) return "ready";
     return await authIsEmpty(client) ? "new" : "blocked";

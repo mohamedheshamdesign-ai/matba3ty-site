@@ -16,9 +16,12 @@ export function quoteLink(line: LineInput) {
   if (line.packId) query.set("pack", line.packId);
   else {
     query.set("qty", String(line.quantity));
-    query.set("size", line.sizeId);
-    query.set("stock", line.paperId);
-    query.set("sides", String(line.sides));
+    // "pack" marks products without technical specs of their own.
+    if (line.sizeId !== "pack") {
+      query.set("size", line.sizeId);
+      query.set("stock", line.paperId);
+      query.set("sides", String(line.sides));
+    }
     for (const id of line.finishingIds) query.append("finish", id);
   }
   for (const choice of line.selectedChoices ?? [])

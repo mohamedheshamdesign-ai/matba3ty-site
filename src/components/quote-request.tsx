@@ -10,23 +10,24 @@ import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame, WhatsAppIcon } from "./v2/storefront";
 import { CopyButton } from "./tracking";
 import { type Quote, QuoteSummary } from "./quote-summary";
-import { recordWhatsAppClick } from "@/lib/record-whatsapp";
-import { storedAttributionRef, withAttributionRef } from "@/lib/attribution";
+import { withAttributionRef, storedAttributionRef } from "@/lib/attribution";
+import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
+import { whatsappUrl } from "@/lib/whatsapp-order";
+import { WhatsAppLeadLink } from "./whatsapp-lead-link";
 import {
   resolvedChoices, defaultSelections, normalizeSelections,
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
 import { catalogFilter } from "@/lib/discovery";
+import { GOVERNORATES } from "@/lib/governorates";
 
 type Attachment = { id: string; name: string };
-export const GOVERNORATES = [
-  "القاهرة", "الجيزة", "الإسكندرية", "الدقهلية", "البحر الأحمر", "البحيرة",
-  "الفيوم", "الغربية", "الإسماعيلية", "المنوفية", "المنيا", "القليوبية",
-  "الوادي الجديد", "السويس", "أسوان", "أسيوط", "بني سويف", "بورسعيد",
-  "دمياط", "الشرقية", "جنوب سيناء", "كفر الشيخ", "مطروح", "الأقصر",
-  "قنا", "شمال سيناء", "سوهاج",
-];
+/** The picked choices without the quantity: this form asks for its own, and
+ * showing both would give the customer two different numbers. */
+const specLabels = (product: unknown, selected: SelectedChoice[] | undefined) =>
+  choiceLabels(resolvedChoices(product).filter((group) => !group.values.every((value) => value.quantity)), selected);
+
 function blank(id: string, product = "") {
   return {
     id,
@@ -219,7 +220,7 @@ export function QuoteRequest({
   async function attach(item: Item, files: File[]) {
     setError("");
     if (files.length + item.files.length > 3)
-      return setError("ارفع لحد ٣ ملفات لكل بند.");
+      return setError("ارفع لحد 3 ملفات لكل بند.");
     const attached = [...item.files];
     try {
       for (const file of files) {
@@ -284,19 +285,33 @@ export function QuoteRequest({
       setBusy("");
     }
   }
+  const designMessage = DESIGN_STATES.find((state) => state.id === design)?.message;
   const summaryLines = items.map((item) => {
     const product = products.find((p) => p.id === item.product);
-    const labels = choiceLabels(resolvedChoices(product), item.selectedChoices);
-    const labelText = labels.join(" · ");
+    const labelText = specLabels(product, item.selectedChoices).join(" · ");
     let cleanNotes = item.notes.trim();
     if (labelText && cleanNotes.startsWith(labelText)) cleanNotes = cleanNotes.slice(labelText.length).replace(/^[\s·—-]+/, "");
     return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", labelText, cleanNotes]
       .filter(Boolean).join(" — ");
   });
-  const quoteWhatsApp = catalog.settings.whatsapp
-    ? `https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef(
-        ["أهلًا مطبعتي، عايز عرض سعر:", ...summaryLines, contact.destination ? `المحافظة: ${contact.destination}` : "", `التصميم: ${DESIGN_STATES.find((state) => state.id === design)?.message}.`].filter(Boolean).join("\n"),
-        typeof window !== "undefined" ? storedAttributionRef() : undefined))}`
+  const whatsapp = catalog.settings.whatsapp;
+  const itemNotes = items.map((item) => item.notes).filter(Boolean).join(" | ");
+  const quoteLead = (): WhatsAppLeadClick => ({
+    origin: "quote",
+    productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "),
+    choices: summaryLines.join(" | "),
+    quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined,
+    customerName: contact.name,
+    customerPhone: contact.phone,
+    destination: contact.destination,
+    notes: [itemNotes, `التصميم: ${designMessage}`].filter(Boolean).join(" · "),
+  });
+  const sentItem = (item: Quote["items"][number]) => {
+    const summary = (item as { choicesSummary?: string }).choicesSummary;
+    return `${item.title} × ${item.quantity}${summary ? ` — ${summary}` : ""}`;
+  };
+  const quoteWhatsApp = whatsapp
+    ? whatsappUrl(whatsapp, ["أهلًا مطبعتي، عايز عرض سعر:", ...summaryLines, contact.destination ? `المحافظة: ${contact.destination}` : "", `التصميم: ${designMessage}.`].filter(Boolean).join("\n"))
     : undefined;
   return (
     <StoreFrame catalog={catalog}>
@@ -305,8 +320,8 @@ export function QuoteRequest({
           <section className="panel stack" role="status">
             <h1 className="page-title">اطلب عرض سعر على واتساب</h1>
             <p>ابعت مواصفاتك على واتساب وهنأكد السعر والتنفيذ معاك هناك، أو تابع عرض سعر سابق.</p>
-            {catalog.settings.whatsapp
-              ? <a className="button" href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent(withAttributionRef("أهلًا مطبعتي، عايز عرض سعر لطباعة.", typeof window !== "undefined" ? storedAttributionRef() : undefined))}`} target="_blank" rel="noreferrer" onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: items.map((item) => choiceLabels(resolvedChoices(products.find((p) => p.id === item.product)), item.selectedChoices).join(" · ")).filter(Boolean).join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, notes: items.map((item) => item.notes).filter(Boolean).join(" | ") })}>اطلب عرض سعر على واتساب</a>
+            {whatsapp
+              ? <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(whatsapp, "أهلًا مطبعتي، عايز عرض سعر لطباعة.")} lead={quoteLead}><WhatsAppIcon size={20} /> اطلب عرض سعر على واتساب</WhatsAppLeadLink>
               : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>}
             <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
           </section>
@@ -329,24 +344,18 @@ export function QuoteRequest({
               <p className="order-ref"><span>رمز العرض:</span> <code className="token" dir="ltr">{result.token}</code> <CopyButton value={result.token} label="نسخ رمز العرض" /></p>
             )}
             <StagingMessage channel="whatsapp" />
-            {catalog.settings.whatsapp && (
-              <a
-                className="button"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => recordWhatsAppClick({ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), choices: result.items.map((item) => `${item.title} × ${item.quantity}${(item as { choicesSummary?: string }).choicesSummary ? ` — ${(item as { choicesSummary?: string }).choicesSummary}` : ""}`).join(" | "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0), customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: items.map((item) => item.notes).filter(Boolean).join(" | "), orderRef: result.number })}
-                href={`https://wa.me/${catalog.settings.whatsapp}?text=${encodeURIComponent([
+            {whatsapp && (
+              <WhatsAppLeadLink
+                className="button whatsapp"
+                href={whatsappUrl(whatsapp, [
                   `طلب عرض سعر ${result.number}`,
-                  ...result.items.map((item) => {
-                    const summary = (item as { choicesSummary?: string }).choicesSummary;
-                    return `${item.title} × ${item.quantity}${summary ? ` — ${summary}` : ""}`;
-                  }),
+                  ...result.items.map(sentItem),
                   "برجاء مراجعة المواصفات والتسليم وتأكيد السعر",
-                  ...(typeof window !== "undefined" && storedAttributionRef() ? [`المصدر: ${storedAttributionRef()}`] : []),
-                ].join("\n"))}`}
+                ].join("\n"))}
+                lead={{ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), choices: result.items.map(sentItem).join(" | "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0), customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: itemNotes, orderRef: result.number }}
               >
-                كمّل على واتساب بملخص المواصفات
-              </a>
+                <WhatsAppIcon size={20} /> كمّل على واتساب بملخص المواصفات
+              </WhatsAppLeadLink>
             )}
             <Link className="button secondary" href="/track#quotes">
               متابعة عروض الأسعار
@@ -363,7 +372,7 @@ export function QuoteRequest({
                 تحديد السعر. مفيش دفع أونلاين أو التزام بالطباعة دلوقتي.
               </p>
             </div>
-            {summaryLines.some(Boolean) && (
+            {items.some((item) => item.product) && (
               <section className="panel stack" aria-label="ملخص اختياراتك">
                 <h2>ملخص اللي اخترته</h2>
                 {summaryLines.map((line, index) => <p key={index}>{line}</p>)}
@@ -389,10 +398,7 @@ export function QuoteRequest({
                         </p>
                       )}
                       {(() => {
-                        const labels = choiceLabels(
-                          resolvedChoices(products.find((p) => p.id === i.product)),
-                          i.selectedChoices,
-                        );
+                        const labels = specLabels(products.find((p) => p.id === i.product), i.selectedChoices);
                         return labels.length ? (
                           <p><span className="muted">اختياراتك: </span>{labels.join(" · ")}</p>
                         ) : null;
@@ -560,7 +566,7 @@ export function QuoteRequest({
                         />
                         {i.notes.length > 1000 && (
                           <small className="error block mt-2" role="alert">
-                            اختصر المواصفات قبل المراجعة. الحد ١٠٠٠ حرف. عدد
+                            اختصر المواصفات قبل المراجعة. الحد 1000 حرف. عدد
                             الحروف الزائدة {i.notes.length - 1000}.
                           </small>
                         )}
@@ -585,7 +591,7 @@ export function QuoteRequest({
                             : "مفيش ملفات مرفقة"}
                         </small>
                         <small>
-                          لحد ٣ ملفات · كل ملف حتى ٢٠ ميجا · PDF / AI / PSD /
+                          لحد 3 ملفات · كل ملف حتى 20 ميجا · PDF / AI / PSD /
                           PNG / JPG
                         </small>
                       </label>
@@ -646,7 +652,7 @@ export function QuoteRequest({
                         autoComplete="tel"
                         dir="ltr"
                         pattern="01[0125][0-9]{8}"
-                        title="رقم موبايل مصري من ١١ رقم"
+                        title="رقم موبايل مصري من 11 رقم"
                         required
                         value={contact.phone}
                         onChange={(e) =>
@@ -696,13 +702,12 @@ export function QuoteRequest({
                   className="button"
                   disabled={!!busy || overLimit}
                 >
-                  {busy || (review ? "إرسال طلب التسعير" : "راجع المواصفات")}
+                  {busy || (review ? "إرسال طلب التسعير" : "راجع طلبك")}
                 </button>
                 {quoteWhatsApp && (
-                  <a className="button whatsapp" href={quoteWhatsApp} target="_blank" rel="noreferrer"
-                    onClick={() => recordWhatsAppClick({ origin: "quote", productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "), choices: summaryLines.join(" | "), quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined, customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: [items.map((item) => item.notes).filter(Boolean).join(" | "), `التصميم: ${DESIGN_STATES.find((state) => state.id === design)?.message}`].filter(Boolean).join(" · ") })}>
+                  <WhatsAppLeadLink className="button whatsapp" href={quoteWhatsApp} lead={quoteLead}>
                     <WhatsAppIcon size={20} /> أو ابعت على واتساب على طول
-                  </a>
+                  </WhatsAppLeadLink>
                 )}
               </div>
             </form>

@@ -26,7 +26,9 @@ export type CustomerChoiceGroup = {
 };
 export type ChoiceLine = LineInput & { selectedChoices?: SelectedChoice[] };
 
-type Product = Pick<PublicCatalog["products"][number], "id" | "listed" | "packs" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround"> & {
+type FullProduct = PublicCatalog["products"][number];
+type Product = { id: string; packs?: { id: string }[] } & Partial<Pick<FullProduct,
+  "listed" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround">> & {
   combinationPrices?: { selections?: SelectedChoice[]; price: string }[];
 };
 
@@ -159,12 +161,14 @@ export function firstLine(product: Product, includeCustomerChoices = true): Choi
   const derived = deriveLineFields(groups, opening);
   return {
     productId: product.id,
-    sizeId: product.listed ? "pack" : product.sizeIds[0],
-    paperId: product.listed ? "pack" : product.paperIds[0],
-    sides: product.listed ? 1 : derived.sides ?? product.sides[0],
-    quantity: derived.quantity ?? (product.listed ? 1 : product.quantities[0]),
+    // Products priced by choices or packs have no technical size/paper of
+    // their own; "pack" is the neutral value the server expects for them.
+    sizeId: product.listed ? "pack" : product.sizeIds?.[0] ?? "pack",
+    paperId: product.listed ? "pack" : product.paperIds?.[0] ?? "pack",
+    sides: product.listed ? 1 : derived.sides ?? product.sides?.[0] ?? 1,
+    quantity: derived.quantity ?? (product.listed ? 1 : product.quantities?.[0] ?? 1),
     finishingIds: [],
-    packId: product.listed ? product.packs[0]?.id : undefined,
+    packId: product.listed ? product.packs?.[0]?.id : undefined,
     ink: product.colors?.[0],
     turnaround: product.turnaround?.[0],
     ...(groups.length ? { selectedChoices: opening } : {}),

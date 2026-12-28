@@ -8,6 +8,8 @@ import { isPrelaunch } from "@/lib/prelaunch";
 export async function POST(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
+    // By address first: a new visitor identity costs nothing to create.
+    await rateLimit("preview-ip", 240, 60);
     const identity = await session(true);
     await rateLimit("preview", 60, 60, identity);
     let input;

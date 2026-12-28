@@ -1,0 +1,111 @@
+"use client";
+
+// Everyone who pressed «أكد على واتساب», newest first: who, what, how much,
+// one press to answer them, and where the follow-up stands. The record proves
+// the press; whether the message was sent shows inside WhatsApp itself.
+import { useState } from "react";
+import { api, egp } from "@/lib/client";
+import { plainNumber } from "@/lib/number-input";
+import { WhatsAppIcon } from "./v2/icons";
+import type { Action, Data } from "./admin";
+import { RowMenu } from "./row-menu";
+import { leadStages } from "./work-queue";
+
+const origins: Record<string, string> = {
+  product: "صفحة منتج", cart: "السلة", quote: "عرض سعر", floating: "زرار واتساب العائم", contact: "صفحة التواصل", home: "الرئيسية",
+};
+const when = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+const stages = Object.entries(leadStages);
+
+export function waLink(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const intl = digits.startsWith("20") ? digits : digits.startsWith("0") ? `2${digits}` : digits;
+  return intl.length >= 11 ? `https://wa.me/${intl}` : undefined;
+}
+
+export function LeadList({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
+  const [query, setQuery] = useState("");
+  const [stage, setStage] = useState("");
+  const [limit, setLimit] = useState(25);
+  const leads = data.whatsappLeads ?? [];
+  if (!leads.length)
+    return <p className="admin-empty" role="status">لسه محدش داس «أكد على واتساب». أول عميل يعملها هيظهر هنا باللي اختاره وسعره.</p>;
+  const needle = query.trim().toLowerCase();
+  const phone = plainNumber(needle).replace(/\s/g, "");
+  const found = leads.filter((lead) =>
+    !needle || [lead.productName, lead.customerName, lead.choices, lead.orderRef].join(" ").toLowerCase().includes(needle) ||
+    (!!phone && !!lead.customerPhone?.replace(/\s/g, "").includes(phone)));
+  const matches = found.filter((lead) => !stage || lead.status === stage);
+  const setStatus = (id: string, status: string) =>
+    void action(() => api("admin/whatsapp-leads", { id, status }, "PATCH"), "اتغيّرت الحالة.");
+  return (
+    <section className="stack" aria-label="طلبات واتساب">
+      <p className="muted">كل واحد داس «أكد على واتساب» بيتسجل هنا. ده لسه استفسار، مش طلب مؤكد ولا بيع.</p>
+      <div className="list-filters">
+        <label className="list-search"><span className="sr-only">بحث في طلبات واتساب</span>
+          <input type="search" value={query} placeholder="ابحث باسم العميل أو رقمه أو المنتج…"
+            onChange={(event) => { setQuery(event.target.value); setLimit(25); }} /></label>
+        <div className="queue-links" role="group" aria-label="الحالة">
+          {[["", "الكل"], ...stages].map(([key, name]) => {
+            const count = key ? found.filter((lead) => lead.status === key).length : found.length;
+            return (!key || count > 0 || stage === key) && (
+              <button type="button" key={key} aria-pressed={stage === key} onClick={() => { setStage(key); setLimit(25); }}>{name} <strong>{count}</strong></button>
+            );
+          })}
+        </div>
+      </div>
+      {matches.length ? (
+        <div className="admin-table-wrap">
+          <table className="admin-table lead-table">
+            <thead><tr><th>الطلب</th><th>العميل</th><th>السعر</th><th>الحالة</th><th>الرد</th><th><span className="sr-only">إجراءات</span></th></tr></thead>
+            <tbody>
+              {matches.slice(0, limit).map((lead) => {
+                const name = lead.productName || "استفسار عام";
+                const link = lead.customerPhone ? waLink(lead.customerPhone) : undefined;
+                return (
+                  <tr key={lead.id} data-status={lead.status}>
+                    <td data-label="الطلب">
+                      <strong>{name}{lead.quantity ? <> × <bdi>{lead.quantity}</bdi></> : null}</strong>
+                      <small className="lead-when">{when.format(new Date(lead.createdAt))}</small>
+                      <details>
+                        <summary>التفاصيل</summary>
+                        <dl>
+                          {lead.choices && <><dt>اختار</dt><dd>{lead.choices}</dd></>}
+                          {lead.notes && <><dt>ملاحظات</dt><dd>{lead.notes}</dd></>}
+                          {lead.destination && <><dt>العنوان</dt><dd>{lead.destination}</dd></>}
+                          {lead.customerEmail && <><dt>البريد</dt><dd dir="ltr">{lead.customerEmail}</dd></>}
+                          {lead.orderRef && <><dt>رقم الطلب</dt><dd dir="ltr">{lead.orderRef}</dd></>}
+                          <dt>داس من</dt><dd>{origins[lead.origin] ?? lead.origin}{lead.page && <> <bdi dir="ltr">{lead.page}</bdi></>}</dd>
+                          {(lead.source || lead.referrer) && <><dt>جه من</dt><dd dir="ltr">{[lead.source, lead.referrer].filter(Boolean).join(" · ")}</dd></>}
+                        </dl>
+                      </details>
+                    </td>
+                    <td data-label="العميل"><span>{lead.customerName || "هيبان في واتساب"}{lead.customerPhone && <small className="lead-when" dir="ltr">{lead.customerPhone}</small>}</span></td>
+                    <td data-label="السعر">{lead.shownPrice ? <span><bdi>{egp(lead.shownPrice)}</bdi>{lead.preliminaryPrice && <small> مبدئي</small>}</span> : "على واتساب"}</td>
+                    <td data-label="الحالة">
+                      <select className="cell-select lead-stage" data-status={lead.status} aria-label={`حالة طلب ${name}`} value={lead.status} disabled={busy}
+                        onChange={(event) => setStatus(lead.id, event.target.value)}>
+                        {stages.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                    </td>
+                    <td data-label="الرد">{link
+                      ? <a className="lead-reply" href={link} target="_blank" rel="noreferrer"><WhatsAppIcon size={17} />رد عليه</a>
+                      : <small>من واتساب</small>}</td>
+                    <td data-label="إجراءات"><RowMenu label={`إجراءات طلب ${name}`} items={[
+                      ...(lead.customerPhone ? [{ label: "نسخ الرقم", onSelect: () => void navigator.clipboard?.writeText(lead.customerPhone ?? "") }] : []),
+                      ...(lead.destination ? [{ label: "نسخ العنوان", onSelect: () => void navigator.clipboard?.writeText(lead.destination ?? "") }] : []),
+                      ...stages.filter(([key]) => key !== lead.status && key !== "new")
+                        .map(([key, label]) => ({ label: `خليها «${label}»`, disabled: busy, onSelect: () => setStatus(lead.id, key) })),
+                    ]} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="admin-empty" role="status">مفيش طلبات كده. غيّر البحث أو الحالة.</p>}
+      {matches.length > limit && <button type="button" className="button secondary" onClick={() => setLimit(limit + 25)}>اعرض أكتر</button>}
+      {leads.length >= 200 && <small>بنعرض آخر 200 واحد.</small>}
+    </section>
+  );
+}

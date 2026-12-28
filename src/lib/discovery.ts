@@ -15,14 +15,13 @@ const aliases = new Map([
   ['tote-bags','شنطة قماش tote'],['printing-prescriptions','روشتة prescriptions'],
 ]);
 function pieceQuantities(item:SearchProduct) {
-  // Pack counts are not piece quantities.
-  if ('quantities' in item && item.quantities?.length)
-    return item.listed ? [] : item.quantities;
-  // Inquiry/quote listings carry quantities only as customer-choice values.
+  // What the customer can pick wins over the technical list behind it.
   const fromChoices = (item.customerChoices ?? [])
     .flatMap((group) => group.values.map((value) => value.quantity))
     .filter((quantity): quantity is number => !!quantity && quantity > 0);
-  return [...new Set(fromChoices)].sort((a, b) => a - b);
+  if (fromChoices.length) return [...new Set(fromChoices)].sort((a, b) => a - b);
+  // Pack counts are not piece quantities.
+  return 'quantities' in item && item.quantities?.length && !item.listed ? item.quantities : [];
 }
 /** Every piece quantity a customer can pick, for listing filters/sort. */
 export function quantityOptions(item: SearchProduct): number[] {
@@ -304,7 +303,9 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
     return parts.length ? `لأصغر اختيار: ${parts.join(" · ")}` : "لأصغر اختيار متاح";
   };
   const declared = Number(item.startingPrice);
-  if (Number.isFinite(declared) && declared > 0) {
+  // A typed "starts from" number only speaks for quote products. Where the
+  // price table exists, the cheapest real choice is the honest number.
+  if (Number.isFinite(declared) && declared > 0 && (item.saleMode === "quote" || !combos.length)) {
     const quantity = comboQuantity() ??
       (Number(item.startingPriceUnit?.match(/(\d+)\s*قطعة/)?.[1]) || undefined);
     return {
@@ -334,4 +335,12 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
   }
   if (packs.length) return { price: packs[0].value, basis: `للباقة: ${packs[0].name}` };
   return null;
+}
+
+/** "100 قطعة" out of a longer price basis. */
+export function shortBasis(basis?: string): string {
+  if (!basis) return "";
+  const quantity = basis.match(/(\d+) قطعة/);
+  if (quantity) return `${quantity[1]} قطعة`;
+  return basis.replace(/^لأصغر اختيار: /, "");
 }

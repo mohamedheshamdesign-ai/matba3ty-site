@@ -1,0 +1,47 @@
+// A real-looking picture for each choice, so the customer sees the paper,
+// the shine or the size before reading about it. The pictures are our own
+// renders (scripts/blender/choice_images.py): thickness and proportions are
+// true to scale. A choice with no matching picture simply shows its name.
+
+const MEDIA = `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/choices`;
+const PAPERS = [60, 70, 80, 90, 100, 115, 120, 130, 150, 170, 200, 250];
+const CARDS = [300, 350];
+
+const BY_ID: Record<string, string> = {
+  "one-side": "one-side", "two-sides": "two-sides",
+  "no-lamination": "lamination-none", "matte-lamination": "lamination-matte", "gloss-lamination": "lamination-gloss",
+  "paper-coated": "paper-coated",
+  "sticker-paper": "sticker-paper", "sticker-vinyl": "sticker-vinyl", "sticker-transparent": "sticker-transparent", "sticker-laminated": "sticker-laminated",
+  "flex-standard": "flex-standard", "flex-laminated": "flex-laminated", mesh: "mesh", fabric: "fabric",
+  "size-1x1": "size-1x1", "size-2x1": "size-2x1", "size-3x1": "size-3x1", "size-4x2": "size-4x2", "size-6x3": "size-6x3",
+  "rollup-80x200": "rollup-80x200", "rollup-85x200": "rollup-85x200", "rollup-100x200": "rollup-100x200", "rollup-120x200": "rollup-120x200", "rollup-150x200": "rollup-150x200",
+  "pages-16": "pages-16", "pages-32": "pages-32", "pages-48": "pages-48", "pages-64": "pages-64",
+};
+
+/** The picture's weight must be the real one, give or take a few grams. */
+function near(weights: number[], gsm: number) {
+  const best = weights.reduce((a, b) => (Math.abs(b - gsm) < Math.abs(a - gsm) ? b : a));
+  return Math.abs(best - gsm) <= 5 ? best : undefined;
+}
+
+export function choicePicture(groupId: string, value: { id: string; label: string }, productSlug = ""): string | undefined {
+  if (Object.hasOwn(BY_ID, value.id)) return BY_ID[value.id];
+  if (/^bag-[sml]$/.test(value.id)) return /box/.test(productSlug) ? value.id.replace("bag", "box") : value.id;
+  const gsm = /paper/.test(groupId) ? Number(value.label.match(/(\d{2,3})\s*(?:جرام|جم)/)?.[1]) : 0;
+  if (!gsm) return undefined;
+  const card = near(CARDS, gsm);
+  if (card) return `card-paper-${card}`;
+  const paper = near(PAPERS, gsm);
+  return paper ? `paper-${paper}` : undefined;
+}
+
+export function ChoiceArt({ groupId, value, productSlug }: {
+  groupId: string;
+  value: { id: string; label: string };
+  productSlug?: string;
+}) {
+  const name = choicePicture(groupId, value, productSlug);
+  // The label beside it already says what this is, so the picture is silent.
+  // eslint-disable-next-line @next/next/no-img-element
+  return name ? <img className="choice-art" src={`${MEDIA}/${name}.webp`} alt="" width={480} height={320} loading="lazy" decoding="async" /> : null;
+}

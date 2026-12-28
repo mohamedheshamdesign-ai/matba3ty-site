@@ -93,7 +93,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
     {
       id: "flyers",
       slug: "flyers",
-      name: "فلايرات وبروشور",
+      name: "فلايرات",
       description: "ورقة إعلانية لتوزيع العروض والتعريف بخدماتك في المعارض.",
       categoryId: "flyers-brochures",
       color: "#b9d9df",
@@ -156,9 +156,9 @@ export const demoConfig: ShopConfig = configSchema.parse({
   discounts: [],
   settings: {
     shopName: "مطبعتي",
-    headline: "مطبوعات تليق بشغلك. وعلى ذوقك.",
+    headline: "أسرع طباعة بدون تعقيد",
     description:
-      "اختار التفاصيل اللي تناسب شغلك، وارفع تصميمك وإحنا نراجع الملف.",
+      "كروت وفلايرات واستيكرز وتغليف وكل مطبوعات شغلك من مكان واحد. اختار منتجك واطلب على واتساب.",
     banner: "نسخة تجريبية — الأسعار والطلبات للتجربة فقط.",
     whatsapp: "",
     email: "",

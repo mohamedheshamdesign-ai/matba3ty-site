@@ -1,4 +1,5 @@
 import { test, expect } from "./staff-fixture";
+import { openMenu } from "./helpers";
 
 test("forced password gate keeps privileged data closed, validates locally and requires fresh login", async ({ page }, info) => {
   let status: "required" | "signed-out" = "required";
@@ -83,6 +84,7 @@ test("locally confirmed logout clears the dashboard even when remote revocation 
   await page.route("**/api/v1/auth", route => route.request().method() === "DELETE"
     ? route.fulfill({ status: 503, json: { localSignedOut: true, globalRevocationUnconfirmed: true, error: "Other sessions need review" } })
     : route.continue());
+  await openMenu(page);
   await page.locator(".admin-tools summary").click();
   await page.locator(".admin-tools").getByRole("button", { name: "تسجيل الخروج", exact: true }).click();
   await expect(page.locator(".admin-shell")).toHaveCount(0);

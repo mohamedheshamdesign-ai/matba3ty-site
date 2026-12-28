@@ -16,7 +16,7 @@ export function OwnerSetup({ recovery = false, passwordRecovery = false, blocked
   if (blocked) return (
     <main className="login panel stack">
       <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
-        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+        <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
       </Link>
       <h1>الإعداد متوقف مؤقتًا</h1>
       <p role="status">فيه حساب أو بيانات محتاجة مراجعة قبل الإعداد، فوقفنا الإعداد عشان ما نكررش إنشاء حساب أو نغيّر بيانات موجودة. راجع إعدادات الاستضافة وقاعدة البيانات، أو تواصل مع الدعم.</p>
@@ -35,7 +35,7 @@ export function OwnerSetup({ recovery = false, passwordRecovery = false, blocked
   return (
     <main className="login panel stack">
       <Link className="wordmark" href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}>
-        <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
+        <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
       </Link>
       <h1>{passwordRecovery ? "استعادة الدخول بعد تغيير كلمة المرور" : recovery ? "استكمال إعداد حساب المالك" : "إعداد حساب مالك المطبعة"}</h1>
       {recovery && <p className="notice" role="status">{passwordRecovery ? "هنراجع نتيجة العملية المحفوظة. لن نعيد تغيير كلمة المرور. لو تعذّر تأكيد النتيجة، يظل الحساب متوقفاً للمراجعة الآمنة." : "عملية الإعداد السابقة لم تكتمل. ما تعيدش إنشاء الحساب؛ هنراجع العملية المحفوظة بأمان."}</p>}

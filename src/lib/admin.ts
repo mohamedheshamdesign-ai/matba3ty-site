@@ -18,6 +18,9 @@ import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary } from "./price-approval";
+import { explainConfigError } from "./config-errors";
+import { compactHistory, configChange, priceMoves } from "./price-history";
+import { monthBooks, orderMoney } from "./books";
 
 export const sections = [
   "papers",
@@ -55,6 +58,10 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     demoPayment: order.demoPayment,
     paymentReversed: order.paymentReversed,
     paymentStarted: order.paymentStarted,
+    // Whoever hands the job over must know what is left to collect; who paid
+    // what, and when, stays with the finance permission.
+    money: orderMoney(order),
+    payments: finance ? order.payments ?? [] : undefined,
     receiptId: finance ? order.receiptId : undefined,
     customer: orders ? order.customer : undefined,
     proof: orders ? order.proof : undefined,
@@ -137,6 +144,8 @@ export async function adminState(actor: Staff) {
   const settings = allowed(person, "settings");
   const finance = allowed(person, "finance");
   const orders = allowed(person, "orders");
+  // Review-only orders never count as sales, in the report or in the month.
+  const real = isPrelaunch() ? [] : state.orders.filter((order) => !order.prelaunch);
   return {
     salesCatalog: allowed(person, "orders")
       ? publicCatalog(state.config, canAcceptRequests(state))
@@ -174,28 +183,24 @@ export async function adminState(actor: Staff) {
         ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
-    report: finance ? report(isPrelaunch() ? {orders: [], quotations: state.quotations} : {...state, orders: state.orders.filter(order => !order.prelaunch)}) : undefined,
+    report: finance ? report({ orders: real, quotations: state.quotations }) : undefined,
+    books: finance ? {
+      months: monthBooks(real, state.expenses ?? []),
+      expenses: state.expenses ?? [],
+      materials: state.materials ?? [],
+    } : undefined,
+    rollRates: catalog ? state.rollRates ?? [] : [],
     // Audit details are free text and cannot reliably establish public-record scope.
     audit: person.role === "owner" && !isPrelaunch() ? state.audit.slice(-300).reverse() : [],
     priceHistory: catalog
-      ? state.priceHistory
-          .slice(-50)
+      ? compactHistory(state.priceHistory.slice(-50))
           .reverse()
           .map((entry) => ({
             id: entry.id,
             date: entry.date,
             actor: entry.actor,
-            changes: entry.after.papers.flatMap((p) => {
-              const old = entry.before.papers.find((x) => x.id === p.id);
-              return old && old.pricePerUnit !== p.pricePerUnit
-                ? [{ name: p.name, from: old.pricePerUnit, to: p.pricePerUnit }]
-                : [];
-            }),
-            changed: sections.filter(
-              (section) =>
-                JSON.stringify(entry.before[section]) !==
-                JSON.stringify(entry.after[section]),
-            ),
+            changes: priceMoves(entry),
+            changed: sections.filter((section) => entry.changed.includes(section)),
           }))
       : [],
   };
@@ -203,7 +208,7 @@ export async function adminState(actor: Staff) {
 export async function updateSection(
   person: Staff,
   section: Section,
-  value: unknown,
+  input: unknown,
   version: string,
 ) {
   authorize(person, section === "settings" ? "settings" : "catalog");
@@ -214,6 +219,9 @@ export async function updateSection(
         409,
         "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع تعديلاتك.",
       );
+    // A function edits the section as saved now, so one changed product does
+    // not need the whole catalog to travel with it.
+    const value: unknown = typeof input === "function" ? input(state.config[section]) : input;
     const before = structuredClone(state.config);
     if (
       section === "products" &&
@@ -238,6 +246,11 @@ export async function updateSection(
         new Set((Array.isArray(group.values) ? group.values : [])
           .map(item => item?.id)),
       ]));
+      // An option added to the library does not appear in any product by
+      // itself: each product shows what the owner picked for it.
+      const knownValues = new Map(state.config.choiceGroups.map(group => [
+        group.id, new Set(group.values.map(item => item.id)),
+      ]));
       nextConfig = {
         ...state.config,
         choiceGroups: value,
@@ -253,8 +266,13 @@ export async function updateSection(
                     valueIds.has(assignment.defaultValueId)
                   ? assignment.defaultValueId
                   : undefined,
-                valueOverrides: assignment.valueOverrides.filter(
-                  override => valueIds.has(override.valueId)),
+                valueOverrides: [
+                  ...assignment.valueOverrides.filter(
+                    override => valueIds.has(override.valueId)),
+                  ...[...valueIds].flatMap(id =>
+                    typeof id === "string" && !knownValues.get(assignment.groupId)?.has(id)
+                      ? [{ valueId: id, enabled: false }] : []),
+                ],
               };
             });
           const assignedIds = new Set(customerChoices.map(a => a.groupId));
@@ -313,7 +331,10 @@ export async function updateSection(
         }),
       };
     }
-    const after = configSchema.parse(nextConfig);
+    const checked = configSchema.safeParse(nextConfig);
+    if (!checked.success)
+      throw new HttpError(400, explainConfigError(checked.error, nextConfig));
+    const after = checked.data;
     if (section === "settings") {
       if (person.role !== "owner") after.settings.quoteRequestsEnabled = before.settings.quoteRequestsEnabled;
       // The owner may verify prices in prelaunch to open direct pricing;
@@ -360,7 +381,7 @@ export async function updateSection(
       if (blocked)
         throw new HttpError(
           400,
-          `لسه فيه ${missing.length} منتج ظاهر من غير سعر (${missing.slice(0, 3).map((item) => item.product.name).join("، ")}${missing.length > 3 ? "…" : ""}). كمّل أسعارهم من مركز اعتماد الأسعار الأول، وبعدين اعتمد.`,
+          `لسه فيه ${missing.length} منتج ظاهر من غير سعر (${missing.slice(0, 3).map((item) => item.product.name).join("، ")}${missing.length > 3 ? "…" : ""}). كمّل أسعارهم من «مراجعة الأسعار» الأول، وبعدين اعتمد.`,
         );
     }
     if (
@@ -373,8 +394,7 @@ export async function updateSection(
       id: randomUUID(),
       date: new Date().toISOString(),
       actor: person.name,
-      before,
-      after: structuredClone(after),
+      ...configChange(before, structuredClone(after)),
     });
     audit(state, person.name, `config.${section}.updated`, section);
     return { version: configVersion(after) };
@@ -394,7 +414,7 @@ export async function importMasterData(person: Staff) {
     state.config = merged.config;
     state.priceHistory.push({
       id: randomUUID(), date: new Date().toISOString(), actor: person.name,
-      before, after: structuredClone(merged.config),
+      ...configChange(before, structuredClone(merged.config)),
     });
     audit(state, person.name, "master-data.imported",
       `papers +${merged.addedPapers}, finishing +${merged.addedFinishing}`);
@@ -404,29 +424,26 @@ export async function importMasterData(person: Staff) {
 export async function saveStaff(person: Staff, raw: unknown) {
   authorize(person, "staff");
   const record = staffSchema.parse(raw);
-  if (
-    person.role !== "owner" &&
-    (record.id === person.id ||
-      record.role === "owner" ||
-      record.permissions.length)
-  )
-    throw new HttpError(403, "تغيير الصلاحيات للمالك فقط.");
+  if (person.role !== "owner" && record.id === person.id)
+    throw new HttpError(403, "تعديل حسابك من المدير الرئيسي بس.");
   if (record.id === person.id && (!record.active || record.role !== "owner"))
     throw new HttpError(400, "مينفعش توقف صلاحيات حسابك الحالي.");
   return mutate((state) => {
     const editor = currentStaff(state.staff, person, "staff", state.authChanges);
     if (editor.role !== person.role) throw new HttpError(403, "راجع صلاحيات الحساب.");
     const previous = state.staff.find((item) => item.id === record.id);
-    if (
-      person.role !== "owner" &&
-      (previous?.role === "owner" || previous?.permissions.length)
-    )
-      throw new HttpError(403, "تعديل هذا الحساب للمالك فقط.");
     if (!previous) throw new HttpError(404, "الحساب مش موجود.");
+    // Someone trusted with "accounts" may rename or stop a limited account.
+    // What an account can reach is decided by the super admin alone.
+    if (person.role !== "owner" && (previous.role === "owner" || record.role !== previous.role ||
+        [...record.permissions].sort().join() !== [...previous.permissions].sort().join()))
+      throw new HttpError(403, "تغيير الصلاحيات للمدير الرئيسي بس.");
     const next = state.staff.map((item) =>
       item.id === record.id ? record : item,
     );
-    if (!next.some((item) => item.active && item.role === "owner"))
+    // Only a change that takes away the last working owner is refused.
+    const working = (item: Staff) => item.active && item.role === "owner";
+    if (working(previous) && !next.some(working))
       throw new HttpError(400, "لازم يفضل فيه مالك واحد نشط على الأقل.");
     state.staff = next.map((p) =>
       p.id === previous.id ? { ...p, username: previous.username } : p,

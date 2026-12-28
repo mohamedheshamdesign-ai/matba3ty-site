@@ -1,4 +1,5 @@
 import "server-only";
+import { isShown } from "./product-visibility";
 import Decimal from "decimal.js";
 import { createRequire } from "node:module";
 import { DEFAULT_WHATSAPP, type LineInput, type ShopConfig, lineSchema } from "./schema";
@@ -6,9 +7,10 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
-import { autoCombinationPrices, calculateAutoPrice, masterSheetPrice } from "./auto-pricing";
+import { selectionKey } from "./combination-price";
+import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
 import { visibleCategories } from "./categories";
-import { fixImageAlt, fixProductName, fixSalesClaim } from "./display-text";
+import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
 import {
   resolveCustomerChoices,
   resolveSelectedChoices,
@@ -117,7 +119,10 @@ export function priceLine(
   // but must exist in the master data).
   // Staff quick orders and the pricing simulator work from technical specs
   // directly; only a customer line must pick one value per assigned group.
-  const resolved = pricingOptions.staffTechnical && !line.selectedChoices?.length
+  // Staff who do pick customer choices get the customer's price, never a
+  // technical one, so an unpriced choice stays a quote for them too.
+  const technicalOnly = Boolean(pricingOptions.staffTechnical) && !line.selectedChoices?.length;
+  const resolved = technicalOnly
     ? []
     : resolveCustomerChoices(config, product);
   const selected: ResolvedSelectedChoice[] = resolveSelectedChoices(
@@ -166,13 +171,13 @@ export function priceLine(
   // honest unpriced state. Fixed pack/matrix prices still need priced deltas
   // for choices outside the pack/matrix.
   const unpricedChoice =
-    !pricingOptions.staffTechnical &&
+    !technicalOnly &&
     selected.some(
       ({ value }) =>
         value.priceDelta === "" && !value.paperId && !value.finishingIds.length,
     );
   const unpricedDelta =
-    !pricingOptions.staffTechnical &&
+    !technicalOnly &&
     selected.some(({ value }) => value.priceDelta === "");
   const choiceDelta = selected.reduce(
     (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
@@ -188,50 +193,23 @@ export function priceLine(
       selectedChoices: snapshotChoices,
     });
 
-  if (product.saleMode === "quote" && !pricingOptions.staffTechnical) {
+  if (product.saleMode === "quote" && !technicalOnly) {
     const pack = product.packs.find((p) => p.id === line.packId);
     const options = [summary, pack?.name, ...extras].filter(Boolean).join(" · ");
     throw quoteError(options || product.name, mappedQuantity ?? line.quantity);
   }
 
-  // تسعير أوتوماتيك: Print Calc engine prices the selected sides x
-  // quantity from the product's technical inputs + master paper/finishing.
-  // Choices outside sides/quantity (paper, cellophane) add their priced
-  // delta; an unpriced one keeps the honest quote state.
+  // تسعير أوتوماتيك: the same function that builds the public price table
+  // and the dashboard preview, so the three can never disagree. Any choice
+  // it cannot price honestly turns the line into a quote.
   if (product.saleMode === "detailed" && product.pricingMode === "auto") {
-    const quantity = mappedQuantity ?? line.quantity;
-    const sides = (mappedSidesValue ?? line.sides) as 1 | 2;
+    const { result, delta, total, quantity, sides } = autoPriceForSelection(
+      config, product, selected,
+      { quantity: line.quantity, sides: line.sides as 1 | 2 },
+    );
     const options = [summary, ...extras].filter(Boolean).join(" · ");
-    const outside = selected.filter(({ group }) => !["sides", "quantity"].includes(group.id));
-    // A choice mapped internally to paper/finishing is priced by the engine
-    // itself (Print Calc style: the owner defines choices, the system
-    // understands the cost). Only a blank, unmapped choice stays a quote.
-    if (!pricingOptions.staffTechnical && outside.some(({ value }) =>
-      value.priceDelta === "" && !value.paperId && !value.finishingIds.length))
-      throw quoteError(options || product.name, quantity);
-    const auto = product.autoPricing;
-    // Delta rule (same as autoCombinationPrices): a choice priced by the
-    // engine from priced master data does not also add its manual delta;
-    // the delta is only the fallback while its mapping is unpriced.
-    const outsideDelta = outside.reduce((sum, { value }) => {
-      if (value.priceDelta === "") return sum;
-      const paperPriced = value.paperId
-        ? masterSheetPrice(config.papers.find((item) => item.id === value.paperId), auto) !== null
-        : false;
-      const finishingPriced = value.finishingIds.length > 0 &&
-        value.finishingIds.every((id) =>
-          Number(config.finishing.find((item) => item.id === id)?.price ?? 0) > 0);
-      return paperPriced || finishingPriced ? sum : sum.plus(value.priceDelta);
-    }, new Decimal(0));
-    const finishingIds = [...new Set([...auto.finishingIds, ...mappedFinishingIds])];
-    const result = calculateAutoPrice(auto, {
-      quantity, sides,
-      paper: config.papers.find((item) => item.id === (mappedPaperId || auto.paperId)),
-      finishing: config.finishing.filter((item) => finishingIds.includes(item.id)),
-    });
-    if (result.missing.length) throw quoteError(options || product.name, quantity);
-    const price = new Decimal(result.total).plus(outsideDelta);
-    if (!price.greaterThan(0)) throw quoteError(options || product.name, quantity);
+    if (total === null) throw quoteError(options || product.name, quantity);
+    const price = new Decimal(total);
     return {
       productName: product.name,
       options,
@@ -247,7 +225,7 @@ export function priceLine(
         autoPricing: { ...result, sides },
         finalPrice: price.toString(),
         selectedChoices: snapshotChoices,
-        choicePriceDelta: outsideDelta.toString(),
+        choicePriceDelta: String(delta),
       } as Record<string, unknown>,
       input: { ...line, quantity, sides },
     };
@@ -260,23 +238,21 @@ export function priceLine(
     selected.length
   ) {
     const matrixIds = new Set(product.priceMatrixGroupIds);
-    const wanted = selected
+    const wanted = selectionKey(selected
       .filter(({ group }) => matrixIds.has(group.id))
-      .map(({ group, value }) => `${group.id}:${value.id}`)
-      .sort()
-      .join("|");
-    const entry = product.combinationPrices.find(
-      (item) =>
-        item.selections.map((sel) => `${sel.groupId}:${sel.valueId}`).sort().join("|") ===
-        wanted,
-    );
+      .map(({ group, value }) => ({ groupId: group.id, valueId: value.id })));
+    const entry = product.combinationPrices.find((item) => selectionKey(item.selections) === wanted);
     const quantity = mappedQuantity ?? line.quantity;
+    // The table states a total for one quantity. Without a quantity choice
+    // any other number of pieces has no stored price, so it is a quote.
+    const quantityPriced = technicalOnly || Boolean(mappedQuantity) ||
+      quantity === (product.quantities[0] ?? 1);
     const options = [summary, ...extras].filter(Boolean).join(" · ");
     const outside = selected.filter(({ group }) => !matrixIds.has(group.id));
     const outsideUnpriced =
-      !pricingOptions.staffTechnical &&
+      !technicalOnly &&
       outside.some(({ value }) => value.priceDelta === "");
-    if (!entry || !entry.price || Number(entry.price) <= 0 || outsideUnpriced)
+    if (!entry || !entry.price || Number(entry.price) <= 0 || outsideUnpriced || !quantityPriced)
       throw quoteError(options || product.name, quantity);
     const outsideDelta = outside.reduce(
       (sum, { value }) => (value.priceDelta === "" ? sum : sum.plus(value.priceDelta)),
@@ -327,7 +303,7 @@ export function priceLine(
         : line.finishingIds.length > 0)
     )
       throw new Error("اختار باقة متاحة.");
-    const options = [summary, pack.name, ...extras].filter(Boolean).join(" · ");
+    const options = [summary, fixPackName(pack.name), ...extras].filter(Boolean).join(" · ");
     if (unpricedDelta) throw quoteError(options, quantity);
     if (!pack.cost) throw new Error("اختار باقة متاحة.");
     const price = new Decimal(pack.price).times(quantity).plus(choiceDelta);
@@ -392,8 +368,12 @@ export function priceLine(
   if (!paper.sizeCm || (paper.unit === "ream" && !paper.sheetsPerReam) ||
       (paper.unit === "kg" && !paper.gsm))
     throw new Error("مواصفات الورق ده ناقصة (المقاس أو عدد الشيتات أو الجرام). اطلب عرض سعر.");
+  // The older engine knows neither quantity bands nor plates, so it must not
+  // price them as something else.
+  if (config.finishing.some((item) => finishingIds.includes(item.id) && item.tiers?.length))
+    throw new Error("سعر التشطيب ده بيتغير حسب الكمية. اطلب عرض سعر.");
   const machine = config.machines.find(
-    (item) => item.id === product.machineId,
+    (item) => item.id === product.machineId && item.method !== "offset",
   );
   if (!machine) throw new Error("راجع البيانات وحاول تاني.");
   // The engine imposes on the configured machine sheet. A smaller stock
@@ -472,7 +452,7 @@ export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = 
 }
 function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean) {
   if(!home)return;
-  const available=products.filter(p=>p.active||p.inquiries||p.saleMode==="quote");
+  const available=products.filter(isShown);
   const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
   const safe=(link:string)=>{
     if (!requestsOpen && quotePath(link)) return "/#products";
@@ -512,7 +492,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     (isPrelaunch() && !directPricesOpen && product.active) ||
     // Quote-mode products stay browsable with their choices even when they
     // are not direct-priced products.
-    (product.saleMode === "quote" && !(product.active && directPricesOpen)));
+    (product.saleMode === "quote" && isShown(product) && !(product.active && directPricesOpen)));
   // Resolved customer choices for display: labels, hints, price effect and
   // the default selection only. Technical mapping IDs (paper/finishing) and
   // unassigned library groups never leave the server.
@@ -565,7 +545,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -614,7 +594,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           // storefront can price choices instantly without a server round
           // trip. Costs stay private.
           packs: packs?.map(({ id, name, price }) =>
-            saleMode === "quote" ? { id, name } : { id, name, price }),
+            saleMode === "quote" ? { id, name: fixPackName(name) } : { id, name: fixPackName(name), price }),
           sizeIds,
           paperIds,
           finishingIds,
@@ -665,42 +645,3 @@ export function publicCatalogForState(state: State) {
   return publicCatalog(state.config, canAcceptRequests(state));
 }
 export type PublicCatalog = ReturnType<typeof publicCatalog>;
-
-// Listing pages (home, categories, products) ship server-sliced cards
-// only (lib/listing.ts cardItem/homeSlice/listingPage, I-1); the full
-// catalog stays on the server behind /api/v1/listing.
-type CatalogItem = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
-
-/** Product page: full combination table for the opened product only;
- * every other product keeps just its cheapest entry for related cards. */
-export function productCatalog(catalog: PublicCatalog, slug: string): PublicCatalog {
-  return shellCatalog(catalog, slug);
-}
-
-/** Shell catalog for pages that only need settings/categories/product
- * identity (guide, cart): strip details, galleries, choices and price
- * tables from every product so the page payload stays small. Product
- * pages keep the opened product whole and trim the rest to card data. */
-export function shellCatalog(catalog: PublicCatalog, keepSlug?: string): PublicCatalog {
-  const trim = <T extends CatalogItem>(item: T): T =>
-    item.slug === keepSlug ? item : {
-      ...item,
-      description: "",
-      shortDescription: "",
-      details: undefined,
-      gallery: [],
-      video: undefined,
-      customerChoices: [],
-      // Cheapest combination only (related cards show «ابتداءً من»);
-      // slicing the first entry could advertise a pricier tier.
-      combinationPrices: [...(item.combinationPrices ?? [])]
-        .filter((entry) => Number(entry.price) > 0)
-        .sort((a, b) => Number(a.price) - Number(b.price))
-        .slice(0, 1),
-    } as T;
-  return {
-    ...catalog,
-    products: catalog.products.map(trim),
-    inquiries: catalog.inquiries.map(trim),
-  };
-}

@@ -1,6 +1,7 @@
 import type { customerView } from "@/lib/quotations";
 import { egp } from "@/lib/client";
 import { isPrelaunch } from "@/lib/prelaunch";
+import { whatsappUrl } from "@/lib/whatsapp-order";
 
 export type Quote = ReturnType<typeof customerView> & { orderNumber?: string };
 export const quoteLabels = {
@@ -58,5 +59,5 @@ export function quoteMessage(quote: Quote, phone: string) {
       ? `الإجمالي المؤكد شامل التسليم: ${egp(quote.offer.total)}`
       : "برجاء مراجعة المواصفات والتسليم",
   ].join("\n");
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  return whatsappUrl(phone, text);
 }

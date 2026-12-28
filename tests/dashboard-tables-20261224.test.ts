@@ -66,7 +66,8 @@ describe("dashboard tables round", () => {
       "src/components/admin.tsx",
       "src/components/product-manager.tsx",
       "src/components/customer-choices-editor.tsx",
-      "src/components/price-center.tsx",
+      "src/components/lead-list.tsx",
+      "src/components/staff-accounts.tsx",
       "src/components/price-tables.tsx",
     ]) {
       const source = read(file);
@@ -74,6 +75,8 @@ describe("dashboard tables round", () => {
       expect(source, file).toContain("RowMenu");
       expect(source, file).not.toContain("AdminModal");
     }
+    // The price review is a table too; its two actions are plain buttons.
+    expect(read("src/components/price-center.tsx")).toContain("admin-table");
   });
 
   it("price tables screen keeps preliminary honesty and inline cells", () => {
@@ -83,10 +86,11 @@ describe("dashboard tables round", () => {
     expect(screen).toContain('section: "priceTables"');
   });
 
-  it("table CSS: big text, sticky header, large touch targets", () => {
-    const css = read("src/app/v2.css");
-    expect(css).toContain(".admin-table {");
+  it("table CSS: calm rows, sticky side list, comfortable touch targets", () => {
+    const css = read("src/app/admin.css");
+    expect(css).toMatch(/\.admin-table[^{]*\{/);
     expect(css).toContain("position: sticky");
-    expect(css).toContain(".row-menu-button { width: 52px; height: 52px;");
+    expect(css).toContain(".row-menu-button { width: 40px; height: 40px;");
+    expect(css).toContain("  .row-menu-button { width: 46px; height: 46px; }"); // phones
   });
 });

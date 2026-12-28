@@ -103,7 +103,6 @@ export default async function CategoryPage({
         catalog={shellCatalog(catalog)}
         category={category.id}
         query=""
-        categoryPage
         initial={listingPage(catalog, { category: category.id })}
       />
     </>

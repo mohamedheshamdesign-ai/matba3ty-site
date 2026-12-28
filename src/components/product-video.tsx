@@ -89,9 +89,9 @@ export function ProductVideo({ video, productName }: {
             setManualPlay(true);
             ref.current?.play().catch(() => {});
           }}
-          aria-label={`تشغيل فيديو ${productName}`}
+          aria-label={`شغّل الفيديو: ${productName}`}
         >
-          ▶ شغّل الفيديو
+          <span aria-hidden="true">▶</span> شغّل الفيديو
         </button>
       )}
       <figcaption>فيديو توضيحي، والمنتج النهائي حسب اختياراتك وتصميمك.</figcaption>

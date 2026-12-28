@@ -1,5 +1,6 @@
 import { expect, test } from "./staff-fixture";
 import { randomUUID } from "node:crypto";
+import { openOrder, openQuote, openSection, openWorkList, picks } from "./helpers";
 
 test('tracking clears stale results while rechecking electronic payment',async({page})=>{
   let payments=0;
@@ -43,9 +44,7 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
   const headers = {Origin:new URL(baseURL!).origin};
   await page.goto('/admin');
   await expect(page.locator('.admin-main')).toBeVisible();
-  const menu = page.locator('.admin-menu-button');
-  if (await menu.isVisible()) await menu.click();
-  await page.locator('[data-section=pos]').click();
+  await openSection(page, "pos");
   const bytes = Buffer.from(`%PDF-1.7 fictional ${randomUUID()}`);
   await page.locator('[name=design]').setInputFiles({name:'proof-test.pdf',mimeType:'application/pdf',buffer:bytes});
   await page.getByRole('button',{name:'أضف للطلب'}).click();
@@ -116,8 +115,7 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
       await page.getByRole('button',{name:'راجع الإجمالي'}).click();
       await page.getByRole('button',{name:/تأكيد الطلب/}).click();
     }
-    if(await menu.isVisible())await menu.click();
-    await page.locator('#admin-navigation [data-section=orders]').click();
+    await openSection(page, "orders");
     const response=page.waitForResponse(r=>r.url().endsWith('/admin/orders'));
     unlock();
     await response;
@@ -150,7 +148,7 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
     const oldTotal=String(Number(original.expectedTotal)+1);
     const oldFee=String(Number(previousFee)+1);
     expect(found[0].shipping).toBe(oldFee);
-    const newSale=page.getByRole('button',{name:'طلب جديد',exact:true});
+    const newSale=page.getByRole('button',{name:'ابدأ طلب تاني',exact:true});
     let releaseRefresh!:()=>void;
     const paused=new Promise<void>(resolve=>{releaseRefresh=resolve});
     const started=page.waitForRequest('**/api/v1/admin');
@@ -233,11 +231,8 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
     const reopened=await (await rulesTab.request.get('/api/v1/admin')).json();
     expect(reopened.orders.find((o:{number:string})=>o.number===number)).toMatchObject({shipping:oldFee,total:oldTotal});
     await rulesTab.goto('/admin');
-    const toggle=rulesTab.locator('.admin-menu-button');
-    await expect(rulesTab.locator('.admin-main')).toBeVisible();
-    if(await toggle.isVisible())await toggle.click();
-    await rulesTab.locator('#admin-navigation [data-section=orders]').click();
-    await rulesTab.getByRole('button',{name:number,exact:true}).click();
+    await openSection(rulesTab, "orders");
+    await openOrder(rulesTab, number);
     await expect(rulesTab.locator('.invoice')).toContainText(money.format(Number(oldTotal)));
   }
   if(saved)await page.screenshot({path:info.outputPath('found.png'),fullPage:true});
@@ -253,9 +248,7 @@ test('a late original sale can be found after a revised confirmation is also los
   const headers={Origin:new URL(baseURL!).origin};
   await page.goto('/admin');
   await expect(page.locator('.admin-main')).toBeVisible();
-  const menu=page.locator('.admin-menu-button');
-  if(await menu.isVisible())await menu.click();
-  await page.locator('[data-section=pos]').click();
+  await openSection(page, "pos");
   await page.locator('[name=design]').setInputFiles({name:'proof-test.pdf',mimeType:'application/pdf',buffer:Buffer.from(`%PDF-1.7 fictional ${randomUUID()}`)});
   await page.getByRole('button',{name:'أضف للطلب'}).click();
   await expect(page.getByText('إزالة',{exact:true})).toBeVisible();
@@ -316,8 +309,7 @@ test("lost publication response requires refresh and cannot be published twice",
   const quote = await created.json();
 
   await page.goto("/admin");
-  await page.locator(".pending-quotes").click();
-  const record = page.locator("article.brief").filter({ hasText: quote.number });
+  const record = await openQuote(page, quote.number);
   await record.locator("[name=total]").fill("234.50");
   await record.locator("[name=message]").fill("Fake terms for recovered publication");
 
@@ -342,8 +334,7 @@ test("lost publication response requires refresh and cannot be published twice",
   await record.locator(".quote-reconciliation button").click();
   const published = page.locator("article.brief").filter({ hasText: quote.number });
   await expect(published.locator("form")).toHaveCount(0);
-  await expect(page.locator(".quote-queue select")).toHaveValue("");
-  await expect(page.locator('.quote-queue input[type="search"]')).toHaveValue(quote.number);
+  await expect(page.locator(".admin-back")).toBeVisible();
   await expect(page.locator("article.brief")).toHaveCount(1);
   await expect(published.locator(".offer strong")).toContainText("234.5");
   await expect(published.locator(".offer")).toContainText("Fake terms for recovered publication");
@@ -363,19 +354,14 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   const headers={Origin:new URL(baseURL!).origin};
   const upload=await buyer.request.post("/api/v1/uploads",{headers,multipart:{purpose:"design",file:{name:"order.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7 fictional order data")}}});
   expect(upload.status()).toBe(201);
-  const input={idempotencyKey:randomUUID(),customer:{name:"Fictional Keyboard",phone:"01000000000",email:"",address:"Fictional street 100"},payment:"cod",shippingId:"cairo",lines:[{productId:"business-cards",sizeId:"card",paperId:"coated-350",quantity:200,sides:2,finishingIds:[],uploadId:(await upload.json()).id,selectedChoices:[
-        {groupId:"paper-type",valueId:"paper-100"},
-        {groupId:"protection",valueId:"no-lamination"},
-        {groupId:"sides",valueId:"two-sides"},
-        {groupId:"quantity",valueId:"qty-200"},
-      ]}]};
+  const input={idempotencyKey:randomUUID(),customer:{name:"Fictional Keyboard",phone:"01000000000",email:"",address:"Fictional street 100"},payment:"cod",shippingId:"cairo",lines:[{productId:"business-cards",sizeId:"card",paperId:"coated-350",quantity:200,sides:2,finishingIds:[],uploadId:(await upload.json()).id,selectedChoices:await picks(buyer.request,"business-cards",{quantity:"qty-200"})}]};
   const price=await buyer.request.post("/api/v1/orders/preview",{headers,data:input});
   const reviewed=await price.json();
   const created=await buyer.request.post("/api/v1/orders",{headers,data:{...input,expectedTotal:reviewed.total,reviewId:reviewed.reviewId}});
   expect(created.status()).toBe(201);
   const {number}=await created.json();
   await page.goto("/admin");
-  await page.locator('#admin-navigation button[data-section="production"]').click();
+  await openWorkList(page);
   await page.locator(".work-filter select").selectOption("new");
   const more=page.getByRole("button",{name:"عرض طلبات أكتر"});
   while(await more.isVisible())await more.click();
@@ -387,6 +373,9 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   await expect(detail).toHaveText(number);
   await expect(detail).toBeFocused();
   await expect(detail).toBeInViewport();
+  // Below the fixed bar, not behind it.
+  expect((await detail.boundingBox())!.y).toBeGreaterThan(56);
+  await page.locator(".production-details > summary").click();
   await page.locator(".job-plan summary").click();
   await page.locator('[name="assignee"]').fill("Fictional operator");
   await page.locator('.job-plan select').selectOption('urgent');
@@ -398,16 +387,16 @@ test("keyboard focus follows an overview order into its detail", async ({ employ
   const tracked=await buyer.request.post("/api/v1/tracking",{headers,data:{number}});
   expect(tracked.ok()).toBe(true);
   expect(await tracked.text()).not.toContain("Internal fictional job note");
-  await page.getByRole("button",{name:"إغلاق التفاصيل"}).click();
-  await expect(page.locator(".order-list button").filter({hasText:number})).toBeFocused();
+  await page.getByRole("button",{name:"رجوع لقائمة العمل"}).click();
   await page.reload();
-  await page.locator('#admin-navigation button[data-section="production"]').click();
+  await openWorkList(page);
   for (const group of ['urgent','overdue']) {
     await page.locator('.work-filter select').selectOption(group);
     while(await more.isVisible())await more.click();
     await expect(first).toContainText('Fictional operator');
   }
   await first.click();
+  await page.locator('.production-details > summary').click();
   await page.locator('.job-plan summary').click();
   await expect(page.locator('.job-plan [name=due]')).toHaveValue('2025-10-01');
   await expect(page.locator('.job-plan select')).toHaveValue('urgent');

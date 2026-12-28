@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { verifiedPayment } from "@/lib/books-server";
 import { body, handle, json } from "@/lib/http";
 import {
   guardOrigin,
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   return handle(async () => {
     await guardOrigin(request);
+    await staff();
     const input = z
       .object({
         id: z.uuid(),
@@ -60,7 +63,11 @@ export async function PATCH(request: Request) {
         if (input.verifyPayment) {
           if (order.payment !== "transfer" || !order.receiptId)
             throw new HttpError(400, "الطلب مفيهوش إيصال تحويل.");
-          order.paymentVerified = true;
+          if (!order.paymentVerified) {
+            const payment = verifiedPayment(order, randomUUID(), person.name);
+            order.paymentVerified = true;
+            (order.payments ??= []).push(payment);
+          }
         }
         if (input.status) transition(order, input.status);
         if (isStaging()) audit(state, "staging", "notification.preview", `order.${order.status}`);

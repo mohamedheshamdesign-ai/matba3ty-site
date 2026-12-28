@@ -1,6 +1,7 @@
 import { CartPage } from "@/components/v2/cart-page";
 import { readState } from "@/lib/storage";
-import { publicCatalogForState, shellCatalog } from "@/lib/pricing";
+import { publicCatalogForState } from "@/lib/pricing";
+import { shellCatalog } from "@/lib/listing";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "سلة الطلب", robots: { index: false } };
 export default async function Cart() {

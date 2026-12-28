@@ -3,6 +3,7 @@ import { handle, json } from "@/lib/http";
 import { currentStaff, guardOrigin, HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
 import { allowed, sections, configVersion, updateSection } from "@/lib/admin";
+import { revalidateShop } from "@/lib/revalidate-shop";
 import { exportWorkbook, importWorkbook } from "@/lib/workbook";
 export async function GET() {
   return handle(async () => {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const file = form.get("file");
     const section = z.enum(sections).parse(form.get("section"));
     if (!(file instanceof File) || file.size > 2 * 1024 * 1024)
-      throw new HttpError(400, "اختار ملف XLSX أقل من ٢ ميجا.");
+      throw new HttpError(400, "اختار ملف XLSX أقل من 2 ميجا.");
     if (section === "settings") await staff("settings");
     const state = await readState();
     const version = z.string().length(64).parse(form.get("version"));
@@ -41,11 +42,11 @@ export async function POST(request: Request) {
       state.config,
       section,
     );
-    if (form.get("apply") === "true")
-      return json({
-        ...(await updateSection(person, section, preview.value, version)),
-        rows: preview.rows,
-      });
+    if (form.get("apply") === "true") {
+      const saved = await updateSection(person, section, preview.value, version);
+      revalidateShop();
+      return json({ ...saved, rows: preview.rows });
+    }
     return json(preview);
   });
 }

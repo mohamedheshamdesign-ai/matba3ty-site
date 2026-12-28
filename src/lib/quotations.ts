@@ -1,4 +1,5 @@
 import "server-only";
+import { isShown } from "./product-visibility";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import Decimal from "decimal.js";
@@ -105,7 +106,8 @@ export function customerView(q: Quotation) {
           valueLabel,
         }),
       ),
-      choicesSummary: snapshotSummary(choices),
+      // The quantity the customer typed is the one that counts.
+      choicesSummary: snapshotSummary(choices?.filter((choice) => !choice.quantity)),
     })),
   };
 }
@@ -144,7 +146,7 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
   catch { throw new HttpError(503, "استقبال طلبات عروض الأسعار غير متاح مؤقتًا."); }
   const items = input.items.map((item) => {
     const product = state.config.products.find(
-      (p) => p.id === item.product && (p.active || p.inquiries || p.saleMode === "quote"),
+      (p) => p.id === item.product && isShown(p),
     );
     if (item.product && !product)
       throw new HttpError(400, "راجع المنتج أو اختار طلب مخصص.");

@@ -10,6 +10,7 @@ import { hasPreviewAccess, stagingConfig } from "./staging-server";
 import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
 import { validHostedMode } from "./deployment-policy";
+import { compactHistory } from "./price-history";
 import { importedConfig } from "./catalog-import";
 import { defaultCategories, defaultCategoryIdByProduct } from "./categories";
 import {
@@ -46,6 +47,8 @@ export interface Order {
   paymentReversed?: boolean;
   receiptId?: string;
   paymentVerified: boolean;
+  /** Money staff wrote down as received or returned. See books.ts. */
+  payments?: import("./books").Payment[];
   proof?: {
     id: string;
     sentAt: string;
@@ -111,19 +114,16 @@ export interface State {
   media?: import("./store-media").StoreMedia[];
   quotations?: Quotation[];
   whatsappLeads?: import("./whatsapp-leads").WhatsAppLead[];
+  expenses?: import("./books").Expense[];
+  materials?: import("./books").Material[];
+  rollRates?: import("./books").RollRate[];
   config: ShopConfig;
   staff: Staff[];
   orders: Order[];
   uploads: Upload[];
   reorderOperations?: ReorderOperation[];
   audit: Audit[];
-  priceHistory: {
-    id: string;
-    date: string;
-    actor: string;
-    before: ShopConfig;
-    after: ShopConfig;
-  }[];
+  priceHistory: import("./price-history").PriceHistoryEntry[];
 }
 export const isDemo = () =>
   !isStaging() && !isPrelaunch() && process.env.MATBA3TY_DEMO === "true" &&
@@ -234,6 +234,8 @@ function normalizeState(state: State): State {
     state.quotations = [];
   if (state.whatsappLeads !== undefined && !Array.isArray(state.whatsappLeads))
     state.whatsappLeads = [];
+  for (const key of ["expenses", "materials", "rollRates"] as const)
+    if (state[key] !== undefined && !Array.isArray(state[key])) state[key] = [];
   state.config = normalizeStoredConfig(state.config);
   return state;
 }
@@ -311,7 +313,7 @@ export function mutate<T>(
         normalizeState(current.value);
         const result = await operation(current.value);
         // Cap append-only history inside the single state document.
-        current.value.priceHistory = current.value.priceHistory.slice(-50);
+        current.value.priceHistory = compactHistory(current.value.priceHistory.slice(-50));
         current.value.audit = current.value.audit.slice(-500);
         if (current.value.reorderOperations) {
           const completed = current.value.reorderOperations.filter(op => op.phase === "complete");

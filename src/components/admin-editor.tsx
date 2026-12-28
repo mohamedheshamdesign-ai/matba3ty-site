@@ -2,83 +2,11 @@
 import type { ShopConfig } from "@/lib/schema";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { priceApprovalSummary } from "@/lib/price-approval";
+import { fieldLabels as labels } from "@/lib/field-labels";
+import { plainNumber } from "@/lib/number-input";
 
-const labels: Record<string, string> = {
-  about: "عن المطبعة",
-  policyNote: "تفاصيل سياسة الشحن والطلبات",
-  artworkNote: "تعليمات تجهيز إضافية",
-  image: "اسم صورة المنتج",
-  otherCategories: "تصنيفات إضافية",
-  visible: "ظاهر للعملاء في المتجر",
-  sortOrder: "ترتيب الظهور (الأصغر الأول)",
-  seoTitle: "عنوان التصنيف في البحث",
-  seoDescription: "وصف التصنيف في البحث",
-  turnaroundText: "وقت التنفيذ (فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب)",
-  listed: "تسعير بالباقة بدل حساب الورق",
-  packs: "الباقات",
-  cost: "تكلفة الباقة",
-  colors: "ألوان الطباعة",
-  turnaround: "مدة التجهيز",
-  id: "الكود الداخلي",
-  name: "الاسم",
-  group: "مجموعة الورق",
-  unit: "وحدة شراء الورق",
-  pricePerUnit: "سعر وحدة الورق بالجنيه",
-  gsm: "الجرام",
-  sizeCm: "مقاس الورق بالسنتيمتر (32x45)",
-  sheetsPerReam: "عدد الشيتات في الرزمة",
-  width: "العرض بالملّي",
-  height: "الطول بالملّي",
-  sheetW: "عرض شيت الماكينة بالملّي",
-  sheetH: "طول شيت الماكينة بالملّي",
-  clickCostPerSheet: "تكلفة ضغطة الشيت",
-  setupCost: "تكلفة التجهيز",
-  setupSheets: "شيتات التجهيز",
-  runWastePct: "هالك الطباعة %",
-  finishingWastePct: "هالك التشطيب %",
-  basis: "أساس حساب التشطيب",
-  price: "سعر التشطيب",
-  minCharge: "أقل تكلفة تشطيب",
-  slug: "رابط المنتج",
-  description: "الوصف",
-  categoryId: "كود التصنيف",
-  color: "لون عرض المنتج",
-  artwork: "شكل عرض المنتج",
-  active: "نشط",
-  inquiries: "استقبال استفسارات عند إيقاف البيع المباشر",
-  sizeIds: "أكواد المقاسات",
-  paperIds: "أكواد الورق",
-  finishingIds: "أكواد التشطيب",
-  machineId: "كود الماكينة",
-  sides: "الأوجه المتاحة",
-  quantities: "الكميات المتاحة",
-  pricing: "طريقة الربح",
-  method: "حساب الربح",
-  markupPct: "زيادة على التكلفة %",
-  marginPct: "هامش من سعر البيع %",
-  overheadPct: "مصاريف تشغيل %",
-  priceBreaks: "شرائح الكمية (للزيادة على التكلفة)",
-  minQty: "بداية الكمية",
-  fee: "رسوم الشحن",
-  enabled: "متاح",
-  code: "كود الخصم",
-  percent: "نسبة الخصم %",
-  minimum: "أقل مبلغ للخصم (صفر = الخصم يشتغل على أي مبلغ)",
-  expires: "انتهاء الخصم (ISO)",
-  shopName: "اسم المطبعة",
-  headline: "عنوان الرئيسية",
-  banner: "نص الشريط العلوي",
-  whatsapp: "واتساب (201xxxxxxxxx)",
-  email: "البريد",
-  address: "العنوان",
-  transferInstructions: "تعليمات التحويل",
-  transferEnabled: "تفعيل التحويل اليدوي",
-  minimumOrder: "أقل طلب بالجنيه (صفر = مفيش حد أدنى)",
-  minJobPrice: "أقل سعر طباعة للصنف (صفر = مفيش حد أدنى)",
-  roundingStep: "تقريب السعر لأقرب (صفر أو واحد = من غير تقريب)",
-  pricesVerified: "اعتماد الأسعار بعد المراجعة",
-  quoteRequestsEnabled: "فتح استقبال طلبات عروض الأسعار (بعد مراجعة المالك)",
-};
+
+const moneyFields = new Set(["pricePerUnit", "clickCostPerSheet", "setupCost", "price", "minCharge", "fee", "minimum", "minimumOrder", "minJobPrice", "cost"]);
 const choices: Record<string, [string, string][]> = {
   unit: [
     ["sheet", "شيت"],
@@ -102,10 +30,10 @@ const choices: Record<string, [string, string][]> = {
     ["packaging", "تغليف"],
   ],
   roundingStep: [
-    ["1", "١ جنيه"],
-    ["5", "٥ جنيه"],
-    ["10", "١٠ جنيه"],
-    ["25", "٢٥ جنيه"],
+    ["1", "1 جنيه"],
+    ["5", "5 جنيه"],
+    ["10", "10 جنيه"],
+    ["25", "25 جنيه"],
   ],
 };
 export function Editor({
@@ -188,7 +116,7 @@ export function Editor({
     // Same approval lock as the price center and the server: while a
     // visible detailed product has no price, approval cannot be switched on.
     const approvalLocked =
-      name === "pricesVerified" && !value && config
+      name === "pricesVerified" && !value && config?.products
         ? priceApprovalSummary(config).missing.length
         : 0;
     return (
@@ -204,7 +132,7 @@ export function Editor({
         {approvalLocked > 0 && (
           <small>
             مقفول: لسه فيه {approvalLocked} منتج ظاهر من غير سعر. كمّلهم من
-            مركز اعتماد الأسعار في الرئيسية الأول.
+            «مراجعة الأسعار» الأول.
           </small>
         )}
       </label>
@@ -309,15 +237,11 @@ export function Editor({
       );
       return (
         <div className="stack settings-groups">
-          <p className="notice">
-            الطلب والتأكيد على واتساب بس — مفيش دفع أونلاين ولا دفع عند
-            الاستلام على الموقع، فمفيش إعدادات تحويل يدوي هنا.
-          </p>
           {groups.map(([title, keys]) => {
             const present = keys.filter((key) => key in record);
             if (!present.length) return null;
             return (
-              <fieldset className="stack settings-group" key={title}>
+              <fieldset className="panel stack settings-group" key={title}>
                 <legend>{title}</legend>
                 <div className="editor-grid">{present.map(renderField)}</div>
               </fieldset>
@@ -439,7 +363,7 @@ export function Editor({
               ? event.target.value === "" ? null : Number(event.target.value)
               : typeof value === "number"
                 ? Number(event.target.value)
-                : event.target.value,
+                : moneyFields.has(name) ? plainNumber(event.target.value) : event.target.value,
           )
         }
       />

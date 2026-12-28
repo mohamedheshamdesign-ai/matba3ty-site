@@ -1,5 +1,6 @@
 import { RootDocument, rootMetadata, rootViewport } from "@/components/root-document";
 import "../v2.css";
+import "../shop.css";
 
 export const viewport = rootViewport;
 export const metadata = rootMetadata;

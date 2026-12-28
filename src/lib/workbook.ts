@@ -4,6 +4,9 @@ import { configSchema, type ShopConfig } from "./schema";
 import { sections, type Section } from "./admin";
 import { HttpError } from "./security";
 
+/** The most text one Excel cell can hold. */
+const maxCell = 32_767;
+
 export async function exportWorkbook(config: ShopConfig, includeSettings = true) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Matba3ty";
@@ -36,7 +39,7 @@ export function validateArchive(bytes: Buffer) {
     bytes.length > 2 * 1024 * 1024 ||
     bytes.readUInt32LE(0) !== 0x04034b50
   )
-    throw new HttpError(400, "ارفع ملف Excel بصيغة XLSX وحجمه أقل من ٢ ميجا.");
+    throw new HttpError(400, "ارفع ملف Excel بصيغة XLSX وحجمه أقل من 2 ميجا.");
   let expanded = 0;
   let entries = 0;
   for (let index = 0; index + 46 <= bytes.length; index++)
@@ -65,8 +68,8 @@ export async function importWorkbook(
     bytes as unknown as Parameters<typeof workbook.xlsx.load>[0],
   );
   const sheet = workbook.getWorksheet(section);
-  if (!sheet || sheet.rowCount > 2001 || sheet.columnCount > 40)
-    throw new HttpError(400, "ورقة البيانات ناقصة أو أكبر من ٢٠٠٠ صف.");
+  if (!sheet || sheet.rowCount > 2001 || sheet.columnCount > 80)
+    throw new HttpError(400, "ورقة البيانات ناقصة أو أكبر من 2000 صف.");
   const headers: string[] = [];
   sheet.getRow(1).eachCell((cell, column) => {
     if (
@@ -78,15 +81,22 @@ export async function importWorkbook(
   });
   if (new Set(headers).size !== headers.length)
     throw new HttpError(400, "فيه أعمدة مكررة.");
+  const known = (section === "settings" ? [current.settings] : current[section]) as Record<string, unknown>[];
+  const textKeys = new Set(headers.filter((key) => {
+    const samples = known.map((item) => item[key]).filter((item) => item !== undefined && item !== null);
+    return samples.every((item) => typeof item === "string");
+  }));
   const records: Record<string, unknown>[] = [];
   sheet.eachRow((row, number) => {
     if (number === 1) return;
     const record: Record<string, unknown> = {};
+    const rowId = row.getCell(headers.indexOf("id") + 1 || 1).value;
+    const old = section === "settings" ? known[0] : known.find((item) => item.id === rowId);
     headers.forEach((key, index) => {
       let value = row.getCell(index + 1).value;
       if (value !== null && typeof value === "object")
         throw new HttpError(400, `الصف ${number}: الصيغ والروابط مش مسموحة.`);
-      if (typeof value === "string" && value.length > 10000)
+      if (typeof value === "string" && value.length > maxCell)
         throw new HttpError(400, "قيمة أطول من المسموح.");
       if (typeof value === "string" && /^[\[{]/.test(value)) {
         try {
@@ -103,6 +113,8 @@ export async function importWorkbook(
           "setupCost",
           "price",
           "minCharge",
+          "plateCost",
+          "thousandCost",
           "fee",
           "minimum",
           "minimumOrder",
@@ -111,8 +123,14 @@ export async function importWorkbook(
         ].includes(key)
       )
         value = String(value);
-      if (key === "gallery" && value === null) return;
-      record[key] = value === null || value === "" && ["gsm", "sheetsPerReam"].includes(key) ? (["gsm", "sheetsPerReam"].includes(key) ? null : "") : value;
+      // A blank cell clears a text field. Any other kind of field goes back
+      // to its default, so an exported file can be imported as it is.
+      if (value === null || value === "") {
+        if (["gsm", "sheetsPerReam"].includes(key)) record[key] = null;
+        else if (textKeys.has(key) && (!old || old[key] !== undefined)) record[key] = "";
+        return;
+      }
+      record[key] = value;
     });
     records.push(record);
   });

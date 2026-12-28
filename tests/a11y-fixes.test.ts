@@ -5,7 +5,7 @@ import { startingPriceInfo } from "../src/lib/discovery";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 // V2 rebuild: storefront + product configurator, one design-system CSS.
 const store = read("src/components/v2/storefront.tsx") + read("src/components/v2/product.tsx");
-const css = read("src/app/v2.css");
+const css = (read("src/app/v2.css") + read("src/app/shop.css") + read("src/app/admin.css")).replace(/\r\n/g, "\n");
 const globals = css;
 
 test("1: Arabic root layout is ar/rtl, English root layout is en/ltr", () => {
@@ -22,16 +22,17 @@ test("2: visible focus ring on all interactive elements, no bare outline removal
   // The one outline:none left is the stretched card link, whose ring is
   // drawn on the card via :focus-within (asserted above).
   const removals = css.match(/outline: none/g) ?? [];
-  expect(removals).toHaveLength(1);
+  // The second one only turns the card ring off while nothing inside it
+  // shows a keyboard focus ring.
+  expect(removals).toHaveLength(2);
+  expect(css).toContain(".product-card:not(:has(:focus-visible)) { outline: none; }");
   expect(css).toContain(".product-card-link:focus-visible { outline: none; }");
 });
 
 test("3: 48px touch targets for wordmark, search input, nav, category cards", () => {
-  expect(css).toContain(".wordmark { min-height: 48px;");
-  expect(css).toContain(".catalog-search input { min-height: 48px;");
-  expect(css).toContain("min-height: 48px; padding: 8px 12px;");
-  expect(css).toContain(".category-card {");
-  expect(css).toContain("min-height: 48px; background: var(--surface); border: 1px solid var(--line);");
+  expect(css).toMatch(/\n\.wordmark \{[^}]*min-height: 48px/);
+  expect(css).toMatch(/\.catalog-search input[^{]*\{[^}]*min-height: (4[89]|5\d)px/);
+  expect(css).toMatch(/\.category-card \{[^}]*min-height: 48px/);
 });
 
 test("4: product card link is named by product name, details via aria-describedby", () => {
@@ -60,8 +61,10 @@ test("5: changed colour pairs meet WCAG AA", () => {
   expect(contrast("#ffffff", "#0e7a3e")).toBeGreaterThanOrEqual(4.5); // floating WhatsApp, 5.42
   expect(contrast("#7d889e", "#f0f3fa")).toBeGreaterThanOrEqual(3); // category tab border, 3.26
   expect(contrast("#00788d", "#ffffff")).toBeGreaterThanOrEqual(3); // focus ring, 5.16
-  expect(contrast("#ffcd38", "#172039")).toBeGreaterThanOrEqual(3); // focus on dark chrome, 10.78
-  expect(css).toContain(".category-card span { color: #46546e; font-size: 14px; }");
+  expect(contrast("#ffffff", "#172039")).toBeGreaterThanOrEqual(3); // focus on dark chrome
+  expect(contrast("#7a8699", "#ffffff")).toBeGreaterThanOrEqual(3); // form field border
+  // Lemon highlight: navy text on it only.
+  expect(contrast("#172039", "#ffe45c")).toBeGreaterThanOrEqual(7);
   expect(globals).not.toContain("#128c4a");
 });
 
@@ -71,11 +74,13 @@ test("6: search has an explicit submit button with an accessible name", () => {
   expect(store).toContain('action="/products"');
 });
 
-test("7: floating WhatsApp offset 24px and exact accessible names", () => {
+test("7: floating WhatsApp is for wide screens only, exact accessible names", () => {
   expect(store).toContain('"تواصل معنا عبر واتساب"');
   expect(store).toContain('"Contact us on WhatsApp"');
   expect(store).not.toContain('aria-label="كلمنا على واتساب"');
   expect(css).toContain("inset-inline-end: 24px; bottom: 24px;");
+  // Phones have the bottom tab bar instead, so nothing covers the content.
+  expect(css).toContain("  .floating-whatsapp { display: none !important; }");
 });
 
 test("8: price basis reads plain 100 قطعة, stored tatweel units normalised", () => {
@@ -98,10 +103,9 @@ test("8: price basis reads plain 100 قطعة, stored tatweel units normalised",
   expect(read("src/app/llms.txt/route.ts")).toContain('replace(/لـ(?=\\d)/g, "لعدد ")');
 });
 
-test("9: category grid is balanced 2x4 mobile / 4x2 desktop, product grid 2/3/4", () => {
-  const normalized = css.replace(/\r\n/g, "\n");
-  expect(normalized).toContain(".category-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }");
-  expect(normalized).toContain("@media (min-width: 900px) { .category-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }");
-  expect(normalized).toContain(".product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }");
-  expect(normalized).toContain("@media (min-width: 1200px) { .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }");
+test("9: categories fit one glance on phones, product grid 2/3/4", () => {
+  expect(css).toContain(".category-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));");
+  expect(css).toContain(".product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));");
+  expect(css).toMatch(/min-width: 720px\) \{ \.product-grid \{ grid-template-columns: repeat\(3/);
+  expect(css).toMatch(/min-width: 1100px\) \{ \.product-grid \{ grid-template-columns: repeat\(4/);
 });

@@ -26,7 +26,7 @@ test("the fee and the code reach the cart, the message and the order staff write
     await page.goto(product);
     await page.getByRole("button", { name: "أضف إلى السلة", exact: true }).click();
     await page.goto("/cart");
-    await expect(total).toContainText("إجمالي");
+    await expect(page.locator(".cart-line-price")).toHaveText(/\d/);
     const print = Number((await page.locator(".cart-line-price").textContent())!.replace(/[^0-9.]/g, "").replace(/\.$/, ""));
     await expect(total).toContainText("الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.");
     const message = async () => decodeURIComponent((await page.getByRole("link", { name: /أكد على واتساب/ }).getAttribute("href"))!);

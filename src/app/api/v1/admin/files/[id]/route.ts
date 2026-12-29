@@ -12,18 +12,19 @@ export async function GET(
     const person = await staff();
     const { id } = await context.params;
     const state = await readState();
+    /** Uploaded with a WhatsApp order that nobody turned into an order yet. */
+    const asked = state.whatsappLeads?.some((lead) => lead.files?.some((item) => item.id === id)) ?? false;
     const file = state.uploads.find(
-      (item) => item.id === id && (item.orderId || item.quotationId) &&
-        (!isPrelaunch() ||
+      (item) => item.id === id && (item.orderId || item.quotationId || asked) &&
+        (!isPrelaunch() || (asked && item.prelaunch === true) ||
           (item.orderId && state.orders.some(order => order.id === item.orderId && order.prelaunch === true)) ||
           (item.quotationId && state.quotations?.some(quote => quote.number === item.quotationId && quote.prelaunch === true))),
     );
-    if (
-      !file ||
-      !allowed(person, file.purpose === "receipt" ? "finance" : "orders")
-    )
-      throw new HttpError(404, "الملف مش متاح.");
-    currentStaff(state.staff,person,file.purpose === 'receipt' ? 'finance' : 'orders',state.authChanges);
+    // Whoever answers WhatsApp orders sees the design that came with one.
+    const scope = file?.purpose === "receipt" ? "finance"
+      : asked && !allowed(person, "orders") ? "leads" : "orders";
+    if (!file || !allowed(person, scope)) throw new HttpError(404, "الملف مش متاح.");
+    currentStaff(state.staff, person, scope, state.authChanges);
     const result = await download(file);
     if ("url" in result && result.url)
       return new Response(null, { status: 302, headers: { Location: result.url, "Cache-Control": "no-store" } });

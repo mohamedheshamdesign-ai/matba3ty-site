@@ -1,4 +1,5 @@
 import { lineSchema } from "@/lib/schema";
+import { isDesignFiles, type DesignFile } from "@/lib/design-files";
 import type { ChoiceLine, SelectedChoice } from "../options";
 
 // Cart storage contract: same localStorage key `mt_cart` and same item
@@ -21,6 +22,8 @@ export type CartItem = ChoiceLine & {
   baseQuantity?: number;
   basePrice?: string;
   design?: string;
+  /** Designs already uploaded for this product. */
+  files?: DesignFile[];
 };
 
 const CART_KEY = "mt_cart";
@@ -41,6 +44,7 @@ export function isCartItem(value: unknown): value is CartItem {
     optional(item.baseQuantity, (quantity) => typeof quantity === "number" && quantity > 0) &&
     optional(item.basePrice, text) &&
     optional(item.design, text) &&
+    optional(item.files, isDesignFiles) &&
     optional(item.priceState, (state) => state === "quote" || state === "confirmed") &&
     optional(item.selectedChoices, (choices) => Array.isArray(choices) &&
       choices.every((choice: SelectedChoice) => !!choice && text(choice.groupId) && text(choice.valueId)));

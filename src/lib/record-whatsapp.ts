@@ -25,6 +25,8 @@ export interface WhatsAppLeadClick {
   orderRef?: string;
   /** The code already written in the message. */
   code?: string;
+  /** Uploaded designs, and which line each one belongs to. */
+  files?: { id: string; line?: number }[];
   /** The exact configured lines. The server prices them again and records
    * its own total, so the dashboard never depends on a browser number. */
   lines?: { key: string; packs?: number; line: ChoiceLine }[];
@@ -73,6 +75,7 @@ export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
       coupon: (lead.coupon ?? "").slice(0, 30),
       notes: (lead.notes ?? "").slice(0, 1000),
       ...(lead.lines?.length ? { lines: lead.lines } : {}),
+      ...(lead.files?.length ? { files: lead.files } : {}),
       orderRef: (lead.orderRef ?? "").slice(0, 60),
       code: lead.code ?? "",
       source: (source ?? "").slice(0, 600),

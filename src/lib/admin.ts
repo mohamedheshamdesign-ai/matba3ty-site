@@ -75,6 +75,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     delivery: order.delivery,
     design: orders ? order.design : undefined,
     deposit: order.deposit,
+    designFiles: orders ? order.designFiles : undefined,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
       input: orders ? input : undefined,

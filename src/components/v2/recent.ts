@@ -28,6 +28,7 @@ export function withRecent(list: readonly RecentOrder[], items: readonly CartIte
   if (!items.length) return [...list];
   const kept = items.slice(0, CART_LIMIT).map((item) => {
     const copy = { ...item, fileName: "" };
+    delete copy.files;
     delete copy.uploadId;
     delete copy.artworkNote;
     delete copy.confirmedIn;

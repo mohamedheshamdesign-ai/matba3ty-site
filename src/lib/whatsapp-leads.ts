@@ -5,7 +5,7 @@ import { audit, mutate, type State } from "./storage";
 import { leadFinished, whatsappLeadStatuses, type WhatsAppLeadStatus } from "./lead-status";
 import { orderCodePattern } from "./order-code";
 import type { ShopConfig, Staff } from "./schema";
-import { currentStaff, HttpError } from "./security";
+import { currentStaff, HttpError, sameHash } from "./security";
 import { cartSummary, type CouponAnswer, type DeliveryAnswer } from "./cart-summary";
 import { linePricesInput, priceLines } from "./line-prices";
 
@@ -19,6 +19,7 @@ import { linePricesInput, priceLines } from "./line-prices";
 
 export { whatsappLeadStatuses, type WhatsAppLeadStatus };
 
+export type LeadFile = { id: string; name: string; line?: number };
 export interface WhatsAppLead {
   id: string;
   createdAt: string;
@@ -49,6 +50,8 @@ export interface WhatsAppLead {
   notes?: string;
   /** Each product on its own line, when more than one was asked for. */
   lines?: { name: string; options: string; quantity?: number; price?: string }[];
+  /** Designs the customer uploaded with it; `line` is the product's place. */
+  files?: LeadFile[];
   /** The code written in the customer's message. */
   code?: string;
   /** Another request carries the same code: match by details, not by code. */
@@ -84,6 +87,7 @@ export const whatsappLeadInput = z.object({
   notes: text(1000),
   /** Configured lines; when present the server's own price is recorded. */
   lines: linePricesInput.shape.lines.optional(),
+  files: z.array(z.object({ id: z.uuid(), line: z.number().int().min(0).max(19).optional() })).max(60).optional(),
   orderRef: text(60),
   code: z.union([z.literal(""), z.string().regex(orderCodePattern)]).optional().default(""),
   source: text(600),
@@ -141,9 +145,22 @@ export function trimLeads(leads: WhatsAppLead[], limit = 1000): WhatsAppLead[] {
 const request = (lead: WhatsAppLead) =>
   JSON.stringify([lead.origin, lead.productId, lead.productName, lead.choices, lead.quantity, lead.lines]);
 
+/** Only files this same visitor uploaded, and no order holds yet. A name is
+ * read from the stored file, never from the browser. */
+function leadFiles(state: State, asked: LeadInput["files"], identity: string | undefined): LeadFile[] {
+  if (!identity || !asked?.length) return [];
+  return asked.flatMap(({ id, line }, index) => {
+    const file = state.uploads.find((item) => item.id === id);
+    if (!file || file.purpose !== "design" || !sameHash(file.sessionHash, identity) || file.orderId || file.quotationId ||
+      asked.findIndex((item) => item.id === id) !== index) return [];
+    return [{ id, name: file.name, ...(line !== undefined && { line }) }];
+  });
+}
+
 /** Writes one press down. The same request pressed again carries the same
  * code, so it completes its first record instead of adding another. */
-export function saveLead(state: State, input: LeadInput): WhatsAppLead {
+export function saveLead(state: State, input: LeadInput, identity?: string): WhatsAppLead {
+  const files = leadFiles(state, input.files, identity);
   const known = {
     productId: input.productId, productName: input.productName, choices: input.choices,
     quantity: (input.lines?.length ?? 0) > 1 ? undefined : input.quantity,
@@ -155,6 +172,7 @@ export function saveLead(state: State, input: LeadInput): WhatsAppLead {
   const lead: WhatsAppLead = {
     id: randomUUID(), createdAt: new Date().toISOString(), status: "new", origin: input.origin,
     ...Object.fromEntries(Object.entries(known).filter(([, value]) => value)),
+    ...(files.length && { files }),
   };
   const leads = state.whatsappLeads ?? [];
   const sharing = lead.code ? leads.filter((item) => item.code === lead.code) : [];
@@ -163,6 +181,9 @@ export function saveLead(state: State, input: LeadInput): WhatsAppLead {
     const { customerName, customerPhone, customerEmail, destination, notes } = lead;
     Object.assign(same, Object.fromEntries(
       Object.entries({ customerName, customerPhone, customerEmail, destination, notes }).filter(([, value]) => value)));
+    // A design added since the first press joins the ones staff already see.
+    const added = files.filter((file) => !same.files?.some((item) => item.id === file.id));
+    if (added.length) same.files = [...(same.files ?? []), ...added].slice(-60);
     // Once staff closed it or made something of it, its amounts are what
     // they worked from. A later press must not move them.
     if (leadFinished(same.status) || same.orderNumber || same.quoteNumber) return same;
@@ -179,11 +200,11 @@ export function saveLead(state: State, input: LeadInput): WhatsAppLead {
   return lead;
 }
 
-export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
+export async function recordWhatsAppLead(raw: unknown, identity?: string): Promise<WhatsAppLead> {
   const input = whatsappLeadInput.parse(raw);
   // The lead is its own dated record. It stays out of the staff audit log,
   // which customer clicks would otherwise push out of its 500 entries.
-  return mutate((state) => structuredClone(saveLead(state, input)));
+  return mutate((state) => structuredClone(saveLead(state, input, identity)));
 }
 
 export async function updateWhatsAppLeadStatus(

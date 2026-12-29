@@ -76,6 +76,11 @@ function named(state: State, line: { product: string; title: string }) {
   return { product: product?.id ?? "", title };
 }
 
+/** The designs a customer uploaded with the press, still in no order or quote. */
+const freeFiles = (state: State, from: WhatsAppLead | undefined) =>
+  (from?.files ?? []).filter(({ id }) => state.uploads.some((file) =>
+    file.id === id && file.purpose === "design" && !file.orderId && !file.quotationId));
+
 function lead(state: State, id: string | undefined) {
   if (!id) return;
   const found = state.whatsappLeads?.find((entry) => entry.id === id);
@@ -168,6 +173,7 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
   const deposit = input.deposit && new Decimal(input.deposit).gt(0) ? input.deposit : "";
   if (deposit && total.lt(deposit)) throw new HttpError(400, "العربون أكبر من إجمالي الطلب.");
 
+  const customerFiles = freeFiles(state, from);
   const token = randomBytes(32).toString("hex");
   const now = new Date().toISOString();
   const order: Order = {
@@ -179,6 +185,7 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
     design: input.design,
     ...(deposit && { deposit }),
     ...(from && { leadId: from.id }),
+    ...(customerFiles.length && { designFiles: customerFiles }),
     id: randomUUID(),
     number: `MT-${randomBytes(5).toString("hex").toUpperCase()}`,
     tokenHash: digest(token),
@@ -222,7 +229,8 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
     history: [{ status: "new", date: now }],
   };
   state.orders.push(order);
-  state.uploads.forEach((file) => { if (files.includes(file.id)) file.orderId = order.id; });
+  const linked = new Set([...files, ...customerFiles.map(({ id }) => id)]);
+  state.uploads.forEach((file) => { if (linked.has(file.id)) file.orderId = order.id; });
   if (quote) {
     quote.orderNumber = order.number;
     audit(state, agent.name, "quotation.converted", `${quote.number} ${order.number}`);
@@ -250,6 +258,12 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
   if (from?.orderNumber) throw new HttpError(409, "طلب الواتساب ده اتسجّل كطلب قبل كده.");
   if (from && (quoteOf(state, from)?.status ?? "declined") !== "declined") throw new HttpError(409, "طلب الواتساب ده اتعمله عرض سعر قبل كده.");
   const lines = input.lines.map((line) => ({ ...named(state, line), options: line.options, quantity: line.quantity }));
+  const customerFiles = freeFiles(state, from);
+  /** Three designs to an item, beside the product they came with. */
+  const taken = new Set<string>();
+  const filesOf = (index: number) => customerFiles
+    .filter(({ id, line }) => !taken.has(id) && (line === undefined || line >= lines.length ? 0 : line) === index)
+    .slice(0, 3).map(({ id }) => { taken.add(id); return id; });
   const quote: Quotation = {
     ...(isPrelaunch() && { prelaunch: true as const }),
     key: input.key,
@@ -257,9 +271,9 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
     name: input.customer.name,
     phone: input.customer.phone,
     destination: input.governorate,
-    items: lines.map((line) => ({
+    items: lines.map((line, index) => ({
       product: line.product, title: line.title, quantity: line.quantity,
-      notes: line.options, files: [], selectedChoices: [], choices: [],
+      notes: line.options, files: filesOf(index), selectedChoices: [], choices: [],
     })),
     number: `Q-${randomBytes(6).toString("hex").toUpperCase()}`,
     // Nobody holds these yet; a private link is made when staff ask for one.
@@ -274,6 +288,7 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
     }),
   };
   queue.push(quote);
+  state.uploads.forEach((file) => { if (taken.has(file.id)) file.quotationId = quote.number; });
   if (from) {
     from.status = "following";
     from.quoteNumber = quote.number;

@@ -16,6 +16,7 @@ import { priceOf } from "@/lib/money";
 import { quoteLink } from "@/lib/quote-handoff";
 import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
 import { whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
+import { designLine, type DesignFile } from "@/lib/design-files";
 import { debugEvent } from "@/lib/staging";
 import { tellServer, track } from "@/lib/tracking/track";
 import {
@@ -24,6 +25,7 @@ import {
 } from "../options";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./choices";
+import { DesignUpload } from "./design-upload";
 import { WhatsAppIcon } from "./storefront";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
 import { rememberOrder } from "./recent";
@@ -270,6 +272,7 @@ export function ProductConfigurator({ catalog, product }: {
   const [oldPage, setOldPage] = useState<{ product: ConfigProduct; line: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [design, setDesign] = useState<DesignStateId>("ready");
+  const [files, setFiles] = useState<DesignFile[]>([]);
   const [customer, setCustomer] = useState<CustomerDraft>(emptyCustomer);
   const [editingKey, setEditingKey] = useState("");
   const [cartState, setCartState] = useState<"idle" | "busy" | "saved">("idle");
@@ -312,6 +315,14 @@ export function ProductConfigurator({ catalog, product }: {
     [product.pricedSize && `المقاس: ${product.pricedSize}`, ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
   const pricedSize = readPrintSize(product.pricedSize);
+  // Only a size written in numbers can be compared with the uploaded page.
+  const printSize = pricedSize ?? groups.flatMap((group) => {
+    const chosen = group.values.find((value) => value.id === picks.find((item) => item.groupId === group.groupId)?.valueId);
+    return readPrintSize(chosen?.label) ?? [];
+  })[0];
+  const artwork = printSize ? { width: Math.round(printSize.width * 10), height: Math.round(printSize.height * 10) } : undefined;
+  const printedSides = technical ? line.sides
+    : picks.some((item) => item.valueId === "two-sides") ? 2 : picks.some((item) => item.valueId === "one-side") ? 1 : undefined;
   const hasQuantity = Boolean(quantityGroup) || technical || product.listed;
 
   const tracked = { id: product.id, name: product.name, category: product.categoryId, quantity: 1 };
@@ -344,6 +355,7 @@ export function ProductConfigurator({ catalog, product }: {
         const selectedChoices = normalizeSelections(groups, edited.selectedChoices);
         setEditingKey(edited.key);
         setDesign(DESIGN_STATES.find((state) => state.message === edited.design)?.id ?? "ready");
+        setFiles(edited.files ?? []);
         setLine((current) => ({
           ...current,
           ...(groups.length
@@ -414,6 +426,8 @@ export function ProductConfigurator({ catalog, product }: {
   }, [outdated, router]);
 
   const whatsapp = catalog.settings.whatsapp;
+  // Another answer to the design question leaves its files out of the order.
+  const sentFiles = design === "ready" ? files : [];
   const orderHref = whatsapp ? whatsappProductUrl(whatsapp, {
     productName: product.name,
     options: optionsText,
@@ -423,7 +437,7 @@ export function ProductConfigurator({ catalog, product }: {
     preliminary,
     customer,
     summary,
-    design: designText(design),
+    design: designLine(designText(design), sentFiles),
   }) : undefined;
   const orderLead = (): WhatsAppLeadClick => ({
     origin: "product",
@@ -436,7 +450,8 @@ export function ProductConfigurator({ catalog, product }: {
     governorate: summary ? governorate : "",
     preliminaryPrice: price !== null && preliminary,
     lines: quoteMode ? undefined : [{ key: "line", line }],
-    notes: `التصميم: ${designText(design)}`,
+    files: sentFiles.map(({ id }) => ({ id, line: 0 })),
+    notes: `التصميم: ${designLine(designText(design), sentFiles)}`,
     customerName: customer.name,
     customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
@@ -451,6 +466,7 @@ export function ProductConfigurator({ catalog, product }: {
     price: String(price ?? 0),
     packs: 1,
     design: designText(design),
+    files: sentFiles.length ? sentFiles : undefined,
     priceState: price === null ? "quote" as const : "confirmed" as const,
   });
 
@@ -538,6 +554,10 @@ export function ProductConfigurator({ catalog, product }: {
 
       <DesignQuestion value={design}
         onChange={(next) => { setDesign(next); setCartState("idle"); }} />
+      {design === "ready" && catalog.requestsOpen && !quoteForm && (
+        <DesignUpload files={files} size={artwork} sides={printedSides}
+          onChange={(next) => { setFiles(next); setCartState("idle"); }} />
+      )}
 
       <section className="price-panel" ref={panelRef} aria-label="ملخص السعر والطلب">
         <div aria-live="polite" className="stack">
@@ -547,7 +567,7 @@ export function ProductConfigurator({ catalog, product }: {
                 const [name, ...value] = part.split(": ");
                 return <div key={part}><dt>{value.length ? name : "الاختيار"}</dt><dd>{value.join(": ") || name}</dd></div>;
               })}
-              <div><dt>التصميم</dt><dd>{designText(design)}</dd></div>
+              <div><dt>التصميم</dt><dd>{sentFiles.length ? "مرفوع" : designText(design)}</dd></div>
             </dl>
           )}
           <div className="price-row">

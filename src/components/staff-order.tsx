@@ -5,6 +5,7 @@
 // still waits for its price. No catalogue price is read or changed here.
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
+import { DesignFileLinks } from "./design-file-links";
 import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import { shopDay } from "@/lib/books";
 import { GOVERNORATES } from "@/lib/governorates";
@@ -84,7 +85,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
   const [shipping, setShipping] = useState(promised);
   const [discount, setDiscount] = useState(lead?.coupon?.discount ?? "");
   const [deposit, setDeposit] = useState(quote?.offer?.deposit ?? "");
-  const [design, setDesign] = useState<DesignState | "">(quote?.items.some((item) => item.files.length) ? "received" : "");
+  const [design, setDesign] = useState<DesignState | "">(quote?.items.some((item) => item.files.length) || lead?.files?.length ? "received" : "");
   const [due, setDue] = useState("");
   const [notes, setNotes] = useState(lead?.notes ?? "");
   const [busy, setBusy] = useState(false);
@@ -177,6 +178,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
         </div>
         {quote && <QuoteSummary quote={quote} />}
         {lead && <p className="muted">{lead.code && <>كود الطلب <bdi dir="ltr">{lead.code}</bdi> · </>}راجع الكلام اللي اتفقتوا عليه في الشات، وكمّل الناقص.{lead.preliminaryPrice && " السعر المكتوب مبدئي، راجعه قبل ما تسجّل."}</p>}
+        <DesignFileLinks files={lead?.files} names={lead?.lines?.map((line) => line.name)} />
         {repeat && <p className="muted">دي بيانات المرة اللي فاتت بسعرها. راجع السعر قبل ما تسجّل.</p>}
       </section>}
 

@@ -28,6 +28,8 @@ export interface Order {
   sourceQuote?: { number: string; version: number };
   /** The WhatsApp press this order came from. */
   leadId?: string;
+  /** Designs the customer uploaded with that press. */
+  designFiles?: import("./whatsapp-leads").LeadFile[];
   /** Staff typed the agreed price; the catalogue never set it. */
   typedPrice?: true;
   delivery?: import("./order-status").DeliveryWay;

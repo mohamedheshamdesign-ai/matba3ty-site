@@ -10,6 +10,7 @@ import { addMoney, priceOf } from "@/lib/money";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
 import { GOVERNORATES } from "@/lib/governorates";
+import { designLine, DESIGN_READY } from "@/lib/design-files";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
 import { tellServer, track } from "@/lib/tracking/track";
 import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
@@ -17,6 +18,7 @@ import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { readCartState, updateCart, type CartItem } from "./cart";
 import { rememberOrder } from "./recent";
 import { useWhatNext } from "./motion";
+import { DesignUpload } from "./design-upload";
 import { RecentOrders } from "./recent-orders";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
 
@@ -230,7 +232,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       quantity: item.quantity,
       price: linePrice(item),
       preliminary: linePreliminary(item),
-      design: item.design,
+      design: designLine(item.design, item.files),
     })),
   }) : undefined;
 
@@ -286,7 +288,11 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                       </strong>
                     </div>
                     {item.options && <p className="muted">{item.options}</p>}
-                    {item.design && <p className="muted">التصميم: {item.design}</p>}
+                    {item.design && <p className="muted">التصميم: {item.files?.length ? "مرفوع" : item.design}</p>}
+                    {item.design === DESIGN_READY && catalog.requestsOpen && (
+                      <DesignUpload files={item.files ?? []} product={item.name}
+                        onChange={(files) => void edit((current) => current.map((entry) => entry.key === item.key ? { ...entry, files } : entry))} />
+                    )}
                     {price !== null && (
                       <p className="cart-line-note">
                         {linePreliminary(item) ? "مبدئي — يُأكد على واتساب" : "سعر معتمد"}
@@ -426,11 +432,12 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                     coupon: discount?.code,
                     preliminaryPrice: preliminary,
                     lines: lines.map(lineOf),
+                    files: lines.flatMap((item, line) => (item.files ?? []).map(({ id }) => ({ id, line }))),
                     customerName: customer.name,
                     customerPhone: customer.phone,
                     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
                     notes: [customer.notes, ...lines.map((item, index) =>
-                      item.design ? `تصميم ${index + 1}: ${item.design}` : "")].filter(Boolean).join(" · "),
+                      item.design ? `تصميم ${index + 1}: ${designLine(item.design, item.files)}` : "")].filter(Boolean).join(" · "),
                   })}>
                   <WhatsAppIcon size={22} /> أكد على واتساب
                   {/* A preliminary or partial total never sits on the

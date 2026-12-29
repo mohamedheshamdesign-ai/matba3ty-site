@@ -20,9 +20,10 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
     expect(product).toContain("shownPrice: price");
     expect(product).toContain("preliminaryPrice: price !== null && preliminary");
     expect(product).toContain("lines: quoteMode ? undefined");
-    expect(product).toContain("notes: `التصميم: ${designText(design)}`");
-    // Owner edit 2026-12-23: the multi-product/upload block is removed;
-    // cart + WhatsApp actions stay in the price panel.
+    expect(product).toContain("notes: `التصميم: ${designLine(designText(design), sentFiles)}`");
+    // Owner edit 2026-12-23: the multi-product block is removed; cart and
+    // WhatsApp actions stay in the price panel. Upload came back on 2026-12-29
+    // (fix program P1) as one optional control beside «عندي تصميم جاهز».
     expect(product).not.toContain("عايز تطلب أكتر من منتج مع بعض؟");
     expect(product).not.toContain("ارفع تصميمك");
     expect(product).toContain("أضف إلى السلة");

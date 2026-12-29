@@ -46,6 +46,7 @@ import { SetupHome } from "./setup-home";
 import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
+import { DesignFileLinks } from "./design-file-links";
 import { PrivateLinkButton } from "./private-link-button";
 import type { UnsentOffers } from "./quote-desk";
 import type { StaffStart } from "./staff-order";
@@ -1349,6 +1350,7 @@ function OrderAgreement({ order, files, action, busy, canEdit }: {
             {(Object.entries(designStates) as [DesignState, string][]).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>{closed && <small> الطلب «{statusName(order)}»، فالتصميم اتقفل على كده.</small>}</dd></>}
       </dl>
+      <DesignFileLinks files={order.designFiles} names={order.lines.map((line) => line.productName)} />
       {files.map((file, index) => <a key={file} className="text-link" href={`/api/v1/admin/files/${file}`}>تحميل ملف العميل {index + 1} من عرض السعر</a>)}
       {canEdit && !isStaging() && <PrivateLinkButton kind="order" number={order.number} phone={order.customer?.phone}
         message={`أهلًا ${order.customer?.name ?? ""}، تابع طلبك ${order.number} ووافق على المعاينة من هنا:`} />}

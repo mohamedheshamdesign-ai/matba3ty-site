@@ -593,3 +593,28 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 @media (prefers-reduced-motion: reduce) {
   .in-turn > li, .what-next, .hero-stage-line, .artwork img[data-fade], .product-peek { animation: none; transition: none; }
 }
+
+/* ---------- Design upload (product page and cart) ---------- */
+.design-upload { display: flex; flex-direction: column; gap: 10px; }
+.design-upload ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.design-upload li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-inline-start: 14px; border-radius: 14px; background: var(--mist); font-weight: 700; }
+.design-upload li svg { flex: none; }
+.design-upload li bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.design-upload li button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 0; border-radius: 14px; background: none; color: inherit; cursor: pointer; }
+.design-pick { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border: 1.5px dashed var(--slate-400); border-radius: 16px; cursor: pointer; }
+.design-pick:hover { border-color: var(--navy-800); }
+.design-pick[data-busy] { opacity: 0.6; cursor: progress; }
+.design-pick:has(.picker-input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.design-pick input.picker-input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
+.design-pick svg { flex: none; }
+.design-pick span { display: grid; gap: 2px; }
+.design-pick small { color: var(--slate-600); font-size: 14px; }
+.design-upload > p { font-size: 14.5px; line-height: 1.7; }
+.file-check { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+.file-check canvas { max-width: 100%; max-height: 220px; width: auto; height: auto; margin-inline: auto; box-shadow: 0 2px 12px rgb(16 24 48 / 0.16); }
+.file-check p { font-size: 15px; line-height: 1.7; }
+.file-check small { color: var(--slate-600); font-size: 14px; line-height: 1.7; }
+.file-check .page-controls { display: flex; gap: 10px; margin-block: 10px; }
+.file-check .page-controls button { min-height: 48px; padding: 8px 18px; border: 1.5px solid var(--navy-800); border-radius: 12px; background: #fff; color: var(--navy-800); font-weight: 800; }
+.file-check .page-controls button:disabled { opacity: 0.45; }
+@media (min-width: 600px) { .file-check:has(canvas) { grid-template-columns: 180px 1fr; align-items: start; } }

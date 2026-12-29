@@ -815,3 +815,8 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .cover-focus figure { margin: 0; }
 .cover-focus-card { display: block; width: 180px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
 .cover-focus figcaption { margin-top: 6px; font-size: 14px; color: var(--slate-600); }
+.design-file-links { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0; padding: 0; list-style: none; }
+.design-file-links li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.design-file-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 260px; }
+.design-file-links bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.design-file-links svg { flex: none; }

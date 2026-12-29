@@ -44,6 +44,7 @@ const snapshot = z.object({
       number: z.string().min(1),
       sourceQuote:z.object({number:z.string(),version:z.int().positive()}).optional(),
       typedPrice: z.literal(true).optional(),
+      designFiles: z.array(z.object({ id: z.uuid() })).optional(),
       lines: z
         .array(z.object({ input: z.object({ uploadId: z.uuid().optional() }) }))
         .min(1),
@@ -201,6 +202,7 @@ export function checkBackup(raw: unknown) {
       if(order.sourceQuote && (!file.sessionHash || file.path!==`${file.sessionHash}/${file.id}`))
         throw new Error('Converted order artwork is missing its original upload');
     }
+    for (const { id } of order.designFiles ?? []) checkLink(id, "design", order.id);
     if (order.receiptId) checkLink(order.receiptId, "receipt", order.id);
     if (order.proof) checkLink(order.proof.id, "proof", order.id);
   }

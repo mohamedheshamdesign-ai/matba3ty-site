@@ -63,7 +63,7 @@ export function priceMoves(entry: PriceHistoryEntry): { name: string; from: stri
   const products = (entry.after.products ?? []).flatMap((product) => {
     const old = entry.before.products?.find((item) => item.id === product.id);
     if (!old) return [];
-    const [from, to] = [old, product].map((item) => startingPriceInfo({ ...item, customerChoices: undefined })?.price);
+    const [from, to] = [old, product].map((item) => startingPriceInfo({ ...item, customerChoices: undefined, packs: item.combinationPrices?.length ? [] : item.packs })?.price);
     return from === to ? [] : [{ name: product.name, from: from ? String(from) : "بدون سعر", to: to ? String(to) : "بدون سعر" }];
   });
   return [...papers, ...products];

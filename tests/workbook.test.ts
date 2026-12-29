@@ -24,6 +24,15 @@ describe("Excel import safety", () => {
     expect((await importWorkbook(bytes, demoConfig, "products")).value).toEqual(demoConfig.products);
     expect((await importWorkbook(bytes, demoConfig, "settings")).value).toEqual(demoConfig.settings);
   });
+  it("leaves a field alone when the file is older than it", async () => {
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await exportWorkbook(demoConfig));
+    const sheet = book.getWorksheet("settings")!, headers = sheet.getRow(1).values as string[];
+    sheet.spliceColumns(headers.indexOf("paymentNote"), 1);
+    const now = { ...demoConfig, settings: { ...demoConfig.settings, paymentNote: "نص الحساب مقدم" } };
+    const { value } = await importWorkbook(Buffer.from(await book.xlsx.writeBuffer()), now, "settings");
+    expect(value).toMatchObject({ paymentNote: "نص الحساب مقدم" });
+  });
   it("keeps ExcelJS streaming reads compatible with the patched ZIP parser", async () => {
     const bytes = Buffer.from(await exportWorkbook(demoConfig));
     const parser = Readable.from([bytes]).pipe(unzip.Parse({ forceStream: true })) as unknown as ZipParser;

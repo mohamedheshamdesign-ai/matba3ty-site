@@ -127,7 +127,8 @@ export function DesignQuestion({
   value,
   onChange,
 }: {
-  value: DesignStateId;
+  /** Nothing is picked until the customer says: never assumed. */
+  value: DesignStateId | undefined;
   onChange: (value: DesignStateId) => void;
 }) {
   const uid = useId();

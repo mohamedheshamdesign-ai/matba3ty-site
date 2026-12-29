@@ -64,8 +64,6 @@ async function smallCopies(folder, width) {
 }
 const widths = [320, 640];
 for (const width of widths) await smallCopies(shop, width);
-// The still of a clip is also a thumbnail in the product gallery.
-await smallCopies(path.join(shop, "motion"), 320);
 
 // One number for all the pictures and clips. It joins their address, so a
 // browser may keep them for a year and still see a new one at once. It also

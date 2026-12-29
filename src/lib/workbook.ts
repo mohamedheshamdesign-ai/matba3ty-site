@@ -12,6 +12,8 @@ export async function exportWorkbook(config: ShopConfig, includeSettings = true)
   workbook.creator = "Matba3ty";
   for (const section of sections) {
     if (section === 'settings' && !includeSettings) continue;
+    // Photos and permissions are decided one by one, not in a sheet.
+    if (section === "work" || section === "reviews") continue;
     const sheet = workbook.addWorksheet(section, {
       views: [{ rightToLeft: true }],
     });
@@ -132,6 +134,9 @@ export async function importWorkbook(
       }
       record[key] = value;
     });
+    // A column the file does not have says nothing about its field: files
+    // exported before the field existed must not empty it.
+    for (const key of Object.keys(old ?? {})) if (!headers.includes(key)) record[key] = old![key];
     records.push(record);
   });
   const value = section === "settings" ? records[0] : records;

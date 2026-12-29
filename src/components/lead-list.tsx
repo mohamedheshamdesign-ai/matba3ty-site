@@ -8,6 +8,7 @@ import { api, egp } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { WhatsAppIcon } from "./v2/icons";
 import type { Action, Data } from "./admin";
+import { DesignFileLinks } from "./design-file-links";
 import { RowMenu } from "./row-menu";
 import { leadAmountNote, leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
 import { readOrderCode } from "@/lib/order-code";
@@ -77,6 +78,7 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
                       <small className="lead-when">{lead.code && <><bdi dir="ltr" className="lead-code">{lead.code}</bdi> · </>}{when.format(new Date(lead.createdAt))}</small>
                       {lead.sameCode && <small className="lead-when">الكود ده مع طلب تاني، اتأكد من المواصفات.</small>}
                       {lead.lines && <ul className="lead-lines">{lead.lines.map((line, index) => <li key={index}>{line.name}{line.quantity && <> × <bdi>{line.quantity}</bdi></>}</li>)}</ul>}
+                      <DesignFileLinks files={lead.files} missing={lead.filesMissing} names={lead.lines?.map((line) => line.name)} />
                       <details>
                         <summary>التفاصيل</summary>
                         <dl>

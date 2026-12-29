@@ -46,6 +46,7 @@ import { SetupHome } from "./setup-home";
 import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
+import { DesignFileLinks } from "./design-file-links";
 import { PrivateLinkButton } from "./private-link-button";
 import type { UnsentOffers } from "./quote-desk";
 import type { StaffStart } from "./staff-order";
@@ -97,6 +98,8 @@ const sectionNames = {
   discounts: "أكواد الخصم",
   settings: "الرئيسية والتواصل",
   priceTables: "أسعار ملف الإكسل",
+  work: "من شغلنا",
+  reviews: "آراء العملاء",
 };
 type Section = keyof typeof sectionNames;
 type Tab =
@@ -128,7 +131,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "الطلبات", icon: MessageCircle, keys: ["leads", "orders", "quotations", "production", "pos"] },
   { label: "العملاء", icon: Users, keys: ["customers"] },
   { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
-  { label: "شكل المتجر", icon: Store, keys: ["storefront"] },
+  { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
   { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
 ];
@@ -762,7 +765,7 @@ export function Admin({ demo }: { demo: boolean }) {
       ["discounts", sectionNames.discounts],
       ["history", "تغييرات الأسعار"],
     );
-  if (can("settings")) nav.push(["storefront", "شكل المتجر"], ["settings", "بيانات المتجر"]);
+  if (can("settings")) nav.push(["storefront", "شكل المتجر"], ["work", sectionNames.work], ["reviews", sectionNames.reviews], ["settings", "بيانات المتجر"]);
   if (can("finance")) nav.push(["money", "الشهر والمصاريف"], ["stock", "المخزون"], ["reports", "المبيعات"]);
   if (can("marketing")) nav.push(["ads", "الإعلانات والتتبّع"]);
   if (can("staff")) nav.push(["staff", "حسابات الموظفين"]);
@@ -930,7 +933,7 @@ export function Admin({ demo }: { demo: boolean }) {
           </div>
         )}
         {tab === "choiceGroups" && can("catalog") && config && <ChoiceLibraryEditor key={editorReset} config={config} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab !== "products" && tab !== "choiceGroups" && tab !== "priceTables" && Object.hasOwn(sectionNames, tab) && config && (tab==="settings"?can("settings"):can("catalog")) && (
+        {tab !== "products" && tab !== "choiceGroups" && tab !== "priceTables" && Object.hasOwn(sectionNames, tab) && config && can(["settings", "work", "reviews"].includes(tab) ? "settings" : "catalog") && (
           <ResourceEditor
             key={`${tab}-${data.version}`}
             section={tab as ResourceSection}
@@ -1349,6 +1352,7 @@ function OrderAgreement({ order, files, action, busy, canEdit }: {
             {(Object.entries(designStates) as [DesignState, string][]).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>{closed && <small> الطلب «{statusName(order)}»، فالتصميم اتقفل على كده.</small>}</dd></>}
       </dl>
+      <DesignFileLinks files={order.designFiles} names={order.lines.map((line) => line.productName)} />
       {files.map((file, index) => <a key={file} className="text-link" href={`/api/v1/admin/files/${file}`}>تحميل ملف العميل {index + 1} من عرض السعر</a>)}
       {canEdit && !isStaging() && <PrivateLinkButton kind="order" number={order.number} phone={order.customer?.phone}
         message={`أهلًا ${order.customer?.name ?? ""}، تابع طلبك ${order.number} ووافق على المعاينة من هنا:`} />}

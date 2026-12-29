@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 type Dimensions = { width: number; height: number };
 type PrintOptions = {
   size?: Dimensions;
-  sides: number;
+  /** Printed sides, when the product asks for them. */
+  sides?: number;
 };
 
 export function ArtworkCheck({
@@ -169,9 +170,9 @@ function PagePreview({
                 مقاس الصفحة دي <bdi dir="ltr">{meta.width} × {meta.height}</bdi> مم، واختيارك <bdi dir="ltr">{size.width} × {size.height}</bdi> مم. راجع مقاس القص والزيادات.
               </p>
             )}
-          {size && pages !== sides && (
+          {sides !== undefined && pages !== sides && (
             <p className="notice">
-              الملف {pages} صفحة واخترت طباعة {sides === 1 ? "وجه واحد" : "وجهين"}. راجع ترتيب التصميم واختيار الطباعة.
+              الملف فيه {pages === 1 ? "صفحة واحدة" : pages === 2 ? "صفحتين" : pages <= 10 ? `${pages} صفحات` : `${pages} صفحة`}، وانت مختار {sides === 1 ? "وش واحد" : "وش وضهر"}. راجع الاختيار أو الملف.
             </p>
           )}
         </div>

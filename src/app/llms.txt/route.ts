@@ -2,6 +2,7 @@ import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { site } from "@/lib/discoverability";
 import { guidePath, guides } from "@/lib/guides";
+import { trustAnswers } from "@/lib/trust";
 import { socialPages } from "@/lib/social";
 import { anchorBase, anchorBases } from "@/lib/approved-prices";
 
@@ -80,7 +81,7 @@ ${guides.map((guide) => `- [${guide.question}](${base}${guidePath(guide.slug)}) 
 - سعر الكروت الشخصية كام؟ ${anchors.cards ? `${anchors.cards.price} جنيه لعدد 100 كارت` : "السعر الأساسي على صفحة المنتج"}، والتنفيذ ${anchors.cards?.turnaround ?? "يُأكد على واتساب"} من اعتماد التصميم.
 - سعر الفلاير كام؟ ${anchors.flyers ? `${anchors.flyers.price} جنيه لعدد 100 فلاير` : "السعر الأساسي على صفحة المنتج"}، ووقت التنفيذ يُأكد على واتساب حسب الشغل.
 - السعر اللي شايفه نهائي؟ سعر الكروت والفلاير الأساسي معتمد. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد على واتساب قبل التنفيذ.
-- أدفع إزاي؟ مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. طريقة الدفع وشروطها بتتفق عليها على واتساب قبل التنفيذ.
+- أدفع إزاي؟ مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. ${trustAnswers(catalog.settings).pay.replace(/\s+/g, " ")}
 - معنديش تصميم جاهز؟ اختار «محتاج مساعدة في التصميم» وانت بتطلب، أو اطلب خدمة تصميم، وهنراجع الملف معاك قبل الطباعة.
 
 ## ملاحظات دقيقة

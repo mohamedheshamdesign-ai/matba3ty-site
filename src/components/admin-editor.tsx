@@ -220,6 +220,8 @@ export function Editor({
       // Store settings grouped by owner decision, not one long form.
       const groups: [string, string[]][] = [
         ["المتجر", ["shopName", "about"]],
+        ["الدفع والاستلام", ["paymentNote", "deliveryNote", "reprintNote", "replyTime"]],
+        ["التواصل (اللي تسيبه فاضي مش بيظهر للعميل)", ["hours", "phone", "mapUrl", "registration"]],
         ["الطلبات والسياسات", ["policyNote", "artworkNote", "quoteRequestsEnabled"]],
         ["الأسعار", ["minimumOrder", "freeShippingFrom", "minJobPrice", "roundingStep", "pricesVerified"]],
       ];
@@ -332,6 +334,9 @@ export function Editor({
       "about",
       "policyNote",
       "artworkNote",
+      "paymentNote",
+      "deliveryNote",
+      "reprintNote",
     ].includes(name)
   )
     return (
@@ -353,7 +358,7 @@ export function Editor({
         step="any"
         value={String(value ?? "")}
         dir={
-          ["name", "headline", "banner", "shopName", "group"].includes(name)
+          ["name", "headline", "banner", "shopName", "group", "replyTime", "hours", "registration"].includes(name)
             ? "rtl"
             : "ltr"
         }

@@ -87,7 +87,7 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     expect(visibleHomeFaq(owner)).toEqual(owner);
     expect(homeFaqSchema(owner).mainEntity[0].name).toBe("سؤال المالك؟");
     expect(read("src/components/v2/storefront.tsx")).toContain(
-      "visibleHomeFaq(content?.faq, slice.anchors)",
+      "visibleHomeFaq(content?.faq, slice.anchors, catalog.settings.paymentNote)",
     );
     expect(read("src/app/(ar)/page.tsx")).toContain(
       "homeFaqSchema(catalog.settings.home?.faq, anchorBases(",

@@ -59,3 +59,8 @@ export function fixImageAlt(alt: string | undefined): string | undefined {
 /** One digit style on screen: Arabic-Indic digits become 0-9. */
 export const plainDigits = (text = "") =>
   text.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632));
+
+/** Keep numeric ranges (2–3) reading left-to-right inside Arabic text. */
+export function isolateRanges(text: string): string {
+  return text.replace(/(\d+)–(\d+)/g, "\u2066$1–$2\u2069");
+}

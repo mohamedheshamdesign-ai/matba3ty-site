@@ -379,24 +379,31 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .gallery button { flex: none; width: 88px; padding: 0; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: none; opacity: 0.7; }
 .gallery button[aria-pressed="true"] { border-color: var(--accent); opacity: 1; }
 .gallery button .artwork { display: block; }
-.clip-thumb svg { position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: rgb(16 24 48 / 0.75); color: #fff; }
 .gallery-disclosure { padding-top: 8px; font-size: 14px; color: var(--slate-600); }
-.product-video { position: relative; margin: 0; }
+.product-motion { display: grid; gap: 12px; }
+.product-motion h2 { font-size: 20px; }
+.product-motion p { font-size: 14px; color: var(--slate-600); }
+.product-video { position: relative; margin: 0; overflow: hidden; border-radius: 20px; }
 .product-video :is(video, img) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--mist); }
 :is(.product-video-play, .product-video-note) { position: absolute; inset-inline-end: 12px; top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 6px 14px; border: 0; border-radius: var(--radius-pill); background: #fff; color: var(--navy-800); font-size: 15px; font-weight: 800; }
 .english-groups { display: grid; gap: 8px; }
 .english-groups ul { display: grid; gap: 4px 24px; margin: 0; padding: 0 0 12px; list-style: none; }
 .english-groups li a { display: inline-block; padding: 10px 0; }
 @media (min-width: 700px) { .english-groups ul { grid-template-columns: repeat(2, 1fr); } }
-/* On a phone the choices come right after the photos. */
+/* On a phone the choices come right after the photos, and the clip later. */
 @media (max-width: 899px) {
   .product-media, .product-photos { display: contents; }
   .gallery button { width: 68px; border-radius: 12px; }
   .product-photos > :is(.gallery, .gallery-disclosure) { margin-top: -20px; }
   .product-photos > .gallery-disclosure { padding-top: 6px; font-size: 14px; }
+  .config { order: 1; }
+  .product-motion { order: 2; margin-top: 8px; }
 }
 @media (min-width: 900px) {
-  .product-layout { grid-template-columns: 1.05fr 1fr; gap: 56px; padding-top: 16px; }
+  /* The clip sits under the pictures; the choices run beside both. */
+  .product-layout { grid-template-columns: 1.05fr 1fr; grid-template-rows: auto 1fr; gap: 28px 56px; padding-top: 16px; }
+  .product-layout > .config { grid-area: 1 / 2 / span 2; }
+  .product-layout > .product-motion { grid-area: 2 / 1; }
   .gallery button { width: 100px; }
 }
 .config { display: flex; flex-direction: column; gap: 24px; }
@@ -593,3 +600,70 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 @media (prefers-reduced-motion: reduce) {
   .in-turn > li, .what-next, .hero-stage-line, .artwork img[data-fade], .product-peek { animation: none; transition: none; }
 }
+
+/* ---------- Design upload (product page and cart) ---------- */
+.design-upload { display: flex; flex-direction: column; gap: 10px; }
+.design-upload ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.design-upload li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-inline-start: 14px; border-radius: 14px; background: var(--mist); font-weight: 700; }
+.design-upload li svg { flex: none; }
+.design-upload li bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.design-upload li button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 0; border-radius: 14px; background: none; color: inherit; cursor: pointer; }
+.design-pick { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border: 1.5px dashed var(--slate-400); border-radius: 16px; cursor: pointer; }
+.design-pick:hover { border-color: var(--navy-800); }
+.design-pick[data-busy] { opacity: 0.6; cursor: progress; }
+.design-pick:has(.picker-input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.design-pick input.picker-input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
+.design-pick svg { flex: none; }
+.design-pick span { display: grid; gap: 2px; }
+.design-pick small { color: var(--slate-600); font-size: 14px; }
+.design-upload > p { font-size: 14.5px; line-height: 1.7; }
+.file-check { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+.file-check canvas { max-width: 100%; max-height: 220px; width: auto; height: auto; margin-inline: auto; box-shadow: 0 2px 12px rgb(16 24 48 / 0.16); }
+.file-check p { font-size: 15px; line-height: 1.7; }
+.file-check small { color: var(--slate-600); font-size: 14px; line-height: 1.7; }
+.file-check .page-controls { display: flex; gap: 10px; margin-block: 10px; }
+.file-check .page-controls button { min-height: 48px; padding: 8px 18px; border: 1.5px solid var(--navy-800); border-radius: 12px; background: #fff; color: var(--navy-800); font-weight: 800; }
+.file-check .page-controls button:disabled { opacity: 0.45; }
+@media (min-width: 600px) { .file-check:has(canvas) { grid-template-columns: 180px 1fr; align-items: start; } }
+
+/* ---------- Printing time, paying and delivery ---------- */
+.lead-time { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--slate-600); }
+.lead-time svg { flex: none; color: var(--navy-800); }
+.lead-time strong { color: var(--navy-800); }
+.pay-deliver { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; scroll-margin-top: 90px; }
+.pay-deliver h2 { margin: 0; font-size: 18px; line-height: 1.45; }
+.pay-deliver dl { display: grid; gap: 14px; margin: 0; }
+.pay-deliver dl > div { display: grid; gap: 2px; }
+.pay-deliver dt { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.pay-deliver dt svg { flex: none; color: var(--accent); }
+.pay-deliver dd { margin: 0; padding-inline-start: 28px; font-size: 15px; line-height: 1.75; color: var(--slate-600); }
+#pay { scroll-margin-top: 90px; }
+
+/* ---------- Real work and reviews ---------- */
+.our-work { display: grid; gap: 18px; padding-top: 48px; }
+.our-work h2 { margin: 0; font-size: clamp(21px, 3vw, 28px); }
+.our-work ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.our-work-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.our-work-photos figure { margin: 0; }
+.our-work-photos img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--mist); }
+.our-work-photos figcaption { display: grid; gap: 2px; margin-top: 8px; font-size: 15px; line-height: 1.6; }
+.our-work-photos small, .our-work-reviews small { font-size: 14px; color: var(--slate-600); }
+.our-work-reviews li { display: grid; align-content: space-between; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.our-work-reviews blockquote { margin: 0; font-size: 16px; line-height: 1.8; }
+@media (min-width: 720px) { .our-work-photos, .our-work-reviews { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- Sector page: its picture and ready set ---------- */
+.sector-head { display: grid; gap: 14px; }
+.sector-head img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 16px; background: var(--mist); }
+@media (min-width: 900px) {
+  .sector-head { grid-template-columns: 1fr 320px; align-items: center; gap: 32px; }
+  .sector-head img { aspect-ratio: 16 / 9; }
+}
+.sector-bundle { display: grid; gap: 14px; margin-block: 18px 8px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; }
+.sector-bundle h2 { margin: 0; font-size: 20px; }
+.sector-bundle ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.sector-bundle li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.sector-bundle li bdi { grid-area: 1 / 2 / span 2; font-weight: 700; }
+.sector-bundle small { font-size: 14px; color: var(--slate-600); }
+.sector-bundle-total bdi { font-size: 22px; font-weight: 800; }
+@media (min-width: 720px) { .sector-bundle { max-width: 620px; } }

@@ -63,7 +63,7 @@ test("the private gate covers the shop and API while allowing offline assets", a
     expect(response?.headers.get("x-robots-tag")).toContain("noindex");
   }
   const config = stagingConfig();
-  for (const path of ["/robots.txt", "/manifest.webmanifest", "/sw.js", "/offline.html", "/shop/icon-180.png", "/shop/icon-192.png", "/shop/icon-512.png", "/fonts/arabic-regular.woff2", "/fonts/arabic-bold.woff2"]) {
+  for (const path of ["/robots.txt", "/manifest.webmanifest", "/sw.js", "/offline.html", "/shop/icon-180.png", "/shop/icon-192.png", "/shop/icon-512.png", "/fonts/arabic-regular.woff2", "/fonts/arabic-bold.woff2", "/fonts/latin-regular.woff2", "/fonts/latin-bold.woff2"]) {
     expect(await gate(new Request(origin + path, {headers}),config)).toBeUndefined();
   }
   expect((await gate(new Request(origin + "/sitemap.xml", {headers}),config))?.status).toBe(404);

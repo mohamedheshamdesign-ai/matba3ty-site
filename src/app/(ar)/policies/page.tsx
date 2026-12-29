@@ -1,5 +1,6 @@
 import { egp } from "@/lib/client";
 import { StoreFrame } from "@/components/v2/storefront";
+import { PayAndDeliver } from "@/components/v2/trust";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import { publicCatalogForState } from "@/lib/pricing";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -30,6 +31,7 @@ export default async function Policies() {
           الطلب بيتراجع قبل الإنتاج. ما بنبدأش الطباعة غير بعد اعتماد التصميم
           والمواصفات. ميعاد التسليم بيتأكد معاك بعد المراجعة.
         </p>
+        <div id="pay"><PayAndDeliver catalog={catalog} page="policies" /></div>
         <h2>الشحن</h2>
         {policyNote && <p className="whitespace">{policyNote}</p>}
         <p>{catalog.shipping.length > 0
@@ -51,15 +53,25 @@ export default async function Policies() {
         <p>
           الطلب والتأكيد بيتموا على واتساب: اختار منتجك ومواصفاتك، وابعت الطلب
           برسالة جاهزة، وهنأكد معاك السعر والتنفيذ وموعد التسليم هناك.
-          مفيش دفع أونلاين ومفيش دفع عند الاستلام على الموقع، وأي شروط دفع
-          بتتفق عليها مع خدمة العملاء على واتساب قبل التنفيذ.
+        </p>
+        <h2>ملف التصميم</h2>
+        <p>
+          ابعت أعلى جودة عندك، والأفضل PDF. راجع الأسماء والأرقام والتواريخ كويس قبل ما تعتمد التصميم،
+          لأننا بنطبع النسخة اللي اعتمدتها.
+        </p>
+        <h2>فرق الألوان</h2>
+        <p>
+          الشاشة بتنوّر والورق لأ، فاللون المطبوع ممكن يطلع مختلف شوية عن اللي شايفه على الموبايل أو الكمبيوتر.
+          لو فيه لون لازم يطلع بدرجة معينة، قولنا عليه قبل الطباعة.
         </p>
         <h2>تعديل أو إلغاء</h2>
         <p>
           تواصل معانا قبل دخول الطلب الإنتاج لو محتاج تعديل أو إلغاء. المطبوعات
-          المخصصة بتحتاج مراجعة حسب مرحلة التنفيذ. لو في عيب طباعة، احتفظ
-          بالمطبوعات وصور واضحة وتواصل مع الإدارة.
+          المخصصة بتحتاج مراجعة حسب مرحلة التنفيذ.
         </p>
+        <h2>عيوب الطباعة وإعادة الطباعة</h2>
+        <p className="whitespace">{catalog.settings.reprintNote ||
+          "لو لقيت عيب في الطباعة أو نقص في الكمية، احتفظ بالمطبوعات وصوّرها بوضوح وابعت الصور على واتساب مع كود الطلب. بنراجعها ونتفق معاك على الحل."}</p>
         {catalog.settings.whatsapp && (
           <div className="row">
             <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(catalog.settings.whatsapp, "أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>

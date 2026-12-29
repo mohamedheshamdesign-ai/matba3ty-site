@@ -25,6 +25,8 @@ export interface WhatsAppLeadClick {
   orderRef?: string;
   /** The code already written in the message. */
   code?: string;
+  /** Uploaded designs, and which line each one belongs to. */
+  files?: { id: string; line?: number }[];
   /** The exact configured lines. The server prices them again and records
    * its own total, so the dashboard never depends on a browser number. */
   lines?: { key: string; packs?: number; line: ChoiceLine }[];
@@ -52,41 +54,56 @@ function measure(lead: WhatsAppLeadClick): string | undefined {
 export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
   try {
     const eventId = measure(lead);
-    const price =
-      lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
-        ? undefined
-        : String(Math.round(Number(lead.shownPrice) * 100) / 100);
-    const { source, referrer } = storedAttributionForLead();
-    const payload = {
-      origin: lead.origin,
-      productId: lead.productId ?? "",
-      productName: (lead.productName ?? "").slice(0, 300),
-      choices: (lead.choices ?? "").slice(0, 4000),
-      ...(lead.quantity ? { quantity: lead.quantity } : {}),
-      ...(price && /^\d+(\.\d{1,2})?$/.test(price) ? { shownPrice: price } : {}),
-      ...(lead.preliminaryPrice ? { preliminaryPrice: true } : {}),
-      customerName: (lead.customerName ?? "").slice(0, 120),
-      customerPhone: (lead.customerPhone ?? "").slice(0, 20),
-      customerEmail: (lead.customerEmail ?? "").slice(0, 160),
-      destination: (lead.destination ?? "").slice(0, 300),
-      governorate: (lead.governorate ?? "").slice(0, 60),
-      coupon: (lead.coupon ?? "").slice(0, 30),
-      notes: (lead.notes ?? "").slice(0, 1000),
-      ...(lead.lines?.length ? { lines: lead.lines } : {}),
-      orderRef: (lead.orderRef ?? "").slice(0, 60),
-      code: lead.code ?? "",
-      source: (source ?? "").slice(0, 600),
-      referrer: (referrer ?? "").slice(0, 200),
-      page: window.location.pathname.slice(0, 200),
-      tracking: serverHint(eventId),
-    };
-    void fetch("/api/v1/whatsapp-leads", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    }).catch(() => undefined);
+    void sendLead(lead, serverHint(eventId)).catch(() => undefined);
   } catch {
     // Recording must never break opening WhatsApp.
   }
+}
+
+/** A design uploaded, swapped or taken out after the order button was pressed
+ * joins the same record. It is not another press, so nothing is measured. */
+export async function recordLateDesign(lead: WhatsAppLeadClick): Promise<boolean> {
+  try {
+    return (await sendLead(lead)).ok;
+  } catch {
+    return false;
+  }
+}
+
+function sendLead(lead: WhatsAppLeadClick, tracking?: ReturnType<typeof serverHint>): Promise<Response> {
+  const price =
+    lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
+      ? undefined
+      : String(Math.round(Number(lead.shownPrice) * 100) / 100);
+  const { source, referrer } = storedAttributionForLead();
+  const payload = {
+    origin: lead.origin,
+    productId: lead.productId ?? "",
+    productName: (lead.productName ?? "").slice(0, 300),
+    choices: (lead.choices ?? "").slice(0, 4000),
+    ...(lead.quantity ? { quantity: lead.quantity } : {}),
+    ...(price && /^\d+(\.\d{1,2})?$/.test(price) ? { shownPrice: price } : {}),
+    ...(lead.preliminaryPrice ? { preliminaryPrice: true } : {}),
+    customerName: (lead.customerName ?? "").slice(0, 120),
+    customerPhone: (lead.customerPhone ?? "").slice(0, 20),
+    customerEmail: (lead.customerEmail ?? "").slice(0, 160),
+    destination: (lead.destination ?? "").slice(0, 300),
+    governorate: (lead.governorate ?? "").slice(0, 60),
+    coupon: (lead.coupon ?? "").slice(0, 30),
+    notes: (lead.notes ?? "").slice(0, 1000),
+    ...(lead.lines?.length ? { lines: lead.lines } : {}),
+    ...(lead.files?.length ? { files: lead.files } : {}),
+    orderRef: (lead.orderRef ?? "").slice(0, 60),
+    code: lead.code ?? "",
+    source: (source ?? "").slice(0, 600),
+    referrer: (referrer ?? "").slice(0, 200),
+    page: window.location.pathname.slice(0, 200),
+    tracking,
+  };
+  return fetch("/api/v1/whatsapp-leads", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    keepalive: true,
+  });
 }

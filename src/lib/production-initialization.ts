@@ -2,7 +2,7 @@ import { z } from "zod";
 import { importedConfig } from "./catalog-import";
 import {
   categorySchema, choiceGroupSchema, configSchema, discountSchema, finishingSchema, machineSchema,
-  paperSchema, productSchema, settingsSchema, shippingSchema, sizeSchema,
+  paperSchema, productSchema, reviewSchema, settingsSchema, shippingSchema, sizeSchema, workSchema,
   type ShopConfig,
 } from "./schema";
 import { defaultChoiceGroups, type CustomerChoiceGroup } from "./customer-choices";
@@ -1701,6 +1701,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
+    work: Array.isArray(stored.work) ? stored.work : [],
+    reviews: Array.isArray(stored.reviews) ? stored.reviews : [],
     settings: { ...defaults.settings, ...storedSettings },
   };
   const parsed = configSchema.safeParse(candidate);
@@ -1759,6 +1761,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
+    work: dedupeBy(validItems(stored.work, workSchema), item => item.id),
+    reviews: dedupeBy(validItems(stored.reviews, reviewSchema), item => item.id),
     settings: { ...defaults.settings },
   };
   for (const [key, schema] of Object.entries(settingsSchema.shape)) {

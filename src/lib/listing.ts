@@ -11,6 +11,8 @@ import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
 import type { HomeContent } from "./home-content";
 import { sectors } from "./categories";
+import { bundleFor, type Bundle } from "./bundles";
+import { proofFor } from "./proof";
 import { turnaroundFor } from "./turnaround";
 import { ownPictures, type ImageFocus } from "./product-image";
 import { heroStage, type HeroPiece } from "./hero-stage";
@@ -129,6 +131,8 @@ export interface ListingPage {
   total: number;
   /** Known products to offer when a search finds nothing. */
   suggestions?: CardItem[];
+  /** The ready set of the opened sector, when every price in it is approved. */
+  bundle?: Bundle;
 }
 
 const SMALL_MAX_MINIMUM = 50;
@@ -190,6 +194,7 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
   return {
     items: visible.slice(offset, offset + limit),
     total: visible.length,
+    ...(sector && !offset && { bundle: bundleFor(catalog, sector.id) }),
     ...(query.q && !visible.length && {
       suggestions: homeSlice(catalog, { featured: [], count: 6 }).featured,
     }),
@@ -326,6 +331,9 @@ export function shellCatalog(catalog: PublicCatalog): PublicCatalog {
     papers: [],
     sizes: [],
     finishing: [],
+    // Only the product and about pages show these, through proofFor.
+    work: [],
+    reviews: [],
     categories: catalog.categories.filter((c) =>
       all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
     ),
@@ -346,6 +354,7 @@ export function productPage(catalog: PublicCatalog, slug: string) {
       papers: catalog.papers.filter((item) => full?.paperIds.includes(item.id)),
       sizes: catalog.sizes.filter((item) => full?.sizeIds.includes(item.id)),
       finishing: catalog.finishing.filter((item) => full?.finishingIds.includes(item.id)),
+      ...proofFor(catalog, slug),
     },
     related: all
       .filter((item) => item.id !== product.id && item.categoryId === product.categoryId)

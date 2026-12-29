@@ -38,7 +38,12 @@ export const sections = [
   "shipping",
   "discounts",
   "settings",
+  "work",
+  "reviews",
 ] as const;
+/** What the shop looks like and says belongs to the settings permission. */
+const sectionPermission = (section: (typeof sections)[number]): Permission =>
+  ["settings", "work", "reviews"].includes(section) ? "settings" : "catalog";
 export type Section = (typeof sections)[number];
 export function allowed(person: Staff, permission: Permission) {
   try {
@@ -75,6 +80,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     delivery: order.delivery,
     design: orders ? order.design : undefined,
     deposit: order.deposit,
+    designFiles: orders ? order.designFiles : undefined,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
       input: orders ? input : undefined,
@@ -186,9 +192,9 @@ export async function adminState(actor: Staff) {
     ].filter((value) => allowed(person, value as Permission)),
     version: configVersion(state.config),
     config: catalog
-      ? settings ? state.config : {...state.config, settings: {pricesVerified:state.config.settings.pricesVerified}}
+      ? settings ? state.config : {...state.config, work: [], reviews: [], settings: {pricesVerified:state.config.settings.pricesVerified}}
       : settings
-        ? { settings: state.config.settings }
+        ? { settings: state.config.settings, work: state.config.work, reviews: state.config.reviews }
         : undefined,
     orders:
       orders || finance
@@ -224,9 +230,9 @@ export async function updateSection(
   /** What the activity log says when it is more than an edit. */
   logged?: { action: string; details: string },
 ) {
-  authorize(person, section === "settings" ? "settings" : "catalog");
+  authorize(person, sectionPermission(section));
   return mutate((state) => {
-    currentStaff(state.staff, person, section === "settings" ? "settings" : "catalog", state.authChanges);
+    currentStaff(state.staff, person, sectionPermission(section), state.authChanges);
     if (configVersion(state.config) !== version)
       throw new HttpError(
         409,
@@ -361,6 +367,7 @@ export async function updateSection(
         Object.assign(after.settings,{headline,description,banner,email,whatsapp,address});
       }
     }
+    if (section === "work") checkImages(state, after.work.map((item) => item.photo).filter(Boolean), "settings");
     if (section === "products") {
       checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[])]).filter(Boolean),"catalog");
       // Any owner price change clears the seeded ("أسعار مبدئية للمراجعة")

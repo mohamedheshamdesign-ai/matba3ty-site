@@ -1,5 +1,6 @@
 "use client";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
 import { egp } from "@/lib/client";
 
 // Every small movement of the shop lives here. Rules: transform and opacity
@@ -122,15 +123,21 @@ export function InTurn({ className, label, children }: { className: string; labe
   return <ol ref={list} className={`${className} in-turn`} aria-label={label}>{children}</ol>;
 }
 
+interface NextNotes {
+  /** The owner's own words about how soon they answer. */
+  replyTime?: string;
+}
+
 /** Said right after the order button opened WhatsApp, because the order is
  * not sent until the customer presses send there. */
-function WhatNext({ code }: { code?: string }) {
+function WhatNext({ code, replyTime, sendDesign }: { code?: string; sendDesign?: boolean } & NextNotes) {
   const box = useRef<HTMLDivElement>(null);
   // The order bar of a phone sits far from here, so the page moves to it.
   useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: wantsLess() ? "auto" : "smooth" }); }, []);
   const steps = [
     <Fragment key="send"><strong>ابعت الرسالة</strong> اللي اتفتحت في واتساب. طلبك بيوصلنا لما تبعتها.</Fragment>,
-    <Fragment key="agree"><strong>نأكد معاك</strong> السعر النهائي والتصميم وموعد التسليم.</Fragment>,
+    ...(sendDesign ? [<Fragment key="design"><strong>ابعت ملف التصميم</strong> بعدها في نفس المحادثة.</Fragment>] : []),
+    <Fragment key="agree"><strong>نأكد معاك</strong> السعر النهائي والتصميم وموعد التسليم.{replyTime && <> بنرد عليك {replyTime}.</>}</Fragment>,
     <Fragment key="print"><strong>نبدأ الطباعة</strong> بعد موافقتك.</Fragment>,
   ];
   return (
@@ -138,18 +145,24 @@ function WhatNext({ code }: { code?: string }) {
       <h3>إيه اللي هيحصل دلوقتي؟</h3>
       <ol>{steps.map((step, index) => <li key={index}><b aria-hidden="true">{index + 1}</b><span>{step}</span></li>)}</ol>
       {code && <p>كود طلبك <bdi dir="ltr">{code}</bdi>، ومكتوب في الرسالة.</p>}
+      <p>بعد التأكيد هيبقى لطلبك رقم، وتقدر <Link className="text-link" href="/track">تتابعه من هنا</Link>.</p>
     </div>
   );
 }
 
 /** The message carries this code, so the page can show the same one. */
-export function useWhatNext() {
-  const [sent, setSent] = useState<{ code?: string; press: number } | null>(null);
+export function useWhatNext(notes: NextNotes = {}) {
+  const [sent, setSent] = useState<{ code?: string; press: number; sendDesign?: boolean } | null>(null);
   /** Another choice is another order: the old code no longer fits it. */
   const closed = useCallback(() => setSent(null), []);
   return {
-    opened: (code?: string) => setSent((before) => ({ code, press: (before?.press ?? 0) + 1 })),
+    /** `sendDesign`: the message just opened says the file is coming there. */
+    opened: (code?: string, sendDesign?: boolean) => setSent((before) => ({ code, sendDesign, press: (before?.press ?? 0) + 1 })),
     closed,
-    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.press} code={sent.code} />}</div>,
+    /** The order on screen, while it is still the one that was sent. */
+    code: sent?.code,
+    /** The record behind the code now holds these files, or none. */
+    designChanged: (sendDesign: boolean) => setSent((now) => now && { ...now, sendDesign }),
+    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.press} code={sent.code} sendDesign={sent.sendDesign} {...notes} />}</div>,
   };
 }

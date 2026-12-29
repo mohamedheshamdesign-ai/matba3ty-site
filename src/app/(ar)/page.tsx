@@ -47,7 +47,7 @@ export default async function HomePage({ searchParams }: Props) {
         dangerouslySetInnerHTML={structured({'@context':'https://schema.org','@graph':[
           {'@type':'OnlineStore','@id':`${site.origin}/#organization`,name:'مطبعتي',alternateName:['Matba3ty','Matba3ty Printing','مطبعتي للطباعة'],url:site.origin,logo:`${site.origin}/shop/logo-dark.svg`,image:`${site.origin}/opengraph-image`,description:catalog.settings.description||undefined,areaServed:'EG',sameAs:socialPages.map((page) => page.url),contactPoint:catalog.settings.whatsapp?{'@type':'ContactPoint',contactType:'customer service',telephone:`+${catalog.settings.whatsapp}`,url:`https://wa.me/${catalog.settings.whatsapp}`,availableLanguage:['ar','en']}:undefined},
           {'@type':'WebSite','@id':`${site.origin}/#website`,name:'مطبعتي',alternateName:['Matba3ty','Matba3ty Printing','مطبعتي للطباعة'],url:site.origin,inLanguage:['ar-EG','en-EG'],publisher:{'@id':`${site.origin}/#organization`},potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:`${site.origin}/products?q={search_term_string}`},'query-input':'required name=search_term_string'}},
-          ...(catalog.settings.home?.hidden.includes('faq') ? [] : [homeFaqSchema(catalog.settings.home?.faq, anchorBases([...catalog.products, ...catalog.inquiries], catalog.categories))]),
+          ...(catalog.settings.home?.hidden.includes('faq') ? [] : [homeFaqSchema(catalog.settings.home?.faq, anchorBases([...catalog.products, ...catalog.inquiries], catalog.categories), catalog.settings.paymentNote)]),
         ]})}
       />}
       <Home

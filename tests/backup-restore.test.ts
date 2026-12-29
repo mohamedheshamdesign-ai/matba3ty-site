@@ -118,6 +118,9 @@ it("restores the dashboard state document in a fresh database; Auth and object r
   saveHome(original,{action:'draft',version:homeVersion(original),value:{...initial,headline:'Separate draft',promoImage:original.media[1].id}},owner);
   saveJob(original,{kind:'job',number:original.orders[0].number,value:{version:0,assignee:'Test staff',priority:'urgent',notes:'Test',checked:false}},owner.name);
   const revision=homeVersion(original);
+  const lost=structuredClone(original);
+  lost.config.work=[{id:'job',photo:`media-${'a'.repeat(64)}`,name:'Test job',note:'',productId:'',permission:true,visible:true}];
+  expect(()=>checkBackup(JSON.parse(JSON.stringify(shopBackup(lost))))).toThrow('Missing work photo');
   const response = await GET();
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");

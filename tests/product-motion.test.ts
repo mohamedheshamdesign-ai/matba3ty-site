@@ -99,11 +99,16 @@ test("conversion events carry no fake IDs and all go through one function", () =
   expect(read("src/components/quote-request.tsx")).toContain('track("quote_request"');
 });
 
-test("the clip is the second thing in the gallery, and thumbnails have no caption text", () => {
-  // Owner's program, 29 December 2026 (V6): it sat far below the choices on a phone.
+test("the clip has its own place under the pictures, and thumbnails have no caption text", () => {
+  // The owner asked for this twice (24 and 30 December 2026): never a gallery slide.
   const storefront = read("src/components/v2/storefront.tsx");
   const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home"));
-  expect(photos).toContain("images.splice(1, 0, { id: clip.src");
+  const gallery = photos.slice(0, photos.indexOf("export function ProductMotion"));
+  expect(gallery.length).toBeGreaterThan(1000);
+  expect(gallery).not.toMatch(/<ProductVideo|<ProductMotion/);
+  const page = read("src/app/(ar)/products/[slug]/page.tsx");
+  expect(page.indexOf("<ProductMotion")).toBeGreaterThan(page.indexOf("<ProductConfigurator"));
+  expect(read("src/app/shop.css")).toContain(".product-layout > .product-motion { grid-area: 2 / 1; }");
   expect(photos).toContain("<ProductVideo");
   expect(photos).not.toContain("<small>{image.label}</small>");
 });

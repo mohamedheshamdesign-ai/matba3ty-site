@@ -25,6 +25,7 @@ import { autoCombinationPrices, autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
 import { startingPriceInfo } from "./discovery";
 import { isPriceApproved } from "./approved-prices";
+import { isPrelaunch } from "./prelaunch";
 
 type Product = ShopConfig["products"][number];
 
@@ -72,13 +73,25 @@ export interface PriceApprovalSummary {
   states: PriceStates;
 }
 
+/** Old packs stay on many products, some with a stand-in price of 1. A customer
+ * sees a pack price only while direct prices are open (see publicCatalog). */
+const packsOnSale = (config: ShopConfig, product: Product) =>
+  product.active && (!isPrelaunch() || config.settings.pricesVerified);
+/** For the dashboard: a pack hidden behind a price table never speaks for it. */
+export const speakingPacks = (product: Product) =>
+  product.combinationPrices.length ? [] : product.packs;
+
 /** The price the customer sees first, worked out like the product page does. */
 export function shownStart(config: ShopConfig, product: Product) {
   if (product.saleMode === "quote") return null;
+  const combinationPrices = product.pricingMode === "auto" ? autoCombinationPrices(config, product).entries : product.combinationPrices;
   return startingPriceInfo({
     ...product,
+    // Never beside a price table, whatever the switches say: making prices
+    // final must not bring a stand-in price of 1 back.
+    packs: !combinationPrices.length && packsOnSale(config, product) ? product.packs : [],
     customerChoices: resolveCustomerChoices(config, product),
-    ...(product.pricingMode === "auto" && { combinationPrices: autoCombinationPrices(config, product).entries }),
+    combinationPrices,
   });
 }
 /** The shown starting price while it is still exactly the one approved. */
@@ -111,6 +124,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
     }
     const info = startingPriceInfo({
       ...product,
+      packs: speakingPacks(product),
       customerChoices: resolveCustomerChoices(config, product),
     });
     if (info) priced.push({ product, price: info.price, automatic: false });

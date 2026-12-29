@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { body, handle, json } from "@/lib/http";
-import { guardOrigin, rateLimit } from "@/lib/security";
+import { guardOrigin, rateLimit, session } from "@/lib/security";
 import { recordWhatsAppLead } from "@/lib/whatsapp-leads";
 import { notifyOwner } from "@/lib/notifications";
 import { isOrderPress } from "@/lib/record-whatsapp";
@@ -15,7 +15,9 @@ export async function POST(request: Request) {
     // the limit stops floods without dropping real enquiries.
     await rateLimit("whatsapp-lead-ip", 120, 3600);
     const input = await body(request);
-    const lead = await recordWhatsAppLead(input);
+    // An uploaded design joins only for the visitor who uploaded it.
+    const identity = input?.files?.length ? await session().catch(() => undefined) : undefined;
+    const lead = await recordWhatsAppLead(input, identity);
     // Measuring is an extra: a hint nobody can read never costs the lead.
     const hint = hintSchema.safeParse(input?.tracking), headers = new Headers(request.headers);
     if (hint.success) afterReply(() => reportLead(headers, hint.data, lead, isOrderPress(input) ? input : null));

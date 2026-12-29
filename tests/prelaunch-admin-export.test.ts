@@ -45,6 +45,16 @@ test("concurrent public backup exports deny before auth or persistence and never
   expect(JSON.stringify(fixture.state)).toBe(before);
 });
 
+test("customer names in work and reviews stay with whoever manages the shop's words", async () => {
+  fixture.state.config.reviews = [{ id: "r", name: "عميل تجريبي", text: "كلام لسه من غير إذن", source: "", permission: false, visible: true }];
+  fixture.state.config.work = [{ id: "w", photo: "", name: "شغل تجريبي", note: "", productId: "", permission: false, visible: true }];
+  fixture.actor = { ...fixture.actor, role: "sales", permissions: ["catalog"] };
+  fixture.state.staff = [fixture.actor];
+  expect(JSON.stringify(await adminState(fixture.actor))).not.toMatch(/عميل تجريبي|شغل تجريبي/);
+  fixture.state.staff = [{ ...fixture.actor, permissions: ["catalog", "settings"] }];
+  expect(JSON.stringify(await adminState(fixture.actor))).toContain("كلام لسه من غير إذن");
+});
+
 test("public audit excludes free text while protected owner audit remains complete without mutating storage", async () => {
   const before = JSON.stringify(fixture.state);
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");

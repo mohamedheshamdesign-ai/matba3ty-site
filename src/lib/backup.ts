@@ -44,6 +44,7 @@ const snapshot = z.object({
       number: z.string().min(1),
       sourceQuote:z.object({number:z.string(),version:z.int().positive()}).optional(),
       typedPrice: z.literal(true).optional(),
+      designFiles: z.array(z.object({ id: z.uuid() })).optional(),
       lines: z
         .array(z.object({ input: z.object({ uploadId: z.uuid().optional() }) }))
         .min(1),
@@ -122,6 +123,7 @@ export function checkBackup(raw: unknown) {
     if(uploaded(key)&&assets.get(key)!=="catalog")throw new Error("Missing product image");
   for(const home of [config.settings.home,homeDraft,previousHome]) if(home) for(const key of [home.heroImage,home.promoImage])
     if(uploaded(key)&&assets.get(key)!=="settings")throw new Error("Missing homepage image");
+  for(const {photo} of config.work) if(uploaded(photo)&&!assets.has(photo))throw new Error("Missing work photo");
   const files = new Map(uploads.map((file) => [file.id, file]));
   const orderIds = new Set(orders.map((order) => order.id));
   const quoteNumbers = new Set(quotations.map((quote) => quote.number));
@@ -184,6 +186,17 @@ export function checkBackup(raw: unknown) {
       throw new Error("Missing, reused or mismatched attachment");
     linked.add(id);
   }
+  /** One uploaded design may serve two products, or a repeated order. The
+   * record that holds it links it; any other only needs it to exist. */
+  function checkDesigns(ids: string[], orderId?: string, quotationId?: string) {
+    for (const id of new Set(ids)) {
+      const file = files.get(id);
+      const elsewhere = file && (file.orderId || file.quotationId) &&
+        (file.orderId !== orderId || file.quotationId !== quotationId);
+      if (!elsewhere) checkLink(id, "design", orderId, quotationId);
+      else if (file.purpose !== "design") throw new Error("Missing, reused or mismatched attachment");
+    }
+  }
   for (const order of orders) {
     if (order.sourceQuote) {
       const q=byQuote.get(order.sourceQuote.number);
@@ -201,16 +214,14 @@ export function checkBackup(raw: unknown) {
       if(order.sourceQuote && (!file.sessionHash || file.path!==`${file.sessionHash}/${file.id}`))
         throw new Error('Converted order artwork is missing its original upload');
     }
+    checkDesigns((order.designFiles ?? []).map(({ id }) => id), order.id);
     if (order.receiptId) checkLink(order.receiptId, "receipt", order.id);
     if (order.proof) checkLink(order.proof.id, "proof", order.id);
   }
   for (const quote of quotations) {
     if (quote.orderNumber && byOrder.get(quote.orderNumber)?.sourceQuote?.number!==quote.number)
       throw new Error('Unmatched order conversion');
-    for (const item of quote.items) {
-      for (const id of item.files)
-        checkLink(id, "design", undefined, quote.number);
-    }
+    checkDesigns(quote.items.flatMap((item) => item.files), undefined, quote.number);
   }
   for (const file of uploads) {
     // Earlier proof versions remain attached after a replacement is published.

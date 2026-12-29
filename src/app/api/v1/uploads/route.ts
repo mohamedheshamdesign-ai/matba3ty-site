@@ -43,7 +43,7 @@ export async function PUT(request: Request) {
     if ((isStaging() || isPrelaunch()) && purpose === "receipt") throw new HttpError(403, "رفع الإيصالات متوقف.");
     await requireOpenCustomerUpload(purpose);
     const proofActor = purpose === "proof" ? await staff("orders") : undefined;
-    const identity = proofActor ? digest(proofActor.id) : await session(true);
+    const identity = proofActor ? digest(proofActor.id) : await session(true, true);
     await rateLimit("upload-parts", 450, 3600, identity);
     if (index === Math.ceil(size / chunkSize)) {
       await rateLimit("upload", 30, 3600, identity);
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     const uploadPurpose = purpose as "design" | "receipt" | "proof";
     await requireOpenCustomerUpload(uploadPurpose);
     const proofActor = uploadPurpose === "proof" ? await staff("orders") : undefined;
-    const identity = proofActor ? digest(proofActor.id) : await session(true);
+    const identity = proofActor ? digest(proofActor.id) : await session(true, true);
     await rateLimit("upload", 15, 3600, identity);
     return json(
       await storeUpload(

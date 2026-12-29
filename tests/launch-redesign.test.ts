@@ -141,6 +141,19 @@ describe("what the customer reads and sees", () => {
     expect(choicePicture("bag-size", { id: "bag-m", label: "وسط" }, "printing-boxes")).toBe("box-m");
   });
 
+  it("a size picture shows the product that is open, or nothing", () => {
+    const medium = { id: "bag-m", label: "وسط" }, wall = { id: "size-2x1", label: "2 × 1 متر" };
+    const pictures = ["pizza-boxes", "mailer-boxes", "shipping-boxes", "pillow-gift-boxes", "rigid-gift-boxes", "food-boxes", "printing-boxes", "printing-paper-bags"]
+      .map((slug) => choicePicture("bag-size", medium, slug)!);
+    expect(new Set(pictures).size).toBe(pictures.length);
+    for (const name of pictures) for (const size of ["s", "m", "l"])
+      expect(existsSync(new URL(`../assets/choice-images/${name.replace(/m$/, size)}.webp.b64`, import.meta.url)), name).toBe(true);
+    expect(choicePicture("bag-size", medium, "jewellery-boxes")).toBeUndefined();
+    expect(choicePicture("size-banner", wall, "shop-printing-banners")).toBe("size-2x1");
+    for (const slug of ["shop-printing-canvas", "logo-tablecloths", "shop-printing-seethrough", "shop-printing-vinyl", "wall-graphics"])
+      expect(choicePicture("size-banner", wall, slug), slug).toBeUndefined();
+  });
+
   it("every studio photo is in the repo and its third view is not called a size guide", () => {
     const names = Object.values(studioPhotos).flat();
     expect(new Set(names).size).toBe(names.length);

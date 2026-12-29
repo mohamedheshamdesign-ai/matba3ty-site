@@ -341,7 +341,7 @@ export function QuoteRequest({
         ) : result ? (
           <section className="panel stack" role="status">
             <h1 className="page-title">استلمنا طلب التسعير</h1>
-            {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومفيش دفع أونلاين.</p>}
+            {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب.</p>}
             <QuoteSummary quote={result} />
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
@@ -376,7 +376,7 @@ export function QuoteRequest({
               </h1>
               <p className="muted">
                 احكي لنا عايز تطبع إيه. هنراجع الخامات والكمية والتسليم قبل
-                تحديد السعر. مفيش دفع أونلاين أو التزام بالطباعة دلوقتي.
+                تحديد السعر. طلب السعر مش بيلزمك بالطباعة.
               </p>
             </div>
             {items.some((item) => item.product) && (

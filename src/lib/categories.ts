@@ -222,7 +222,8 @@ export const sectors: Sector[] = [
   },
   {
     id: "promotional-sector",
-    name: "منتجات ترويجية وهدايا",
+    // Not the category's name: the two lists are not the same products.
+    name: "هدايا باسم شركتك",
     description: "منتجات باسم علامتك تتوزع وتفضل مع العميل.",
     productIds: [
       "printing-lanyards", "tote-bags", "mouse-pads",

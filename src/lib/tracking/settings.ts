@@ -1,0 +1,144 @@
+import { z } from "zod";
+
+// What the owner sets in «الإعلانات والتتبّع». The numbers here are public by
+// nature: every visitor's browser reads them. A secret token never belongs in
+// this file's shapes; tokens live encrypted in their own table.
+
+export const platformIds = [
+  "meta", "ga4", "google_ads", "tiktok", "snapchat", "gtm", "clarity",
+  "pinterest", "linkedin", "x", "microsoft",
+] as const;
+export type PlatformId = (typeof platformIds)[number];
+
+export const eventNames = [
+  "page_view", "view_list", "view_product", "customize", "search", "add_to_cart",
+  "begin_checkout", "lead", "contact", "quote_request", "purchase", "refund",
+] as const;
+export type TrackEvent = (typeof eventNames)[number];
+
+/** The shape each platform writes its number in. Anything else is refused on
+ * the server, so nothing unchecked can reach a script address. */
+export const idPatterns: Record<PlatformId, RegExp> = {
+  meta: /^\d{10,20}$/,
+  ga4: /^G-[A-Z0-9]{6,14}$/,
+  google_ads: /^AW-\d{8,13}$/,
+  tiktok: /^[A-Z0-9]{16,24}$/,
+  snapchat: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  gtm: /^GTM-[A-Z0-9]{5,10}$/,
+  clarity: /^[a-z0-9]{8,14}$/,
+  pinterest: /^\d{10,16}$/,
+  linkedin: /^\d{4,10}$/,
+  x: /^[a-z0-9]{4,8}$/,
+  microsoft: /^\d{6,12}$/,
+};
+/** Platforms that accept more than one number at once. */
+export const manyIds: readonly PlatformId[] = ["meta", "tiktok"];
+/** Platforms the server can also write to, and so can hold a token. */
+export const serverPlatforms = ["meta", "ga4", "tiktok", "snapchat"] as const;
+export type ServerPlatform = (typeof serverPlatforms)[number];
+export const hasServer = (id: PlatformId): id is ServerPlatform => (serverPlatforms as readonly string[]).includes(id);
+
+/** Tidies what people paste: spaces, and the letter case each platform uses. */
+export function cleanId(platform: PlatformId, value: string): string {
+  const text = value.trim().replace(/\s+/g, "");
+  return platform === "ga4" || platform === "google_ads" || platform === "gtm" || platform === "tiktok" ? text.toUpperCase()
+    : platform === "snapchat" || platform === "clarity" || platform === "x" ? text.toLowerCase() : text;
+}
+
+/** Which of our moments can carry a Google Ads label. */
+export const labelEvents = ["lead", "quote_request", "add_to_cart", "begin_checkout", "contact"] as const;
+export type LabelEvent = (typeof labelEvents)[number];
+const label = z.string().trim().regex(/^$|^[A-Za-z0-9_-]{6,40}$/).default("");
+
+const one = z.object({
+  enabled: z.boolean().default(false),
+  ids: z.array(z.string().max(60)).max(5).default([]),
+});
+/** One field of the same kind for every name in a list. */
+const each = <K extends string, T extends z.ZodType>(names: readonly K[], make: (name: K) => T) =>
+  z.object(Object.fromEntries(names.map((name) => [name, make(name)])) as Record<K, T>);
+const platformsSchema = each(platformIds, (id) => one.superRefine((value, ctx) => {
+  if (value.ids.some((item) => !idPatterns[id].test(item))) ctx.addIssue({ code: "custom", message: `${id}:id` });
+  if (value.ids.length > 1 && !manyIds.includes(id)) ctx.addIssue({ code: "custom", message: `${id}:many` });
+  if (new Set(value.ids).size !== value.ids.length) ctx.addIssue({ code: "custom", message: `${id}:twice` });
+}).prefault({})).prefault({});
+
+const token = z.string().trim().max(200).regex(/^[A-Za-z0-9_\-=.]*$/).default("");
+export const verifySites = ["meta", "google", "bing", "pinterest", "tiktok"] as const;
+export type VerifySite = (typeof verifySites)[number];
+
+/** When an order becomes a sale (decision D5). */
+export const saleMoments = ["confirmed", "production", "delivered"] as const;
+export type SaleMoment = (typeof saleMoments)[number];
+export const consentModes = ["ask", "always", "off"] as const;
+export type ConsentMode = (typeof consentModes)[number];
+export const defaultConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";
+
+export const trackingSchema = z.object({
+  platforms: platformsSchema,
+  /** «ربط مباشر» or «GTM بس»: both at once would count everything twice. */
+  route: z.enum(["direct", "gtm"]).default("direct"),
+  labels: each(labelEvents, () => label).prefault({}),
+  events: each(eventNames, () => z.boolean().default(true)).prefault({}),
+  saleMoment: z.enum(saleMoments).default("confirmed"),
+  /** A price nobody approved yet goes to ad platforms without its value. */
+  sendPreliminaryValue: z.boolean().default(false),
+  /** Test event codes, so a trial shows in the platform's test screen. */
+  testCodes: z.object({
+    meta: z.string().trim().regex(/^$|^[A-Za-z0-9]{4,30}$/).default(""),
+    tiktok: z.string().trim().regex(/^$|^[A-Za-z0-9]{4,30}$/).default(""),
+  }).prefault({}),
+  verify: each(verifySites, () => token).prefault({}),
+  consent: z.object({
+    mode: z.enum(consentModes).default("ask"),
+    text: z.string().trim().min(10).max(200).default(defaultConsentText),
+    /** Days a click number from an ad is kept. */
+    keepDays: z.number().int().min(7).max(365).default(90),
+  }).prefault({}),
+});
+export type TrackingSettings = z.infer<typeof trackingSchema>;
+export const defaultTracking = (): TrackingSettings => trackingSchema.parse({});
+/** Saved settings of any age. A shape nobody can read is the same as «off». */
+export function readTracking(stored: unknown): TrackingSettings {
+  const known = trackingSchema.safeParse(stored ?? {});
+  return known.success ? known.data : { ...defaultTracking(), consent: { ...defaultTracking().consent, mode: "off" } };
+}
+
+/** The only thing a visitor's browser receives. Built field by field, so a
+ * new private setting can never slip into it. */
+export interface PublicTracking {
+  platforms: Partial<Record<PlatformId, string[]>>;
+  labels: Partial<Record<LabelEvent, string>>;
+  off: TrackEvent[];
+  consent: { mode: ConsentMode; text: string; keepDays: number };
+  sendPreliminaryValue: boolean;
+}
+export function publicTracking(settings: TrackingSettings): PublicTracking {
+  const active = (id: PlatformId) => settings.consent.mode !== "off" && settings.platforms[id].enabled && settings.platforms[id].ids.length > 0 &&
+    (settings.route === "gtm" ? id === "gtm" : id !== "gtm");
+  return {
+    platforms: Object.fromEntries(platformIds.filter(active).map((id) => [id, [...settings.platforms[id].ids]])),
+    labels: active("google_ads") ? Object.fromEntries(Object.entries(settings.labels).filter(([, value]) => value)) : {},
+    off: eventNames.filter((name) => !settings.events[name]),
+    consent: { ...settings.consent },
+    sendPreliminaryValue: settings.sendPreliminaryValue,
+  };
+}
+
+const customerNames: Record<PlatformId, string> = {
+  meta: "Meta (فيسبوك وإنستجرام)", ga4: "Google Analytics", google_ads: "Google Ads", tiktok: "TikTok", snapchat: "Snapchat",
+  gtm: "Google Tag Manager", clarity: "Microsoft Clarity", pinterest: "Pinterest", linkedin: "LinkedIn", x: "X", microsoft: "Microsoft Ads",
+};
+/** The tools really in use, by the names customers know. */
+export const toolNames = (settings: TrackingSettings) =>
+  (Object.keys(publicTracking(settings).platforms) as PlatformId[]).map((id) => customerNames[id]);
+
+/** Takes the code out of a pasted verification tag, or the code itself. */
+export function verificationToken(pasted: string): string | null {
+  const text = pasted.trim();
+  if (!text) return "";
+  const found = /<meta\b/i.test(text) ? /\bcontent\s*=\s*["']([^"']+)["']/i.exec(text)?.[1]
+    : /^google-site-verification\s*[=:]\s*(.+)$/i.exec(text)?.[1] ?? text;
+  const clean = (found ?? "").trim();
+  return /^[A-Za-z0-9_\-=.]{6,200}$/.test(clean) ? clean : null;
+}

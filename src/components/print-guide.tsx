@@ -102,7 +102,7 @@ export function PrintGuide({catalog,samples,en=false}:{catalog:PublicCatalog;sam
                 const paused = i===0 ? (en?pausedCatalogEn:pausedCatalogAr) : (en?pausedArtworkEn:pausedArtworkAr);
                 return <section key={row[2]}><h3>{row[index]}</h3><p>{row[index+1]}{!catalog.requestsOpen && <> <strong>{paused[rowIndex]}</strong></>}</p></section>;
               })}
-             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'Order on WhatsApp and we will confirm price and production with you.':'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
+             {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'Order on WhatsApp and we will confirm price and production with you.':'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.'}</p>):<a className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</a>}
           </section>)}
         </div>
          <aside className="stack"><h2>{en?'Good places to start':'منتجات تبدأ بيها'}</h2>{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>

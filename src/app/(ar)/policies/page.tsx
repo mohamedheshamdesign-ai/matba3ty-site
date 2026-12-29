@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { egp } from "@/lib/client";
 import { StoreFrame } from "@/components/v2/storefront";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
@@ -6,11 +5,15 @@ import { publicCatalogForState } from "@/lib/pricing";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
+import { isStaging } from "@/lib/staging";
+import { readTracking, toolNames } from "@/lib/tracking/settings";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
 export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','إزاي بيتأكد طلبك في مطبعتي، والشحن حسب محافظتك، والتعديل أو الإلغاء قبل الطباعة، وبنستخدم بياناتك وملفاتك في إيه.');
 export default async function Policies() {
-  const catalog = shellCatalog(publicCatalogForState(await readState()));
+  const state = await readState();
+  const catalog = shellCatalog(publicCatalogForState(state));
+  const { consent } = readTracking(state.tracking), tools = isStaging() ? [] : toolNames(readTracking(state.tracking));
   // VIS-03: WhatsApp-only, no COD / bank-transfer promises on the site;
   // never render a legacy owner note that promises otherwise.
   const policyNote = catalog.settings.policyNote
@@ -60,7 +63,7 @@ export default async function Policies() {
         {catalog.settings.whatsapp && (
           <div className="row">
             <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(catalog.settings.whatsapp, "أهلًا مطبعتي، محتاج أعدّل أو ألغي طلب.")} lead={{ origin: "contact", notes: "العميل محتاج يعدّل أو يلغي طلب" }}>تواصل واتساب</WhatsAppLeadLink>
-            <Link className="button secondary" href="/track">تتبع طلبك</Link>
+            <a className="button secondary" href="/track">تتبع طلبك</a>
           </div>
         )}
         <h2 id="privacy">بياناتك وملفاتك</h2>
@@ -68,6 +71,14 @@ export default async function Policies() {
           بنستخدم بيانات التواصل والعنوان لتنفيذ الطلب. الملفات خاصة، والوصول
           ليها مقتصر على فريق التنفيذ المصرّح له. احتفظ برمز التتبّع لنفسك وما تشاركهوش مع حد.
         </p>
+        {tools.length > 0 && (
+          <p>
+            عشان نعرف الإعلانات بتجيب نتيجة، بنستخدم أدوات قياس من: {tools.join("، ")}.{" "}
+            {consent.mode === "ask" ? "مش بتشتغل غير لما توافق" : "تقدر توقفها"}، وتغيّر رأيك في أي وقت من «اختيارات القياس» في آخر الصفحة.
+            بيوصلها الصفحات والمنتجات اللي شفتها، ونوع المتصفح وعنوان الإنترنت، وقيمة الطلب، ومع الطلب رقم موبايلك بعد تشفيره. اسمك وعنوانك وملفاتك ما بيتبعتوش.
+            رقم الضغطة على الإعلان بيتمسح بعد <bdi>{consent.keepDays}</bdi> يوم.
+          </p>
+        )}
       </article>
     </StoreFrame>
   );

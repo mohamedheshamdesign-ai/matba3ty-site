@@ -1,0 +1,175 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./staff-fixture";
+import { fakePlatforms, openSection, setTracking } from "./helpers";
+
+// Fake numbers, and no request ever leaves this computer: the platforms'
+// scripts are answered here with an empty file, so what the shop said to each
+// of them stays in its queue and can be read.
+type Said = { meta: string[]; metaIds: string[]; ga4: string[]; tiktok: string[] };
+async function closeTheOutside(page: Page, how: "empty" | "blocked" = "empty") {
+  const outside: string[] = [];
+  await page.context().route((url) => !["127.0.0.1", "localhost"].includes(url.hostname), (route) => {
+    const url = route.request().url();
+    if (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url)) return route.fulfill({ body: "blocked in tests" });
+    outside.push(url);
+    return how === "blocked" ? route.abort() : route.fulfill({ contentType: "text/javascript", body: "" });
+  });
+  return outside;
+}
+const said = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { fbq?: { queue: unknown[][] }; dataLayer?: ArrayLike<unknown>[]; ttq?: unknown[][] };
+  const list = (args: ArrayLike<unknown>) => Array.from(args) as [string, string, unknown, { eventID?: string }];
+  const meta = (w.fbq?.queue ?? []).map(list).filter(([kind]) => kind === "track");
+  return {
+    meta: meta.map(([, name]) => name), metaIds: meta.map((args) => args[3]?.eventID ?? ""),
+    ga4: (w.dataLayer ?? []).map(list).filter(([kind]) => kind === "event").map(([, name]) => name),
+    tiktok: Array.from(w.ttq ?? []).map(list).filter(([kind]) => kind === "track" || kind === "page").map(([kind, name]) => kind === "page" ? "page" : name),
+  };
+}) as Promise<Said>;
+const count = (list: string[], name: string) => list.filter((item) => item === name).length;
+const agree = (page: Page) => page.locator(".consent-bar").getByRole("button", { name: "موافق" }).click();
+const product = "/products/business-cards";
+const settingsRead = (page: Page) => page.waitForResponse((reply) => reply.url().endsWith("/api/v1/tracking-settings"));
+const logOf = async (employee: BrowserContext) => (await (await employee.request.get("/api/v1/admin/tracking")).json()).log as { event_id: string; event: string; platform: string; channel: string; status: string }[];
+
+test.beforeEach(({ employee }) => setTracking(employee, { platforms: fakePlatforms }));
+test.afterEach(({ employee }) => setTracking(employee));
+
+test("nothing leaves the shop before a yes, a no is kept, and the choice can be changed later", async ({ page }, info) => {
+  const outside = await closeTheOutside(page);
+  await page.goto(product);
+  const bar = page.locator(".consent-bar");
+  await expect(bar).toBeVisible();
+  await page.screenshot({ path: info.outputPath("consent.png") });
+  const [yes, no] = await bar.getByRole("button").evaluateAll((all) => all.map((button) => ({ width: button.clientWidth, height: button.clientHeight, colour: getComputedStyle(button).backgroundColor })));
+  expect(yes).toEqual(no);
+  // The bar never lies over the price or the order button.
+  const covered = await page.evaluate(() => {
+    const box = document.querySelector(".consent-bar")!.getBoundingClientRect();
+    return [...document.querySelectorAll(".sticky-order-bar.visible, .sticky-order-bar.visible *")].some((item) => {
+      const other = item.getBoundingClientRect();
+      return other.width > 0 && other.top < box.bottom && other.bottom > box.top;
+    });
+  });
+  expect(covered).toBe(false);
+  expect(outside).toEqual([]);
+  expect((await page.context().cookies()).filter((cookie) => /^_|consent/.test(cookie.name))).toEqual([]);
+  await bar.getByRole("button", { name: "لأ شكرًا" }).click();
+  await expect(bar).toBeHidden();
+  const read = settingsRead(page);
+  await page.reload();
+  await read;
+  const again = page.locator(".footer").getByRole("button", { name: "اختيارات القياس" });
+  await expect(again).toBeVisible();
+  await expect(bar).toBeHidden();
+  expect(outside).toEqual([]);
+  await again.click();
+  await agree(page);
+  await expect.poll(() => outside.some((url) => url.includes("fbevents.js"))).toBe(true);
+  // Changing back to no opens a clean page without the scripts.
+  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await Promise.all([page.waitForEvent("load"), bar.getByRole("button", { name: "لأ شكرًا" }).click()]);
+  await expect(page.locator("head script[src^='https:']")).toHaveCount(0);
+});
+
+test("each page is counted once, each action once, and the server's copy carries the same number", async ({ page, employee }) => {
+  const outside = await closeTheOutside(page);
+  await page.goto(`${product}?fbclid=IwAR-fictional-click`);
+  await agree(page);
+  await expect.poll(async () => (await said(page)).meta).toEqual(["PageView", "ViewContent"]);
+  expect(outside.filter((url) => url.includes("fbevents.js"))).toHaveLength(1);
+  expect(outside.filter((url) => url.includes("googletagmanager"))).toHaveLength(1);
+  const sent = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event"));
+  await page.getByRole("button", { name: "أضف إلى السلة" }).first().click();
+  const body = (await sent).postDataJSON();
+  expect(body).toMatchObject({ name: "add_to_cart", productId: "business-cards", clicks: { fbclid: "IwAR-fictional-click" } });
+  expect(body.page).not.toContain("?");
+  let now = await said(page);
+  expect(now.metaIds[now.meta.indexOf("AddToCart")]).toBe(body.eventId);
+  expect(now.ga4).toEqual(["view_item", "add_to_cart"]);
+  expect(now.tiktok).toEqual(["page", "ViewContent", "AddToCart"]);
+  // Moving inside the shop keeps the page: one more page view, not two.
+  await page.locator('a[href="/cart"]:visible').first().click();
+  await expect(page).toHaveURL(/\/cart/);
+  await expect.poll(async () => count((await said(page)).meta, "PageView")).toBe(2);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(product));
+  await expect.poll(async () => count((await said(page)).meta, "PageView")).toBe(3);
+  now = await said(page);
+  expect(count(now.meta, "AddToCart")).toBe(1);
+  expect(count(now.tiktok, "page")).toBe(3);
+  await expect.poll(async () => (await logOf(employee)).filter((row) => row.event_id === body.eventId).map((row) => `${row.platform} ${row.channel}`).sort())
+    .toEqual(["ga4 browser", "meta browser", "tiktok browser"]);
+});
+
+test("the order opens in WhatsApp and is one lead, a question is a contact, with every tracker blocked", async ({ page, employee }, info) => {
+  await closeTheOutside(page, "blocked");
+  await page.goto(product);
+  await agree(page);
+  await expect.poll(async () => (await said(page)).meta).toContain("ViewContent");
+  const recorded = page.waitForRequest((request) => request.url().endsWith("/api/v1/whatsapp-leads"));
+  const [chat] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: /أكد على واتساب/ }).locator("visible=true").first().click()]);
+  expect(chat.url()).toMatch(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//);
+  const body = (await recorded).postDataJSON(), id = body.tracking.eventId;
+  let now = await said(page);
+  expect(count(now.meta, "Lead")).toBe(1);
+  expect(count(now.meta, "Contact")).toBe(0);
+  expect(now.metaIds[now.meta.indexOf("Lead")]).toBe(id);
+  await expect.poll(async () => (await logOf(employee)).find((row) => row.event_id === id && row.platform === "meta")).toMatchObject({ event: "lead", channel: "browser", status: "failed" });
+  await page.goto("/contact");
+  await expect.poll(async () => (await said(page)).meta).toContain("PageView");
+  await Promise.all([page.waitForEvent("popup"), page.locator('main a[href*="wa.me"]').first().click()]);
+  now = await said(page);
+  expect(count(now.meta, "Lead")).toBe(0);
+  expect(count(now.meta, "Contact")).toBe(1);
+  await info.attach("log", { body: JSON.stringify((await logOf(employee)).slice(0, 10), null, 1) });
+});
+
+test("following an order and the dashboard open without anything from outside", async ({ page }) => {
+  const outside = await closeTheOutside(page);
+  await page.goto("/");
+  await agree(page);
+  await expect.poll(() => outside.length).toBeGreaterThan(0);
+  for (const [path, seen] of [["/track", "main h1"], ["/admin", "main.login"]]) {
+    outside.length = 0;
+    const answer = await page.goto(path);
+    expect(answer!.headers()["content-security-policy"]).not.toMatch(/https:/);
+    await expect(page.locator(seen)).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect(outside, path).toEqual([]);
+    expect(await page.evaluate(() => "fbq" in window || "gtag" in window || "ttq" in window), path).toBe(false);
+  }
+  // From the shop too: the link is a full page load, so no script comes along.
+  await page.goto("/contact");
+  await page.locator('a[href="/track"]:visible').first().click();
+  await expect(page).toHaveURL(/\/track$/);
+  await expect(page.locator("main h1")).toBeVisible();
+  expect(await page.evaluate(() => "fbq" in window || "gtag" in window)).toBe(false);
+});
+
+test("the owner links a platform in the dashboard, and a wrong number says so", async ({ employee }, info) => {
+  await setTracking(employee);
+  const page = await employee.newPage();
+  await page.goto("/admin");
+  await openSection(page, "ads");
+  const meta = page.getByRole("region", { name: /فيسبوك وإنستجرام/ });
+  await expect(meta).toContainText("مش مربوط");
+  await meta.getByRole("button", { name: "اربط" }).click();
+  const number = meta.getByLabel("رقم البيكسل");
+  await number.fill("not a number");
+  await number.blur();
+  await expect(meta.getByRole("alert")).toContainText("شكله مش مظبوط");
+  await number.fill(" 1234567890123456 ");
+  await number.blur();
+  await expect(page.getByText("اتحفظ. هيظهر في المتجر خلال دقيقة.")).toBeVisible();
+  await expect(meta).toContainText("مربوط، لسه مفيش حدث");
+  const open = await (await employee.request.get("/api/v1/tracking-settings")).json();
+  expect(open.platforms).toEqual({ meta: ["1234567890123456"] });
+  for (const tab of ["المنصات", "الأحداث", "إثبات الدومين", "كتالوج المنتجات", "الخصوصية", "السجل", "روابط الحملات"]) {
+    await page.getByRole("navigation", { name: "أجزاء الإعلانات والتتبّع" }).getByRole("button", { name: tab }).click();
+    await expect(page.locator(".ads .panel, .ads table, .ads .empty, .ads fieldset").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), tab).toBe(true);
+    await page.screenshot({ path: info.outputPath(`ads-${tab}.png`), fullPage: true });
+  }
+  await page.close();
+});

@@ -473,6 +473,21 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .customer-details > summary { min-height: 48px; font-size: 15px; }
 
 .sticky-order-bar { display: none; }
+/* ---------- Measuring question ---------- */
+.consent-bar {
+  position: fixed; inset-inline-start: 24px; bottom: 24px; z-index: 58; display: grid; gap: 10px; width: min(380px, calc(100vw - 24px));
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: #fff; box-shadow: var(--shadow-float);
+}
+.consent-bar p { margin: 0; font-size: 15px; line-height: 1.6; }
+.consent-bar > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.consent-bar .button { min-height: 48px; }
+.footer .footer-choice { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
+.footer .footer-choice:hover { text-decoration: underline; }
+@media (max-width: 1023px) {
+  /* Above the bar that holds the price and the order button. */
+  .consent-bar { inset-inline: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); padding: 10px 12px; }
+  .consent-bar p { font-size: 14px; }
+}
 @media (max-width: 1023px) {
   .sticky-order-bar {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 14px;

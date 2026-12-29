@@ -87,12 +87,12 @@ describe("quick wins 2026-12-20", () => {
 
   it("analytics conversion events are wired without customer PII", () => {
     const record = read("src/lib/record-whatsapp.ts");
-    expect(record).toContain('"whatsapp_click"');
-    expect(record).toContain('"generate_lead"');
-    expect(record).toContain('"Lead"');
-    const track = record.slice(record.indexOf("trackWhatsAppConversion"), record.indexOf("recordWhatsAppClick"));
+    expect(record).toContain('track(order ? "lead" : "contact"');
+    const track = record.slice(record.indexOf("function measure"), record.indexOf("export function recordWhatsAppClick"));
+    expect(track.length).toBeGreaterThan(100);
     expect(track).not.toContain("customerName");
     expect(track).not.toContain("customerPhone");
+    expect(track).not.toContain("notes");
   });
 
   it("llms.txt describes the WhatsApp-first journey", () => {
@@ -142,7 +142,9 @@ describe("audit round 2", () => {
     // Once in the header nav (the footer repeats it as a help link).
     const header = store.slice(store.indexOf("export function Header"), store.indexOf("export function Footer"));
     expect(header).toContain('href={en ? "/en/guide" : "/guide"}');
-    expect(header.match(/<Link href="\/track">/g)).toHaveLength(1);
+    // A full page load: a tracker opened on a public page never comes along.
+    expect(header.match(/<a href="\/track">/g)).toHaveLength(1);
+    expect(store).not.toMatch(/<Link href="\/track">/);
   });
   it("global 404 is Arabic and branded", () => {
     const page = read("src/app/global-not-found.tsx");

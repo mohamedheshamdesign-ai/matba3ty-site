@@ -1,11 +1,16 @@
 import { expect, test } from "./staff-fixture";
+import { fakePlatforms, setTracking } from "./helpers";
 
 const widths = [360, 390, 768, 1024, 1280, 1440];
 
 test("sensitive routes never load analytics; public storefront stays discoverable", async ({
   page,
   baseURL,
+  employee,
 }) => {
+  await setTracking(employee, { platforms: fakePlatforms });
+  // Even a visitor who agreed is measured on public pages only.
+  await page.context().addCookies([{ name: "mt_consent", value: "yes", url: baseURL! }]);
   const externalRequests: string[] = [];
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -18,25 +23,25 @@ test("sensitive routes never load analytics; public storefront stays discoverabl
 
   await page.goto("/admin?utm_campaign=123456789ABCDEF");
   await expect(page.locator("main.login")).toBeVisible();
-  expect(await page.locator("script#gtm, script#ga4-src, script#meta-pixel").count()).toBe(0);
+  expect(await page.locator("head script[src^='https:']").count()).toBe(0);
   expect(await page.evaluate(() => sessionStorage.getItem("mt_attribution"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("mt_attribution"))).toBeNull();
   expect(externalRequests).toEqual([]);
 
   await page.goto("/track?utm_campaign=123456789ABCDEF");
   await expect(page.locator("main h1")).toBeVisible();
-  expect(await page.locator("script#gtm, script#ga4-src, script#meta-pixel").count()).toBe(0);
+  expect(await page.locator("head script[src^='https:']").count()).toBe(0);
   expect(await page.evaluate(() => sessionStorage.getItem("mt_attribution"))).toBeNull();
   expect(externalRequests).toEqual([]);
 
   await page.goto("/");
   await expect(page.locator("main h1")).toBeVisible();
   await expect(page.locator(".product-card").first()).toBeVisible();
-  await expect(page.locator("script#gtm")).toHaveCount(1);
-  await expect(page.locator("script#ga4-src")).toHaveCount(1);
-  await expect(page.locator("script#meta-pixel")).toHaveCount(1);
+  await expect(page.locator("head script[src^='https://www.googletagmanager.com/']")).toHaveCount(1);
+  await expect(page.locator("head script[src^='https://connect.facebook.net/']")).toHaveCount(1);
   expect(externalRequests).toContain("www.googletagmanager.com");
   expect(externalRequests).toContain("connect.facebook.net");
+  await setTracking(employee);
 });
 
 test("current storefront and authorized dashboard fit six viewport widths with current screenshots", async ({

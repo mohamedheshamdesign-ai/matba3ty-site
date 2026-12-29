@@ -9,7 +9,9 @@ import {pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
 import {imagePath} from '@/lib/product-image';
 import {homeFaqSchema} from '@/lib/home-faq';
 import {anchorBases} from '@/lib/approved-prices';
-const getCatalog = cache(async () => publicCatalogForState(await readState()));
+import { siteVerification } from '@/components/root-document';
+const getState = cache(readState);
+const getCatalog = cache(async () => publicCatalogForState(await getState()));
 type Props = { searchParams: Promise<{ category?: string; q?: string }> };
 export async function generateMetadata({
   searchParams,
@@ -23,6 +25,7 @@ export async function generateMetadata({
   const base=pageInfo(path,title,description);
   return {
     ...base,
+    verification: siteVerification((await getState()).tracking),
     title: category ? title : { absolute: 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد' },
     alternates: category ? base.alternates : { canonical: '/', languages: { 'ar-EG': '/', 'en-EG': '/en', 'x-default': '/' } },
     openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },

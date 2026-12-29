@@ -11,7 +11,7 @@ import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraf
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
 import { GOVERNORATES } from "@/lib/governorates";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
-import { trackConversion } from "@/lib/analytics-events";
+import { tellServer, track } from "@/lib/tracking/track";
 import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { readCartState, updateCart, type CartItem } from "./cart";
@@ -178,8 +178,17 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   /** What the customer is asked to confirm: print, code and delivery. */
   const due = priceOf(summary?.total) ?? total;
 
+  const begun = useRef(false);
   const setField = (field: keyof CustomerDraft) =>
     (event: { target: { value: string } }) => {
+      if (!begun.current) {
+        begun.current = true;
+        const started = track("begin_checkout", {
+          items: lines.map((item) => ({ id: item.productId, name: item.name, quantity: 1 })),
+          value: total > 0 ? due : undefined, preliminary: preliminary || undefined, coupon: discount?.code,
+        });
+        tellServer("begin_checkout", started, { lines: lines.map(lineOf), coupon: discount?.code });
+      }
       const next = { ...customer, [field]: event.target.value };
       setCustomer(next);
       saveCustomer(next);
@@ -403,10 +412,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 </button>
               ) : (
                 <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
-                  onClick={() => {
-                    rememberOrder(lines);
-                    trackConversion("cart_send", { items: lines.length, value: total > 0 ? total - Number(discount?.discount ?? 0) : undefined });
-                  }}
+                  onClick={() => rememberOrder(lines)}
                   lead={() => ({
                     origin: "cart",
                     productName: lines.map((item) => item.name).join(" + "),

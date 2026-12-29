@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
 type Group = { id: string; defaultValueId: string; values: { id: string }[] };
 
@@ -11,6 +11,22 @@ export async function picks(request: APIRequestContext, productId: string, wante
     groupId: group.id, valueId: wanted[group.id] ?? group.defaultValueId,
   }));
 }
+
+/** Saves measuring settings the way the dashboard does. Without a change it
+ * puts back a shop that measures nothing, as every other test expects. */
+export async function setTracking(employee: BrowserContext, change: Record<string, unknown> = {}) {
+  const now = await (await employee.request.get("/api/v1/admin/tracking")).json();
+  const saved = await employee.request.patch("/api/v1/admin/tracking", {
+    headers: { Origin: new URL((await employee.request.get("/api/v1/catalog")).url()).origin }, data: { settings: change, version: now.version },
+  });
+  expect(saved.status()).toBe(200);
+}
+/** Numbers in the right shape that belong to nobody. */
+export const fakePlatforms = {
+  meta: { enabled: true, ids: ["1234567890123456"] },
+  ga4: { enabled: true, ids: ["G-FAKE12345"] },
+  tiktok: { enabled: true, ids: ["FAKEFAKEFAKEFAKE1234"] },
+};
 
 /** Shows the dashboard side list, which a phone keeps behind a button. */
 export async function openMenu(page: Page) {

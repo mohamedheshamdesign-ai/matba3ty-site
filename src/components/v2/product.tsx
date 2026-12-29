@@ -17,7 +17,7 @@ import { quoteLink } from "@/lib/quote-handoff";
 import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
 import { whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
 import { debugEvent } from "@/lib/staging";
-import { trackConversion } from "@/lib/analytics-events";
+import { tellServer, track } from "@/lib/tracking/track";
 import {
   choiceLabels, deriveLineFields, firstLine, normalizeSelections, resolvedChoices,
   type ChoiceLine, type CustomerChoiceGroup, type SelectedChoice,
@@ -308,7 +308,13 @@ export function ProductConfigurator({ catalog, product }: {
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
   const hasQuantity = Boolean(quantityGroup) || technical || product.listed;
 
+  const tracked = { id: product.id, name: product.name, category: product.categoryId, quantity: 1 };
+  const customized = useRef(false);
   function change(next: ChoiceLine) {
+    if (!customized.current) {
+      customized.current = true;
+      track("customize", { items: [tracked] });
+    }
     setLine(next);
     setCartState("idle");
     setError("");
@@ -375,6 +381,16 @@ export function ProductConfigurator({ catalog, product }: {
     };
     // New numbers on the page ask again: either side may be the older one.
   }, [lineKey, governorate, attempt, quoteMode, product.combinationPrices]);
+
+  // One view per opened product, said once its checked price is known.
+  const viewed = useRef(false);
+  const settled = quoteMode || Boolean(priced);
+  useEffect(() => {
+    if (!settled || viewed.current) return;
+    viewed.current = true;
+    track("view_product", { items: [tracked], value: price ?? undefined, preliminary: preliminary || undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
 
   const router = useRouter();
   const refreshes = useRef(0);
@@ -454,7 +470,8 @@ export function ProductConfigurator({ catalog, product }: {
     setCartState("saved");
     if (!editingKey) {
       debugEvent("add_to_cart");
-      trackConversion("add_to_cart", { product_id: product.id, product_name: product.name });
+      const added = track("add_to_cart", { items: [tracked], value: price ?? undefined, preliminary: preliminary || undefined });
+      tellServer("add_to_cart", added, { productId: product.id, lines: quoteMode ? undefined : [{ key: "line", line }] });
     }
   }
 

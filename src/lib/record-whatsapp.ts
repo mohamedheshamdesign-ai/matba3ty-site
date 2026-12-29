@@ -4,6 +4,7 @@
 // request survives the new tab opening.
 import type { ChoiceLine } from "@/components/options";
 import { storedAttributionForLead } from "./attribution";
+import { serverHint, track } from "./tracking/track";
 
 export interface WhatsAppLeadClick {
   origin: "product" | "cart" | "quote" | "floating" | "contact" | "home";
@@ -29,45 +30,25 @@ export interface WhatsAppLeadClick {
   lines?: { key: string; packs?: number; line: ChoiceLine }[];
 }
 
-type AnalyticsWindow = Window & {
-  dataLayer?: Record<string, unknown>[];
-  gtag?: (...args: unknown[]) => void;
-  fbq?: (...args: unknown[]) => void;
-};
+/** An order written in the message is a lead. Anything else, such as «عندي
+ * استفسار» or a follow-up on a sent request, is a question. The server asks
+ * the same thing, so one press is one conversion, never both. */
+export const isOrderPress = (lead: { origin: string; orderRef?: string; lines?: unknown[]; choices?: string; productId?: string }) =>
+  !lead.orderRef && (Boolean(lead.lines?.length) || (lead.origin === "quote" && Boolean(lead.choices || lead.productId)));
 
-/** Conversion events ready for the owner's GA4/GTM/Meta IDs: fired on every
- * WhatsApp click, no-ops until the scripts load. No customer name/phone is
- * ever sent to analytics — product, price and source only. */
-export function trackWhatsAppConversion(lead: WhatsAppLeadClick): void {
-  try {
-    const w = window as AnalyticsWindow;
-    const value = lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
-      ? undefined : Number(lead.shownPrice);
-    const params = {
-      product_id: lead.productId ?? "",
-      product_name: lead.productName ?? "",
-      source: lead.origin,
-      ...(lead.quantity ? { quantity: lead.quantity } : {}),
-      ...(value !== undefined && Number.isFinite(value) && value > 0
-        ? { value, currency: "EGP" } : {}),
-      ...(lead.preliminaryPrice ? { preliminary_price: true } : {}),
-    };
-    w.dataLayer = w.dataLayer ?? [];
-    w.dataLayer.push({ event: "whatsapp_click", ...params });
-    w.gtag?.("event", "whatsapp_click", params);
-    w.gtag?.("event", "generate_lead", params);
-    w.fbq?.("track", "Lead", {
-      content_name: params.product_name,
-      content_category: params.source,
-      ...(params.value ? { value: params.value, currency: "EGP" } : {}),
-    });
-  } catch {
-    // Analytics must never break opening WhatsApp.
-  }
+/** Tells the ad platforms, when the visitor agreed. No name, phone or note is
+ * ever given to them here. */
+function measure(lead: WhatsAppLeadClick): string | undefined {
+  const order = isOrderPress(lead), value = Number(lead.shownPrice ?? 0);
+  const ids = lead.lines?.map(({ line }) => line.productId) ?? (lead.productId ? [lead.productId] : []);
+  return track(order ? "lead" : "contact", order ? {
+    items: ids.map((id) => ({ id, quantity: 1 })), source: lead.origin,
+    value: value > 0 ? value : undefined, preliminary: lead.preliminaryPrice || undefined,
+  } : { source: lead.origin });
 }
 
 export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
-  trackWhatsAppConversion(lead);
+  const eventId = measure(lead);
   try {
     const price =
       lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
@@ -95,6 +76,7 @@ export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
       source: (source ?? "").slice(0, 600),
       referrer: (referrer ?? "").slice(0, 200),
       page: window.location.pathname.slice(0, 200),
+      tracking: serverHint(eventId),
     };
     void fetch("/api/v1/whatsapp-leads", {
       method: "POST",

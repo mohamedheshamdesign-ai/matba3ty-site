@@ -43,6 +43,7 @@ import { RowMenu, EditPage } from "./row-menu";
 import type { ResourceSection } from "./resource-editor";
 import { LeadList } from "./lead-list";
 import { SetupHome } from "./setup-home";
+import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { PrivateLinkButton } from "./private-link-button";
@@ -116,6 +117,7 @@ type Tab =
   | "simulator"
   | "priceTables"
   | "staff"
+  | "ads"
   | "history"
   | "audit";
 /** Seven places in the side list (owner, 2026-12-28: twenty names were too
@@ -128,7 +130,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
-  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
+  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
 ];
 export function Admin({ demo }: { demo: boolean }) {
   const [data, setData] = useState<Data>();
@@ -762,6 +764,7 @@ export function Admin({ demo }: { demo: boolean }) {
     );
   if (can("settings")) nav.push(["storefront", "شكل المتجر"], ["settings", "بيانات المتجر"]);
   if (can("finance")) nav.push(["money", "الشهر والمصاريف"], ["stock", "المخزون"], ["reports", "المبيعات"]);
+  if (can("marketing")) nav.push(["ads", "الإعلانات والتتبّع"]);
   if (can("staff")) nav.push(["staff", "حسابات الموظفين"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   const place = places.find((item) => item.keys.includes(tab)) ?? places[0];
@@ -915,6 +918,7 @@ export function Admin({ demo }: { demo: boolean }) {
           });
         }}>رجوع لقائمة العمل</button>}
         {tab === "setup" && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
+        {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} openId={target?.id} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "prices" && can("catalog") && config && (
@@ -1422,6 +1426,9 @@ const auditActionLabels: Record<string, string> = {
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
+  "tracking.settings.updated": "تعديل الإعلانات والتتبّع",
+  "tracking.token.saved": "حفظ توكن منصة إعلانات",
+  "tracking.token.removed": "شيل توكن منصة إعلانات",
   "books.payment.add": "تسجيل فلوس على طلب",
   "books.payment.void": "إلغاء دفعة",
   "books.expense.add": "تسجيل مصروف",

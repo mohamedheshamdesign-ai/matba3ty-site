@@ -13,6 +13,7 @@ import { privateLink } from "@/lib/private-link";
 import { type Quote, QuoteSummary } from "./quote-summary";
 import { withAttributionRef, storedAttributionRef } from "@/lib/attribution";
 import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
+import { serverHint, track } from "@/lib/tracking/track";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 import { WhatsAppLeadLink } from "./whatsapp-lead-link";
 import {
@@ -269,6 +270,8 @@ export function QuoteRequest({
       await api("quotations", { action: "prepare" });
       const response = await api<Quote & { token?: string }>("quotations", {
         key: key.current,
+        // One request sent twice after a lost reply is one event.
+        tracking: serverHint(key.current),
         ...contact,
         items: items.map((i, index) => ({
           ...i,
@@ -285,6 +288,7 @@ export function QuoteRequest({
           files: i.files.map((f) => f.id),
         })),
       });
+      track("quote_request", { items: items.flatMap((item) => item.product ? [{ id: item.product, quantity: 1 }] : []) }, key.current);
       setResult(response);
       window.scrollTo(0, 0);
     } catch (err) {
@@ -332,7 +336,7 @@ export function QuoteRequest({
             {whatsapp
               ? <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(whatsapp, "أهلًا مطبعتي، عايز عرض سعر لطباعة.")} lead={quoteLead}><WhatsAppIcon size={20} /> اطلب عرض سعر على واتساب</WhatsAppLeadLink>
               : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>}
-            <Link className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</Link>
+            <a className="text-link" href="/track#quotes">متابعة عروض الأسعار السابقة</a>
           </section>
         ) : result ? (
           <section className="panel stack" role="status">
@@ -360,9 +364,9 @@ export function QuoteRequest({
                 <WhatsAppIcon size={20} /> كمّل على واتساب بملخص المواصفات
               </WhatsAppLeadLink>
             )}
-            <Link className="button secondary" href="/track#quotes">
+            <a className="button secondary" href="/track#quotes">
               متابعة عروض الأسعار
-            </Link>
+            </a>
           </section>
         ) : (
           <>
@@ -693,9 +697,9 @@ export function QuoteRequest({
                 <p className="error" role="alert">
                   {error}{" "}
                   {review && (
-                    <Link href="/track#quotes" className="text-link">
+                    <a href="/track#quotes" className="text-link">
                       راجع عروض الأسعار
-                    </Link>
+                    </a>
                   )}
                 </p>
               )}

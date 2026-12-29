@@ -35,7 +35,7 @@ export default async function Policies() {
           <ul>
             {catalog.shipping.map((item) => (
               <li key={item.id}>
-                {item.name}: <bdi>{item.fee} جنيه</bdi>.
+                {item.name}: {Number(item.fee) > 0 ? <bdi>{item.fee} جنيه</bdi> : "مجاني"}.
               </li>
             ))}
           </ul>

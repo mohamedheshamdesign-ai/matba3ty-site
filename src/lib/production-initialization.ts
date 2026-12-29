@@ -19,6 +19,7 @@ import { defaultAutoPricing } from "./schema";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
 import { applyChoiceFit20261229 } from "./choice-fit";
+import { NO_ZONE } from "./shipping-zones";
 import { applyWorkbook20261224 } from "./workbook-20261224";
 import {
   vistaprintChoiceGroups, vistaprintProductSeeds, vistaprintQuantityLadders,
@@ -1311,7 +1312,7 @@ export function cleanProductionState(): State {
     workbook20261224Applied: false,
     choiceFit20261229Applied: false,
     discounts: [],
-    shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
+    shipping: [{ ...NO_ZONE }],
     settings: {
       ...source.settings,
       home: undefined,

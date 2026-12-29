@@ -229,6 +229,11 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
   .whatsapp-queue .row.between > small { order: 1; flex: 1 1 100%; }
   .admin-table.home-leads:not(.price-table-grid) td:first-child { flex: 1 1 100%; padding: 0; color: var(--navy-800); }
   .admin-table.home-leads:not(.price-table-grid) td[data-label="الوقت"] { margin-inline-start: auto; }
+  .admin-table.zone-table:not(.price-table-grid) tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 10px; min-height: 58px; padding: 7px 14px; }
+  .admin-table.zone-table:not(.price-table-grid) td { display: block; padding: 0; }
+  .admin-table.zone-table:not(.price-table-grid) td[data-label]::before, .admin-table.zone-table:not(.price-table-grid) td[data-label="إجراءات"]:empty { display: none; }
+  .admin-table.zone-table:not(.price-table-grid) td[data-label="إجراءات"] { position: static; grid-column: 1 / -1; }
+  .admin-shell .zone-table .cell-input { width: 96px !important; }
 }
 
 /* ---------- Status marks ---------- */
@@ -500,6 +505,9 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .pc-chips > span[data-first] { background: var(--navy-800); color: #fff; }
 .pc-chips em { color: var(--danger); font-size: 14px; font-style: normal; }
 .admin-shell .pc-table { min-width: 560px; }
+/* Governorate, price and switch stay close together, on a phone too. */
+.zone-table { max-width: 760px; }
+.admin-table-wrap:has(> .zone-table) { max-width: 762px; }
 .admin-shell .cell-text { width: 100%; min-width: 120px; height: 40px !important; min-height: 40px !important; padding: 4px 10px !important; }
 .pc-money { display: inline-flex; align-items: center; gap: 6px; color: var(--slate-600); white-space: nowrap; }
 .pc-tools { display: flex; gap: 6px; }

@@ -987,7 +987,7 @@ function Listing({
   useEffect(() => {
     if (told.current) return;
     told.current = true;
-    if (query) track("search", { term: query });
+    if (query) track("search", { term: query }, { once: query });
     if (initial.items.length) track("view_list", {
       listName: query ? "search" : category ?? sector ?? "all",
       items: initial.items.slice(0, 10).map((item) => ({ id: item.id, name: item.name, category: item.categoryId })),

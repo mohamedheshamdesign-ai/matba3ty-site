@@ -30,26 +30,28 @@ export interface WhatsAppLeadClick {
   lines?: { key: string; packs?: number; line: ChoiceLine }[];
 }
 
-/** An order written in the message is a lead. Anything else, such as «عندي
- * استفسار» or a follow-up on a sent request, is a question. The server asks
+/** An order written in the message is a lead, also when its price is still to
+ * be confirmed. Anything else, such as «عندي استفسار», «مواصفات مختلفة» or a
+ * follow-up on a sent request, is a question. The server asks
  * the same thing, so one press is one conversion, never both. */
 export const isOrderPress = (lead: { origin: string; orderRef?: string; lines?: unknown[]; choices?: string; productId?: string }) =>
-  !lead.orderRef && (Boolean(lead.lines?.length) || (lead.origin === "quote" && Boolean(lead.choices || lead.productId)));
+  !lead.orderRef && (Boolean(lead.lines?.length) || (lead.origin === "quote" && Boolean(lead.choices || lead.productId)) || (lead.origin === "product" && Boolean(lead.choices)));
 
 /** Tells the ad platforms, when the visitor agreed. No name, phone or note is
- * ever given to them here. */
+ * ever given to them here. The same order pressed again is the same lead: the
+ * shop keeps one record of it, so the platforms count one too. */
 function measure(lead: WhatsAppLeadClick): string | undefined {
   const order = isOrderPress(lead), value = Number(lead.shownPrice ?? 0);
   const ids = lead.lines?.map(({ line }) => line.productId) ?? (lead.productId ? [lead.productId] : []);
   return track(order ? "lead" : "contact", order ? {
     items: ids.map((id) => ({ id, quantity: 1 })), source: lead.origin,
     value: value > 0 ? value : undefined, preliminary: lead.preliminaryPrice || undefined,
-  } : { source: lead.origin });
+  } : { source: lead.origin, items: ids.map((id) => ({ id, quantity: 1 })) }, { once: order ? lead.code : undefined });
 }
 
 export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
-  const eventId = measure(lead);
   try {
+    const eventId = measure(lead);
     const price =
       lead.shownPrice === null || lead.shownPrice === undefined || lead.shownPrice === ""
         ? undefined

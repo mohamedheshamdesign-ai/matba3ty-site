@@ -45,7 +45,7 @@ const mainPlatforms: PlatformId[] = ["meta", "ga4", "google_ads", "tiktok", "sna
 const otherPlatforms: PlatformId[] = ["pinterest", "linkedin", "x", "microsoft"];
 
 const events: { key: TrackEvent; name: string; when: string }[] = [
-  { key: "page_view", name: "فتح صفحة", when: "أي صفحة عامة في المتجر" },
+  { key: "page_view", name: "فتح صفحة", when: "أي صفحة عامة في المتجر. جوجل وClarity ولينكدإن وإكس بيعدّوا الصفحات لوحدهم، والزرار ده مش بيقفلهم" },
   { key: "view_list", name: "شاف قايمة منتجات", when: "فتح تصنيف أو نتيجة بحث" },
   { key: "view_product", name: "شاف منتج", when: "فتح صفحة منتج" },
   { key: "customize", name: "غيّر اختيار", when: "أول مرة يغيّر اختيار في المنتج" },
@@ -55,7 +55,7 @@ const events: { key: TrackEvent; name: string; when: string }[] = [
   { key: "lead", name: "بعت طلب على واتساب", when: "داس «أكد على واتساب» ومعاه طلب" },
   { key: "contact", name: "سأل على واتساب", when: "فتح واتساب بسؤال من غير طلب" },
   { key: "quote_request", name: "طلب عرض سعر", when: "بعت نموذج عرض السعر" },
-  { key: "purchase", name: "بيعة", when: "مرة واحدة لكل طلب، من السيرفر بس" },
+  { key: "purchase", name: "بيعة", when: "مرة واحدة لكل طلب، من السيرفر بس. لإعلانات جوجل: اربطها بـ Analytics من عند جوجل، واستورد منه purchase" },
   { key: "refund", name: "بيعة اتلغت", when: "طلب اتلغى بعد ما اتحسب بيعة" },
 ];
 const eventName = (key: string) => events.find((item) => item.key === key)?.name ?? key;
@@ -67,7 +67,7 @@ const sites: { key: VerifySite; name: string; hint: string }[] = [
   { key: "google", name: "Google Search Console", hint: "اختار HTML tag" },
   { key: "bing", name: "Bing Webmaster", hint: "اختار HTML Meta Tag" },
   { key: "pinterest", name: "Pinterest", hint: "Settings، وبعدها Claimed accounts" },
-  { key: "tiktok", name: "TikTok", hint: "Business Center، وبعدها Domains" },
+  { key: "tiktok", name: "TikTok", hint: "Business Center، وبعدها Domains. لو اداك سجل TXT، ده بيتحط عند شركة الدومين مش هنا" },
 ];
 
 const ago = (iso: string) => {
@@ -128,8 +128,8 @@ export function AdsTracking() {
         if (latest.current === next) { setSaved("saved"); setError(""); }
       } catch (cause) {
         setSaved("");
-        setError((cause as Error).message);
         await load();
+        setError((cause as Error).message);
       }
     });
   }, [load]);
@@ -191,12 +191,12 @@ function Platforms({ data, settings, change, reload }: Part) {
       <div className="panel">
         <h2>المتجر يكلّم المنصات إزاي؟</h2>
         <div className="queue-links" role="group" aria-label="طريقة الربط">
-          <button type="button" aria-pressed={!gtmOnly} onClick={() => change((now) => ({ ...now, route: "direct" }))}>ربط مباشر</button>
-          <button type="button" aria-pressed={gtmOnly} onClick={() => change((now) => ({ ...now, route: "gtm" }))}>GTM بس</button>
+          <button type="button" aria-pressed={!gtmOnly} disabled={!data.owner} onClick={() => change((now) => ({ ...now, route: "direct" }))}>ربط مباشر</button>
+          <button type="button" aria-pressed={gtmOnly} disabled={!data.owner} onClick={() => change((now) => ({ ...now, route: "gtm" }))}>GTM بس</button>
         </div>
         <p className="muted">{gtmOnly
           ? "كل المنصات لازم تتركّب جوه GTM نفسه، والسيرفر مش هيبعت حاجة، يعني «بيعة» مش هتوصل للمنصات. لو مش متعود على GTM اختار «ربط مباشر»."
-          : "حط رقم كل منصة هنا وخلاص. GTM مقفول في الوضع ده، عشان نفس الزيارة ما تتحسبش مرتين."}</p>
+          : "حط رقم كل منصة هنا وخلاص. GTM مقفول في الوضع ده، عشان نفس الزيارة ما تتحسبش مرتين."}{!data.owner && " الاختيار ده بيغيّره صاحب المطبعة بس."}</p>
       </div>
       {tokens && !gtmOnly && (!data.keyReady || !data.tablesReady) && <div className="notice">
         <strong>قياس المتصفح شغّال، وقياس السيرفر لسه.</strong>{" "}
@@ -216,6 +216,9 @@ function Status({ id, data, settings }: { id: PlatformId } & Pick<Part, "data" |
   if (!item.enabled) return <span className="ads-state">مقفول</span>;
   if (state?.problem) return <span className="ads-state bad">فيه مشكلة: {state.problem}</span>;
   if (state?.last && now) return <span className="ads-state good">شغّال، آخر حدث {ago(state.last)}</span>;
+  // These three tell us nothing back, so «no event yet» would never change.
+  if (id === "linkedin" || id === "x") return <span className="ads-state">مربوط. النتيجة بتظهر في المنصة نفسها</span>;
+  if (id === "google_ads" && !Object.values(settings.labels).some(Boolean)) return <span className="ads-state wait">مربوط. حط Label عشان جوجل يحسب التحويلات</span>;
   return <span className="ads-state wait">مربوط، لسه مفيش حدث</span>;
 }
 function Platform({ id, data, settings, change, reload }: { id: PlatformId } & Part) {
@@ -236,6 +239,7 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
     // The first number typed means «use it»; removing the last one stops it.
     set({ ids, enabled: ids.length ? item.enabled || !item.ids.length : false });
   };
+  const locked = id === "gtm" && !data.owner;
   const slots = item.ids.length && !(many && more) ? item.ids : [...item.ids, ""];
   const show = open || item.enabled;
   return (
@@ -243,10 +247,11 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
       <header>
         <div><h2>{about.name}</h2><Status id={id} data={data} settings={settings} /></div>
         {item.ids.length
-          ? <input type="checkbox" role="switch" aria-label={`تشغيل ${about.name}`} checked={item.enabled} onChange={(event) => { setOpen(true); set({ enabled: event.target.checked }); }} />
-          : <button type="button" className="button secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "إخفاء" : "اربط"}</button>}
+          ? <input type="checkbox" role="switch" aria-label={`تشغيل ${about.name}`} disabled={locked} checked={item.enabled} onChange={(event) => { setOpen(true); set({ enabled: event.target.checked }); }} />
+          : <button type="button" className="button secondary" disabled={locked} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "إخفاء" : "اربط"}</button>}
       </header>
-      {(show || (item.ids.length > 0 && open)) && <div className="ads-fields">
+      {locked && <p className="muted">GTM بيغيّره صاحب المطبعة بس، لأن أي كود بيتكتب جواه بيشتغل في المتجر.</p>}
+      {!locked && (show || (item.ids.length > 0 && open)) && <div className="ads-fields">
         {slots.map((value, at) => <div className="ads-number" key={at}>
           <Field label={at ? `${about.number} (${at + 1})` : about.number} value={value} example={about.example} check={check(at)} save={save(at)}
             hint={at ? undefined : <>{about.where} <a className="text-link" href={about.link} target="_blank" rel="noreferrer">افتح الصفحة</a></>} />
@@ -254,7 +259,7 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
         </div>)}
         {many && item.ids.length > 0 && item.ids.length < 5 && !more && <button type="button" className="text-link" onClick={() => setMore(true)}>ضيف رقم تاني</button>}
         {(id === "meta" || id === "tiktok") && item.ids.length > 0 && <Field label="كود الاختبار (اختياري)" value={settings.testCodes[id]} example="TEST12345"
-          hint="بيخلي الأحداث تظهر في شاشة الاختبار في المنصة. امسحه بعد ما تخلص تجربة."
+          hint="لزرار «اختبر» بس، عشان التجربة تظهر في شاشة الاختبار وما تتحسبش. الأحداث الحقيقية مش بتستخدمه."
           check={(text) => /^$|^[A-Za-z0-9]{4,30}$/.test(text.trim()) ? { value: text.trim() } : { problem: "حروف إنجليزي وأرقام بس." }}
           save={(value) => change((now) => ({ ...now, testCodes: { ...now.testCodes, [id]: value } }))} />}
         {id === "google_ads" && item.ids.length > 0 && <div className="ads-labels">
@@ -263,6 +268,7 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
             check={(text) => /^$|^[A-Za-z0-9_-]{6,40}$/.test(text.trim()) ? { value: text.trim() } : { problem: "انسخ الـ Label زي ما هو، من غير AW-." }}
             save={(value) => change((now) => ({ ...now, labels: { ...now.labels, [key]: value } }))} />)}
         </div>}
+        {!hasServer(id) && item.ids.length > 0 && <p className="muted">المنصة دي بتقيس من متصفح الزائر بس. عشان تجربها: افتح المتجر، ووافق على القياس، وبعدها بص في موقع المنصة نفسه.</p>}
         {id === "clarity" && item.ids.length > 0 && <p className="muted">Clarity بيسجّل شكل استخدام الصفحات. خلّي «Masking» على Strict في إعداداته، عشان ما يصوّرش اللي العميل بيكتبه.</p>}
         {id === "ga4" && item.ids.length > 0 && <p className="muted">في الـ Data stream سيب «Page changes based on browser history events» شغّالة، هي اللي بتعدّ الصفحات.</p>}
       </div>}
@@ -297,7 +303,7 @@ function Token({ id, account, about, data, reload }: { id: ServerPlatform; accou
         {(writing || !saved) && <button type="button" className="button" disabled={!ready || busy || token.trim().length < 8} onClick={() => void run(async () => {
           await api("admin/tracking/secret", { platform: id, account, token: token.trim() }, "PUT");
           setToken(""); setWriting(false);
-          return { ok: true, message: "التوكن اتحفظ مقفول." };
+          return { ok: true, message: "التوكن اتحفظ، ومش هيظهر تاني." };
         })}>احفظ التوكن</button>}
         {writing && <button type="button" className="text-link" onClick={() => { setWriting(false); setToken(""); }}>إلغاء</button>}
         {saved && !writing && <>
@@ -328,10 +334,10 @@ function Events({ settings, change }: Part) {
       <div className="panel"><label className="ads-line"><span><strong>ابعت قيمة الأسعار المبدئية للإعلانات</strong><small>مقفول: المنصات بتعرف إن فيه طلب من غير قيمته، لحد ما تعتمد سعر المنتج.</small></span>
         <input type="checkbox" role="switch" checked={settings.sendPreliminaryValue} onChange={(event) => change((now) => ({ ...now, sendPreliminaryValue: event.target.checked }))} /></label></div>
       <div className="admin-table-wrap"><table className="admin-table">
-        <thead><tr><th>اللحظة</th><th>بتتبعت إمتى</th><th>شغّال</th></tr></thead>
+        <thead><tr><th>اللحظة</th><th>بتتبعت إمتى</th><th>بيتبعت؟</th></tr></thead>
         <tbody>{events.map(({ key, name, when }) => <tr key={key}>
           <td data-label="اللحظة"><strong>{name}</strong></td><td data-label="بتتبعت إمتى">{when}</td>
-          <td data-label="شغّال"><input type="checkbox" role="switch" aria-label={`ابعت ${name}`} checked={settings.events[key]} onChange={(event) => change((now) => ({ ...now, events: { ...now.events, [key]: event.target.checked } }))} /></td>
+          <td data-label="بيتبعت؟"><input type="checkbox" role="switch" aria-label={`ابعت ${name}`} checked={settings.events[key]} onChange={(event) => change((now) => ({ ...now, events: { ...now.events, [key]: event.target.checked } }))} /></td>
         </tr>)}</tbody>
       </table></div>
     </>
@@ -342,14 +348,16 @@ function Domains({ settings, change }: Part) {
   return <div className="panel">
     <p className="muted">كل موقع بيطلب منك تثبت إن matba3ty.store بتاعك. الصق الكود، أو الصق سطر الـ meta كله وهناخد منه الكود بس.</p>
     {sites.map(({ key, name, hint }) => <Field key={key} label={name} hint={hint} value={settings.verify[key]} example="<meta name=… content=… />"
-      check={(text) => { const token = verificationToken(text); return token === null ? { problem: "مش لاقيين كود في اللي لصقته. انسخ سطر الـ meta زي ما هو." } : { value: token }; }}
+      check={(text) => { const token = verificationToken(key, text); return token === null ? { problem: "ده مش كود الموقع ده. انسخ سطر الـ meta بتاعه زي ما هو." } : { value: token }; }}
       save={(value) => change((now) => ({ ...now, verify: { ...now.verify, [key]: value } }))} />)}
   </div>;
 }
 
+const SHOWN = 20;
 function Feeds({ data }: { data: TrackingAdminData }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(""), [find, setFind] = useState("");
   const base = window.location.origin, { included, left } = data.feed;
+  const listed = left.filter((item) => (!reason || item.reason === reason) && item.name.includes(find.trim()));
   const groups = [...new Set(left.map((item) => item.reason))].map((name) => ({ name, count: left.filter((item) => item.reason === name).length }));
   return (
     <>
@@ -367,8 +375,11 @@ function Feeds({ data }: { data: TrackingAdminData }) {
           <button type="button" aria-pressed={!reason} onClick={() => setReason("")}>الكل <strong>{left.length}</strong></button>
           {groups.map(({ name, count }) => <button type="button" key={name} aria-pressed={reason === name} onClick={() => setReason(name)}>{name} <strong>{count}</strong></button>)}
         </div>
+        <label className="field">ابحث عن منتج<input type="search" value={find} onChange={(event) => setFind(event.target.value)} /></label>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المنتج</th><th>السبب</th></tr></thead>
-          <tbody>{left.filter((item) => !reason || item.reason === reason).map((item) => <tr key={item.id}><td data-label="المنتج"><strong>{item.name}</strong></td><td data-label="السبب">{item.reason}</td></tr>)}</tbody></table></div>
+          <tbody>{listed.slice(0, SHOWN).map((item) => <tr key={item.id}><td data-label="المنتج"><strong>{item.name}</strong></td><td data-label="السبب">{item.reason}</td></tr>)}</tbody></table></div>
+        {listed.length > SHOWN && <p className="muted">ظاهر أول {SHOWN} من {listed.length}. ابحث أو اختار سبب.</p>}
+        {!listed.length && <p className="admin-empty">مفيش منتج بالاسم ده هنا.</p>}
       </>}
     </>
   );
@@ -379,12 +390,13 @@ const consents: { key: ConsentMode; name: string; when: string }[] = [
   { key: "always", name: "شغّال من غير سؤال", when: "القياس بيبدأ على طول، والزائر يقدر يقفله من آخر الصفحة." },
   { key: "off", name: "مقفول", when: "مفيش أي قياس، ومفيش سؤال." },
 ];
-function Privacy({ settings, change }: Part) {
+function Privacy({ data, settings, change }: Part) {
   const mine = useSyncExternalStore(() => () => undefined, () => ownVisits(document.cookie), () => false);
   const [own, setOwn] = useState<boolean>();
   return (
     <>
-      <fieldset className="panel ads-choice"><legend>القياس يبدأ إزاي؟</legend>
+      <fieldset className="panel ads-choice" disabled={!data.owner}><legend>القياس يبدأ إزاي؟</legend>
+        {!data.owner && <p className="muted">الاختيار ده بيغيّره صاحب المطبعة بس.</p>}
         {consents.map(({ key, name, when }) => <label key={key}><input type="radio" name="consent" checked={settings.consent.mode === key} onChange={() => {
           if (key === "always" && !window.confirm("في الوضع ده بيانات الزيارة بتروح لمنصات الإعلانات من غير ما الزائر يوافق. الالتزام بقوانين الخصوصية وشروط المنصات بيبقى مسؤوليتك. تكمّل؟")) return;
           change((now) => ({ ...now, consent: { ...now.consent, mode: key } }));
@@ -440,7 +452,7 @@ function Log({ data, reload }: { data: TrackingAdminData; reload: Part["reload"]
             }}>جرّب تاني</button>}</td>
         </tr>)}</tbody>
       </table></div>
-      <p className="muted">آخر 200 حدث، من غير أي بيانات عملاء. فتح الصفحات والبحث مش بيتكتبوا هنا، تلاقيهم في المنصة نفسها.</p>
+      <p className="muted">آخر 200 حدث، من غير أي بيانات عملاء. هنا الإضافة للسلة والطلبات والبيع بس. فتح الصفحات والمنتجات والبحث تلاقيهم في المنصة نفسها.</p>
     </>
   );
 }
@@ -472,9 +484,9 @@ function Links({ data }: { data: TrackingAdminData }) {
         </div>}
       </div>
       <h2>كل مصدر جاب إيه</h2>
-      {data.campaigns.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المصدر</th><th>طلبات واتساب</th><th>بقت طلبات</th><th>قيمة البيع</th></tr></thead>
-        <tbody>{data.campaigns.map((row) => <tr key={row.source}><td data-label="المصدر"><strong><bdi>{row.source}</bdi></strong></td><td data-label="طلبات واتساب">{row.leads}</td><td data-label="بقت طلبات">{row.orders}</td><td data-label="قيمة البيع">{Number(row.sales) ? egp(row.sales) : "—"}</td></tr>)}</tbody></table></div>
-        : <p className="admin-empty">لسه مفيش طلبات واتساب متسجّلة.</p>}
+      {data.campaigns.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المصدر</th><th>كل الطلبات</th><th>بقت طلبات</th><th>قيمة البيع</th></tr></thead>
+        <tbody>{data.campaigns.map((row) => <tr key={row.source}><td data-label="المصدر"><strong><bdi>{row.source}</bdi></strong></td><td data-label="كل الطلبات">{row.leads}</td><td data-label="بقت طلبات">{row.orders}</td><td data-label="قيمة البيع">{Number(row.sales) ? egp(row.sales) : "—"}</td></tr>)}</tbody></table></div>
+        : <p className="admin-empty">لسه مفيش طلبات متسجّلة.</p>}
     </>
   );
 }

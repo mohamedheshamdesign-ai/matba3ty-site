@@ -37,11 +37,14 @@ create index if not exists tracking_events_waiting on public.tracking_events(nex
 
 create table if not exists public.lead_attribution (
   code text primary key check (length(code) between 4 and 40),
+  -- The browser's own number for the press, so the visitor can take it back.
+  event_id text not null check (length(event_id) between 8 and 80),
   details jsonb not null,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null
 );
 create index if not exists lead_attribution_expiry on public.lead_attribution(expires_at);
+create index if not exists lead_attribution_event on public.lead_attribution(event_id);
 
 do $$ declare t text; begin
   foreach t in array array['tracking_secrets','tracking_events','lead_attribution']

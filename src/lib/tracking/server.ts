@@ -2,7 +2,9 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { z } from "zod";
+import { isPublicAnalyticsPathname } from "@/lib/attribution";
 import { cartSummary } from "@/lib/cart-summary";
+import { site } from "@/lib/discoverability";
 import { linePricesInput, priceLines } from "@/lib/line-prices";
 import { readState, type Order, type State } from "@/lib/storage";
 import type { LineInput, ShopConfig } from "@/lib/schema";
@@ -32,6 +34,10 @@ export const eventInput = hintSchema.extend({
   coupon: z.string().trim().max(30).optional(),
 });
 
+/** The visitor took the yes back. The numbers are random and known only to
+ * their own browser. */
+export const forgetInput = z.strictObject({ eventIds: z.array(z.uuid()).min(1).max(10) });
+
 const text = (value: string | null | undefined, shape: RegExp) => value && shape.test(value) ? value : undefined;
 /** Reads the visitor from the request itself. Nothing here is asked for, and
  * nothing is read unless the visitor agreed. */
@@ -40,7 +46,8 @@ export function visitorOf(headers: Headers, hint: Pick<Hint, "clicks" | "page">,
   const session = ga4Id && /^GS\d\.\d\.(?:s)?(\d+)/.exec(cookieValue(cookies, `_ga_${ga4Id.slice(2)}`) ?? "")?.[1];
   const address = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   let page: string | undefined;
-  try { const url = new URL(hint.page ?? ""); page = url.origin + url.pathname; } catch { /* left out */ }
+  // Only the path is taken from the browser, and only a public page's.
+  try { const { pathname } = new URL(hint.page ?? ""); if (isPublicAnalyticsPathname(pathname)) page = site.origin + pathname; } catch { /* left out */ }
   return JSON.parse(JSON.stringify({
     ip: text(address, /^[0-9a-f.:]{3,45}$/i), agent: headers.get("user-agent")?.slice(0, 500), page, clicks: hint.clicks,
     fbp: text(cookieValue(cookies, "_fbp"), /^fb\.\d\.\d{10,16}\.\d{1,20}$/),
@@ -84,18 +91,21 @@ const MAX_TRIES = 5;
 /** Minutes until the next try, growing each time. */
 const pause = (tries: number) => [0, 0, 1, 10, 60][tries] ?? 60;
 
-async function sendRow(row: EventRow, tokens: Map<string, string>, testCodes: TrackingSettings["testCodes"]): Promise<boolean> {
+async function sendRow(row: EventRow, tokens: Map<string, string>, settings: TrackingSettings): Promise<boolean> {
   const store = trackingStore();
   // Held for two minutes: if this server stops half way, another picks it up.
   if (!(await store.claim(row, new Date(Date.now() + 120_000).toISOString()))) return true;
   const platform = row.platform, tries = row.attempts + 1;
   const give = async (status: "failed" | "skipped", reason: string) => { await store.finish(row.id, { status, reason: reason.slice(0, 300), payload: null }); return true; };
   if (!hasServer(platform as PlatformId)) return give("failed", "منصة مش معروفة.");
+  // What waited may no longer be wanted: the owner may have closed it since.
+  if (!publicTracking(settings).platforms[platform as PlatformId]?.includes(row.account)) return give("skipped", "المنصة اتقفلت قبل ما الحدث يتبعت.");
+  if (!row.payload) return give("failed", "بيانات الحدث اتمسحت بعد 7 أيام.");
   const id = platform as keyof typeof maxAgeHours, token = tokens.get(`${id}:${row.account}`);
   if (!token) return give("failed", "التوكن مش موجود أو مش بيفتح. حطه تاني.");
   const out = row.payload as Outgoing;
   if (Date.now() / 1000 - out.at > maxAgeHours[id] * 3600) return give("failed", "الحدث قديم والمنصة مش بتقبله.");
-  const request = buildRequest(id, row.account, token, { ...out, testCode: id === "meta" || id === "tiktok" ? testCodes[id] || undefined : undefined });
+  const request = buildRequest(id, row.account, token, out);
   if (!request) return give("skipped", "المنصة ملهاش الحدث ده.");
   const answer = await sendOut(id, request, token);
   if (answer.ok) { await store.finish(row.id, { status: "sent", reason: answer.note ?? "", payload: null }); return true; }
@@ -108,6 +118,14 @@ async function sendRow(row: EventRow, tokens: Map<string, string>, testCodes: Tr
   await store.finish(row.id, { status: last ? "failed" : "queued", reason: answer.reason, next_at: new Date(Date.now() + pause(tries) * 60_000).toISOString() });
   return last;
 }
+
+let tidied = 0;
+/** Old rows go once an hour at most, from any of the ways in. */
+export const tidy = (now = Date.now()) => quietly(async () => {
+  if (now - tidied < 3_600_000) return;
+  tidied = now;
+  await trackingStore().clean(new Date(now));
+});
 
 async function openTokens() {
   const rows = await trackingStore().secrets(), tokens = new Map<string, string>();
@@ -138,13 +156,18 @@ export async function sendDue() {
   const rows = await store.due(new Date().toISOString());
   if (!rows.length) return;
   const tokens = await openTokens();
-  await Promise.all(rows.map((row) => sendRow(row, tokens, settings.testCodes)));
+  await Promise.all(rows.map((row) => sendRow(row, tokens, settings)));
 }
+/** The same, from a visit: a sale on a quiet day does not wait for the next. */
+export const sendWaiting = (settings: TrackingSettings) => quietly(async () => {
+  if (Object.keys(publicTracking(settings).platforms).some((id) => hasServer(id as PlatformId))) await sendDue();
+});
+export const forgetVisitor = (eventIds: string[]) => quietly(() => trackingStore().forget(eventIds));
 async function deliver(settings: TrackingSettings, out: Outgoing, options: Parameters<typeof rowsFor>[3]) {
   const tokens = await openTokens();
   const added = await trackingStore().add(rowsFor(settings, new Set(tokens.keys()), out, options));
   const queued = added.filter((row) => row.status === "queued");
-  const settled = await Promise.all(queued.map((row) => sendRow(row, tokens, settings.testCodes)));
+  const settled = await Promise.all(queued.map((row) => sendRow(row, tokens, settings)));
   // One quick second try for a passing hiccup; the rest wait their turn.
   if (settled.includes(false)) await wait(1_500);
   await sendDue();
@@ -174,8 +197,10 @@ export function measured(state: Pick<State, "tracking">, headers: Headers): Trac
 export async function reportEvent(headers: Headers, raw: z.infer<typeof eventInput>) {
   await quietly(async () => {
     const state = await readState(), settings = measured(state, headers);
-    if (!settings) return;
-    const event: SentEvent = { name: raw.name, id: raw.eventId, data: dataFor(state.config, raw) };
+    const data = settings && dataFor(state.config, raw);
+    // Nothing the shop sells is in it, so nobody pressed a button of ours.
+    if (!settings || !data?.items?.length) return;
+    const event: SentEvent = { name: raw.name, id: raw.eventId, data };
     await deliver(settings, { event, at: Math.floor(Date.now() / 1000), sendPreliminary: settings.sendPreliminaryValue,
       visitor: visitorOf(headers, raw, settings.platforms.ga4.ids[0]) }, { seen: raw.seen });
   });
@@ -183,20 +208,21 @@ export async function reportEvent(headers: Headers, raw: z.infer<typeof eventInp
 
 type Attribution = { visitor: Visitor };
 type Pressed = { id: string; origin: string; shownPrice?: string; preliminaryPrice?: boolean; customerPhone?: string };
-const keepVisitor = (settings: TrackingSettings, code: string, visitor: Visitor) => quietly(async () => {
-  const now = Date.now(), store = trackingStore();
-  await store.saveAttribution({ code, details: { visitor } satisfies Attribution, created_at: new Date(now).toISOString(),
+const keepVisitor = (settings: TrackingSettings, code: string, eventId: string, visitor: Visitor) => quietly(async () => {
+  const now = Date.now();
+  await trackingStore().saveAttribution({ code, event_id: eventId, details: { visitor } satisfies Attribution, created_at: new Date(now).toISOString(),
     expires_at: new Date(now + settings.consent.keepDays * 86_400_000).toISOString() });
-  await store.clean(new Date(now));
+  await tidy();
 });
-/** One WhatsApp press: the ad numbers are kept beside its code, and an order
- * (never a question) is reported as a lead. */
+/** One WhatsApp press: the ad numbers are kept beside its code, because a
+ * question often becomes an order the team writes down. An order (never a
+ * question) is reported as a lead, and only it carries the phone. */
 export async function reportLead(headers: Headers, hint: Hint, lead: Pressed, order: { lines?: z.infer<typeof linePricesInput>["lines"]; productId?: string } | null) {
   await quietly(async () => {
     const state = await readState(), settings = measured(state, headers);
     if (!settings) return;
     const visitor = visitorOf(headers, hint, settings.platforms.ga4.ids[0]);
-    if (order) await keepVisitor(settings, lead.id, visitor);
+    await keepVisitor(settings, lead.id, hint.eventId, visitor);
     const data: TrackData = order ? {
       items: dataFor(state.config, order).items, value: Number(lead.shownPrice) || undefined, preliminary: Boolean(lead.preliminaryPrice) || undefined, source: lead.origin,
     } : { source: lead.origin };
@@ -212,7 +238,7 @@ export async function reportQuote(headers: Headers, hint: Hint, quote: { number:
     const state = await readState(), settings = measured(state, headers);
     if (!settings) return;
     const visitor = visitorOf(headers, hint, settings.platforms.ga4.ids[0]);
-    await keepVisitor(settings, quote.number, visitor);
+    await keepVisitor(settings, quote.number, hint.eventId, visitor);
     const known = new Set(state.config.products.map((product) => product.id));
     await deliver(settings, { event: { name: "quote_request", id: hint.eventId, data: { items: quote.items.filter((item) => known.has(item.product)).map((item) => ({ id: item.product, quantity: 1 })) } },
       at: Math.floor(Date.now() / 1000), visitor, phone: phoneHashes(quote.phone), sendPreliminary: settings.sendPreliminaryValue }, { seen: hint.seen });
@@ -232,6 +258,7 @@ export const saleId = (number: string, kind: "purchase" | "refund") =>
   `${kind}-${createHash("sha256").update(number).digest("hex").slice(0, 32)}`;
 
 export async function reportSale(find: { id?: string; number?: string }) {
+  await tidy();
   await quietly(async () => {
     const state = await readState(), settings = readTracking(state.tracking);
     const order = state.orders.find((item) => find.id ? item.id === find.id : item.number === find.number);
@@ -241,7 +268,7 @@ export async function reportSale(find: { id?: string; number?: string }) {
     const kept = (lead && await store.attribution(lead.id)) || (quote && await store.attribution(quote)) || null;
     const cancelled = order.status === "cancelled";
     // A sale cancelled before it was one is neither a sale nor a refund.
-    if (cancelled ? !(await wasReported(order.number)) : !saleReached(order, settings.saleMoment)) return;
+    if (cancelled ? !(await store.known(saleId(order.number, "purchase"))) : !saleReached(order, settings.saleMoment)) return;
     const name: TrackEvent = cancelled ? "refund" : "purchase", id = saleId(order.number, name);
     const data: TrackData = {
       items: order.lines.flatMap((line) => line.input.productId ? [{ id: line.input.productId, name: line.productName, quantity: 1 }] : []),
@@ -256,8 +283,4 @@ export async function reportSale(find: { id?: string; number?: string }) {
     const { visitor } = kept.details as Attribution;
     await deliver(settings, { event: { name, id, data }, at: Math.floor(Date.now() / 1000), visitor, phone: phoneHashes(order.customer.phone), sendPreliminary: true }, { serverOnly: true });
   });
-}
-async function wasReported(number: string) {
-  const rows = await trackingStore().recent(1000);
-  return rows.some((row) => row.event_id === saleId(number, "purchase") && row.status !== "skipped");
 }

@@ -15,7 +15,7 @@ export const meta: Platform = {
   mapEvent({ name, data }, { sendPreliminary }) {
     const called = names[name];
     if (!called) return null;
-    if (name === "page_view" || name === "contact" || name === "customize") return { name: called, data: {} };
+    if (name === "page_view") return { name: called, data: {} };
     const ids = itemIds(data), value = shownValue(data, sendPreliminary);
     return { name: called, data: compact({
       content_ids: ids, content_type: ids.length ? "product" : undefined,

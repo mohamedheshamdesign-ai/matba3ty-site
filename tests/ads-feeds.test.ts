@@ -39,7 +39,8 @@ test("a product leaves the list when its price is not approved, it is hidden, or
   gone.active = false;
   gone.inquiries = false;
   const after = productFeed(hidden);
-  expect([...after.items, ...after.left].some((item) => item.id === taken.id)).toBe(false);
+  expect(after.items.some((item) => item.id === taken.id)).toBe(false);
+  expect(after.left.find((item) => item.id === taken.id)?.reason).toBe("hidden");
 });
 const risky: FeedItem = { id: "=1+1", title: 'كروت "لامعة", سميكة', description: "<b>&\u0001 نص", link: "https://x/a?b=1&c=2", image: "https://x/i.jpg", imageId: "i", price: "350.00 EGP", category: "@cat" };
 test("no text in a product can run in a spreadsheet or break the lists", () => {

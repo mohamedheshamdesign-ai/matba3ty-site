@@ -2,7 +2,6 @@
 import { isPrelaunch } from "@/lib/prelaunch";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { PublicCatalog } from "@/lib/pricing";
 import { customerStatus, statusName, type DeliveryWay } from "@/lib/order-status";
 import { dayPassed } from "@/lib/books";
@@ -68,7 +67,6 @@ interface Tracked {
 }
 
 export function Tracking({ catalog }: { catalog: PublicCatalog }) {
-  const router = useRouter();
   const [number, setNumber] = useState("");
   const [token, setToken] = useState("");
   const [order, setOrder] = useState<Tracked>();
@@ -185,7 +183,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           return next;
         });
         localStorage.removeItem(storageKey);
-        router.push("/cart");
+        // A new page, so the shop opens with its own page policy again.
+        window.location.assign("/cart"); // eslint-disable-line @next/next/no-location-assign-relative-destination
       } else if (action === "download") {
         const response = await fetch("/api/v1/tracking", {
           method: "PATCH",

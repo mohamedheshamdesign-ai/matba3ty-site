@@ -68,10 +68,28 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   await again.click();
   await agree(page);
   await scripts(outside);
-  // Changing back to no opens a clean page without the scripts.
+  // Changing back to no opens a clean page without the scripts, and without
+  // the numbers they wrote.
+  await page.evaluate(() => { document.cookie = "_fbp=fb.1.1700000000000.1234; Path=/"; });
   await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await expect(bar.getByRole("button", { name: "موافق" })).toBeFocused();
   await Promise.all([page.waitForEvent("load"), bar.getByRole("button", { name: "لأ شكرًا" }).click()]);
   await expect(page.locator("head script[src^='https:']")).toHaveCount(0);
+  expect((await page.context().cookies()).filter((cookie) => cookie.name === "_fbp")).toEqual([]);
+});
+
+test("without the question, a no still closes what is already open", async ({ page, employee }) => {
+  await setTracking(employee, { platforms: fakePlatforms, consent: { mode: "always" } });
+  const outside = await closeTheOutside(page);
+  await page.goto("/contact");
+  await scripts(outside);
+  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await Promise.all([page.waitForEvent("load"), page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click()]);
+  const read = settingsRead(page);
+  await page.reload();
+  await read;
+  await expect(page.locator("head script[src^='https:']")).toHaveCount(0);
+  expect(await page.evaluate(() => "fbq" in window)).toBe(false);
 });
 
 test("each page is counted once, each action once, and the server's copy carries the same number", async ({ page, employee }) => {
@@ -121,6 +139,15 @@ test("the order opens in WhatsApp and is one lead, a question is a contact, with
   expect(count(now.meta, "Contact")).toBe(0);
   expect(now.metaIds[now.meta.indexOf("Lead")]).toBe(id);
   await expect.poll(async () => (await logOf(employee)).find((row) => row.event_id === id && row.platform === "meta")).toMatchObject({ event: "lead", channel: "browser", status: "failed" });
+  // The same order pressed again is recorded by the shop as the same one, and
+  // told to no platform a second time.
+  await chat.close();
+  const repeated = page.waitForRequest((request) => request.url().endsWith("/api/v1/whatsapp-leads"));
+  await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: /أكد على واتساب/ }).locator("visible=true").first().click()]);
+  const second = (await repeated).postDataJSON();
+  expect(second.code).toBe(body.code);
+  expect(second.tracking).toBeUndefined();
+  expect(count((await said(page)).meta, "Lead")).toBe(1);
   await page.goto("/contact");
   await expect.poll(async () => (await said(page)).meta).toContain("PageView");
   await Promise.all([page.waitForEvent("popup"), page.locator('main a[href*="wa.me"]').first().click()]);
@@ -150,6 +177,11 @@ test("following an order and the dashboard open without anything from outside", 
   await expect(page).toHaveURL(/\/track$/);
   await expect(page.locator("main h1")).toBeVisible();
   expect(await page.evaluate(() => "fbq" in window || "gtag" in window)).toBe(false);
+  // And back into the shop, where measuring may begin again.
+  outside.length = 0;
+  await page.locator('a[href="/"]:visible').first().click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await scripts(outside);
 });
 
 test("the owner links a platform in the dashboard, and a wrong number says so", async ({ employee }, info) => {

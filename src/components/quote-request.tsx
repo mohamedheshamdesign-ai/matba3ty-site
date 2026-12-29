@@ -288,7 +288,7 @@ export function QuoteRequest({
           files: i.files.map((f) => f.id),
         })),
       });
-      track("quote_request", { items: items.flatMap((item) => item.product ? [{ id: item.product, quantity: 1 }] : []) }, key.current);
+      track("quote_request", { items: items.flatMap((item) => item.product ? [{ id: item.product, quantity: 1 }] : []) }, { id: key.current });
       setResult(response);
       window.scrollTo(0, 0);
     } catch (err) {

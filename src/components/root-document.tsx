@@ -4,7 +4,7 @@ import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
 import { previewOnly, site } from "@/lib/discoverability";
 import { Analytics } from "@/components/analytics";
-import { readTracking } from "@/lib/tracking/settings";
+import { readTracking, verifyTags } from "@/lib/tracking/settings";
 import { FontPreloads } from "@/components/font-preloads";
 
 export const rootViewport: Viewport = {
@@ -20,8 +20,8 @@ export const rootViewport: Viewport = {
 export function siteVerification(tracking?: unknown): Metadata["verification"] {
   const { meta, google, bing, pinterest, tiktok } = readTracking(tracking).verify;
   const other = Object.fromEntries(Object.entries({
-    "msvalidate.01": bing || process.env.NEXT_PUBLIC_BING_VERIFICATION, "facebook-domain-verification": meta,
-    "p:domain_verify": pinterest, "tiktok-developers-site-verification": tiktok,
+    [verifyTags.bing]: bing || process.env.NEXT_PUBLIC_BING_VERIFICATION, [verifyTags.meta]: meta,
+    [verifyTags.pinterest]: pinterest, [verifyTags.tiktok]: tiktok,
   }).filter((entry): entry is [string, string] => Boolean(entry[1])));
   const code = google || process.env.NEXT_PUBLIC_GSC_VERIFICATION;
   return { ...(code && { google: code }), ...(Object.keys(other).length && { other }) };

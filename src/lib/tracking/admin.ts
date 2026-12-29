@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { feedReasons, productFeed } from "@/lib/product-feeds";
+import { isShown } from "@/lib/product-visibility";
 import type { Permission, Staff } from "@/lib/schema";
 import { currentStaff, HttpError } from "@/lib/security";
 import { audit, mutate, readState, type State } from "@/lib/storage";
@@ -12,7 +13,7 @@ import { buildRequest, reasonFor, sendOut, type Outgoing } from "./senders";
 import { lock, secretsKey, unlock } from "./secrets";
 import { cleanId, idPatterns, platformIds, readTracking, serverPlatforms, trackingSchema, type PlatformId, type ServerPlatform, type TrackingSettings } from "./settings";
 import { TablesMissing, trackingStore, type EventRow, type SecretRow } from "./store";
-import { saleReached, sendDue } from "./server";
+import { saleReached, sendDue, tidy } from "./server";
 
 const need: Permission = "marketing";
 export const settingsVersion = (state: Pick<State, "tracking">) =>
@@ -34,15 +35,25 @@ export function platformStates(log: TrackingLog[]): Partial<Record<PlatformId, P
   }));
 }
 
+/** The quote form writes where the visitor came from under its first line. */
+const quoteSource = (notes: string) => {
+  const [source, medium, campaign] = /\nالمصدر: ([^\n]+)$/.exec(notes)?.[1].split("/") ?? [];
+  return source ? { source: [`utm_source=${source}`, medium && `utm_medium=${medium}`, campaign && `utm_campaign=${campaign}`].filter(Boolean).join(" · ") } : {};
+};
 /** Where requests came from, and what became of them. */
-export function campaignTable(state: Pick<State, "whatsappLeads" | "orders">, moment: TrackingSettings["saleMoment"]) {
+export function campaignTable(state: Pick<State, "whatsappLeads" | "orders" | "quotations">, moment: TrackingSettings["saleMoment"]) {
   const table = new Map<string, { source: string; leads: number; orders: number; sales: Decimal }>();
-  const orders = new Map(state.orders.filter((order) => !reviewOnly(order)).map((order) => [order.number, order]));
-  for (const lead of state.whatsappLeads ?? []) {
+  const kept = state.orders.filter((order) => !reviewOnly(order));
+  const orders = new Map(kept.map((order) => [order.number, order]));
+  const byQuote = new Map(kept.flatMap((order) => order.sourceQuote ? [[order.sourceQuote.number, order] as const] : []));
+  const leads = state.whatsappLeads ?? [], asked = new Set(leads.map((lead) => lead.quoteNumber));
+  // A request counted through its WhatsApp message is not counted again.
+  const forms = (state.quotations ?? []).filter((quote) => !asked.has(quote.number))
+    .map((quote) => ({ ...quoteSource(quote.items[0]?.notes ?? ""), orderNumber: undefined, quoteNumber: quote.number }));
+  for (const lead of [...leads, ...forms]) {
     const source = sourceOf(lead), row = table.get(source) ?? { source, leads: 0, orders: 0, sales: new Decimal(0) };
     row.leads += 1;
-    const order = lead.orderNumber ? orders.get(lead.orderNumber) : lead.quoteNumber
-      ? [...orders.values()].find((item) => item.sourceQuote?.number === lead.quoteNumber) : undefined;
+    const order = lead.orderNumber ? orders.get(lead.orderNumber) : lead.quoteNumber ? byQuote.get(lead.quoteNumber) : undefined;
     if (order && order.status !== "cancelled") {
       row.orders += 1;
       if (saleReached(order, moment)) row.sales = row.sales.plus(order.total);
@@ -55,6 +66,7 @@ export function campaignTable(state: Pick<State, "whatsappLeads" | "orders">, mo
 export async function trackingAdmin(actor: Staff) {
   const state = await readState(), person = currentStaff(state.staff, actor, need, state.authChanges), store = trackingStore();
   const settings = readTracking(state.tracking);
+  await tidy();
   let log: TrackingLog[] = [], secrets: SecretRow[] = [], tablesReady = true;
   try { [log, secrets] = await Promise.all([store.recent(200), store.secrets()]); }
   catch (error) { if (error instanceof TablesMissing) tablesReady = false; else throw error; }
@@ -67,7 +79,7 @@ export async function trackingAdmin(actor: Staff) {
       opens: unlock(row.cipher, `${row.platform}:${row.account}`) !== null })),
     feed: { included: items.length, left: left.map(({ id, name, reason }) => ({ id, name, reason: feedReasons[reason] })) },
     campaigns: campaignTable(state, settings.saleMoment),
-    products: state.config.products.filter((product) => items.some((item) => item.id === product.id) || left.some((item) => item.id === product.id))
+    products: state.config.products.filter(isShown)
       .map(({ slug, name }) => ({ slug, name })),
   };
 }
@@ -89,7 +101,11 @@ export async function saveTracking(actor: Staff, raw: unknown) {
   return mutate((state) => {
     const person = currentStaff(state.staff, actor, need, state.authChanges);
     if (settingsVersion(state) !== input.version) throw new HttpError(409, "حد تاني غيّر الإعدادات دي. حدّث الصفحة وراجعها.");
-    const changed = changedParts(readTracking(state.tracking), next);
+    const before = readTracking(state.tracking), changed = changedParts(before, next);
+    // A container runs whatever code is written inside it, and the way of
+    // asking is a legal choice: both stay with the owner.
+    if (before.route !== next.route || before.consent.mode !== next.consent.mode || changed.includes("gtm"))
+      ownerOnly(person, "ده بيغيّره صاحب المطبعة بس: GTM، وطريقة الربط، وطريقة سؤال الزائر.");
     if (changed.length) {
       state.tracking = next;
       audit(state, person.name, "tracking.settings.updated", changed.join(", "));
@@ -104,9 +120,17 @@ const known = <T extends { platform: ServerPlatform; account: string }>(input: T
   if (!idPatterns[input.platform].test(account)) throw new HttpError(400, "احفظ رقم المنصة الأول، وبعده التوكن.");
   return { ...input, account };
 };
-const ownerOnly = (person: Staff) => {
-  if (person.role !== "owner") throw new HttpError(403, "التوكن بيغيّره صاحب المطبعة بس.");
-};
+function ownerOnly(person: Staff, reason = "التوكن بيغيّره صاحب المطبعة بس.") {
+  if (person.role !== "owner") throw new HttpError(403, reason);
+}
+/** Asks who it is, changes the token, and only then writes it down: a line in
+ * the activity log always means it happened. */
+async function changeToken(actor: Staff, action: string, platform: ServerPlatform, work: () => Promise<void>) {
+  const state = await readState();
+  ownerOnly(currentStaff(state.staff, actor, need, state.authChanges));
+  await work().catch(noTables);
+  await mutate((now) => { audit(now, currentStaff(now.staff, actor, need, now.authChanges).name, action, platform); });
+}
 const noTables = (error: unknown): never => {
   if (error instanceof TablesMissing) throw new HttpError(503, "جداول التتبّع لسه مش متضافة في قاعدة البيانات.");
   throw error;
@@ -114,32 +138,21 @@ const noTables = (error: unknown): never => {
 export async function saveSecret(actor: Staff, raw: unknown) {
   const { platform, account, token } = known(z.strictObject({ ...target, token: z.string().trim().regex(/^[\x21-\x7e]{8,1500}$/) }).parse(raw));
   if (!secretsKey()) throw new HttpError(503, "مفتاح قفل التوكنات لسه مش متضاف في إعدادات الاستضافة.");
-  await mutate((state) => {
-    const person = currentStaff(state.staff, actor, need, state.authChanges);
-    ownerOnly(person);
-    audit(state, person.name, "tracking.token.saved", platform);
-  });
   const row: SecretRow = { platform, account, cipher: lock(token, `${platform}:${account}`), last4: token.slice(-4), updated_at: new Date().toISOString() };
-  await trackingStore().saveSecret(row).catch(noTables);
+  await changeToken(actor, "tracking.token.saved", platform, () => trackingStore().saveSecret(row));
   return { set: true, last4: row.last4, updatedAt: row.updated_at };
 }
 export async function removeSecret(actor: Staff, raw: unknown) {
   const { platform, account } = known(z.strictObject(target).parse(raw));
-  await mutate((state) => {
-    const person = currentStaff(state.staff, actor, need, state.authChanges);
-    ownerOnly(person);
-    audit(state, person.name, "tracking.token.removed", platform);
-  });
-  await trackingStore().removeSecret(platform, account).catch(noTables);
+  await changeToken(actor, "tracking.token.removed", platform, () => trackingStore().removeSecret(platform, account));
   return { set: false };
 }
 
 export async function retryEvent(actor: Staff, raw: unknown) {
   const { id } = z.strictObject({ id: z.number().int().positive() }).parse(raw), state = await readState();
   currentStaff(state.staff, actor, need, state.authChanges);
-  const store = trackingStore(), row = await store.one(id).catch(noTables);
-  if (!row || row.status !== "failed" || !row.payload) throw new HttpError(409, "الحدث ده مش محتاج إعادة، أو بياناته اتمسحت.");
-  await store.finish(id, { status: "queued", attempts: 0, next_at: new Date(0).toISOString() });
+  const store = trackingStore();
+  if (!(await store.requeue(id).catch(noTables))) throw new HttpError(409, "الحدث ده مش محتاج إعادة، أو بياناته اتمسحت.");
   await sendDue();
   const after = await store.one(id);
   return { status: after?.status, reason: after?.reason ?? "" };

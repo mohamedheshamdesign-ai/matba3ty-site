@@ -16,6 +16,8 @@ vi.mock("../src/lib/storage", async load => ({
     return result;
   },
 }));
+import { site } from "../src/lib/discoverability";
+import { isOrderPress } from "../src/lib/record-whatsapp";
 import { stagingFixtures } from "../src/lib/staging-fixtures";
 import { campaignLink, campaignProblem, cleanCampaign, sourceOf } from "../src/lib/tracking/campaigns";
 import { clicksFrom } from "../src/lib/tracking/clicks";
@@ -24,10 +26,10 @@ import { safeTerm, shownValue, type SentEvent } from "../src/lib/tracking/events
 import { platforms } from "../src/lib/tracking/platforms";
 import { lock, secretsKey, unlock } from "../src/lib/tracking/secrets";
 import { buildRequest, egyptianPhone, hashedPhone, sendOut, type Outgoing } from "../src/lib/tracking/senders";
-import { reportEvent, reportLead, reportSale, rowsFor, saleId, saleReached, visitorOf } from "../src/lib/tracking/server";
+import { forgetVisitor, reportEvent, reportLead, reportSale, rowsFor, saleId, saleReached, sendWaiting, visitorOf } from "../src/lib/tracking/server";
 import { campaignTable, removeSecret, retryEvent, saveSecret, saveTracking, settingsVersion, testPlatform, trackingAdmin } from "../src/lib/tracking/admin";
 import { defaultTracking, publicTracking, readTracking, trackingSchema, verificationToken, type TrackingSettings } from "../src/lib/tracking/settings";
-import { trackingStore } from "../src/lib/tracking/store";
+import { TablesMissing, trackingStore } from "../src/lib/tracking/store";
 import { siteVerification } from "../src/components/root-document";
 import { shopBackup } from "../src/lib/backup";
 
@@ -83,10 +85,15 @@ describe("settings", () => {
     expect(readTracking(undefined).consent.mode).toBe("ask");
   });
   test("a domain code is taken out of a pasted tag, and nothing else is", () => {
-    expect(verificationToken('<meta name="facebook-domain-verification" content="abc123def456" />')).toBe("abc123def456");
-    expect(verificationToken("google-site-verification=AbC_123-xyz")).toBe("AbC_123-xyz");
-    expect(verificationToken('<meta content="x"><script>alert(1)</script>')).toBeNull();
-    expect(verificationToken('abc" onload="x')).toBeNull();
+    const tag = '<meta name="facebook-domain-verification" content="abc123def456" />';
+    expect(verificationToken("meta", tag)).toBe("abc123def456");
+    expect(verificationToken("google", "google-site-verification=AbC_123-xyz")).toBe("AbC_123-xyz");
+    expect(verificationToken("google", "AbC_123-xyz")).toBe("AbC_123-xyz");
+    expect(verificationToken("bing", "0123456789ABCDEF")).toBe("0123456789ABCDEF");
+    expect(verificationToken("bing", "")).toBe("");
+    // Another site's tag, a file name and a domain are not this site's code.
+    for (const wrong of [tag, "google1234567890.html", "matba3ty.store", "facebook-domain-verification=abc123def456", '<meta content="x"><script>alert(1)</script>', 'abc" onload="x'])
+      expect(verificationToken("google", wrong), wrong).toBeNull();
   });
   test("the page shows the dashboard's domain codes first, then the hosting ones", () => {
     vi.stubEnv("NEXT_PUBLIC_GSC_VERIFICATION", "from-hosting");
@@ -125,9 +132,18 @@ describe("consent and personal details", () => {
   });
   test("the page address given to a platform has no query, and odd cookies are left out", () => {
     const visitor = visitorOf(new Headers({ cookie: "_fbp=<script>; _ttp=ok_value-123; _ga_ABC1234567=GS2.1.s1700000001$o1", "x-forwarded-for": "not an address" }), hint(), "G-ABC1234567");
-    expect(visitor).toMatchObject({ page: "https://www.matba3ty.store/cart", ttp: "ok_value-123", ga: { session: "1700000001" } });
+    expect(visitor).toMatchObject({ page: `${site.origin}/cart`, ttp: "ok_value-123", ga: { session: "1700000001" } });
     expect(visitor).not.toHaveProperty("fbp");
     expect(visitor).not.toHaveProperty("ip");
+    // The address is the shop's own, and an order's page is never one.
+    expect(visitorOf(new Headers(), { page: "https://elsewhere.example/products/a" }).page).toBe(`${site.origin}/products/a`);
+    for (const page of ["https://www.matba3ty.store/track/MT-1", "https://www.matba3ty.store/admin", "nonsense"]) expect(visitorOf(new Headers(), { page })).not.toHaveProperty("page");
+  });
+  test("an order with a price still to confirm is a lead, and a question about a product is not", () => {
+    expect(isOrderPress({ origin: "product", productId: "banner", choices: "المقاس: 2×1" })).toBe(true);
+    expect(isOrderPress({ origin: "product", productId: "banner" })).toBe(false);
+    expect(isOrderPress({ origin: "product", productId: "banner", choices: "x", orderRef: "MT-1" })).toBe(false);
+    expect(isOrderPress({ origin: "floating", productId: "banner" })).toBe(false);
   });
 });
 
@@ -216,6 +232,23 @@ describe("tokens", () => {
     await expect(saveTracking(other, { settings: on(), version })).rejects.toMatchObject({ status: 403 });
     expect(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).secrets : []).toEqual([]);
   });
+  test("a helper changes the everyday settings, and not GTM, the way of linking or the way of asking", async () => {
+    const helper: Staff = { ...owner, id: randomUUID(), role: "sales", permissions: ["marketing"] };
+    fixture.state.staff.push(helper);
+    const save = (change: (settings: TrackingSettings) => void) => saveTracking(helper, { settings: on(change), version: settingsVersion(fixture.state) });
+    await expect(save((s) => { s.route = "gtm"; })).rejects.toMatchObject({ status: 403 });
+    await expect(save((s) => { s.platforms.gtm = { enabled: true, ids: ["GTM-ABC1234"] }; })).rejects.toMatchObject({ status: 403 });
+    await expect(save((s) => { s.consent.mode = "always"; })).rejects.toMatchObject({ status: 403 });
+    expect(readTracking(fixture.state.tracking)).toEqual(on());
+    expect((await save((s) => { s.saleMoment = "delivered"; })).settings.saleMoment).toBe("delivered");
+    expect((await saveTracking(owner, { settings: on((s) => { s.route = "gtm"; }), version: settingsVersion(fixture.state) })).settings.route).toBe("gtm");
+  });
+  test("the activity log speaks of a token only once it is saved", async () => {
+    const store = trackingStore(), save = vi.spyOn(store, "saveSecret").mockRejectedValue(new TablesMissing());
+    await expect(saveSecret(owner, { platform: "meta", account: META, token })).rejects.toMatchObject({ status: 503 });
+    save.mockRestore();
+    expect(fixture.state.audit.some((line) => line.action === "tracking.token.saved")).toBe(false);
+  });
   test("without its key a token is refused with an explanation, and saving settings still works", async () => {
     vi.stubEnv("TRACKING_SECRETS_KEY", "");
     await expect(saveSecret(owner, { platform: "meta", account: META, token })).rejects.toMatchObject({ status: 503 });
@@ -265,11 +298,60 @@ describe("the server's copy", () => {
     const meta = JSON.parse(calls.find((call) => call.url.includes("facebook"))!.body);
     expect(meta.data[0].user_data.ph).toEqual([hashedPhone("01012345678")]);
   });
-  test("a question is a contact without a phone, and is not kept", async () => {
+  test("a question is a contact without a phone, and its ad is kept for the order the team may write from it", async () => {
     await reportLead(agreed(), hint(), { ...lead(), id: "W-QUESTION", origin: "floating" }, null);
     expect(new Set((await log()).map((line) => line.split(" ")[0]))).toEqual(new Set(["contact"]));
     expect(calls.map((call) => call.body).join()).not.toContain(hashedPhone("01012345678")!);
-    expect(await trackingStore().attribution("W-QUESTION")).toBeNull();
+    expect((await trackingStore().attribution("W-QUESTION"))?.details).toMatchObject({ visitor: { clicks: { fbclid: "IwAR-fictional-click" } } });
+  });
+  test("an event about nothing the shop sells is not passed on", async () => {
+    await reportEvent(agreed(), { ...hint(), name: "add_to_cart", productId: "made-up" });
+    expect(calls).toHaveLength(0);
+    expect(await log()).toEqual([]);
+  });
+  test("a real event never carries the test code", async () => {
+    fixture.state.tracking = on((s) => { s.testCodes.meta = "TEST4321"; });
+    await reportLead(agreed(), hint(), lead(), order());
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(calls)).not.toContain("TEST4321");
+  });
+  test("what waits is dropped when the owner closes the platform, and says so", async () => {
+    answer = () => Response.json({}, { status: 503 });
+    await reportLead(agreed(), hint(), lead(), order());
+    const meta = (await trackingStore().recent(10)).find((row) => row.platform === "meta")!;
+    await trackingStore().finish(meta.id, { next_at: new Date(0).toISOString() });
+    const closed = on((s) => { s.platforms.meta.enabled = false; });
+    fixture.state.tracking = closed;
+    calls = [];
+    await sendWaiting(closed);
+    expect(calls.filter((call) => call.url.includes("facebook"))).toHaveLength(0);
+    expect(await trackingStore().one(meta.id)).toMatchObject({ status: "skipped", payload: null });
+  });
+  test("taking the yes back removes the ad number and whatever still waits", async () => {
+    answer = () => Response.json({}, { status: 503 });
+    const mine = hint(), other = hint();
+    await reportLead(agreed(), mine, lead(), order());
+    await reportLead(agreed(), other, { ...lead(), id: "W-OTHERS" }, order());
+    await forgetVisitor([mine.eventId]);
+    expect(await trackingStore().attribution("W-ABC123")).toBeNull();
+    expect(await trackingStore().attribution("W-OTHERS")).not.toBeNull();
+    for (const row of await trackingStore().recent(20)) {
+      const { payload, status } = (await trackingStore().one(row.id))!;
+      if (row.event_id === mine.eventId) expect({ payload, status }).toEqual({ payload: null, status: "skipped" });
+      else expect(payload).not.toBeNull();
+    }
+  });
+  test("personal details of an unsent event last a week, and events a month", async () => {
+    answer = () => Response.json({ error: { code: 190 } }, { status: 401 });
+    await reportLead(agreed(), hint(), lead(), order());
+    const store = trackingStore(), { id } = (await store.recent(1))[0], after = (days: number) => new Date(Date.now() + days * 86_400_000);
+    await store.clean(after(6));
+    expect((await store.one(id))!.payload).not.toBeNull();
+    await store.clean(after(8));
+    expect((await store.one(id))!.payload).toBeNull();
+    await expect(retryEvent(owner, { id })).rejects.toMatchObject({ status: 409 });
+    await store.clean(after(31));
+    expect(await store.recent(10)).toEqual([]);
   });
   test("an event the owner switched off goes nowhere", async () => {
     const settings = on((s) => { s.events.lead = false; });
@@ -341,6 +423,26 @@ describe("a sale", () => {
     await reportSale({ id: theOrder().id }); await reportSale({ id: theOrder().id });
     expect(names()).toEqual(["refund"]);
   });
+  test("stays one sale when the order moves again months later, and its refund is found among any number of events", async () => {
+    await prepare("approved");
+    await reportSale({ id: theOrder().id });
+    expect(calls).toHaveLength(3);
+    await trackingStore().clean(new Date(Date.now() + 60 * 86_400_000));
+    theOrder().status = "delivered"; await reportSale({ id: theOrder().id });
+    expect(calls).toHaveLength(3);
+    await trackingStore().add(Array.from({ length: 1001 }, (_, at) => ({ event_id: `busy-day-${at}`, event: "lead", platform: "meta", account: "", channel: "browser" as const, status: "sent" as const })));
+    calls = [];
+    theOrder().status = "cancelled"; await reportSale({ id: theOrder().id });
+    expect(names()).toEqual(["refund"]);
+  });
+  test("written from a WhatsApp question still reaches the ad that brought it", async () => {
+    Object.assign(theOrder(), { status: "production", history: [], leadId: "W-QUESTION" });
+    fixture.state.whatsappLeads = [{ id: "W-QUESTION", orderNumber: theOrder().number, origin: "floating", createdAt: new Date().toISOString() } as never];
+    await reportLead(agreed(), hint(), { ...lead(), id: "W-QUESTION", origin: "floating" }, null);
+    calls = [];
+    await reportSale({ id: theOrder().id });
+    expect(names()).toEqual(["Purchase", "Purchase", "purchase"]);
+  });
   test("from someone who did not agree, or who never visited, is written down as skipped and sent nowhere", async () => {
     Object.assign(theOrder(), { status: "production", leadId: undefined });
     fixture.state.whatsappLeads = [];
@@ -366,7 +468,15 @@ describe("campaigns", () => {
     Object.assign(first, { status: "production", history: [], total: "500" });
     Object.assign(second, { status: "cancelled", history: [], total: "900" });
     const made = (orderNumber?: string) => ({ id: randomUUID(), origin: "cart", source: "utm_source=tiktok", orderNumber }) as never;
+    fixture.state.quotations = [];
     fixture.state.whatsappLeads = [made(first.number), made(second.number), made()];
     expect(campaignTable(fixture.state, "confirmed")).toEqual([{ source: "تيك توك", leads: 3, orders: 1, sales: "500" }]);
+    // The quote form is a request too, once, under the source it wrote down.
+    const form = (number: string, notes: string) => ({ number, items: [{ notes }] }) as never;
+    fixture.state.quotations = [form("Q-0123456789AB", "كروت\nالمصدر: tiktok/paid/ramadan"), form("Q-ABCDEF012345", "")];
+    fixture.state.whatsappLeads.push({ ...made() as object, quoteNumber: "Q-ABCDEF012345" } as never);
+    first.sourceQuote = { number: "Q-0123456789AB", version: 1 };
+    expect(campaignTable(fixture.state, "confirmed")).toEqual([
+      { source: "تيك توك", leads: 4, orders: 1, sales: "500" }, { source: "تيك توك · إعلان مدفوع · ramadan", leads: 1, orders: 1, sales: "500" }]);
   });
 });

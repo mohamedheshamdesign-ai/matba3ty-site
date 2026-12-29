@@ -6,7 +6,10 @@ import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 /** Meta and TikTok read JPEG and PNG only, and the shop's pictures are WebP.
  * Only a picture that is in the list now is converted. */
-export async function GET(_: Request, { params }: { params: Promise<{ name: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ name: string }> }) {
+  // One picture has one address, so nobody can ask for it a million ways.
+  const { pathname, search } = new URL(request.url);
+  if (search) return new Response(null, { status: 308, headers: { Location: pathname } });
   const id = (await params).name.replace(/\.jpg$/, "");
   const missing = () => new Response(null, { status: 404 });
   if (!productFeed((await readState()).config).items.some((item) => item.imageId === id)) return missing();

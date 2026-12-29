@@ -17,8 +17,9 @@ export interface FeedItem {
   id: string; title: string; description: string; link: string; image: string; imageId: string;
   price: string; category: string;
 }
-export type FeedReason = "quote" | "price" | "waiting" | "picture" | "shared" | "wrong";
+export type FeedReason = "hidden" | "quote" | "price" | "waiting" | "picture" | "shared" | "wrong";
 export const feedReasons: Record<FeedReason, string> = {
+  hidden: "مخفي من المتجر",
   quote: "بعرض سعر، ومفيش سعر ثابت نعلن بيه",
   price: "من غير سعر",
   waiting: "سعره لسه مستني موافقتك في «مراجعة الأسعار»",
@@ -54,6 +55,7 @@ export function productFeed(config: ShopConfig): { items: FeedItem[]; left: { id
       price: `${price.price.toFixed(2)} EGP`, category: config.categories.find((item) => item.id === product.categoryId)?.name ?? "",
     });
   }
+  for (const product of config.products) if (!isShown(product)) left.push({ id: product.id, name: fixProductName(product.name), reason: "hidden" });
   return { items, left };
 }
 

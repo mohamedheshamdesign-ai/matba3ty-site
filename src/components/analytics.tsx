@@ -27,12 +27,33 @@ function openSettings() {
   else window.addEventListener("load", start, { once: true });
 }
 
+/** The strict pages (an order's page, the dashboard) and the measured ones each
+ * keep their own page policy, and moving inside the app keeps the old one. So
+ * a link from one kind to the other opens as a new page, whoever wrote it. */
+function crossOver(event: MouseEvent) {
+  if (event.defaultPrevented || event.button || !(event.target instanceof Element)) return;
+  const link = event.target.closest<HTMLAnchorElement>("a[href]");
+  if (!link || link.target || link.origin !== location.origin || location.pathname.startsWith("/admin")) return;
+  if (isPublicAnalyticsPathname(link.pathname) !== isPublicAnalyticsPathname(location.pathname)) event.stopPropagation();
+}
+
 const nothing = () => null;
 export function Analytics({ enabled = true }: { enabled?: boolean }) {
   const pathname = usePathname();
   const open = enabled && isPublicAnalyticsPathname(pathname);
   const text = useSyncExternalStore(onTracking, question, nothing);
-  const seen = useRef("");
+  const seen = useRef(""), bar = useRef<HTMLElement>(null), back = useRef<Element | null>(null);
+  useEffect(() => {
+    window.addEventListener("click", crossOver, true);
+    return () => window.removeEventListener("click", crossOver, true);
+  }, []);
+  // Opened again from the footer, the question takes the keyboard with it and
+  // gives it back. On its first showing it takes nothing.
+  useEffect(() => {
+    if (!text || !document.activeElement?.classList.contains("footer-choice")) return;
+    back.current = document.activeElement;
+    bar.current?.querySelector("button")?.focus();
+  }, [text]);
   useEffect(() => {
     clearLegacyAttribution();
     if (!open) return;
@@ -45,10 +66,15 @@ export function Analytics({ enabled = true }: { enabled?: boolean }) {
   }, [open, pathname]);
   if (!open || !text) return null;
   const en = pathname === "/en" || pathname.startsWith("/en/");
-  const say = (answer: "yes" | "no") => { closeQuestion(); answerConsent(answer); };
+  const say = (answer: "yes" | "no") => {
+    closeQuestion();
+    answerConsent(answer);
+    if (back.current instanceof HTMLElement) back.current.focus({ preventScroll: true });
+    back.current = null;
+  };
   return (
-    <section className="consent-bar" aria-label={en ? "Measuring visits" : "قياس الزيارات"}>
-      <p>{en ? "We use measuring tools to learn which ads work. Is that all right?" : text}</p>
+    <section ref={bar} className="consent-bar" aria-label={en ? "Measuring visits" : "قياس الزيارات"}>
+      <p role="status">{en ? "We use measuring tools to learn which ads work. Is that all right?" : text}</p>
       <div>
         <button type="button" className="button secondary" onClick={() => say("yes")}>{en ? "Accept" : "موافق"}</button>
         <button type="button" className="button secondary" onClick={() => say("no")}>{en ? "No, thanks" : "لأ شكرًا"}</button>

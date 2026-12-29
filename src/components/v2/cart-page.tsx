@@ -186,7 +186,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
         const started = track("begin_checkout", {
           items: lines.map((item) => ({ id: item.productId, name: item.name, quantity: 1 })),
           value: total > 0 ? due : undefined, preliminary: preliminary || undefined, coupon: discount?.code,
-        });
+        }, { once: lines.map((item) => item.key).join() });
         tellServer("begin_checkout", started, { lines: lines.map(lineOf), coupon: discount?.code });
       }
       const next = { ...customer, [field]: event.target.value };

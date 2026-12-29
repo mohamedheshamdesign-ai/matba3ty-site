@@ -133,12 +133,21 @@ const customerNames: Record<PlatformId, string> = {
 export const toolNames = (settings: TrackingSettings) =>
   (Object.keys(publicTracking(settings).platforms) as PlatformId[]).map((id) => customerNames[id]);
 
-/** Takes the code out of a pasted verification tag, or the code itself. */
-export function verificationToken(pasted: string): string | null {
-  const text = pasted.trim();
+/** The tag each site looks for on the page. */
+export const verifyTags: Record<VerifySite, string> = {
+  meta: "facebook-domain-verification", google: "google-site-verification", bing: "msvalidate.01",
+  pinterest: "p:domain_verify", tiktok: "tiktok-developers-site-verification",
+};
+/** Takes the code out of a pasted verification tag, or the code itself. Null
+ * for anything else: another site's tag, a file name or a domain. */
+export function verificationToken(site: VerifySite, pasted: string): string | null {
+  const text = pasted.trim(), tag = verifyTags[site];
   if (!text) return "";
-  const found = /<meta\b/i.test(text) ? /\bcontent\s*=\s*["']([^"']+)["']/i.exec(text)?.[1]
-    : /^google-site-verification\s*[=:]\s*(.+)$/i.exec(text)?.[1] ?? text;
+  const named = /^([a-z][a-z0-9.:-]*)\s*[=:]\s*([^=\s].*)$/i.exec(text);
+  let found: string | undefined = text;
+  if (/<meta\b/i.test(text)) found = /\bname\s*=\s*["']([^"']+)["']/i.exec(text)?.[1].toLowerCase() === tag
+    ? /\bcontent\s*=\s*["']([^"']+)["']/i.exec(text)?.[1] : undefined;
+  else if (named) found = named[1].toLowerCase() === tag ? named[2] : undefined;
   const clean = (found ?? "").trim();
-  return /^[A-Za-z0-9_\-=.]{6,200}$/.test(clean) ? clean : null;
+  return /^[A-Za-z0-9_-]{6,198}={0,2}$/.test(clean) ? clean : null;
 }

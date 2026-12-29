@@ -27,4 +27,12 @@ const save = (name: string, value: string, days: number) => {
   document.cookie = `${name}=${value}; Path=/; Max-Age=${days * 86_400}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 };
 export const saveAnswer = (answer: Answer) => save(consentCookie, answer, 180);
+/** The names the platforms' scripts write their own numbers under. */
+const theirs = /^(?:_ga|_ga_.+|_gcl_.+|_fbp|_fbc|_ttp|_tt_.+|_scid.*|_sctr|_clck|_clsk|_uet[sv]id|_pin_unauth|_twclid)$/;
+export function forgetPlatformCookies() {
+  const names = document.cookie.split(/;\s*/).map((part) => part.split("=")[0]).filter((name) => theirs.test(name));
+  // They are written for the widest domain the browser allows.
+  const parts = location.hostname.split("."), domains = ["", ...parts.slice(0, -1).map((_, at) => `; Domain=${parts.slice(at).join(".")}`)];
+  for (const name of names) for (const domain of domains) document.cookie = `${name}=; Path=/; Max-Age=0${domain}`;
+}
 export const saveOwnVisits = (mine: boolean) => save(ownVisitsCookie, mine ? "1" : "", mine ? 365 : 0);

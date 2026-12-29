@@ -1,7 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { audit, mutate } from "./storage";
+import { audit, mutate, type State } from "./storage";
+import { leadFinished, whatsappLeadStatuses, type WhatsAppLeadStatus } from "./lead-status";
+import { orderCodePattern } from "./order-code";
 import type { ShopConfig, Staff } from "./schema";
 import { currentStaff, HttpError } from "./security";
 import { linePricesInput, priceLines } from "./line-prices";
@@ -15,24 +17,7 @@ import { addMoney } from "./money";
 // message. A record proves the click, not that the message was sent.
 // Recording is best-effort on the client — WhatsApp opens regardless.
 
-/** Follow-up stages for a WhatsApp lead. A lead is an inquiry to follow
- * up, never an order or a sale, whatever stage it reaches. The original
- * values stay valid so stored records need no migration: "contacted"
- * reads «تم الرد» in the dashboard. */
-export type WhatsAppLeadStatus =
-  | "new"
-  | "contacted"
-  | "waiting_details"
-  | "quote_created"
-  | "done";
-
-export const whatsappLeadStatuses = [
-  "new",
-  "contacted",
-  "waiting_details",
-  "quote_created",
-  "done",
-] as const;
+export { whatsappLeadStatuses, type WhatsAppLeadStatus };
 
 export interface WhatsAppLead {
   id: string;
@@ -57,6 +42,15 @@ export interface WhatsAppLead {
   destination?: string;
   /** Customer notes carried with the request, when present. */
   notes?: string;
+  /** Each product on its own line, when more than one was asked for. */
+  lines?: { name: string; options: string; quantity?: number; price?: string }[];
+  /** The code written in the customer's message. */
+  code?: string;
+  /** Another request carries the same code: match by details, not by code. */
+  sameCode?: true;
+  /** What staff made out of this press. */
+  orderNumber?: string;
+  quoteNumber?: string;
   /** Related order/quote number, when the click follows a saved request. */
   orderRef?: string;
   /** Full UTM source detail captured on landing. */
@@ -84,6 +78,7 @@ export const whatsappLeadInput = z.object({
   /** Configured lines; when present the server's own price is recorded. */
   lines: linePricesInput.shape.lines.optional(),
   orderRef: text(60),
+  code: z.union([z.literal(""), z.string().regex(orderCodePattern)]).optional().default(""),
   source: text(600),
   referrer: text(200),
   page: text(200),
@@ -97,7 +92,7 @@ type LeadInput = z.infer<typeof whatsappLeadInput>;
 export function verifiedLeadLines(
   config: ShopConfig,
   input: Pick<LeadInput, "lines" | "productName" | "choices" | "quantity">,
-): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "preliminaryPrice">> {
+): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "preliminaryPrice" | "lines">> {
   const lines = input.lines?.length ? priceLines(config, input.lines) : [];
   if (!lines.length || lines.some((line) => line.status === "unavailable" || line.status === "changed"))
     // The product changed under the customer: keep their words, but a price
@@ -111,7 +106,11 @@ export function verifiedLeadLines(
       : lines.map((line, index) =>
           `${index + 1}. ${line.name} — ${line.options} — الكمية ${line.quantity} — ${line.price ? `${line.price} جنيه` : "سعر بيتأكد"}`,
         ).join(" | "),
-    quantity: lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0),
+    // 100 cards and 50 bags are not «150» of anything.
+    quantity: lines.length === 1 ? lines[0].quantity ?? undefined : undefined,
+    lines: lines.length === 1 ? undefined : lines.map((line) => ({
+      name: line.name ?? "", options: line.options ?? "", quantity: line.quantity ?? undefined, price: line.price ? String(line.price) : undefined,
+    })),
     shownPrice: total > 0 ? String(total) : undefined,
     preliminaryPrice: lines.some((line) => line.preliminary) || undefined,
   };
@@ -121,40 +120,48 @@ export function verifiedLeadLines(
 export function trimLeads(leads: WhatsAppLead[], limit = 1000): WhatsAppLead[] {
   let excess = leads.length - limit;
   if (excess <= 0) return leads;
-  const kept = leads.filter((lead) => lead.status !== "done" || excess-- <= 0);
+  const kept = leads.filter((lead) => !leadFinished(lead.status) || excess-- <= 0);
   return kept.slice(-limit);
+}
+
+const request = (lead: WhatsAppLead) =>
+  JSON.stringify([lead.origin, lead.productId, lead.productName, lead.choices, lead.quantity, lead.lines]);
+
+/** Writes one press down. The same request pressed again carries the same
+ * code, so it completes its first record instead of adding another. */
+export function saveLead(state: State, input: LeadInput): WhatsAppLead {
+  const known = {
+    productId: input.productId, productName: input.productName, choices: input.choices,
+    quantity: (input.lines?.length ?? 0) > 1 ? undefined : input.quantity,
+    shownPrice: input.shownPrice, preliminaryPrice: input.preliminaryPrice, customerName: input.customerName,
+    customerPhone: input.customerPhone, customerEmail: input.customerEmail, destination: input.destination,
+    notes: input.notes, orderRef: input.orderRef, code: input.code, source: input.source,
+    referrer: input.referrer, page: input.page, ...verifiedLeadLines(state.config, input),
+  };
+  const lead: WhatsAppLead = {
+    id: randomUUID(), createdAt: new Date().toISOString(), status: "new", origin: input.origin,
+    ...Object.fromEntries(Object.entries(known).filter(([, value]) => value)),
+  };
+  const leads = state.whatsappLeads ?? [];
+  const sharing = lead.code ? leads.filter((item) => item.code === lead.code) : [];
+  const same = sharing.find((item) => request(item) === request(lead));
+  if (same) {
+    const { customerName, customerPhone, customerEmail, destination, notes } = lead;
+    Object.assign(same, Object.fromEntries(
+      Object.entries({ customerName, customerPhone, customerEmail, destination, notes }).filter(([, value]) => value)));
+    return same;
+  }
+  // Two different requests on one code: say so on both, and keep both.
+  for (const item of sharing) item.sameCode = lead.sameCode = true;
+  state.whatsappLeads = trimLeads([...leads, lead]);
+  return lead;
 }
 
 export async function recordWhatsAppLead(raw: unknown): Promise<WhatsAppLead> {
   const input = whatsappLeadInput.parse(raw);
-  let lead: WhatsAppLead = {
-    id: randomUUID(),
-    createdAt: new Date().toISOString(),
-    status: "new",
-    origin: input.origin,
-    ...(input.productId ? { productId: input.productId } : {}),
-    ...(input.productName ? { productName: input.productName } : {}),
-    ...(input.choices ? { choices: input.choices } : {}),
-    ...(input.quantity ? { quantity: input.quantity } : {}),
-    ...(input.shownPrice ? { shownPrice: input.shownPrice } : {}),
-    ...(input.preliminaryPrice ? { preliminaryPrice: true } : {}),
-    ...(input.customerName ? { customerName: input.customerName } : {}),
-    ...(input.customerPhone ? { customerPhone: input.customerPhone } : {}),
-    ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
-    ...(input.destination ? { destination: input.destination } : {}),
-    ...(input.notes ? { notes: input.notes } : {}),
-    ...(input.orderRef ? { orderRef: input.orderRef } : {}),
-    ...(input.source ? { source: input.source } : {}),
-    ...(input.referrer ? { referrer: input.referrer } : {}),
-    ...(input.page ? { page: input.page } : {}),
-  };
-  await mutate((state) => {
-    // The lead is its own dated record. It stays out of the staff audit log,
-    // which customer clicks would otherwise push out of its 500 entries.
-    lead = JSON.parse(JSON.stringify({ ...lead, ...verifiedLeadLines(state.config, input) }));
-    state.whatsappLeads = trimLeads([...(state.whatsappLeads ?? []), lead]);
-  });
-  return lead;
+  // The lead is its own dated record. It stays out of the staff audit log,
+  // which customer clicks would otherwise push out of its 500 entries.
+  return mutate((state) => structuredClone(saveLead(state, input)));
 }
 
 export async function updateWhatsAppLeadStatus(

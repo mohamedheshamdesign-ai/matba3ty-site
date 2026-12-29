@@ -1,6 +1,6 @@
 import type { customerView } from "@/lib/quotations";
 import { egp } from "@/lib/client";
-import { isPrelaunch } from "@/lib/prelaunch";
+import { dayPassed } from "@/lib/books";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 
 export type Quote = ReturnType<typeof customerView> & { orderNumber?: string };
@@ -17,6 +17,18 @@ function ownNotes(item: Quote["items"][number]) {
   return choicesSummary && notes.startsWith(choicesSummary)
     ? notes.slice(choicesSummary.length).replace(/^[\s·—-]+/, "")
     : notes;
+}
+
+/** One wording for an offer's total, wherever it is read. */
+export const offerTotalName = "إجمالي العرض شامل التسليم";
+const longDay = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+export const sayDay = (day: string) => longDay.format(new Date(`${day}T12:00:00Z`));
+export function offerNotes(offer: NonNullable<Quote["offer"]>): string[] {
+  return [
+    offer.leadTime ? `هيجهز في: ${offer.leadTime}` : "",
+    offer.deposit ? `العربون المطلوب: ${egp(offer.deposit)}` : "",
+    offer.validUntil ? `${dayPassed(offer.validUntil) ? "العرض انتهى" : "العرض ساري لحد"} ${sayDay(offer.validUntil)}` : "",
+  ].filter(Boolean);
 }
 
 export function QuoteSummary({ quote }: { quote: Quote }) {
@@ -52,7 +64,8 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
       {quote.destination && <p>التسليم المطلوب — {quote.destination}</p>}
       {quote.offer && (
         <div className="offer">
-          <strong>{isPrelaunch() || quote.prelaunch ? "الإجمالي التقديري شامل تقدير التسليم" : "الإجمالي شامل التسليم"}: {egp(quote.offer.total)}</strong>
+          <strong>{offerTotalName}: {egp(quote.offer.total)}</strong>
+          {offerNotes(quote.offer).map((note) => <p key={note}>{note}</p>)}
           <p className="whitespace">{quote.offer.message}</p>
         </div>
       )}
@@ -68,7 +81,7 @@ export function quoteMessage(quote: Quote, phone: string) {
         `${i.title} × ${i.quantity}${i.width ? ` — ${i.width / 10} × ${(i.height ?? 0) / 10} سم` : ""}${i.choicesSummary ? ` — ${i.choicesSummary}` : ""}`,
     ),
     quote.offer
-      ? `الإجمالي المؤكد شامل التسليم: ${egp(quote.offer.total)}`
+      ? [`${offerTotalName}: ${egp(quote.offer.total)}`, ...offerNotes(quote.offer)].join("\n")
       : "برجاء مراجعة المواصفات والتسليم",
   ].join("\n");
   return whatsappUrl(phone, text);

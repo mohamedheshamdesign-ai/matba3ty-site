@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { audit, canAcceptRequests, requireCustomerRequests, type ReorderItem, type State, type Upload } from "./storage";
-import { digest, HttpError, sameHash } from "./security";
+import { digest, holdsCode, HttpError, sameHash } from "./security";
 import { publicOrder, transition } from "./orders";
 import { publicQuote } from "./pricing";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
@@ -37,7 +37,7 @@ export function trackedOrder(
   );
   const [order] = matches;
   if (matches.length !== 1) throw new HttpError(404, "راجع رقم الطلب ورمز التتبّع.");
-  let authorized = sameHash(order.tokenHash, digest(input.token)) ||
+  let authorized = holdsCode(order, input.token) ||
     (!order.salesAgent && sameHash(order.sessionHash, identity));
   if (!authorized && allowQuotation && input.sourceQuote) {
     const references = state.quotations?.filter(quote => quote.number === input.sourceQuote!.number) ?? [];

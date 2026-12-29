@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 // admin bundle, so opening the dashboard stays light.
 const editorLoading = () => <p role="status">جاري فتح القسم…</p>;
 const QuickOrder = dynamic(() => import("./sales").then((m) => m.QuickOrder), { loading: editorLoading });
+const StaffOrder = dynamic(() => import("./staff-order").then((m) => m.StaffOrder), { loading: editorLoading });
 const PrintOrder = dynamic(() => import("./sales").then((m) => m.PrintOrder), { loading: editorLoading });
 const ResourceEditor = dynamic(() => import("./resource-editor").then((m) => m.ResourceEditor), { loading: editorLoading });
 const HomeEditor = dynamic(() => import("./home-editor").then((m) => m.HomeEditor), { loading: editorLoading });
@@ -33,7 +34,8 @@ import {
 } from "@/lib/schema";
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
-import { fixProductName } from "@/lib/display-text";
+import { deliveryWays, designStates, moveName, statusName, type DesignState } from "@/lib/order-status";
+import { leadStageName, whatsappLeadStatuses, type WhatsAppLeadStatus } from "@/lib/lead-status";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
 import { allowedMoves, ProductionBoard } from "./production-board";
@@ -42,7 +44,9 @@ import type { ResourceSection } from "./resource-editor";
 import { LeadList } from "./lead-list";
 import { SetupHome } from "./setup-home";
 import { PriceTablesEditor } from "./price-tables";
-import { SalesReadiness, WorkQueue, leadStages, nextStep, type QueueTarget } from "./work-queue";
+import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
+import { PrivateLinkButton } from "./private-link-button";
+import type { StaffStart } from "./staff-order";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
 import { PasswordInput } from "./password-input";
@@ -148,7 +152,19 @@ export function Admin({ demo }: { demo: boolean }) {
   const [menu,setMenu] = useState(false);
   const [jump,setJump] = useState("");
   const [pendingSale,setPendingSale] = useState(false);
-  const [source,setSource] = useState<Data['quotations'][number]>();
+  // The order or quote being written down. It stays open behind other pages
+  // until it is saved or left on purpose.
+  const [written, setWritten] = useState<{ key: number; start: StaffStart; touched?: boolean; chosen?: boolean }>({ key: 0, start: { kind: "order" } });
+  const writeDown = (start: StaffStart) => {
+    if (pendingSale || repeated || (written.touched && !window.confirm("فيه طلب مفتوح لسه ما اتسجّلش. تسيبه وتبدأ ده؟"))) {
+      if (pendingSale || repeated) setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول.");
+      return;
+    }
+    setWritten(({ key }) => ({ key: key + 1, start, touched: true, chosen: true }));
+    open("pos");
+  };
+  const clearWritten = () => setWritten(({ key, chosen }) => ({ key: key + 1, start: { kind: "order" }, chosen }));
+  const quickReady = !!data?.salesCatalog?.products.length && !!data.salesCatalog.shipping.length;
   const [repeated,setRepeated] = useState<Data['orders'][number]>();
   const [boardView,setBoardView] = useState(true);
   const [rollView,setRollView] = useState(false);
@@ -241,8 +257,8 @@ export function Admin({ demo }: { demo: boolean }) {
     restoreFocus.current = null;
     setUncertain({});
     setPendingSale(false);
-    setSource(undefined);
     setRepeated(undefined);
+    setWritten({ key: 0, start: { kind: "order" } });
     setQueueReturn(undefined);
     setData(undefined);
     setTarget(undefined);
@@ -386,7 +402,7 @@ export function Admin({ demo }: { demo: boolean }) {
     if (authorizedScope.current !== statusScope) return;
     const scope=`${result.person.id}:${result.permissions.join()}`;
     if (permissionScope.current && permissionScope.current!==scope) {
-      publishedQuotes.current.clear();setUncertain({});setPendingSale(false);setSource(undefined);setRepeated(undefined);
+      publishedQuotes.current.clear();setUncertain({});setPendingSale(false);setRepeated(undefined);setWritten({ key: 0, start: { kind: "order" } });
       setTarget(undefined);setQueueReturn(undefined);setTab('overview');editorGuard.current=null;
     }
     permissionScope.current=scope;
@@ -940,22 +956,35 @@ export function Admin({ demo }: { demo: boolean }) {
         {tab === "priceTables" && can("catalog") && config && (
           <PriceTablesEditor key={data.version} editorGuard={editorGuard} config={config} version={data.version} busy={busy} action={action} />
         )}
-        {tab === "leads" && can("leads") && <LeadList data={data} action={action} busy={busy} />}
+        {tab === "leads" && can("leads") && <LeadList data={data} action={action} busy={busy} make={can("orders") ? writeDown : undefined}
+          openOrder={(number) => open("orders", { search: number, id: data.orders.find((order) => order.number === number)?.id })} openQuote={(number) => open("quotations", { search: number })} />}
         {tab === "orders" && (can("orders") || can("finance")) && <Orders key={`${target?.id ?? ""}:${target?.search ?? ""}`} target={target} data={data} action={action} busy={busy} />}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
-          canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===fixProductName(item.title) && p.quantities.includes(item.quantity)))}
-          convert={q=>{if(pendingSale || source || repeated){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
+          convert={(quote) => writeDown({ kind: "order", quote })}
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
-        {(tab === "pos" || pendingSale || source || repeated) && data.salesCatalog && (
+        {(tab === "pos" || pendingSale || repeated || written.touched) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
-            <QuickOrder key={`${data.person.id}:${source?.number ?? repeated?.id ?? ''}`} source={source} repeated={repeated} clearSource={()=>{if(accessEpoch===accessVersion.current){setSource(undefined);setRepeated(undefined);}}} onPending={next=>{if(accessEpoch===accessVersion.current)setPendingSale(next);}} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />
+            {quickReady && !pendingSale && !repeated && !written.touched && <div className="queue-links" role="group" aria-label="نوع الطلب">
+              <button type="button" aria-pressed={!written.chosen} onClick={() => setWritten({ ...written, chosen: false })}>بأسعار الكتالوج</button>
+              <button type="button" aria-pressed={!!written.chosen} onClick={() => setWritten({ ...written, chosen: true })}>بسعر متفق عليه</button>
+            </div>}
+            {!pendingSale && !repeated && (written.chosen || !quickReady)
+              ? <div onInput={() => { if (!written.touched) setWritten({ ...written, touched: true }); }}>
+                  <StaffOrder key={`${data.person.id}:${written.key}`} start={written.start} refresh={requireRefresh} close={clearWritten}
+                    products={[...data.salesCatalog.products, ...data.salesCatalog.inquiries]}
+                    openOrder={({ number, id }) => { clearWritten(); open("orders", { search: number, id }); }}
+                    openQuote={(number) => { clearWritten(); open("quotations", { search: number }); }} />
+                </div>
+              : <QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) setRepeated(undefined); }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />}
           </div>
         )}
         {tab === "customers" && can('orders') && <CustomerList orders={data.orders} quotes={data.quotations} open={open}
           repeat={data.salesCatalog ? (order) => {
-            if (pendingSale || source) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
+            if (pendingSale || written.touched) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
+            // Typed prices and closed direct sales are repeated by hand.
+            if (order.typedPrice || !quickReady) { writeDown({ kind: "order", repeat: order }); return; }
             setRepeated(order);
             open("pos");
           } : undefined} />}
@@ -1070,16 +1099,14 @@ export function Admin({ demo }: { demo: boolean }) {
                     <td>{new Date(item.date).toLocaleString("ar-EG-u-nu-latn")}</td>
                     <td>{item.actor === "guest" ? "عميل" : item.actor}</td>
                     <td>{auditActionLabel(item.action)}</td>
-                    <td>{sectionNames[item.details as keyof typeof sectionNames] ?? leadStages[item.details as keyof typeof leadStages] ?? auditDetailsLabel(item.details)}</td>
+                    <td>{sectionNames[item.details as keyof typeof sectionNames] ?? auditDetailsLabel(item.details)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!data.audit.length && (
               <p className="admin-empty" role="status">
-                {isPrelaunch()
-                  ? "سجل النشاط مخفي خلال الإطلاق الأولي لعزل بيانات المعاينة، فمش هيظهر هنا حتى لو فيه تعديلات متسجلة. تعديلات الأسعار بتظهر في «تغييرات الأسعار»."
-                  : "لسه مفيش نشاط متسجل. تعديلات الإعدادات والأسعار والحسابات وحالة طلبات واتساب بتظهر هنا؛ تسجيل الدخول نفسه مش بيظهر في السجل ده."}
+                لسه مفيش نشاط متسجل. تعديلات الإعدادات والأسعار والحسابات وحالة طلبات واتساب بتظهر هنا؛ تسجيل الدخول نفسه مش بيظهر في السجل ده.
               </p>
             )}
           </section>
@@ -1158,7 +1185,7 @@ function Orders({
                 <td data-label="المنتج">{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</td>
                 <td data-label="التاريخ">{new Date(item.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}</td>
                 <td data-label="الإجمالي"><span><strong><bdi>{egp(item.total)}</bdi></strong>{item.money.state === "part" && <small className="cell-note">باقي <bdi>{egp(item.money.rest)}</bdi></small>}</span></td>
-                <td data-label="الحالة"><span className="job-status" data-tone={orderTones[item.status]}>{statusLabels[item.status]}</span></td>
+                <td data-label="الحالة"><span className="job-status" data-tone={orderTones[item.status]}>{statusName(item)}</span></td>
                 <td data-label="إجراءات">
                   <RowMenu label={`إجراءات الطلب ${item.number}`} items={[
                     { label: "فتح التفاصيل والتعديل", onSelect: () => {
@@ -1183,7 +1210,7 @@ function Orders({
           </div>
           <div className="next-step">
             {order.sourceQuote && <p>عرض السعر المقبول <bdi>{order.sourceQuote.number}</bdi></p>}
-            {(!['cancelled','delivered'].includes(order.status) || order.paymentReversed || !order.customer) && <span>{statusLabels[order.status]}</span>}
+            {(!['cancelled','delivered'].includes(order.status) || order.paymentReversed || !order.customer) && <span>{statusName(order)}</span>}
             <h3>{nextStep(order, data.permissions)}</h3>
           </div>
           {!order.reviewOnly && !isStaging() && <OrderMoney key={order.id} order={order} action={action} busy={busy} canRecord={data.permissions.includes("finance")} />}
@@ -1191,8 +1218,10 @@ function Orders({
             {order.customer.name} ·{" "}
             <span dir="ltr">{order.customer.phone}</span>
             <br />
-            {order.customer.address} · {order.shippingName}
+            {[order.customer.address, order.shippingName].filter(Boolean).join(" · ")}
           </p>}
+          {(order.typedPrice || order.delivery || order.design) && <OrderAgreement order={order} action={action} busy={busy}
+            files={data.quotations.find((quote) => quote.number === order.sourceQuote?.number)?.items.flatMap((item) => item.files) ?? []} canEdit={data.permissions.includes("orders")} />}
           {order.lines.map((line, index) => (
             <div key={index} className="job-line">
               <strong>
@@ -1229,7 +1258,7 @@ function Orders({
                     if (status === "cancelled" && !window.confirm(`تأكيد إلغاء الطلب ${order.number}؟${Number(order.money.paid) > 0 ? ` العميل دافع ${egp(order.money.paid)}، وهتحتاج ترجّعهم وتسجّل المرتجع.` : ""}`)) return;
                     void action(() => api("admin/orders", { id: order.id, status }, "PATCH"));
                   }}
-                >{statusLabels[status]}</button>
+                >{moveName(status, order)}</button>
               ))}
               {order.status === "design_review" && <ProofUpload key={`${order.id}:${order.proof?.id}:${!!order.proof?.feedback}`} id={order.id} previousProofId={order.proof?.id} reviewedFeedback={!!order.proof?.feedback} action={action} busy={busy} />}
             </div>
@@ -1282,7 +1311,7 @@ function Orders({
           <ol className="timeline">
             {order.history.map((item, index) => (
               <li key={index}>
-                {statusLabels[item.status]} ·{" "}
+                {statusName({ ...order, status: item.status })} ·{" "}
                 {new Date(item.date).toLocaleString("ar-EG-u-nu-latn")}
               </li>
             ))}
@@ -1295,6 +1324,29 @@ function Orders({
         </section>
       </EditPage>
       )}
+    </div>
+  );
+}
+/** What staff agreed with the customer when they wrote the order down. */
+function OrderAgreement({ order, files, action, busy, canEdit }: {
+  order: Data["orders"][number]; files: string[]; action: Action; busy: boolean; canEdit: boolean;
+}) {
+  const closed = ["ready", "shipped", "delivered", "cancelled"].includes(order.status);
+  return (
+    <div className="order-agreement">
+      {order.typedPrice && <p>سعر متفق عليه مع العميل، ومش مربوط بأسعار الكتالوج.</p>}
+      <dl>
+        {order.delivery && <><dt>التوصيل</dt><dd>{deliveryWays[order.delivery]}</dd></>}
+        {order.deposit && <><dt>العربون المتفق عليه</dt><dd><bdi>{egp(order.deposit)}</bdi></dd></>}
+        {order.design && canEdit && <><dt>التصميم</dt><dd>
+          <select className="cell-select" aria-label="حالة التصميم" value={order.design} disabled={busy || closed}
+            onChange={(event) => void action(() => api("admin/orders", { id: order.id, design: event.target.value }, "PATCH"), "اتغيّرت حالة التصميم.")}>
+            {(Object.entries(designStates) as [DesignState, string][]).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select></dd></>}
+      </dl>
+      {files.map((file, index) => <a key={file} className="text-link" href={`/api/v1/admin/files/${file}`}>تحميل ملف العميل {index + 1} من عرض السعر</a>)}
+      {canEdit && !isStaging() && <PrivateLinkButton kind="order" number={order.number} phone={order.customer?.phone}
+        message={`أهلًا ${order.customer?.name ?? ""}، تابع طلبك ${order.number} ووافق على المعاينة من هنا:`} />}
     </div>
   );
 }
@@ -1349,6 +1401,20 @@ const auditActionLabels: Record<string, string> = {
   "whatsapp.lead": "ضغطة واتساب جديدة",
   "whatsapp.lead.status": "تغيير حالة متابعة واتساب",
   "order.created": "إنشاء طلب",
+  "order.recorded": "تسجيل طلب بسعر متفق عليه",
+  "order.status.changed": "تغيير حالة طلب",
+  "order.design.changed": "تغيير حالة التصميم",
+  "order.job.saved": "تعديل بيانات تنفيذ طلب",
+  "proof.sent": "إرسال معاينة للعميل",
+  "proof.approve": "العميل وافق على المعاينة",
+  "proof.revise": "العميل طلب تعديل",
+  "quotation.recorded": "تسجيل عرض سعر لعميل",
+  "quotation.draft.saved": "حفظ مسودة عرض",
+  "quotation.withdrawn": "سحب عرض لتعديله",
+  "quotation.accepted": "العميل وافق على عرض",
+  "quotation.declined": "العميل رفض عرض",
+  "quotation.converted": "تحويل عرض لطلب",
+  "private-link.made": "تجهيز رابط خاص لعميل",
   "quotation.created": "طلب عرض سعر جديد",
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
@@ -1375,6 +1441,9 @@ function auditDetailsLabel(details: string) {
   const cleaned = details
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
     .replace(/^[:\s]+|[:\s]+$/g, "")
+    // Stages are saved by their key; people read their name.
+    .replace(/[a-z_]+$/, (key) => key in statusLabels ? statusLabels[key as OrderStatus]
+      : whatsappLeadStatuses.includes(key as WhatsAppLeadStatus) ? leadStageName(key as WhatsAppLeadStatus) : key)
     .trim();
   return cleaned || "—";
 }

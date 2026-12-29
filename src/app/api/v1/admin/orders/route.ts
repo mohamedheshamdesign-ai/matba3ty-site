@@ -13,6 +13,7 @@ import {
 import { audit, mutate } from "@/lib/storage";
 import { statuses } from "@/lib/schema";
 import { createOrder, transition } from "@/lib/orders";
+import { setDesign } from "@/lib/staff-orders";
 import { publishProof } from "@/lib/tracking";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
@@ -38,12 +39,13 @@ export async function PATCH(request: Request) {
         status: z.enum(statuses).optional(),
         verifyPayment: z.literal(true).optional(),
         proofId: z.uuid().optional(),
+        design: z.string().max(20).optional(),
         previousProofId: z.uuid().optional(),
         reviewedFeedback: z.boolean().default(false),
       })
       .refine(
         (value) =>
-          [value.status, value.verifyPayment, value.proofId].filter(Boolean)
+          [value.status, value.verifyPayment, value.proofId, value.design].filter(Boolean)
             .length === 1,
       )
       .parse(await body(request));
@@ -54,6 +56,11 @@ export async function PATCH(request: Request) {
         currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders", state.authChanges);
         const order = state.orders.find((item) => item.id === input.id && (!isPrelaunch() || item.prelaunch === true));
         if (!order) throw new HttpError(404, "الطلب مش موجود.");
+        if (input.design) {
+          setDesign(order, input.design);
+          audit(state, person.name, "order.design.changed", order.number);
+          return { ok: true };
+        }
         if (input.proofId) {
           const current = order.proof;
           if (current?.id!==input.previousProofId || !!current?.feedback!==input.reviewedFeedback) throw new HttpError(409,'المعاينة أو ملاحظات العميل اتغيّرت. حدّث الطلب وراجع آخر نسخة.');

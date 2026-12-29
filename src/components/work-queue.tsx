@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, CalendarClock, ClipboardList, FileCheck, FileText, MessageCircle, Tag } from "lucide-react";
 import type { adminState } from "@/lib/admin";
 import { counted, egp, productsCount } from "@/lib/client";
-import { statusLabels, type ShopConfig } from "@/lib/schema";
+import type { ShopConfig } from "@/lib/schema";
+import { leadStage, leadStageName } from "@/lib/lead-status";
+import { statusLabels, statusName } from "@/lib/order-status";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 
 type Data = Awaited<ReturnType<typeof adminState>>;
@@ -28,8 +30,8 @@ export function nextStep(order: Order, permissions: string[]) {
       if (!order.proof?.approvedAt) return "راجع اعتماد المعاينة قبل الطباعة";
       if (!["cod","whatsapp"].includes(order.payment) && !order.paymentVerified) return "انتظر تأكيد الدفع قبل الطباعة";
       return "راجع النسخة المعتمدة قبل بدء الطباعة";
-    case "production": return order.job?.checked ? 'جهّز الطلب للشحن' : "اتأكد من الجودة والكمية قبل التجهيز للشحن";
-    case "ready": return "راجع بيانات التسليم قبل الشحن";
+    case "production": return order.job?.checked ? 'اتأكد إن الطلب جاهز وغيّر حالته' : "اتأكد من الجودة والكمية قبل ما الطلب يبقى جاهز";
+    case "ready": return order.delivery === "pickup" ? "كلّم العميل ييجي يستلم" : "سلّمه للشحن";
     case "shipped": return "اتأكد من وصول الطلب للعميل";
     case "delivered": return "اكتمل التسليم";
     case "cancelled": return "الطلب ملغي";
@@ -44,9 +46,6 @@ const dueDay = (day: string) => dayMonth.format(new Date(`${day}T12:00:00Z`));
 const clock = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
 
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
-export const leadStages = {
-  new: "جديد", contacted: "تم الرد", waiting_details: "بانتظار التفاصيل", quote_created: "تم إنشاء عرض", done: "انتهت المتابعة",
-} as const;
 const actionIcons = { leads: MessageCircle, quotes: FileText, due: CalendarClock, prices: Tag };
 export function WorkQueue({ data, open, production, config }: { data: Data; open: Open; production:boolean; config?: ShopConfig }) {
   const work = data.permissions.includes("orders");
@@ -100,14 +99,14 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
       product, search, count:order.lines.length, qualityStage:['production','ready','shipped','delivered'].includes(status),
       proof:order.proof?.approvedAt?'معاينة معتمدة':order.proof?.feedback?'مطلوب تعديل':order.proof?'بانتظار الاعتماد':'بدون معاينة',
       id: order.id, number: order.number, date: order.createdAt, name: work ? order.customer?.name : undefined,
-      tags, overdue, urgent, job, label: statusLabels[status], next: nextStep(order, data.permissions),
+      tags, overdue, urgent, job, label: statusName(order), next: nextStep(order, data.permissions),
     };
   });
   }, [data, work, finance, day]);
   const options = useMemo(() => ([
     ["all", "كل الطلبات المفتوحة"], ["urgent", "عاجلة"], ["overdue", "تأخر تجهيزها"], ["revision", "تعديلات العميل"], ["transfer", "مراجعة التحويل"],
     ["new", "طلبات جديدة"], ["design_review", "معاينات"], ["approved", "معتمدة"],
-    ["production", "في الطباعة"], ["ready", "جاهزة"], ["shipped", "اتشحنت"],
+    ["production", "في الطباعة"], ["ready", statusLabels.ready], ["shipped", statusLabels.shipped],
     ['incoming','جديدة اليوم'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['artwork','مراجعة التصميم'],['waiting','بانتظار اعتماد العميل'],['eligible','جاهزة للطباعة'],['quality','مراجعة الجودة'],['hold','مراجعة الدفع'],['delivered','تم التسليم'],
   ] as [string, string][]).filter(([key]) => finance || key !== "transfer"), [finance]);
   const activeGroup = work && options.some(([key]) => key === group) ? group : "all";
@@ -248,9 +247,9 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
                         <button type="button" className="cell-link" onClick={() => open("leads")}>{lead.productName || "استفسار عام"}</button>
                       </td>
                       <td data-label="العميل" data-empty={!lead.customerName || undefined}><bdi>{lead.customerName || "—"}</bdi></td>
-                      <td data-label="الكمية" data-empty={!lead.quantity || undefined}>{lead.quantity ? `× ${lead.quantity}` : "—"}</td>
+                      <td data-label="الكمية" data-empty={(!lead.quantity && !lead.lines) || undefined}>{lead.quantity ? `× ${lead.quantity}` : lead.lines ? `${lead.lines.length} منتجات` : "—"}</td>
                       <td data-label="السعر">{lead.shownPrice ? <bdi>{egp(lead.shownPrice)}</bdi> : "على واتساب"}{lead.preliminaryPrice && <small> مبدئي</small>}</td>
-                      <td data-label="الحالة"><span className="lead-status" data-status={lead.status}>{leadStages[lead.status]}</span></td>
+                      <td data-label="الحالة"><span className="lead-status" data-status={leadStage(lead.status)}>{leadStageName(lead.status)}</span></td>
                       <td data-label="الوقت">{(dayKey.format(new Date(lead.createdAt)) === day ? clock : dayMonth).format(new Date(lead.createdAt))}</td>
                     </tr>
                   ))}

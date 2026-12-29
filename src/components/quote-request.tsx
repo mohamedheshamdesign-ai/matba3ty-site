@@ -9,6 +9,7 @@ import type { PublicCatalog } from "@/lib/pricing";
 import type { QuoteFields } from "@/lib/quote-handoff";
 import { StoreFrame, WhatsAppIcon } from "./v2/storefront";
 import { CopyButton } from "./tracking";
+import { privateLink } from "@/lib/private-link";
 import { type Quote, QuoteSummary } from "./quote-summary";
 import { withAttributionRef, storedAttributionRef } from "@/lib/attribution";
 import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
@@ -67,17 +68,16 @@ function ProductPicker({
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const term = draft?.trim() ?? "";
-  const visible = term && term !== selected?.name
-    ? searchCatalog(products, term)
-    : products;
-  const groups = categories
+  const searching = !!term && term !== selected?.name;
+  const visible = searching ? searchCatalog(products, term) : products;
+  const groups = (searching ? [] : categories)
     .map((category) => ({
       category,
       items: visible.filter((product) => product.categoryId === category.id),
     }))
     .filter((group) => group.items.length);
   const ungrouped = visible.filter(
-    (product) => !categories.some((category) => category.id === product.categoryId),
+    (product) => !searching && !categories.some((category) => category.id === product.categoryId),
   );
   function pick(productId: string) {
     onChange(productId);
@@ -154,7 +154,9 @@ function ProductPicker({
       />
       {open && (
         <ul id={listId} role="listbox" aria-label="منتجات مطبعتي" className="quote-picker-list">
-          {option("", "طلب مخصص أو محتاج مساعدة")}
+          {/* What was searched for comes first, best match on top. */}
+          {searching && visible.map((product) => option(product.id, product.name))}
+          {option("", searching && !visible.length ? `«${term}» مش في القايمة؟ اكتبه كطلب مخصص` : "طلب مخصص أو محتاج مساعدة")}
           {groups.map(({ category, items }) => (
             <li key={category.id} role="presentation">
               <span className="quote-picker-group">{category.name}</span>
@@ -307,7 +309,7 @@ export function QuoteRequest({
     origin: "quote",
     productName: items.map((item) => products.find((p) => p.id === item.product)?.name).filter(Boolean).join(" + "),
     choices: summaryLines.join(" | "),
-    quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) || undefined,
+    quantity: items.length === 1 ? Number(items[0].quantity) || undefined : undefined,
     customerName: contact.name,
     customerPhone: contact.phone,
     destination: contact.destination,
@@ -339,10 +341,10 @@ export function QuoteRequest({
             <QuoteSummary quote={result} />
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
-              {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}
+              {result.token ? "احتفظ بالرابط ده، بيفتح العرض من أي جهاز. ماتبعتوش لحد غيرك." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}
             </p>
             {result.token && (
-              <p className="order-ref"><span>رمز العرض:</span> <code className="token" dir="ltr">{result.token}</code> <CopyButton value={result.token} label="نسخ رمز العرض" /></p>
+              <p className="order-ref"><span>رابط العرض الخاص بيك</span> <CopyButton value={privateLink(window.location.origin, "quote", result.number, result.token)} label="نسخ رابط العرض" /></p>
             )}
             <StagingMessage channel="whatsapp" />
             {whatsapp && (
@@ -353,7 +355,7 @@ export function QuoteRequest({
                   ...result.items.map(sentItem),
                   "برجاء مراجعة المواصفات والتسليم وتأكيد السعر",
                 ].join("\n"))}
-                lead={{ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), choices: result.items.map(sentItem).join(" | "), quantity: result.items.reduce((sum, item) => sum + item.quantity, 0), customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: itemNotes, orderRef: result.number }}
+                lead={{ origin: "quote", productName: result.items.map((item) => item.title).join(" + "), choices: result.items.map(sentItem).join(" | "), quantity: result.items.length === 1 ? result.items[0].quantity : undefined, customerName: contact.name, customerPhone: contact.phone, destination: contact.destination, notes: itemNotes, orderRef: result.number }}
               >
                 <WhatsAppIcon size={20} /> كمّل على واتساب بملخص المواصفات
               </WhatsAppLeadLink>

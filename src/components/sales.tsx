@@ -25,11 +25,10 @@ const initial = (product: CatalogProduct, item?: SourceItem): LineInput => {
   const selectedChoices = normalizeSelections(groups, asked.length ? asked : line.selectedChoices);
   return { ...line, ...deriveLineFields(groups, selectedChoices), selectedChoices };
 };
-import { statusLabels } from "@/lib/schema";
+import { statusName } from "@/lib/order-status";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StagingPaymentSimulator } from "./staging-controls";
 import type { staffView } from "@/lib/quotations";
-import { QuoteSummary } from "./quote-summary";
 
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
@@ -65,7 +64,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
         </p>
         {job ? (
           <p>
-            {statusLabels[order.status]} ·{" "}
+            {statusName(order)} ·{" "}
             {order.proof?.approvedAt
               ? `المعاينة المعتمدة لكل البنود ${order.proof.id}`
               : "المعاينة غير معتمدة — لا تبدأ الطباعة"}
@@ -94,7 +93,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
                 <td>{line.productName}</td>
                 <td>{line.options}{job && line.input?.artworkNote && <p>{line.input.artworkNote}</p>}</td>
                 <td>{line.quantity}</td>
-                <td>{job ? line.input?.uploadId : egp(line.price)}</td>
+                <td>{job ? line.input?.uploadId ?? "الملف لسه ما وصلش" : egp(line.price)}</td>
               </tr>
             ))}
           </tbody>
@@ -155,13 +154,12 @@ function itemsOf(order: ReturnType<typeof orderView>): SourceItem[] {
   });
 }
 export function QuickOrder({
-  source, repeated, clearSource,
+  repeated, clearSource,
   catalog,
   refresh,
   onPending,
   openSection,
 }: {
-  source?: ReturnType<typeof staffView>;
   repeated?: ReturnType<typeof orderView>;
   clearSource: ()=>void;
   catalog: PublicCatalog;
@@ -171,7 +169,7 @@ export function QuickOrder({
   openSection?: (section: "products" | "shipping") => void;
 }) {
   // Products no longer sold directly are left out, and the note says so.
-  const [items] = useState<SourceItem[]>(() => source?.items ??
+  const [items] = useState<SourceItem[]>(() =>
     (repeated ? itemsOf(repeated).filter((item) => catalog.products.some((product) => product.id === item.product)) : []));
   const [line, setLine] = useState<LineInput | undefined>(
     () => {
@@ -354,11 +352,6 @@ export function QuickOrder({
   }
   return (
     <>
-    {source && <section className="panel stack">
-      <h2>مراجعة طلب من عرض مقبول</h2><QuoteSummary quote={source}/>
-      <p>أضف البنود بنفس الترتيب. راجع المقاسات والخامات والتشطيب والعنوان مع العميل وارفع التصميم النهائي لكل بند. مرفقات العرض للمراجعة فقط.</p>
-      <button className="text-link" disabled={busy || !!earlier.length} onClick={()=>{if(!lines.length || window.confirm('تخرج من التحويل وتترك البنود الحالية؟'))clearSource()}}>إلغاء التحويل</button>
-    </section>}
     {repeated && <section className="panel stack">
       <h2>تكرار الطلب <bdi dir="ltr">{repeated.number}</bdi></h2>
       <p>الاختيارات وبيانات العميل جاهزة زي المرة اللي فاتت، والسعر هيتحسب بأسعار النهاردة. راجعهم وارفع التصميم{items.length > 1 && ` لكل بند من ${items.length} بنود`}.</p>
@@ -511,7 +504,7 @@ export function QuickOrder({
         {busy && <progress value={progress} max={100} />}
         <button
           className="button secondary"
-          disabled={busy || lines.length >= (source?.items.length ?? 20)}
+          disabled={busy || lines.length >= 20}
         >
           أضف للطلب
         </button>
@@ -523,7 +516,6 @@ export function QuickOrder({
           e.preventDefault();
           const values = new FormData(e.currentTarget);
           const input = {
-            ...(source && {sourceQuote:{number:source.number,version:source.version}}),
             lines: lines.map((x) => x.line),
             customer: {
               name: String(values.get("name") || ""),
@@ -546,7 +538,7 @@ export function QuickOrder({
                 delivery:{id:review.shippingId,fee:review.shipping,name:review.shippingName}});
             }
             else {
-                await submit({ ...input, ...(source && {confirmedTerms:values.has('confirmedTerms')}), expectedTotal: currentReview.total, reviewId: currentReview.reviewId });
+                await submit({ ...input, expectedTotal: currentReview.total, reviewId: currentReview.reviewId });
             }
           });
         }}
@@ -572,11 +564,11 @@ export function QuickOrder({
         ))}
         <label>
           اسم العميل
-          <input name="name" defaultValue={restore?.customer.name ?? source?.name ?? repeated?.customer?.name} readOnly={!!source} required />
+          <input name="name" defaultValue={restore?.customer.name ?? repeated?.customer?.name} required />
         </label>
         <label>
           الموبايل
-          <input name="phone" defaultValue={restore?.customer.phone ?? source?.phone ?? repeated?.customer?.phone} readOnly={!!source} required type="tel" />
+          <input name="phone" defaultValue={restore?.customer.phone ?? repeated?.customer?.phone} required type="tel" />
         </label>
         <label>
           المحافظة
@@ -590,7 +582,7 @@ export function QuickOrder({
         </label>
         <label>
           العنوان
-          <input name="address" defaultValue={restore?.customer.address ?? source?.destination ?? repeated?.customer?.address} minLength={10} required />
+          <input name="address" defaultValue={restore?.customer.address ?? repeated?.customer?.address} minLength={10} required />
         </label>
         {previousChecks}
         {review && !currentReview && <p role="status">اتحدّثت البيانات. راجع الشحن والإجمالي من جديد.</p>}
@@ -599,8 +591,7 @@ export function QuickOrder({
             {error}
           </p>
         )}
-        {source && currentReview && <label className="row"><input name="confirmedTerms" type="checkbox" required onChange={e=>e.stopPropagation()}/>راجعت كل المواصفات والملفات ومبالغ البنود والتسليم مع العميل وتأكدت من مطابقتها للعرض.</label>}
-        <button className="button" disabled={busy || !lines.length || (!!source && lines.length!==source.items.length)}>
+        <button className="button" disabled={busy || !lines.length}>
           {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
         </fieldset>

@@ -637,7 +637,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       policyNote:config.settings.policyNote,
       artworkNote:config.settings.artworkNote,
       banner:config.settings.banner,
-       email:restricted ? "" : config.settings.email,
+       // Shown once the owner fills it in; the private preview keeps it hidden.
+       email:isStaging() ? "" : config.settings.email,
       address:config.settings.address,
        // The number comes from the owner's dashboard settings; the seed
        // default only fills it while settings are still empty.

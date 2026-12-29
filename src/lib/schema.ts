@@ -590,13 +590,4 @@ export const statuses = [
   "cancelled",
 ] as const;
 export type OrderStatus = (typeof statuses)[number];
-export const statusLabels: Record<OrderStatus, string> = {
-  new: "طلب جديد",
-  design_review: "مراجعة التصميم",
-  approved: "تمت الموافقة",
-  production: "في الطباعة",
-  ready: "جاهز للشحن",
-  shipped: "تم الشحن",
-  delivered: "تم التسليم",
-  cancelled: "ملغي",
-};
+export { statusLabels } from "./order-status";

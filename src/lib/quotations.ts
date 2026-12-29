@@ -6,7 +6,9 @@ import Decimal from "decimal.js";
 import { egp } from "./client";
 import { audit, requireCustomerRequests, type State } from "./storage";
 import { fixProductName } from "./display-text";
-import { digest, HttpError, sameHash } from "./security";
+import { digest, holdsCode, HttpError, sameHash } from "./security";
+import { dayPassed } from "./books";
+import { quotePromise } from "./job-management";
 import { isPrelaunch } from "./prelaunch";
 import { selectedChoiceSchema } from "./schema";
 import {
@@ -55,11 +57,13 @@ const responseSchema = z.object({
   number: z.string().max(32),
   version: z.number().int().positive(),
   message: z.string().trim().min(3).max(1000),
+  ...quotePromise,
   total: z
     .string()
     .regex(/^\d{1,8}(\.\d{1,2})?$/)
     .refine((v) => /[1-9]/.test(v)),
 });
+type Offer = { total: string; message: string; validUntil?: string; leadTime?: string; deposit?: string };
 export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
   prelaunch?: true;
   draft?: import("./job-management").OfferDraft;
@@ -76,7 +80,15 @@ export type Quotation = Omit<z.infer<typeof requestSchema>, "items"> & {
   tokenHash: string;
   version: number;
   status: "pending" | "offered" | "accepted" | "declined";
-  offer?: { total: string; message: string };
+  offer?: Offer;
+  /** The terms as staff wrote them, before the breakdown is added. */
+  offerTerms?: string;
+  /** Offers staff took back, oldest first. */
+  earlierOffers?: (Offer & { until: string; status: "offered" | "declined"; amounts?: string[] })[];
+  /** Hashes of private codes given after the first one. */
+  moreTokenHashes?: string[];
+  /** Written down by staff, so a repeated press finds the same quote. */
+  staffHash?: string;
   // Keep item amounts in brief order, then freight, outside the shared offer view.
   offerAmounts?: string[];
   orderNumber?: string;
@@ -118,6 +130,8 @@ export function staffView(q: Quotation) {
     ...summary,
     orderNumber: q.orderNumber,
     draft: q.draft,
+    offerAmounts: q.offerAmounts,
+    earlierOffers: (q.earlierOffers ?? []).map(({ total, until, status }) => ({ total, until, status })),
     name: q.name,
     phone: q.phone,
     items: summary.items.map((item, n) => ({
@@ -209,16 +223,18 @@ export function findQuote(state: State, raw: unknown, identity: string) {
       q.number === number &&
       (!isPrelaunch() || q.prelaunch === true) &&
       (sameHash(q.sessionHash, identity) ||
-        sameHash(q.tokenHash, digest(token))),
+        holdsCode(q, token)),
   );
   if (!q) throw new HttpError(404, "راجع رقم عرض السعر والرمز الخاص بيك.");
   return q;
 }
 export function offerQuote(state: State, raw: unknown, actor: string) {
-  const { number, version, message, total, draftVersion, amounts } = responseSchema.parse(raw);
+  const { number, version, message, total, draftVersion, amounts, validUntil, leadTime, deposit } = responseSchema.parse(raw);
   const q = state.quotations?.find((q) => q.number === number && (!isPrelaunch() || q.prelaunch === true));
   if (!q || q.version !== version || q.status !== "pending" || (q.draft?.version ?? 0) !== draftVersion)
     throw new HttpError(409, "حدّث عروض الأسعار وراجع الحالة.");
+  if (dayPassed(validUntil)) throw new HttpError(400, "تاريخ انتهاء العرض عدّى. اختار يوم جاي.");
+  if (deposit && new Decimal(deposit).gt(total)) throw new HttpError(400, "العربون أكبر من إجمالي العرض.");
   let terms=message;
   if(amounts){
     if(amounts.length!==q.items.length+1 || !amounts.reduce((sum,value)=>sum.plus(value),new Decimal(0)).eq(total))
@@ -230,12 +246,36 @@ export function offerQuote(state: State, raw: unknown, actor: string) {
     }).join("\n");
     if(terms.length>1000)throw new HttpError(400,"اختصر النص قبل النشر.");
   }
-  q.offer = { message: terms, total };
+  q.offer = { message: terms, total, ...(validUntil && { validUntil }), ...(leadTime && { leadTime }), ...(Number(deposit) > 0 && { deposit }) };
+  q.offerTerms = message;
   if (amounts) q.offerAmounts = amounts;
+  else delete q.offerAmounts;
   delete q.draft;
   q.status = "offered";
   q.version++;
   audit(state, actor, "quotation.offered", number);
+  return staffView(q);
+}
+/** Takes an offer back so a corrected one can be sent. What the customer had
+ * been offered stays on the record; an accepted offer is never taken back. */
+export function withdrawQuote(state: State, raw: unknown, actor: string) {
+  const input = z.object({ number: z.string().max(32), version: z.int().positive() }).parse(raw);
+  const q = state.quotations?.find((q) => q.number === input.number && (!isPrelaunch() || q.prelaunch === true));
+  if (!q?.offer || q.version !== input.version || (q.status !== "offered" && q.status !== "declined"))
+    throw new HttpError(409, "العرض اتغيّر. حدّث الصفحة وراجع حالته.");
+  const { offer, offerAmounts: amounts, offerTerms } = q;
+  q.earlierOffers = [...(q.earlierOffers ?? []), { ...offer, until: new Date().toISOString(), status: q.status, ...(amounts && { amounts }) }].slice(-10);
+  // The next offer starts from this one. An older offer keeps its breakdown
+  // inside the text, so it is not switched on a second time.
+  q.draft = {
+    total: offer.total, terms: offerTerms ?? offer.message, amounts: amounts ?? Array(q.items.length + 1).fill(""),
+    explain: !!amounts && offerTerms !== undefined, version: 1,
+    validUntil: dayPassed(offer.validUntil) ? "" : offer.validUntil ?? "", leadTime: offer.leadTime ?? "", deposit: offer.deposit ?? "",
+  };
+  delete q.offer; delete q.offerAmounts; delete q.offerTerms;
+  q.status = "pending";
+  q.version++;
+  audit(state, actor, "quotation.withdrawn", q.number);
   return staffView(q);
 }
 export function decideQuote(state: State, raw: unknown, identity: string) {
@@ -248,6 +288,8 @@ export function decideQuote(state: State, raw: unknown, identity: string) {
   const q = findQuote(state, input, identity);
   if (q.status !== "offered" || q.version !== input.version)
     throw new HttpError(409, "افتح آخر نسخة من العرض الأول.");
+  if (input.decision === "accepted" && dayPassed(q.offer?.validUntil))
+    throw new HttpError(409, "مدة العرض انتهت. كلّمنا على واتساب وهنبعتلك عرض محدّث.");
   q.status = input.decision;
   q.version++;
   audit(state, "guest", `quotation.${q.status}`, q.number);

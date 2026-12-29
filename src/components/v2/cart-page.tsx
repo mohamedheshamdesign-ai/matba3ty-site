@@ -337,7 +337,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                     origin: "cart",
                     productName: lines.map((item) => item.name).join(" + "),
                     choices: lines.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "),
-                    quantity: lines.reduce((sum, item) => sum + item.quantity, 0),
+                    quantity: lines.length === 1 ? lines[0].quantity : undefined,
                     shownPrice: total > 0 ? total : null,
                     preliminaryPrice: preliminary,
                     lines: lines.map(lineOf),

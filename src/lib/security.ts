@@ -25,6 +25,11 @@ export function sameHash(left: string, right: string) {
   const second = Buffer.from(right);
   return first.length === second.length && timingSafeEqual(first, second);
 }
+/** Any private code given for this record: the first one, or a later link. */
+export function holdsCode(record: { tokenHash: string; moreTokenHashes?: string[] }, token: string) {
+  const hash = digest(token);
+  return [record.tokenHash, ...(record.moreTokenHashes ?? [])].some((known) => sameHash(known, hash));
+}
 export const staffLoginCookie = "mt_login_proof";
 export function staffLoginProof(
   token: string,

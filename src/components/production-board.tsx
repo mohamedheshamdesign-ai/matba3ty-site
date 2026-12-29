@@ -6,39 +6,29 @@
 import { useState } from "react";
 import { api, egp } from "@/lib/client";
 import { shopDay } from "@/lib/books";
-import { statusLabels, type OrderStatus } from "@/lib/schema";
+import type { OrderStatus } from "@/lib/schema";
+import { moveName, nextStatuses, statusLabels, statusName } from "@/lib/order-status";
 import type { Action, Data } from "./admin";
 import { nextStep, type QueueTarget } from "./work-queue";
 
 type Order = Data["orders"][number];
-const flow: Record<OrderStatus, OrderStatus[]> = {
-  new: ["design_review", "cancelled"],
-  design_review: ["cancelled"],
-  approved: ["production", "cancelled"],
-  production: ["ready"],
-  ready: ["shipped"],
-  shipped: ["delivered"],
-  delivered: [],
-  cancelled: [],
-};
 /** The moves staff may make now. The server checks every one of them again. */
 export function allowedMoves(order: Order): OrderStatus[] {
-  return flow[order.status].filter((status) => {
+  return nextStatuses(order).filter((status) => {
+    // Only the customer approves the design, from the tracking page.
+    if (status === "approved") return false;
     if (status === "ready" && !order.job?.checked) return false;
     if (order.paymentReversed && ["production", "ready", "shipped"].includes(status)) return false;
     return status !== "production" ||
       (!!order.proof?.approvedAt && (["cod", "whatsapp"].includes(order.payment) || order.paymentVerified));
   });
 }
-const moveNames: Partial<Record<OrderStatus, string>> = {
-  design_review: "ابدأ مراجعة التصميم", production: "ابدأ الطباعة", ready: "خلص، جاهز للتسليم", shipped: "خرج للعميل", delivered: "اتسلّم",
-};
 const columns: { title: string; tone: string; statuses: OrderStatus[] }[] = [
   { title: "التصميم", tone: "violet", statuses: ["new", "design_review"] },
   { title: "جاهز للطباعة", tone: "blue", statuses: ["approved"] },
-  { title: "في الطباعة", tone: "indigo", statuses: ["production"] },
-  { title: "جاهز للتسليم", tone: "orange", statuses: ["ready"] },
-  { title: "خرج للعميل", tone: "green", statuses: ["shipped"] },
+  { title: statusLabels.production, tone: "indigo", statuses: ["production"] },
+  { title: statusLabels.ready, tone: "orange", statuses: ["ready"] },
+  { title: statusLabels.shipped, tone: "green", statuses: ["shipped"] },
 ];
 
 export function ProductionBoard({ data, action, busy, open }: {
@@ -79,8 +69,8 @@ export function ProductionBoard({ data, action, busy, open }: {
                       {["ready", "shipped"].includes(order.status) && Number(order.money.rest) > 0 && <small>باقي عليه <bdi>{egp(order.money.rest)}</bdi></small>}
                       {!move && <small>{nextStep(order, data.permissions)}</small>}
                     </button>
-                    {move && <button type="button" className="chip-button" disabled={busy} aria-label={`${moveNames[move]}: ${order.number}`}
-                      onClick={() => void action(() => api("admin/orders", { id: order.id, status: move }, "PATCH"), `الطلب ${order.number}: ${statusLabels[move]}.`)}>{moveNames[move]}</button>}
+                    {move && <button type="button" className="chip-button" disabled={busy} aria-label={`${moveName(move, order)}: ${order.number}`}
+                      onClick={() => void action(() => api("admin/orders", { id: order.id, status: move }, "PATCH"), `الطلب ${order.number}: ${statusName({ ...order, status: move })}.`)}>{moveName(move, order)}</button>}
                   </article>
                 );
               })}

@@ -21,21 +21,21 @@ test('convert one accepted brief, keep the exact price, and return to the same q
     await staff.goto('/admin');
     const quote=await openQuote(staff, number);
     await quote.getByRole('button',{name:/حوّل العرض/}).click();
-    await expect(staff.locator('input[name=name]')).toHaveValue(name);
-    await staff.locator('input[name=design]').setInputFiles({name:'final-sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 fictional artwork')});
-    await staff.getByRole('button',{name:'أضف للطلب'}).click();
-    await expect(staff.locator('main fieldset.stack')).toContainText('final-sample.pdf');
-    await staff.getByRole('button',{name:'راجع الإجمالي'}).click();
-    await staff.locator('[name=confirmedTerms]').check();
-    const submission=staff.waitForRequest(r=>r.url().endsWith('/api/v1/admin/orders')&&r.method()==='POST');
-    await staff.getByRole('button',{name:/تأكيد الطلب/}).click();
+    const form=staff.getByRole('form',{name:'طلب جديد'});
+    await expect(form.getByLabel('اسم العميل')).toHaveValue(name);
+    await form.locator('input[type=file]').setInputFiles({name:'final-sample.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 fictional artwork')});
+    await expect(form).toContainText('final-sample.pdf');
+    await form.getByLabel('العنوان بالتفصيل').fill('Sample Cairo street 123');
+    const submission=staff.waitForRequest(r=>r.url().endsWith('/api/v1/admin/orders/staff')&&r.method()==='POST');
+    await form.getByRole('button',{name:/سجّل الطلب/}).click();
     const data=(await submission).postDataJSON();
-    await expect(staff.getByRole('heading',{name:/تم تسجيل الطلب/})).toBeVisible();
-    const order=await staff.locator('main h2 bdi').innerText();
-    const replay=await staff.request.post('/api/v1/admin/orders',{headers,data});
+    const done=staff.getByRole('status',{name:'الطلب اتسجّل'});
+    await expect(done).toBeVisible();
+    const order=await done.locator('h2 bdi').innerText();
+    const replay=await staff.request.post('/api/v1/admin/orders/staff',{headers,data});
     expect((await replay.json()).existing).toBe(true);
-    const guestAttempt=await page.request.post('/api/v1/orders',{headers,data});
-    expect(guestAttempt.status()).toBe(403);
+    const guestAttempt=await page.request.post('/api/v1/admin/orders/staff',{headers,data});
+    expect(guestAttempt.status()).toBe(401);
     await staff.reload();
     // Production filters live on the production screen, not home.
     await openWorkList(staff);
@@ -85,20 +85,17 @@ for (const outcome of ['saved', 'unsent'] as const) {
       await staff.goto('/admin');
       const quote = await openQuote(staff, quoteNumber);
       await quote.getByRole('button', { name: /حوّل العرض/ }).click();
-      await expect(staff.locator('[name=name]')).toHaveValue(name);
+      const form = staff.getByRole('form', { name: 'طلب جديد' });
+      await expect(form.getByLabel('اسم العميل')).toHaveValue(name);
       const artwork = Buffer.from(`%PDF-1.7 fictional conversion artwork ${randomUUID()}`);
-      await staff.locator('[name=design]').setInputFiles({ name: 'final-conversion.pdf', mimeType: 'application/pdf', buffer: artwork });
-      await staff.getByRole('button', { name: 'أضف للطلب' }).click();
-      await staff.getByRole('button', { name: 'راجع الإجمالي' }).click();
-      await staff.locator('[name=confirmedTerms]').check();
+      await form.locator('input[type=file]').setInputFiles({ name: 'final-conversion.pdf', mimeType: 'application/pdf', buffer: artwork });
+      await expect(form).toContainText('final-conversion.pdf');
+      await form.getByLabel('العنوان بالتفصيل').fill('Fictional Cairo street 123');
 
-      let creates = 0, checks = 0, uploads = 0, previews = 0;
+      let creates = 0, uploads = 0;
       let originalBody = '', orderNumber = '';
-      staff.on('request', request => {
-        if (request.url().endsWith('/api/v1/uploads')) uploads++;
-        if (request.url().endsWith('/api/v1/orders/preview')) previews++;
-      });
-      await staff.route('**/api/v1/admin/orders', async route => {
+      staff.on('request', request => { if (request.url().endsWith('/api/v1/uploads')) uploads++; });
+      await staff.route('**/api/v1/admin/orders/staff', async route => {
         creates++;
         const body = route.request().postData()!;
         if (creates === 1) originalBody = body;
@@ -106,59 +103,40 @@ for (const outcome of ['saved', 'unsent'] as const) {
         if (outcome === 'saved' || creates > 1) {
           const response = await route.fetch();
           expect(response.status()).toBe(201);
-          orderNumber = (await response.json()).number;
+          const { number } = await response.json();
+          if (orderNumber) expect(number).toBe(orderNumber);
+          orderNumber = number;
           if (creates > 1) return route.fulfill({ response });
         }
         await route.abort('connectionreset');
       });
-      await staff.route('**/api/v1/admin/orders/recover', async route => {
-        expect(route.request().postData()).toBe(originalBody);
-        if (++checks === 1) return route.abort();
-        return route.continue();
-      });
-      await staff.getByRole('button', { name: /تأكيد الطلب/ }).click();
-      const pending = staff.locator('.sale-outcome');
-      await expect(pending).toContainText('final-conversion.pdf');
-      const check = pending.getByRole('button', { name: 'تحقّق من تسجيل الطلب' });
-      await check.click();
-      await expect(pending.getByRole('alert')).toBeVisible();
-      await expect(check).toBeEnabled();
-      await expect(pending.getByRole('heading')).toBeFocused();
-      await staff.evaluate(() => document.fonts.ready);
-      await staff.screenshot({ path: info.outputPath('conversion-lookup-failed.png'), fullPage: true });
-      await check.click();
-      if (outcome === 'unsent') {
-        await expect(pending.getByRole('status')).toBeVisible();
-        await pending.getByRole('button', { name: 'إعادة إرسال نفس الطلب' }).click();
-      }
-      const heading = staff.locator('h2').filter({ hasText: /MT-/ });
-      await expect(heading).toBeFocused();
-      await expect(heading).toContainText(orderNumber);
-      await expect(heading).toContainText(outcome === 'saved' ? 'الطلب مسجّل بالفعل' : 'تم تسجيل الطلب');
-      const result = heading.locator('..');
-      await expect(result.locator('code.token')).toHaveCount(outcome === 'saved' ? 0 : 1);
-      if (outcome === 'saved') await expect(result).toContainText('راجع المسؤول لتنسيق اعتماد التصميم مع العميل');
-      expect({ creates, checks, uploads, previews }).toEqual({ creates: outcome === 'saved' ? 1 : 2, checks: 2, uploads: 0, previews: 0 });
+      const send = form.getByRole('button', { name: /سجّل الطلب/ });
+      await send.click();
+      await expect(form.getByRole('alert')).toContainText('مش هيتسجّل مرتين');
+      await staff.screenshot({ path: info.outputPath('conversion-cut.png'), fullPage: true });
+      await send.click();
+      const result = staff.getByRole('status', { name: 'الطلب اتسجّل' });
+      await expect(result.locator('h2')).toContainText(orderNumber);
+      expect({ creates, uploads }).toEqual({ creates: 2, uploads: 0 });
       const submission = JSON.parse(originalBody);
-      expect(submission).toMatchObject({ sourceQuote: { number: quoteNumber }, confirmedTerms: true, customer: { name }, payment: 'whatsapp' });
-      expect(Number(submission.expectedTotal)).toBe(Number(total));
+      expect(submission).toMatchObject({ quote: { number: quoteNumber }, customer: { name } });
       const queue = await (await staff.request.get('/api/v1/admin')).json();
       const matching = queue.orders.filter((order: { sourceQuote?: { number: string } }) => order.sourceQuote?.number === quoteNumber);
       expect(matching).toHaveLength(1);
       const [order] = matching;
-      expect(order).toMatchObject({ number: orderNumber, sourceQuote: submission.sourceQuote, total: submission.expectedTotal, status: 'new', paymentVerified: false,
-        customer: submission.customer, // The server names the paper behind the customer's choice.
-        lines: [{ input: { ...submission.lines[0], paperId: expect.any(String) } }] });
+      expect(order).toMatchObject({ number: orderNumber, sourceQuote: submission.quote, status: 'new', paymentVerified: false, typedPrice: true,
+        customer: submission.customer, lines: [{ quantity: 100, input: { productId: 'business-cards', uploadId: submission.lines[0].uploadId } }] });
+      expect(Number(order.total)).toBe(Number(total));
       expect(order.proof).toBeUndefined();
       expect(order.history.map((entry: { status: string }) => entry.status)).toEqual(['new']);
       expect(queue.quotations.find((q: { number: string }) => q.number === quoteNumber).orderNumber).toBe(orderNumber);
-      expect(queue.audit.filter((a: { action: string; details: string }) => a.action === 'order.created' && a.details === orderNumber)).toHaveLength(1);
+      expect(queue.audit.filter((a: { action: string; details: string }) => a.action === 'order.recorded' && a.details.startsWith(orderNumber))).toHaveLength(1);
       expect(queue.audit.filter((a: { action: string; details: string }) => a.action === 'quotation.converted' && a.details === `${quoteNumber} ${orderNumber}`)).toHaveLength(1);
       const file = await staff.request.get(`/api/v1/admin/files/${submission.lines[0].uploadId}`);
       expect(file.ok()).toBe(true);
       expect((await file.body()).equals(artwork)).toBe(true);
       expect((await buyer.request.get(`/api/v1/admin/files/${submission.lines[0].uploadId}`)).status()).toBe(401);
-      const replay = await staff.request.post('/api/v1/admin/orders', { headers, data: submission });
+      const replay = await staff.request.post('/api/v1/admin/orders/staff', { headers, data: submission });
       expect(replay.status()).toBe(201);
       const replayed = await replay.json();
       expect(replayed).toMatchObject({ number: orderNumber, existing: true });
@@ -166,11 +144,11 @@ for (const outcome of ['saved', 'unsent'] as const) {
       const afterReplay = await (await staff.request.get('/api/v1/admin')).json();
       expect(afterReplay.orders.filter((entry: { sourceQuote?: { number: string } }) => entry.sourceQuote?.number === quoteNumber)).toHaveLength(1);
       expect(afterReplay.quotations.find((entry: { number: string }) => entry.number === quoteNumber).orderNumber).toBe(orderNumber);
-      expect(afterReplay.audit.filter((entry: { action: string; details: string }) => entry.action === 'order.created' && entry.details === orderNumber)).toHaveLength(1);
+      expect(afterReplay.audit.filter((entry: { action: string; details: string }) => entry.action === 'order.recorded' && entry.details.startsWith(orderNumber))).toHaveLength(1);
       expect(afterReplay.audit.filter((entry: { action: string; details: string }) => entry.action === 'quotation.converted' && entry.details === `${quoteNumber} ${orderNumber}`)).toHaveLength(1);
-      expect((await buyer.request.post('/api/v1/admin/orders/recover', { headers, data: submission })).status()).toBe(401);
-      expect((await staff.request.post('/api/v1/admin/orders/recover', { headers, data: {
-        ...submission, sourceQuote: { ...submission.sourceQuote, version: submission.sourceQuote.version + 1 },
+      expect((await buyer.request.post('/api/v1/admin/orders/staff', { headers, data: submission })).status()).toBe(401);
+      expect((await staff.request.post('/api/v1/admin/orders/staff', { headers, data: {
+        ...submission, quote: { ...submission.quote, version: submission.quote.version + 1 },
       } })).status()).toBe(409);
 
       for (const token of ['', '0'.repeat(64)]) {
@@ -178,7 +156,8 @@ for (const outcome of ['saved', 'unsent'] as const) {
         expect((await staff.request.post('/api/v1/tracking', { headers, data: { number: orderNumber, token } })).status()).toBe(404);
       }
       if (outcome === 'unsent') {
-        const token = await result.locator('code.token').innerText();
+        const link = await result.getByRole('link', { name: 'ابعته للعميل على واتساب' }).getAttribute('href');
+        const token = decodeURIComponent(link!).match(/t=([0-9a-f]{64})/)![1];
         await buyer.goto('/track');
         const tracking = buyer.locator('.tracking-wrap > form');
         await tracking.locator('input').first().fill(orderNumber);
@@ -201,7 +180,7 @@ for (const outcome of ['saved', 'unsent'] as const) {
       expect(await buyer.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await buyer.getByRole('button', { name: /متابعة الطلب المرتبط/ }).click();
       await expect(buyer.locator('.tracking-wrap section[aria-live] strong[dir=ltr]')).toHaveText(orderNumber);
-      await staff.screenshot({ path: info.outputPath('conversion-recovered.png'), fullPage: true, mask: [result.locator('code.token')] });
+      await staff.screenshot({ path: info.outputPath('conversion-recovered.png'), fullPage: true });
       await openQuote(staff, quoteNumber);
       await expect(quote.getByRole('button', { name: /حوّل العرض/ })).toHaveCount(0);
       const linked = quote.getByRole('button', { name: /عرض الطلب المرتبط/ });

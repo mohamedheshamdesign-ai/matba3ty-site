@@ -15,6 +15,7 @@ import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
+import { publicAudit } from "./audit-view";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary } from "./price-approval";
@@ -68,6 +69,10 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     proof: orders ? order.proof : undefined,
     job: orders ? order.job : undefined,
     sourceQuote: orders ? order.sourceQuote : undefined,
+    typedPrice: order.typedPrice,
+    delivery: order.delivery,
+    design: orders ? order.design : undefined,
+    deposit: order.deposit,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
       input: orders ? input : undefined,
@@ -100,7 +105,8 @@ export function report(state: {orders: Order[]; quotations?: {status: import('./
     phoneGroups.set(phone, (phoneGroups.get(phone) ?? 0) + 1);
     const counted = new Set<string>();
     for (const line of order.lines) {
-      const key = line.input.productId;
+      // Something staff typed has no product, so it is counted by its name.
+      const key = line.input.productId === "custom" ? `custom:${line.productName}` : line.input.productId;
       const product = products.get(key) ?? {name:line.productName, orders:0, quantity:0, value:new Decimal(0)};
       if (!counted.has(key)) product.orders++;
       counted.add(key);
@@ -191,8 +197,7 @@ export async function adminState(actor: Staff) {
       materials: state.materials ?? [],
     } : undefined,
     rollRates: catalog ? state.rollRates ?? [] : [],
-    // Audit details are free text and cannot reliably establish public-record scope.
-    audit: person.role === "owner" && !isPrelaunch() ? state.audit.slice(-300).reverse() : [],
+    audit: person.role === "owner" ? (isPrelaunch() ? publicAudit(state) : state.audit).slice(-300).reverse() : [],
     priceHistory: catalog
       ? compactHistory(state.priceHistory.slice(-50))
           .reverse()

@@ -69,7 +69,7 @@ it('keeps the agreed split private and rejects changes, reused artwork and dupli
   const amounts=[...priced.lines.map(l=>l.price),priced.shipping];
   const offer={number,version:1,amounts,total:priced.total,message:'Sample terms'};
   expect(()=>offerQuote(state,{...offer,total:'1'},'Test')).toThrow(HttpError);
-  const published=offerQuote(state,offer,'Test');
+  offerQuote(state,offer,'Test');
   expect(()=>conversionSource(state,priced)).toThrow(HttpError);
   expect(()=>offerQuote(state,offer,'Test')).toThrow(HttpError);
   const accepted=decideQuote(state,{number,version:2,decision:'accepted'},identity);
@@ -78,7 +78,9 @@ it('keeps the agreed split private and rejects changes, reused artwork and dupli
   saved.destination='';
   expect(()=>conversionSource(state,priced)).toThrow(HttpError);
   saved.destination=brief.destination;
-  for(const view of [published,accepted,staffView(saved),customerView(saved)])expect(view).not.toHaveProperty('offerAmounts');
+  // Staff who wrote the split see it when they turn the offer into an order; the customer never does.
+  expect(staffView(saved).offerAmounts).toEqual(amounts);
+  for(const view of [accepted,customerView(saved)])expect(JSON.stringify(view)).not.toContain('offerAmounts');
   for(const change of [{total:'1'},{shipping:'0'}])expect(()=>conversionSource(state,{...priced,...change})).toThrow(HttpError);
   for(const change of [{customer:{...customer,address:'Sample town 1010'}},{sourceQuote:{number,version:2}}])
     expect(()=>conversionSource(state,{...priced,input:{...priced.input,...change}})).toThrow(HttpError);

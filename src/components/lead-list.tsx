@@ -9,7 +9,8 @@ import { plainNumber } from "@/lib/number-input";
 import { WhatsAppIcon } from "./v2/icons";
 import type { Action, Data } from "./admin";
 import { RowMenu } from "./row-menu";
-import { leadStages } from "./work-queue";
+import { leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
+import { readOrderCode } from "@/lib/order-code";
 
 const origins: Record<string, string> = {
   product: "صفحة منتج", cart: "السلة", quote: "عرض سعر", floating: "زرار واتساب العائم", contact: "صفحة التواصل", home: "الرئيسية",
@@ -23,7 +24,13 @@ export function waLink(phone: string) {
   return intl.length >= 11 ? `https://wa.me/${intl}` : undefined;
 }
 
-export function LeadList({ data, action, busy }: { data: Data; action: Action; busy: boolean }) {
+export type LeadMove = { kind: "order" | "quote"; lead: Data["whatsappLeads"][number] };
+export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
+  data: Data; action: Action; busy: boolean;
+  /** Opens the order or quote form filled with what this press says. */
+  make?: (move: LeadMove) => void;
+  openOrder: (number: string) => void; openQuote: (number: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("");
   const [limit, setLimit] = useState(25);
@@ -32,10 +39,11 @@ export function LeadList({ data, action, busy }: { data: Data; action: Action; b
     return <p className="admin-empty" role="status">لسه محدش داس «أكد على واتساب». أول عميل يعملها هيظهر هنا باللي اختاره وسعره.</p>;
   const needle = query.trim().toLowerCase();
   const phone = plainNumber(needle).replace(/\s/g, "");
+  const code = readOrderCode(needle);
   const found = leads.filter((lead) =>
-    !needle || [lead.productName, lead.customerName, lead.choices, lead.orderRef].join(" ").toLowerCase().includes(needle) ||
+    !needle || (!!code && lead.code === code) || [lead.productName, lead.customerName, lead.choices, lead.orderRef, lead.orderNumber, lead.quoteNumber].join(" ").toLowerCase().includes(needle) ||
     (!!phone && !!lead.customerPhone?.replace(/\s/g, "").includes(phone)));
-  const matches = found.filter((lead) => !stage || lead.status === stage);
+  const matches = found.filter((lead) => !stage || leadStage(lead.status) === stage);
   const setStatus = (id: string, status: string) =>
     void action(() => api("admin/whatsapp-leads", { id, status }, "PATCH"), "اتغيّرت الحالة.");
   return (
@@ -43,11 +51,11 @@ export function LeadList({ data, action, busy }: { data: Data; action: Action; b
       <p className="muted">كل واحد داس «أكد على واتساب» بيتسجل هنا. ده لسه استفسار، مش طلب مؤكد ولا بيع.</p>
       <div className="list-filters">
         <label className="list-search"><span className="sr-only">بحث في طلبات واتساب</span>
-          <input type="search" value={query} placeholder="ابحث باسم العميل أو رقمه أو المنتج…"
+          <input type="search" value={query} placeholder="ابحث بكود الطلب أو اسم العميل أو رقمه أو المنتج…"
             onChange={(event) => { setQuery(event.target.value); setLimit(25); }} /></label>
         <div className="queue-links" role="group" aria-label="الحالة">
-          {[["", "الكل"], ...stages].map(([key, name]) => {
-            const count = key ? found.filter((lead) => lead.status === key).length : found.length;
+          {[["", "الكل"], ...stages, ["done", leadStageName("done")]].map(([key, name]) => {
+            const count = key ? found.filter((lead) => leadStage(lead.status) === key).length : found.length;
             return (!key || count > 0 || stage === key) && (
               <button type="button" key={key} aria-pressed={stage === key} onClick={() => { setStage(key); setLimit(25); }}>{name} <strong>{count}</strong></button>
             );
@@ -63,10 +71,12 @@ export function LeadList({ data, action, busy }: { data: Data; action: Action; b
                 const name = lead.productName || "استفسار عام";
                 const link = lead.customerPhone ? waLink(lead.customerPhone) : undefined;
                 return (
-                  <tr key={lead.id} data-status={lead.status}>
+                  <tr key={lead.id} data-status={leadStage(lead.status)}>
                     <td data-label="الطلب">
-                      <strong>{name}{lead.quantity ? <> × <bdi>{lead.quantity}</bdi></> : null}</strong>
-                      <small className="lead-when">{when.format(new Date(lead.createdAt))}</small>
+                      <strong>{lead.lines ? `${lead.lines.length} منتجات` : name}{lead.quantity ? <> × <bdi>{lead.quantity}</bdi></> : null}</strong>
+                      <small className="lead-when">{lead.code && <><bdi dir="ltr" className="lead-code">{lead.code}</bdi> · </>}{when.format(new Date(lead.createdAt))}</small>
+                      {lead.sameCode && <small className="lead-when">الكود ده مع طلب تاني، اتأكد من المواصفات.</small>}
+                      {lead.lines && <ul className="lead-lines">{lead.lines.map((line, index) => <li key={index}>{line.name}{line.quantity && <> × <bdi>{line.quantity}</bdi></>}</li>)}</ul>}
                       <details>
                         <summary>التفاصيل</summary>
                         <dl>
@@ -83,18 +93,24 @@ export function LeadList({ data, action, busy }: { data: Data; action: Action; b
                     <td data-label="العميل"><span>{lead.customerName || "هيبان في واتساب"}{lead.customerPhone && <small className="lead-when" dir="ltr">{lead.customerPhone}</small>}</span></td>
                     <td data-label="السعر">{lead.shownPrice ? <span><bdi>{egp(lead.shownPrice)}</bdi>{lead.preliminaryPrice && <small> مبدئي</small>}</span> : "على واتساب"}</td>
                     <td data-label="الحالة">
-                      <select className="cell-select lead-stage" data-status={lead.status} aria-label={`حالة طلب ${name}`} value={lead.status} disabled={busy}
+                      <select className="cell-select lead-stage" data-status={leadStage(lead.status)} aria-label={`حالة طلب ${name}`} value={leadStage(lead.status)} disabled={busy}
                         onChange={(event) => setStatus(lead.id, event.target.value)}>
+                        {lead.status === "done" && <option value="done">{leadStageName("done")}</option>}
                         {stages.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </td>
                     <td data-label="الرد" data-empty={!link || undefined}>{link
                       ? <a className="lead-reply" href={link} target="_blank" rel="noreferrer"><WhatsAppIcon size={17} />رد عليه</a>
-                      : <small>من واتساب</small>}</td>
+                      : <small>من واتساب</small>}
+                      {lead.orderNumber ? <button type="button" className="text-link" onClick={() => openOrder(lead.orderNumber!)}>افتح الطلب</button>
+                        : lead.quoteNumber ? <button type="button" className="text-link" onClick={() => openQuote(lead.quoteNumber!)}>افتح العرض</button>
+                        : make && !leadFinished(lead.status) && <button type="button" className="chip-button" onClick={() => make({ kind: "order", lead })}>سجّله طلب</button>}</td>
                     <td data-label="إجراءات"><RowMenu label={`إجراءات طلب ${name}`} items={[
+                      ...(make && !lead.orderNumber ? [{ label: "سجّله طلب", onSelect: () => make({ kind: "order" as const, lead }) }] : []),
+                      ...(make && !lead.orderNumber && !lead.quoteNumber ? [{ label: "اعمله عرض سعر", onSelect: () => make({ kind: "quote" as const, lead }) }] : []),
                       ...(lead.customerPhone ? [{ label: "نسخ الرقم", onSelect: () => void navigator.clipboard?.writeText(lead.customerPhone ?? "") }] : []),
                       ...(lead.destination ? [{ label: "نسخ العنوان", onSelect: () => void navigator.clipboard?.writeText(lead.destination ?? "") }] : []),
-                      ...stages.filter(([key]) => key !== lead.status && key !== "new")
+                      ...stages.filter(([key]) => key !== leadStage(lead.status) && key !== "new" && key !== "converted")
                         .map(([key, label]) => ({ label: `خليها «${label}»`, disabled: busy, onSelect: () => setStatus(lead.id, key) })),
                     ]} /></td>
                   </tr>

@@ -5,7 +5,7 @@
 // payment from anyone.
 import { useState, type ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
-import { api, egp, ordersCount } from "@/lib/client";
+import { api, egp, egpOff, ordersCount } from "@/lib/client";
 import {
   expenseCategories, live, monthOf, paymentMethods, shopDay,
   type BookEntry, type ExpenseCategory, type Payment, type PaymentMethod,
@@ -160,7 +160,7 @@ function PaymentRows({ rows, order, action, busy, canRecord }: {
     <ul className="money-rows" aria-label="الدفعات">
       {rows.map((row) => (
         <li key={row.id}>
-          <strong data-kind={row.kind}><bdi>{row.kind === "refund" ? "−" : ""}{egp(row.amount)}</bdi></strong>
+          <strong data-kind={row.kind}><bdi>{row.kind === "refund" ? egpOff(row.amount) : egp(row.amount)}</bdi></strong>
           <span>{row.kind === "refund" ? "مرتجع، " : ""}{paymentMethods[row.method]}{row.note && ` · ${row.note}`}</span>
           <small>{showDay(row.day)} · {row.by}</small>
           {canRecord && !row.verified && <RowMenu label={`إجراءات دفعة ${egp(row.amount)}`} items={[{

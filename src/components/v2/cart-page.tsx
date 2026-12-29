@@ -5,7 +5,7 @@ import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
-import { egp } from "@/lib/client";
+import { egp, egpOff } from "@/lib/client";
 import { addMoney, priceOf } from "@/lib/money";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
@@ -367,7 +367,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 {(discount || shipping) && total > 0 && (
                   <dl className="cart-parts">
                     <div><dt>المطبوعات</dt><dd><bdi>{egp(total)}</bdi></dd></div>
-                    {discount && <div><dt>خصم كود <bdi dir="ltr">{discount.code}</bdi></dt><dd><bdi>{egp(discount.discount)}−</bdi></dd></div>}
+                    {discount && <div><dt>خصم كود <bdi dir="ltr">{discount.code}</bdi></dt><dd><bdi>{egpOff(discount.discount)}</bdi></dd></div>}
                     {shipping && <div><dt>شحن {shipping.name}</dt><dd>{Number(shipping.fee) > 0 ? <bdi>{egp(shipping.fee)}</bdi> : "مجاني"}</dd></div>}
                   </dl>
                 )}
@@ -380,7 +380,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   <small className="muted">من غير البنود اللي سعرها بيتأكد على واتساب.</small>
                 )}
                 {!checking && total > 0 && (
-                  <small className="muted">{shipping ? "شامل الشحن — التأكيد النهائي على واتساب." : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
+                  <small className="muted">{shipping ? "التأكيد النهائي على واتساب." : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
                 )}
                 {!shipping && <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>}
               </div>

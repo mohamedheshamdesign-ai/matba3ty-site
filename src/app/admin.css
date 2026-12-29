@@ -315,7 +315,7 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .price-overview { gap: 10px; }
 .price-final { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .price-table .cell-action { white-space: nowrap; }
-.price-table .cell-action .button + .button { margin-inline-start: 8px; }
+.price-table .cell-action > * + * { margin-inline-start: 12px; }
 @media (max-width: 719px) {
   .admin-main .lead-table [data-status="new"] > td:first-child { box-shadow: none; }
   .admin-main .lead-table tr[data-status="new"] { box-shadow: inset -3px 0 0 var(--pink); }

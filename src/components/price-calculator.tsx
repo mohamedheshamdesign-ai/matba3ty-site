@@ -11,6 +11,10 @@ import { defaultAutoPricing, type AutoPricing, type ShopConfig } from "@/lib/sch
 import { NumberInput } from "./number-field";
 import { PriceTicket, QuantityTable, SheetDrawing } from "./price-ticket";
 
+/** «سلفان (من الملف)» says where the row came from, which means nothing to
+ * the person pricing a job or to the customer who gets the message. */
+const finishingName = (name: string) => name.replace(/\s*\(من الملف\)$/, "");
+
 type Section = "papers" | "finishing" | "machines";
 const bands = [100, 250, 500, 1000, 2000, 5000];
 
@@ -32,8 +36,11 @@ export function PriceCalculator({ config, openSection }: {
   const paper = config.papers.find((item) => item.id === paperId);
   const machine = config.machines.find((item) => item.id === machineId);
   const finishing = config.finishing.filter((item) => finishingIds.includes(item.id));
-  const offered = config.finishing.filter((item) => priced(item.price));
-  const unpriced = config.finishing.length - offered.length;
+  // This tab prices sheets of paper. Banners, letters and frames are priced
+  // by the metre in the other tab, so they are not offered here.
+  const forPaper = config.finishing.filter((item) => !/\(مقاسات كبيرة\)$|^تابلوه/.test(item.name.trim()));
+  const offered = forPaper.filter((item) => priced(item.price));
+  const unpriced = forPaper.length - offered.length;
   const size = config.sizes.find((item) => item.id === sizeId);
   const auto: AutoPricing = {
     ...defaultAutoPricing(), paperSheetPrice: "0", clickCost: "0", setupCost: "0",
@@ -65,7 +72,7 @@ export function PriceCalculator({ config, openSection }: {
   const message = good && [
     name.trim() || "شغل طباعة",
     `المقاس: ${auto.itemW / 10} × ${auto.itemH / 10} سم، ${sides === 2 ? "وشين" : "وش واحد"}`,
-    `الورق: ${plainDigits(paper?.name ?? "")}${finishing.length ? `، ${finishing.map((item) => item.name).join("، ")}` : ""}`,
+    `الورق: ${plainDigits(paper?.name ?? "")}${finishing.length ? `، ${finishing.map((item) => finishingName(item.name)).join("، ")}` : ""}`,
     `الكمية: ${quantity.toLocaleString("en-US")}`,
     `السعر: ${egp(good.total)} من غير الشحن`,
   ].join("\n");
@@ -111,11 +118,11 @@ export function PriceCalculator({ config, openSection }: {
           </select>
           {problem("machine", "machines")}
         </label>}
-        {config.finishing.length > 0 && <fieldset className="calc-chips">
+        {forPaper.length > 0 && <fieldset className="calc-chips">
           <legend>التشطيب</legend>
           {offered.map((item) => (
             <label key={item.id}><input type="checkbox" checked={finishingIds.includes(item.id)}
-              onChange={(event) => edit(setFinishing)(event.target.checked ? [...finishingIds, item.id] : finishingIds.filter((id) => id !== item.id))} />{item.name}</label>
+              onChange={(event) => edit(setFinishing)(event.target.checked ? [...finishingIds, item.id] : finishingIds.filter((id) => id !== item.id))} />{finishingName(item.name)}</label>
           ))}
           {unpriced > 0 && <small>{unpriced} تشطيب من غير سعر ومش ظاهرين هنا. {openSection && <button type="button" className="text-link" onClick={() => openSection("finishing")}>حط أسعارهم</button>}</small>}
         </fieldset>}

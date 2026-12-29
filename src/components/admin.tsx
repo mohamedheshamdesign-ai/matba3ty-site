@@ -788,7 +788,7 @@ export function Admin({ demo }: { demo: boolean }) {
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   {label}
                   {first === "leads" && newLeads > 0 && (
-                    <span className="nav-count" aria-label={`${newLeads} طلب واتساب جديد`}>{newLeads}</span>
+                    <span className="nav-count" aria-label={`طلبات واتساب جديدة: ${newLeads}`}>{newLeads}</span>
                   )}
                 </button>
               );
@@ -1156,7 +1156,7 @@ function Orders({
                 <td data-label="العميل">{item.customer?.name || "—"}{item.customer?.phone && <><br /><small dir="ltr">{item.customer.phone}</small></>}</td>
                 <td data-label="المنتج">{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</td>
                 <td data-label="التاريخ">{new Date(item.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}</td>
-                <td data-label="الإجمالي"><span><strong><bdi>{egp(item.total)}</bdi></strong>{item.money.state === "part" && <><br /><small>باقي <bdi>{egp(item.money.rest)}</bdi></small></>}</span></td>
+                <td data-label="الإجمالي"><span><strong><bdi>{egp(item.total)}</bdi></strong>{item.money.state === "part" && <small className="cell-note">باقي <bdi>{egp(item.money.rest)}</bdi></small>}</span></td>
                 <td data-label="الحالة"><span className="job-status" data-tone={orderTones[item.status]}>{statusLabels[item.status]}</span></td>
                 <td data-label="إجراءات">
                   <RowMenu label={`إجراءات الطلب ${item.number}`} items={[

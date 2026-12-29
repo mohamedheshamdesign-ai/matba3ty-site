@@ -31,7 +31,7 @@ const text = (value: unknown) => typeof value === "string";
 const optional = (value: unknown, check: (value: unknown) => boolean) =>
   value === undefined || check(value);
 
-function isCartItem(value: unknown): value is CartItem {
+export function isCartItem(value: unknown): value is CartItem {
   const item = value as Partial<CartItem> | null;
   return !!item && lineSchema.safeParse(item).success &&
     text(item.key) && !!item.key && text(item.name) && text(item.options) &&

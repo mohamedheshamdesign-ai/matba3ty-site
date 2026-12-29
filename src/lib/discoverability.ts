@@ -22,6 +22,23 @@ export const previewOnly = isStaging() || site.protocol !== 'https:' || process.
 export const CONTENT_LAST_MODIFIED = new Date('2026-12-29T00:00:00Z');
 export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
 
+/** Search results show about 155 characters. End on a whole sentence, or on
+ * a clause with «…», instead of letting the search engine cut mid-word. */
+export function snippet(text:string,max=155) {
+  const clean=text.replace(/\s+/g,' ').trim();
+  if (clean.length<=max) return clean;
+  const head=clean.slice(0,max-1);
+  const sentence=Math.max(...['. ','؟ ','! '].map(mark=>head.lastIndexOf(mark)));
+  if (sentence>=max/2) return head.slice(0,sentence+1);
+  const clause=Math.max(...['، ',' — ',', ','; '].map(mark=>head.lastIndexOf(mark)));
+  return `${head.slice(0,clause>=max/2 ? clause : head.lastIndexOf(' ')).trim()}…`;
+}
+
+/** What a product says about itself first, then one honest line on price. */
+export function productSummary(about:string,tail:string) {
+  return about ? `${snippet(about,154-tail.length)} ${tail}` : tail;
+}
+
 export function pageInfo(path:string,title:string,description:string,english=false):Metadata {
   return {
     title:english ? {absolute:`${title} | Matba3ty`} : title,
@@ -61,7 +78,7 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
     ? `${product.name} في مصر`
     : `طباعة ${product.name} في مصر`;
   const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
-  const summary=(english?product.seoDescriptionEn:product.seoDescription) || copy;
+  const summary=snippet((english?product.seoDescriptionEn:product.seoDescription) || copy);
   const base=pageInfo(canonical,title,summary,english);
   return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en,'x-default':ar}:undefined},
     openGraph:{...base.openGraph,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
@@ -109,6 +126,19 @@ export function productData(product:Listing,copy:string,english=false,category?:
     {'@type':'BreadcrumbList',itemListElement:crumbs},
     ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
     ...(video?[{'@type':'VideoObject',name:video.alt,description:video.alt,contentUrl:new URL(video.src,site).href,...(video.poster?{thumbnailUrl:new URL(video.poster,site).href}:{})}]:[]),
+  ]});
+}
+
+/** A plain page's place in the site: what it is and where it sits. */
+export function pageData(type:'AboutPage'|'ContactPage'|'CollectionPage'|'WebPage',path:string,name:string,copy:string,english=false,items?:{name:string;path:string}[]) {
+  const url=new URL(path,site).href;
+  return structured({'@context':'https://schema.org','@graph':[
+    {'@type':type,name,description:copy,url,inLanguage:english?'en-EG':'ar-EG',isPartOf:{'@type':'WebSite',name:'مطبعتي',alternateName:'Matba3ty',url:new URL('/',site).href},
+      ...(items?.length?{mainEntity:{'@type':'ItemList',itemListElement:items.map((item,i)=>({'@type':'ListItem',position:i+1,name:item.name,url:new URL(item.path,site).href}))}}:{})},
+    {'@type':'BreadcrumbList',itemListElement:[
+      {'@type':'ListItem',position:1,name:english?'Matba3ty':'الرئيسية',item:new URL('/',site).href},
+      {'@type':'ListItem',position:2,name,item:url},
+    ]},
   ]});
 }
 

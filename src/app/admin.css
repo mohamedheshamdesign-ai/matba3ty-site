@@ -148,7 +148,7 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .list-search > input { width: 100%; }
 .list-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .list-filters > .list-search { flex: 1 1 260px; }
-.lead-when { display: block; }
+.lead-when, .cell-note { display: block; }
 .lead-when[dir="ltr"] { width: fit-content; }
 .admin-main .list-filters > select { flex: none; width: auto; min-width: 150px; }
 .admin-main .lead-table details { padding: 0; border: 0; background: none; }
@@ -220,7 +220,15 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
   .admin-table:not(.price-table-grid) td:first-child { display: block; padding-inline-end: 52px; font-size: 15.5px; }
   .admin-table:not(.price-table-grid) td:first-child::before, .admin-table:not(.price-table-grid) td[data-label="إجراءات"]::before { display: none; }
   .admin-table:not(.price-table-grid) td[data-label="إجراءات"] { position: absolute; top: 6px; inset-inline-end: 6px; width: auto; padding: 0; }
+  .admin-table:not(.price-table-grid) td[data-empty] { display: none; }
   .row-menu-button { width: 46px; height: 46px; }
+  /* The six newest requests on the home screen: two short lines each. */
+  .admin-table.home-leads:not(.price-table-grid) tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 10px 14px; }
+  .admin-table.home-leads:not(.price-table-grid) td { display: block; width: auto; padding: 0; color: var(--slate-600); font-size: 14px; }
+  .admin-table.home-leads:not(.price-table-grid) td[data-empty], .admin-table.home-leads:not(.price-table-grid) td[data-label]::before { display: none; }
+  .whatsapp-queue .row.between > small { order: 1; flex: 1 1 100%; }
+  .admin-table.home-leads:not(.price-table-grid) td:first-child { flex: 1 1 100%; padding: 0; color: var(--navy-800); }
+  .admin-table.home-leads:not(.price-table-grid) td[data-label="الوقت"] { margin-inline-start: auto; }
 }
 
 /* ---------- Status marks ---------- */

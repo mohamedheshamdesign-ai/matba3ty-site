@@ -28,9 +28,9 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
               {" "}
               ·{" "}
               <bdi dir="ltr">
-                {item.width} × {item.height}
+                {item.width / 10} × {item.height / 10}
               </bdi>{" "}
-              مم
+              سم
             </span>
           )}
           {!!item.fileCount && <span> · عدد الملفات {item.fileCount}</span>}
@@ -53,7 +53,7 @@ export function quoteMessage(quote: Quote, phone: string) {
     `عرض سعر ${quote.number}`,
     ...quote.items.map(
       (i) =>
-        `${i.title} × ${i.quantity}${i.width ? ` — ${i.width} × ${i.height} مم` : ""}`,
+        `${i.title} × ${i.quantity}${i.width ? ` — ${i.width / 10} × ${(i.height ?? 0) / 10} سم` : ""}`,
     ),
     quote.offer
       ? `الإجمالي المؤكد شامل التسليم: ${egp(quote.offer.total)}`

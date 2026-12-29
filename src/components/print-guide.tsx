@@ -4,8 +4,6 @@ import type {PublicCatalog} from '@/lib/pricing';
 import type {guideSamples} from '@/lib/listing';
 import {structured,translated} from '@/lib/discoverability';
 import {guidePath,guides} from '@/lib/guides';
-import {ProductVideo} from './product-video';
-import { SHOW_BUNDLED_MOTION } from '@/lib/product-video';
 
 const answers = [
   ['إيه الورق المناسب للكارت؟','لو الكارت هيتكتب عليه، اسأل عن خامة تقبل الكتابة وجرّب القلم على عيّنة. لو فيه صورة كبيرة، قارن انعكاس الضوء على العيّنة قبل ما تختار التشطيب.',
@@ -28,8 +26,8 @@ const artwork = [
     'Which file should I upload?','Use a PDF with embedded fonts and one page per side in print order. PNG, JPG, PSD and PDF or PostScript compatible AI designs are also supported, up to 20 MiB per file. Check image quality at final size and confirm colour settings before export.'],
   ['لو الضهر غلط أعمل إيه؟','صحّح الصفحة التانية وراجع الوجهين والكمية قبل ما تبعت. لو طلبك اتسجل من الموقع برقم طلب، تقدر تطلب تعديل النسخة من صفحة التتبّع قبل اعتمادها؛ ولو طلبت على واتساب، التعديل بيتم على واتساب قبل التنفيذ. ألوان الشاشة ممكن تختلف عن الطباعة.',
     'What if the back is wrong?','Before adding to the cart, correct page two, replace the complete file and check both sides and quantity again. After ordering, request a revision in tracking before approving the latest proof. Screen and print colours can differ.'],
-  ['ينفع أكرّر الطلب؟','لو طلبك السابق اتسجل من الموقع برقم طلب، افتح التتبّع واختاره وراجع الملف والمواصفات والسعر الحالي. ولو طلبت على واتساب، ابعتلنا من نفس الرقم وهنراجع معاك تكرار نفس الطلب بسعر اليوم قبل التنفيذ.',
-    'Can I reorder?','Open the previous job in tracking. If repeat ordering is available, check the file, specifications, current price and shipping. Approve the new proof even when the artwork is unchanged.'],
+  ['ينفع أكرّر الطلب؟','لو طلبك السابق اتسجل من الموقع برقم طلب، افتح التتبّع واختاره وراجع الملف والمواصفات والسعر الحالي. ولو طلبت على واتساب، افتح «تتبّع طلبك» من نفس الجهاز ودوس «اطلب تاني»: هتلاقي نفس الاختيارات بسعر النهاردة. أو ابعتلنا من نفس الرقم وهنراجع معاك.',
+    'Can I reorder?','Open the previous job in tracking. On the device you ordered from, your last WhatsApp requests are listed there too, at today’s price. If repeat ordering is available, check the file, specifications, current price and shipping. Approve the new proof even when the artwork is unchanged.'],
 ] as const;
 /** The header link «إزاي تطلب؟» lands here, so ordering comes before paper. */
 const orderSteps = [
@@ -107,18 +105,10 @@ export function PrintGuide({catalog,samples,en=false}:{catalog:PublicCatalog;sam
              {i===0?(catalog.requestsOpen?<Link className="text-link" href="/quote">{en?'Request a quote in Arabic':'اطلب عرض سعر'}</Link>:<p className="notice" role="status">{en?'Order on WhatsApp and we will confirm price and production with you.':'اطلب على واتساب وهنأكد السعر والتنفيذ معاك.'}</p>):<Link className="text-link" href="/track">{en?'Review existing requests in Arabic':'راجع طلباتك السابقة'}</Link>}
           </section>)}
         </div>
-         <aside className="stack"><h2>{en?'From the catalog':'عيّنات من القائمة'}</h2>{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
+         <aside className="stack"><h2>{en?'Good places to start':'منتجات تبدأ بيها'}</h2>{!catalog.requestsOpen && <p className="notice">{en?'Original catalog images are for browsing and are not confirmed production samples.':'صور القائمة الأصلية للتصفح وليست عيّنات إنتاج مؤكدة.'}</p>}{samples.map(p=><Link key={p.id} href={`${en&&translated(p)?'/en':''}/products/${p.slug}`}>
           <Artwork image={p.image} kind={p.artwork} eager={p===samples[0]} alt={en?'':p.imageAlt}/><strong>{en?`${p.englishName || (p.id.includes('cards')?'Business cards':'Flyers')}${translated(p)?'':' (Arabic)'}`:p.name}</strong>
-        </Link>)}<Link className="text-link" href="/#products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
+        </Link>)}<Link className="text-link" href="/products">{en?'Browse all products in Arabic':'شوف كل المطبوعات'}</Link></aside>
       </div>
-      {!en && SHOW_BUNDLED_MOTION && <section aria-label="شرح بالفيديو">
-        <h2>شرح سريع بالفيديو</h2>
-        <div className="explainer-grid">
-          <ProductVideo productName="إزاي تطلب" video={{src:'/shop/motion/explainer-how-to-order.mp4',poster:'/shop/motion/explainer-how-to-order-poster.webp',alt:'فيديو شرح: إزاي تطلب من مطبعتي في خطوات بسيطة'}} />
-          <ProductVideo productName="تجهيز ملف الطباعة" video={{src:'/shop/motion/explainer-prepare-file.mp4',poster:'/shop/motion/explainer-prepare-file-poster.webp',alt:'فيديو شرح: إزاي تجهز ملفك للطباعة'}} />
-          <ProductVideo productName="الفرق بين التشطيبات" video={{src:'/shop/motion/explainer-finishing.mp4',poster:'/shop/motion/explainer-finishing-poster.webp',alt:'فيديو شرح: الفرق بين المطفي واللامع والسوفت تاتش'}} />
-        </div>
-      </section>}
     </article>
   </StoreFrame>;
 }

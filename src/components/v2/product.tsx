@@ -24,6 +24,7 @@ import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./choices";
 import { WhatsAppIcon } from "./storefront";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
+import { rememberOrder } from "./recent";
 
 // One configurator for every product. The combination table in the page
 // gives an instant price while the customer picks; the server then prices
@@ -285,7 +286,7 @@ export function ProductConfigurator({ catalog, product }: {
   const openPack = product.packs?.length === 1 && /حسب طلبك/.test(product.packs[0].name);
   const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
   const optionsText = answer?.result?.options ||
-    [...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
+    [product.pricedSize && `المقاس: ${product.pricedSize}`, ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
   const hasQuantity = Boolean(quantityGroup) || technical || product.listed;
 
@@ -382,20 +383,22 @@ export function ProductConfigurator({ catalog, product }: {
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
 
+  const cartItem = () => ({
+    ...line,
+    selectedChoices: groups.length ? picks : line.selectedChoices,
+    name: product.name,
+    fileName: "",
+    options: optionsText,
+    price: String(price ?? 0),
+    packs: 1,
+    design: designText(design),
+    priceState: price === null ? "quote" as const : "confirmed" as const,
+  });
+
   async function saveToCart() {
     setCartState("busy");
     setError("");
-    const item = {
-      ...line,
-      selectedChoices: groups.length ? picks : line.selectedChoices,
-      name: product.name,
-      fileName: "",
-      options: optionsText,
-      price: String(price ?? 0),
-      packs: 1,
-      design: designText(design),
-      priceState: price === null ? "quote" as const : "confirmed" as const,
-    };
+    const item = cartItem();
     try {
       await updateCart((current) => {
         if (editingKey && current.some((entry) => entry.key === editingKey))
@@ -424,7 +427,8 @@ export function ProductConfigurator({ catalog, product }: {
     : checking ? "جاري الحساب…"
     : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";
   const confirmLink = orderHref ? (
-    <WhatsAppLeadLink className="button whatsapp" href={orderHref} lead={orderLead}>
+    <WhatsAppLeadLink className="button whatsapp" href={orderHref} lead={orderLead}
+      onClick={() => rememberOrder([{ ...cartItem(), key: "line" }])}>
       <WhatsAppIcon size={22} /> أكد على واتساب
     </WhatsAppLeadLink>
   ) : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>;
@@ -448,7 +452,7 @@ export function ProductConfigurator({ catalog, product }: {
       {groups.length > 0 && (
         <CustomerChoices productSlug={product.slug} groups={groups} selected={picks} onChange={pick}
           hideQuantityGroup={Boolean(quantityGroup) && !quoteMode}
-          pricedGroupIds={product.priceMatrixGroupIds} />
+          pricedGroupIds={quoteMode ? groups.map((group) => group.groupId) : product.priceMatrixGroupIds} />
       )}
       {quantityGroup && !quoteMode && (
         <QuantityTable group={quantityGroup}

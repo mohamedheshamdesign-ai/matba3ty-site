@@ -8,13 +8,15 @@ import { whatsappUrl } from "@/lib/whatsapp-order";
 import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
-import {pageInfo} from '@/lib/discoverability';
-export const metadata = pageInfo('/contact','تواصل مع مطبعتي','طرق التواصل المتاحة لمراجعة مواصفات الطباعة أو الاستفسار عن عرض سعر وطلب سابق.');
+import {pageData,pageInfo} from '@/lib/discoverability';
+const contact = 'كلم مطبعتي على واتساب بنوع المطبوعات والكمية ومحافظتك، حتى لو مش معاك تصميم، وتابع طلبك السابق أو عرض السعر من الموقع.';
+export const metadata = pageInfo('/contact','تواصل معانا على واتساب',contact);
 export default async function Contact() {
   const catalog = shellCatalog(publicCatalogForState(await readState()));
   const { whatsapp, email, address } = catalog.settings;
   return (
     <StoreFrame catalog={catalog}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={pageData('ContactPage','/contact','تواصل مع مطبعتي',contact)} />
       <article className="reading stack">
         <h1 className="page-title">تواصل مع مطبعتي</h1>
         {catalog.requestsOpen ? <p>لو بتسأل عن شغل جديد، ابعت لنا نوع المطبوعات والكمية والمحافظة، حتى لو مش معاك تصميم.</p>

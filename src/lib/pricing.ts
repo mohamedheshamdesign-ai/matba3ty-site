@@ -8,7 +8,7 @@ import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
 import { selectionKey } from "./combination-price";
-import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
+import { autoCombinationPrices, autoPriceForSelection, pricedSize } from "./auto-pricing";
 import { visibleCategories } from "./categories";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
 import {
@@ -204,7 +204,10 @@ export function priceLine(
       config, product, selected,
       { quantity: line.quantity, sides: line.sides as 1 | 2 },
     );
-    const options = [summary, ...extras].filter(Boolean).join(" · ");
+    // The size the price stands on travels with the choices, so the page,
+    // the cart, the WhatsApp message and the record all name it.
+    const size = pricedSize(config, product);
+    const options = [size && `المقاس: ${size}`, summary, ...extras].filter(Boolean).join(" · ");
     if (total === null) throw quoteError(options || product.name, quantity);
     const price = new Decimal(total);
     return {
@@ -494,14 +497,15 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   // the default selection only. Technical mapping IDs (paper/finishing) and
   // unassigned library groups never leave the server.
   const publicChoices = (product: ShopConfig["products"][number]) => {
-    // The page opens on the cheapest priced choices, so only those may say
-    // "suggested". Otherwise the page selects one paper and suggests another.
+    // The page opens on the cheapest priced choices, and on the default of
+    // every other group, so only those may say "suggested". Otherwise the
+    // page selects one paper and suggests another.
     const opening = displayCombinations(product).filter((entry) => Number(entry.price) > 0)
       .sort((a, b) => Number(a.price) - Number(b.price))[0]?.selections;
-    const hintOf = (groupId: string, value: { id: string; hint: string }) => {
+    const hintOf = (group: { id: string; defaultValueId: string }, value: { id: string; hint: string }) => {
       const hint = fixSalesClaim(value.hint);
-      const open = opening?.find((entry) => entry.groupId === groupId);
-      return hint === "اختيار مقترح" && open && open.valueId !== value.id ? "" : hint;
+      const open = opening?.find((entry) => entry.groupId === group.id)?.valueId ?? group.defaultValueId;
+      return hint === "اختيار مقترح" && open !== value.id ? "" : hint;
     };
     return resolveCustomerChoices(config, product).map((group) => ({
       id: group.id,
@@ -511,7 +515,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       values: group.values.map((value) => ({
         id: value.id,
         label: fixSalesClaim(value.label),
-        hint: hintOf(group.id, value),
+        hint: hintOf(group, value),
         priceDelta: value.priceDelta,
         ...(value.sides ? { sides: value.sides } : {}),
         ...(value.quantity ? { quantity: value.quantity } : {}),
@@ -552,7 +556,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricedSize: pricedSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -607,6 +611,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           quantities,
           saleMode,
           customerChoices: publicChoices(product),
+          pricedSize: pricedSize(config, product),
           pricingMode: product.pricingMode,
           startingPrice: product.startingPrice,
           startingPriceUnit: product.startingPriceUnit,

@@ -384,7 +384,7 @@ export function Header({
         <div className="announcement" role="region" aria-label={en ? "Notice" : "تنبيه"}>{en ? "Demo with unapproved data and prices. Do not use real details." : "نسخة تجريبية ببيانات وأسعار غير معتمدة. لا تستخدم بيانات حقيقية."}</div>
       )}
       {en && !catalog.demo && (
-        <div className="announcement" lang="en" dir="ltr">
+        <div className="announcement" lang="en" dir="ltr" role="region" aria-label="Language note">
           English guide pages — ordering is completed in Arabic on WhatsApp.
         </div>
       )}

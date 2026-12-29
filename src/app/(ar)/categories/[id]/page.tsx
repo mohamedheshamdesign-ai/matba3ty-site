@@ -6,7 +6,7 @@ import { Home } from "@/components/v2/storefront";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { categoryPath } from "@/lib/categories";
-import { pageInfo, previewOnly, structured, site } from "@/lib/discoverability";
+import { pageInfo, previewOnly, snippet, structured, site } from "@/lib/discoverability";
 
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 // ISR 60s (FE-02): catalog changes appear within a minute; quote/order
@@ -40,10 +40,12 @@ export async function generateMetadata({
     .map((p) => p.name)
     .join("، ");
   const baseTitle = category.seoTitle || (category.name.includes('طباعة') ? category.name : `طباعة ${category.name}`);
-  const title = baseTitle.includes('في مصر') ? baseTitle : `${baseTitle} في مصر — اطلب على واتساب`;
-  const description =
+  // The layout adds «| مطبعتي»; a title past about 60 letters gets cut.
+  const place = baseTitle.includes('في مصر') ? baseTitle : `${baseTitle} في مصر`;
+  const title = place.length <= 34 ? `${place} — اطلب على واتساب` : place;
+  const description = snippet(
     category.seoDescription ||
-    `طباعة ${category.name} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`;
+    `طباعة ${category.name} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`);
   const base = pageInfo(categoryPath(category.id), title, description);
   return {
     ...base,

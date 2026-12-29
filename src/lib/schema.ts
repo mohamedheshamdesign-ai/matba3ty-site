@@ -373,6 +373,8 @@ export const configSchema = z
       })).max(200),
     })).max(60).default([]),
     workbook20261224Applied: z.boolean().default(false),
+    // Set once choices that cannot suit their product were taken away.
+    choiceFit20261229Applied: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     settings: settingsSchema,

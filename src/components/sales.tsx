@@ -247,6 +247,7 @@ export function QuickOrder({
   }
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [progress, setProgress] = useState(0);
+  const [designName, setDesignName] = useState("");
   async function run(fn: () => Promise<void>) {
     setError("");
     setBusy(true);
@@ -393,6 +394,7 @@ export function QuickOrder({
               const nextProduct = next && catalog.products.find(p=>p.id===next.product);
               if (nextProduct) setLine(initial(nextProduct, next));
               form.reset();
+              setDesignName("");
             });
         }}
       >
@@ -493,14 +495,18 @@ export function QuickOrder({
               ))}
           </>
         )}
-        <label>
+        <label className="upload-box">
           ملف التصميم
           <input
             name="design"
             type="file"
+            className="picker-input"
             required
             accept=".pdf,.ai,.psd,.png,.jpg,.jpeg"
+            onChange={(event) => setDesignName(event.target.files?.[0]?.name ?? "")}
           />
+          <span className="picker-action">اختار الملف</span>
+          <small role="status">{designName ? <bdi>{designName}</bdi> : "PDF أو AI أو PSD أو PNG أو JPG، حتى 20 ميجا"}</small>
         </label>
         {busy && <progress value={progress} max={100} />}
         <button

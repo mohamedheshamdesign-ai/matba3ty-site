@@ -28,6 +28,11 @@ type Attachment = { id: string; name: string };
 const specLabels = (product: unknown, selected: SelectedChoice[] | undefined) =>
   choiceLabels(resolvedChoices(product).filter((group) => !group.values.every((value) => value.quantity)), selected);
 
+/** Customers measure in centimetres; the record keeps millimetres. */
+const toCm = (mm: string) => (mm ? String(Number(mm) / 10) : "");
+const toMm = (cm: string) => (cm ? Math.round(Number(cm) * 100) / 10 : undefined);
+
+/** `width` and `height` hold what the customer typed, in centimetres. */
 function blank(id: string, product = "") {
   return {
     id,
@@ -188,8 +193,9 @@ export function QuoteRequest({
   initial: string;
   fields?: QuoteFields;
 }) {
+  const carriedSize = { width: toCm(fields?.width ?? ""), height: toCm(fields?.height ?? "") };
   const [items, setItems] = useState(() => {
-    const first = { ...blank("first", initial), ...fields };
+    const first = { ...blank("first", initial), ...fields, ...carriedSize };
     if (!first.selectedChoices.length && initial) {
       const product = [...catalog.products, ...catalog.inquiries]
         .find((item) => item.id === initial);
@@ -244,7 +250,7 @@ export function QuoteRequest({
     if (!review) {
       if (items.some((i) => !!i.width !== !!i.height))
         return setError(
-          "اكتب العرض والارتفاع مع بعض بالمليمتر، أو سيب الاتنين فاضيين.",
+          "اكتب العرض والارتفاع مع بعض بالسنتيمتر، أو سيب الاتنين فاضيين.",
         );
       if (items.some((i) => !Number(i.quantity) || Number(i.quantity) < 1))
         return setError("اكتب الكمية المطلوبة لكل مطبوع قبل المراجعة.");
@@ -272,8 +278,8 @@ export function QuoteRequest({
             i.selectedChoices,
           ),
           quantity: Number(i.quantity),
-          width: i.width ? Number(i.width) : undefined,
-          height: i.height ? Number(i.height) : undefined,
+          width: toMm(i.width),
+          height: toMm(i.height),
           files: i.files.map((f) => f.id),
         })),
       });
@@ -291,7 +297,8 @@ export function QuoteRequest({
     const labelText = specLabels(product, item.selectedChoices).join(" · ");
     let cleanNotes = item.notes.trim();
     if (labelText && cleanNotes.startsWith(labelText)) cleanNotes = cleanNotes.slice(labelText.length).replace(/^[\s·—-]+/, "");
-    return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", labelText, cleanNotes]
+    const size = item.width && item.height ? `مقاس ${item.width} × ${item.height} سم` : "";
+    return [product?.name || "طلب مخصص", item.quantity ? `الكمية ${item.quantity}` : "", size, labelText, cleanNotes]
       .filter(Boolean).join(" — ");
   });
   const whatsapp = catalog.settings.whatsapp;
@@ -394,7 +401,7 @@ export function QuoteRequest({
                           <bdi dir="ltr">
                             {i.width} × {i.height}
                           </bdi>{" "}
-                          مم
+                          سم
                         </p>
                       )}
                       {(() => {
@@ -472,8 +479,8 @@ export function QuoteRequest({
                               if (carried && i.id === "first" && fields) {
                                 setCarried(false);
                                 const sameSize =
-                                  i.width === fields.width &&
-                                  i.height === fields.height;
+                                  i.width === carriedSize.width &&
+                                  i.height === carriedSize.height;
                                 change(i.id, {
                                   ...patch,
                                   ...(sameSize && { width: "", height: "" }),
@@ -485,7 +492,7 @@ export function QuoteRequest({
                             }}
                           />
                         </div>
-                        <label>
+                        <label className="field">
                           الكمية المطلوبة
                           <input
                             type="number"
@@ -531,16 +538,16 @@ export function QuoteRequest({
                         );
                       })()}
                       <details open={i.width || i.height ? true : undefined}>
-                        <summary>مقاس خاص بالمليمتر (اختياري)</summary>
+                        <summary>مقاس خاص بالسنتيمتر (اختياري)</summary>
                         <div className="grid two">
                           {(["width", "height"] as const).map((k) => (
-                            <label key={k}>
-                              {k === "width" ? "العرض" : "الارتفاع"} بالمليمتر
+                            <label className="field" key={k}>
+                              {k === "width" ? "العرض" : "الارتفاع"} بالسنتيمتر
                               <input
                                 type="number"
                                 min="0.1"
                                 step="0.1"
-                                max="100000"
+                                max="10000"
                                 name={k}
                                 value={i[k]}
                                 onChange={(e) =>
@@ -551,7 +558,7 @@ export function QuoteRequest({
                           ))}
                         </div>
                       </details>
-                      <label>
+                      <label className="field">
                         الاستخدام والمواصفات المطلوبة
                         <textarea
                           name="notes"
@@ -630,7 +637,7 @@ export function QuoteRequest({
                   </section>
                   <section className="panel stack">
                     <h2>التواصل والتسليم</h2>
-                    <label>
+                    <label className="field">
                       الاسم
                       <input
                         name="name"
@@ -644,7 +651,7 @@ export function QuoteRequest({
                         }
                       />
                     </label>
-                    <label>
+                    <label className="field">
                       رقم الموبايل المصري
                       <input
                         name="phone"
@@ -663,7 +670,7 @@ export function QuoteRequest({
                         }
                       />
                     </label>
-                    <label>
+                    <label className="field">
                       المحافظة
                       <small>المحافظة بس دلوقتي عشان نقدّر التسليم. العنوان بالتفصيل هناخده على واتساب بعد ما توافق على العرض.</small>
                       <select

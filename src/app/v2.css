@@ -199,12 +199,14 @@ tbody tr:last-child td { border-bottom: 0; }
 
 /* ---------- Product page / configurator ---------- */
 .upload-box {
-  display: flex; flex-direction: column; align-items: flex-start;
+  position: relative; display: flex; flex-direction: column; align-items: flex-start;
   border: 1.5px dashed var(--slate-400); border-radius: var(--radius-l); background: var(--surface); cursor: pointer; font-weight: 800;
 }
 .upload-box:hover { border-color: var(--accent); }
 .upload-box small { font-weight: 400; color: var(--slate-600); }
-.picker-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* Form rules give every input a full width; the hidden file input must stay
+   one pixel, or it covers its neighbours and widens the page on a phone. */
+.upload-box input.picker-input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
 .upload-box:has(.picker-input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .picker-action {
   display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px;

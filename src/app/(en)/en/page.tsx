@@ -4,13 +4,23 @@ import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { shellCatalog } from "@/lib/listing";
 export const dynamic = "force-dynamic";
-import {pageInfo} from '@/lib/discoverability';
-import {translated} from '@/lib/discoverability';
-export const metadata = {...pageInfo('/en','Print catalog in Egypt','Browse the Matba3ty print catalog and artwork guide. Availability and specifications are confirmed with the shop team on WhatsApp.',true),alternates:{canonical:'/en',languages:{'ar-EG':'/','en-EG':'/en','x-default':'/'}}};
+import {pageData,pageInfo,translated} from '@/lib/discoverability';
+import {categoryNamesEn} from '@/lib/categories';
+const about='Business cards, flyers, stickers, packaging and banners printed in Egypt. Browse Matba3ty in English, then confirm price and production on WhatsApp.';
+export const metadata = {...pageInfo('/en','Online printing in Egypt',about,true),alternates:{canonical:'/en',languages:{'ar-EG':'/','en-EG':'/en','x-default':'/'}}};
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
+  const products = [...catalog.products, ...catalog.inquiries].filter(translated);
+  const groups = [...catalog.categories.map((category) => category.id).filter((id) => categoryNamesEn[id]), ""]
+    .map((id) => ({
+      name: categoryNamesEn[id] ?? "More products",
+      items: products.filter((item) => id ? item.categoryId === id : !categoryNamesEn[item.categoryId]),
+    }))
+    .filter((group) => group.items.length);
   return (
     <StoreFrame catalog={shellCatalog(catalog)} locale="en">
+      <script type="application/ld+json" dangerouslySetInnerHTML={pageData("CollectionPage","/en","Online printing in Egypt",about,true,
+        products.map((item) => ({ name: item.englishName!, path: `/en/products/${item.slug}` })))} />
       <article lang="en" dir="ltr" className="panel reading stack">
         <div className="row between">
           <h1 className="page-title">{catalog.settings.home?.englishHeading || "Ordering print in Egypt"}</h1>
@@ -39,12 +49,19 @@ export default async function EnglishGuide() {
           </Link>
         </div>
         </>}
-        {[...catalog.products,...catalog.inquiries].filter(translated).length > 0 && (
-          <section>
+        {groups.length > 0 && (
+          <section className="english-groups">
             <h2>Products</h2>
-            <ul className="stack">
-              {[...catalog.products,...catalog.inquiries].filter(translated).map(item=><li key={item.id}><Link href={`/en/products/${item.slug}`} className="text-link">{item.englishName}</Link></li>)}
-            </ul>
+            {groups.map((group) => (
+              <details key={group.name}>
+                <summary>{group.name} ({group.items.length})</summary>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.id}><Link href={`/en/products/${item.slug}`} className="text-link">{item.englishName}</Link></li>
+                  ))}
+                </ul>
+              </details>
+            ))}
           </section>
         )}
         {catalog.requestsOpen && <><h2>How ordering works</h2><p>
@@ -52,7 +69,7 @@ export default async function EnglishGuide() {
           the Arabic product page. You will see the print total before
           shipping; shipping and the final price are confirmed on WhatsApp
           before production. For custom work, send
-          your brief with quantity, optional dimensions in millimetres and a
+          your brief with quantity, optional dimensions in centimetres and a
           mobile number. You can include multiple items. Accepting a quote lets
           the team follow up about production on WhatsApp. There is no online payment.
         </p>

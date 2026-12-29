@@ -23,7 +23,9 @@
   grid-template-columns: 1fr auto; grid-template-areas: "logo actions" "search search";
 }
 .wordmark { grid-area: logo; justify-self: start; min-height: 48px; display: inline-flex; align-items: center; }
-.wordmark img { height: 38px; width: auto; }
+/* max-width: none keeps the logo at its full width when the header is tight;
+   the search field gives way instead. */
+.wordmark img { height: 38px; width: auto; max-width: none; }
 .header-actions { grid-area: actions; display: flex; align-items: center; gap: 4px; }
 .bag, .menu-button {
   position: relative; display: inline-grid; place-items: center; width: 48px; height: 48px;
@@ -373,9 +375,10 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .product-video :is(video, img) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; background: var(--mist); }
 .product-video figcaption { margin-top: 8px; font-size: 14px; color: var(--slate-600); }
 .product-video-play { position: absolute; inset-inline-start: 12px; top: 12px; min-height: 44px; padding: 6px 16px; border: 0; border-radius: var(--radius-pill); background: #fff; font-weight: 800; }
-.explainer-grid { display: grid; gap: 24px; margin-top: 24px; }
-.explainer-grid .product-video :is(video, img) { aspect-ratio: 16 / 9; }
-@media (min-width: 900px) { .explainer-grid { grid-template-columns: repeat(3, 1fr); } }
+.english-groups { display: grid; gap: 8px; }
+.english-groups ul { display: grid; gap: 4px 24px; margin: 0; padding: 0 0 12px; list-style: none; }
+.english-groups li a { display: inline-block; padding: 10px 0; }
+@media (min-width: 700px) { .english-groups ul { grid-template-columns: repeat(2, 1fr); } }
 /* On a phone the choices come right after the photos, the 3D view later. */
 @media (max-width: 899px) {
   .product-media, .product-photos { display: contents; }
@@ -498,6 +501,15 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .cart-page h1 { font-size: clamp(26px, 4vw, 34px); }
 .cart-page small { font-size: 14px; }
 .cart-empty { align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
+.recent-repeat { margin-top: 24px; }
+.tracking-wrap .recent-repeat { margin-top: 0; }
+.recent-repeat h2 { font-size: 20px; }
+.recent-repeat-head, .recent-repeat li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recent-repeat ul { list-style: none; margin: 0; padding: 0; }
+.recent-repeat li { padding-block: 12px; border-top: 1px solid var(--line); }
+.recent-repeat li > div { display: grid; gap: 2px; min-width: 0; }
+.recent-repeat li strong { overflow-wrap: anywhere; }
+.recent-repeat li .button { flex: none; }
 .cart-layout { display: grid; gap: 20px; align-items: start; }
 @media (min-width: 900px) { .cart-layout { grid-template-columns: 1.5fr 1fr; gap: 36px; } }
 .cart-line { display: flex; flex-direction: column; gap: 8px; padding: 16px; }

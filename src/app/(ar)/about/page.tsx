@@ -4,12 +4,14 @@ import { publicCatalogForState } from "@/lib/pricing";
 import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
-import {pageInfo} from '@/lib/discoverability';
-export const metadata = pageInfo('/about','عن مطبعتي','اتعرّف على مطبعتي في مصر وطريقة اختيار المطبوعات وطلب التسعير ومراجعة التصميم.');
+import {pageData,pageInfo} from '@/lib/discoverability';
+const about = 'مطبعتي مطبعة أونلاين في مصر: اختار المطبوعات والمواصفات من الموقع، وراجع التصميم معانا، والسعر والتنفيذ بيتأكدوا على واتساب قبل ما نبدأ.';
+export const metadata = pageInfo('/about','إحنا مين وإزاي بنطبع طلبك',about);
 export default async function About() {
   const catalog = shellCatalog(publicCatalogForState(await readState()));
   return (
     <StoreFrame catalog={catalog}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={pageData('AboutPage','/about','عن مطبعتي',about)} />
       <article className="panel reading stack">
         <h1 className="page-title">عن {catalog.settings.shopName}</h1>
         <p className="whitespace">
@@ -23,7 +25,7 @@ export default async function About() {
           إزاي تجهّز تصميمك للطباعة؟
         </Link>
         <div className="row">
-          <Link className="button" href="/#products">
+          <Link className="button" href="/products">
             تصفّح المطبوعات
           </Link>
         </div>

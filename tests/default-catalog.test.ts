@@ -119,7 +119,8 @@ describe("clean default catalog", () => {
     expect(groupsOf("educational-notes-printing")).toEqual(["paper-type", "sides", "quantity"]);
     expect(groupsOf("rubber-stamps")).toEqual(["quantity-small"]);
     expect(groupsOf("printing-canvas")).toEqual(["size-banner", "quantity-small"]);
-    expect(groupsOf("printing-seethrough")).toEqual(["banner-material", "size-banner", "quantity-small"]);
+    // See-through film is one material: banner materials never belonged to it.
+    expect(groupsOf("printing-seethrough")).toEqual(["size-banner", "quantity-small"]);
     expect(groupsOf("printing-banners")).toEqual(["banner-material", "size-banner", "quantity-small"]);
     expect(groupsOf("printing-flex")).toEqual(["banner-material", "size-banner", "quantity-small"]);
     expect(groupsOf("printing-vinyl")).toEqual(["sticker-material", "size-banner", "quantity-small"]);
@@ -135,15 +136,16 @@ describe("clean default catalog", () => {
     expect(appointment.image).toBe("appointment-cards-printing-egypt-main");
     expect(appointment.imageAlt).toContain("كروت مواعيد");
     // Per-product overrides are only seeded additions (launch
-    // paper/protection deltas, the owner priced workbook's deltas)
-    // and disabling values where they do not apply.
+    // paper/protection deltas, the owner priced workbook's deltas),
+    // disabling values where they do not apply, and blanking an example
+    // that belongs to another product (bag sizes on boxes).
     expect(
       config.products.every((product) =>
         product.customerChoices.every(
           (assignment) =>
             assignment.valueOverrides.every(
               (override) =>
-                override.enabled === false ||
+                override.enabled === false || override.hint === "" ||
                 (override.enabled && override.priceDelta !== undefined),
             ),
         ),

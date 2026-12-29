@@ -6,6 +6,8 @@ type DetailedProduct = {
   name: string;
   details?: ProductDetails;
   customerChoices?: unknown;
+  /** Finished size behind an automatic price, e.g. «A5 (14.8 × 21 سم)». */
+  pricedSize?: string;
 };
 
 /**
@@ -41,6 +43,7 @@ export function ProductDetailsSection({ product }: { product: DetailedProduct })
           <summary><h2>المواصفات والاختيارات</h2></summary>
           {groups.length > 0 && (
             <dl className="product-specs">
+              {product.pricedSize && <div><dt>المقاس</dt><dd>{product.pricedSize}</dd></div>}
               {groups.map((group) => (
                 <div key={group.groupId}>
                   <dt>{group.name}</dt>

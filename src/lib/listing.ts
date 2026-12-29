@@ -158,12 +158,14 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
     : cards;
   const sort = query.sort ?? "default";
   if (sort === "default" && query.q) {
-    // Relevance: exact name phrase first, then every query word in the
-    // name, then description/category matches. Stable within each band.
+    // Relevance: names that open with the phrase («علب» finds boxes before
+    // box design), then the phrase anywhere in the name, then every query
+    // word in the name, then the rest. Stable within each band.
     const phrase = foldSearchText(query.q).trim();
     const words = phrase.split(/\s+/).filter((word) => !/^\d+$/.test(word));
     const rank = (card: CardItem) => {
       const name = foldSearchText(card.name);
+      if (phrase && name.startsWith(phrase)) return -1;
       if (phrase && name.includes(phrase)) return 0;
       if (words.length && words.every((word) => name.includes(word))) return 1;
       return 2;

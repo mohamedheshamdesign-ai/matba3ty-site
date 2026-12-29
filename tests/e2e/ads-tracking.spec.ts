@@ -152,19 +152,19 @@ test("the owner links a platform in the dashboard, and a wrong number says so", 
   const page = await employee.newPage();
   await page.goto("/admin");
   await openSection(page, "ads");
-  const meta = page.getByRole("region", { name: /فيسبوك وإنستجرام/ });
-  await expect(meta).toContainText("مش مربوط");
-  await meta.getByRole("button", { name: "اربط" }).click();
-  const number = meta.getByLabel("رقم البيكسل");
+  const snap = page.getByRole("region", { name: /سناب شات/ });
+  await expect(snap).toContainText("مش مربوط");
+  await snap.getByRole("button", { name: "اربط" }).click();
+  const number = snap.getByLabel("رقم البيكسل");
   await number.fill("not a number");
   await number.blur();
-  await expect(meta.getByRole("alert")).toContainText("شكله مش مظبوط");
-  await number.fill(" 1234567890123456 ");
+  await expect(snap.getByRole("alert")).toContainText("شكله مش مظبوط");
+  await number.fill(" 0A1B2C3D-1111-2222-3333-444455556666 ");
   await number.blur();
   await expect(page.getByText("اتحفظ. هيظهر في المتجر خلال دقيقة.")).toBeVisible();
-  await expect(meta).toContainText("مربوط، لسه مفيش حدث");
+  await expect(snap).toContainText("مربوط، لسه مفيش حدث");
   const open = await (await employee.request.get("/api/v1/tracking-settings")).json();
-  expect(open.platforms).toEqual({ meta: ["1234567890123456"] });
+  expect(open.platforms).toEqual({ snapchat: ["0a1b2c3d-1111-2222-3333-444455556666"] });
   for (const tab of ["المنصات", "الأحداث", "إثبات الدومين", "كتالوج المنتجات", "الخصوصية", "السجل", "روابط الحملات"]) {
     await page.getByRole("navigation", { name: "أجزاء الإعلانات والتتبّع" }).getByRole("button", { name: tab }).click();
     await expect(page.locator(".ads .panel, .ads table, .ads .empty, .ads fieldset").first()).toBeVisible();

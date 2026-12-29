@@ -134,6 +134,9 @@ export async function importWorkbook(
       }
       record[key] = value;
     });
+    // A column the file does not have says nothing about its field: files
+    // exported before the field existed must not empty it.
+    for (const key of Object.keys(old ?? {})) if (!headers.includes(key)) record[key] = old![key];
     records.push(record);
   });
   const value = section === "settings" ? records[0] : records;

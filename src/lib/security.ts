@@ -61,12 +61,14 @@ export function verifiedStaffLoginProof(
   return !!proof && /^[a-f0-9]{64}$/.test(proof) &&
     sameHash(proof, staffLoginProof(token, user));
 }
-export async function session(create = false) {
+/** `renew` starts the thirty days again, so a design uploaded today is not
+ * lost with a session that began a month ago. */
+export async function session(create = false, renew = false) {
   const jar = await cookies();
   let value = jar.get("mt_guest")?.value;
   if (value && !/^[a-f0-9]{64}$/.test(value)) value = undefined;
-  if (!value && create) {
-    value = randomBytes(32).toString("hex");
+  if (create && (!value || renew)) {
+    value ??= randomBytes(32).toString("hex");
     jar.set("mt_guest", value, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

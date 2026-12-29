@@ -56,7 +56,8 @@ for (const live of [false, true]) describe(live ? "a design on the public shop" 
     expect(saveLead(state, press([{ id: card }]), stranger).files).toBeUndefined();
     expect(saveLead(state, press([{ id: card }], { code: "W-BCDEF" })).files).toBeUndefined();
     expect(saveLead(state, press([{ id: randomUUID() }, { id: card, line: 1 }, { id: card }], { code: "W-CDEFG" }), buyer).files)
-      .toEqual([{ id: card, name: "card.pdf", line: 1 }]);
+      // One design may be for two products.
+      .toEqual([{ id: card, name: "card.pdf", line: 1 }, { id: card, name: "card.pdf" }]);
     state.uploads[0].purpose = "proof";
     expect(saveLead(state, press([{ id: card }], { code: "W-DEFGH" }), buyer).files).toBeUndefined();
   });
@@ -67,14 +68,52 @@ for (const live of [false, true]) describe(live ? "a design on the public shop" 
     expect(state.whatsappLeads).toHaveLength(1);
     expect(state.whatsappLeads![0].files!.map(({ name }) => name)).toEqual(["card.pdf", "flyer.pdf"]);
   });
-  it("goes into the order once, passes the backup check, and stays out of the public page", () => {
+  it("follows the message: a design swapped or taken out is not the one staff see", () => {
+    const { state, ids: [wrong, right] } = shop("wrong.pdf", "right.pdf");
+    const seen = () => state.whatsappLeads![0].files?.map(({ name }) => name);
+    saveLead(state, press([{ id: wrong, line: 0 }]), buyer);
+    saveLead(state, press([{ id: right, line: 0 }]), buyer);
+    expect(seen()).toEqual(["right.pdf"]);
+    saveLead(state, press([]), buyer);
+    expect(seen()).toBeUndefined();
+    expect(state.whatsappLeads).toHaveLength(1);
+  });
+  it("says so when the message names a file that did not arrive, and keeps what did", () => {
+    const { state, ids: [card, flyer] } = shop("card.pdf", "flyer.pdf");
+    expect(saveLead(state, press([{ id: card }]), buyer).filesMissing).toBeUndefined();
+    // The visitor's session ended: the shop cannot know the file is theirs.
+    const lost = saveLead(state, press([{ id: card }, { id: flyer }]), undefined);
+    expect(lost).toMatchObject({ filesMissing: true, files: [{ name: "card.pdf" }] });
+    expect(saveLead(state, press([{ id: flyer }]), buyer).filesMissing).toBeUndefined();
+  });
+  it("reaches an order already written down, and never takes a design out of it", () => {
+    const { state, ids: [card, flyer] } = shop("card.pdf", "flyer.pdf");
+    const lead = saveLead(state, press([{ id: card, line: 0 }]), buyer);
+    createStaffOrder(state, order(lead.id), desk, agent);
+    saveLead(state, press([{ id: flyer, line: 1 }]), buyer);
+    expect(state.orders[0].designFiles!.map(({ name }) => name)).toEqual(["card.pdf", "flyer.pdf"]);
+    expect(checkBackup(JSON.parse(JSON.stringify(shopBackup({ ...state, staff: [] }))))).toMatchObject({ orders: 1, uploads: 2 });
+  });
+  it("comes back with a new quote after the first one is declined", () => {
+    const { state, ids: [card] } = shop("card.pdf");
+    const lead = saveLead(state, press([{ id: card, line: 0 }]), buyer);
+    const { customer, governorate, lines } = order(lead.id);
+    const quote = () => createStaffQuote(state, { key: randomUUID(), leadId: lead.id, customer: { name: customer.name, phone: customer.phone }, governorate, total: "", lines: lines.map((line) => ({ title: line.title, options: "", quantity: line.quantity })) }, agent);
+    quote();
+    state.quotations![0].status = "declined";
+    quote();
+    expect(state.quotations!.map(({ items }) => items[0].files)).toEqual([[card], [card]]);
+    expect(checkBackup(JSON.parse(JSON.stringify(shopBackup({ ...state, staff: [] }))))).toMatchObject({ quotations: 2 });
+  });
+  it("goes into each order it was sent with, passes the backup check, and stays out of the public page", () => {
     const { state, ids: [card, flyer] } = shop("card.pdf", "flyer.pdf");
     const first = saveLead(state, press([{ id: card, line: 0 }, { id: flyer, line: 1 }]), buyer);
     const second = saveLead(state, press([{ id: card, line: 0 }], { code: "W-BCDEF", choices: "كروت" }), buyer);
     createStaffOrder(state, order(first.id), desk, agent);
     createStaffOrder(state, order(second.id), desk, agent);
     expect(state.orders[0].designFiles!.map(({ id }) => id)).toEqual([card, flyer]);
-    expect(state.orders[1].designFiles).toBeUndefined();
+    // The customer sent the same design again: the second order shows it too.
+    expect(state.orders[1].designFiles!.map(({ id }) => id)).toEqual([card]);
     expect(state.uploads.map(({ orderId }) => orderId)).toEqual([state.orders[0].id, state.orders[0].id]);
     expect(checkBackup(JSON.parse(JSON.stringify(shopBackup({ ...state, staff: [] }))))).toMatchObject({ orders: 2, uploads: 2 });
     expect(JSON.stringify(publicOrder(state.orders[0]))).not.toContain(card);

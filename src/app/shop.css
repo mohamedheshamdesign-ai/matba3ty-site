@@ -380,7 +380,7 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .gallery button[aria-pressed="true"] { border-color: var(--accent); opacity: 1; }
 .gallery button .artwork { display: block; }
 .gallery-disclosure { padding-top: 8px; font-size: 14px; color: var(--slate-600); }
-.product-motion { display: grid; gap: 12px; margin-top: 28px; }
+.product-motion { display: grid; gap: 12px; }
 .product-motion h2 { font-size: 20px; }
 .product-motion p { font-size: 14px; color: var(--slate-600); }
 .product-video { position: relative; margin: 0; overflow: hidden; border-radius: 20px; }
@@ -400,7 +400,10 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
   .product-motion { order: 2; margin-top: 8px; }
 }
 @media (min-width: 900px) {
-  .product-layout { grid-template-columns: 1.05fr 1fr; gap: 56px; padding-top: 16px; }
+  /* The clip sits under the pictures; the choices run beside both. */
+  .product-layout { grid-template-columns: 1.05fr 1fr; grid-template-rows: auto 1fr; gap: 28px 56px; padding-top: 16px; }
+  .product-layout > .config { grid-area: 1 / 2 / span 2; }
+  .product-layout > .product-motion { grid-area: 2 / 1; }
   .gallery button { width: 100px; }
 }
 .config { display: flex; flex-direction: column; gap: 24px; }
@@ -660,7 +663,7 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .sector-bundle h2 { margin: 0; font-size: 20px; }
 .sector-bundle ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .sector-bundle li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
-.sector-bundle li bdi { grid-row: span 2; font-weight: 700; }
+.sector-bundle li bdi { grid-area: 1 / 2 / span 2; font-weight: 700; }
 .sector-bundle small { font-size: 14px; color: var(--slate-600); }
 .sector-bundle-total bdi { font-size: 22px; font-weight: 800; }
 @media (min-width: 720px) { .sector-bundle { max-width: 620px; } }

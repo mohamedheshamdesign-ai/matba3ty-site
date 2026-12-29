@@ -720,14 +720,14 @@ export function ProductPhotos({ product }: { product: Listing }) {
         </div>
       )}
       <p className="gallery-disclosure">الصور للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
-      <ProductMotion product={product} />
     </div>
   );
 }
 
 /** The product's clip, in its own place under the pictures and never among
- * them (owner, 24 and 30 December 2026). On a phone it follows the choices. */
-function ProductMotion({ product }: { product: Listing }) {
+ * them (owner, 24 and 30 December 2026). In the page it follows the choices, so
+ * the keyboard meets things in the order a phone shows them. */
+export function ProductMotion({ product }: { product: Listing }) {
   const clip = resolveRotation(product) ?? resolveProductVideo(product);
   if (!clip) return null;
   return (
@@ -793,7 +793,7 @@ function HomeSections({ catalog, content, slice }: {
   const { cards, flyers } = slice.anchors;
   const [onStage, setOnStage] = useState(0);
   const staged = content?.heroImage ? undefined : slice.stage[Math.min(onStage, slice.stage.length - 1)];
-  const faq = visibleHomeFaq(content?.faq, slice.anchors);
+  const faq = visibleHomeFaq(content?.faq, slice.anchors, catalog.settings.paymentNote);
   const designCategory = all.find((c) => c.id === "design-services");
   const sectorCards = sectors
     .map((sector) => ({ ...sector, count: slice.sectorCounts[sector.id] ?? 0 }))

@@ -3,6 +3,7 @@ import { isCartItem } from "../src/components/v2/cart";
 import { bundleFor } from "../src/lib/bundles";
 import { defaultCategories, sectors } from "../src/lib/categories";
 import { startingPriceInfo } from "../src/lib/discovery";
+import { visibleHomeFaq } from "../src/lib/home-faq";
 import { listingPage } from "../src/lib/listing";
 import { shownStart } from "../src/lib/price-approval";
 import { publicCatalog } from "../src/lib/pricing";
@@ -30,6 +31,11 @@ describe("trust texts", () => {
   it("the owner's words replace them everywhere", () => {
     const { settings } = publicCatalog(shop((config) => { config.settings.paymentNote = "نص الحساب مقدم"; }));
     expect(trustAnswers(settings, 3).pay).toBe("نص الحساب مقدم");
+    const answer = (note?: string) => visibleHomeFaq(undefined, null, note).find((item) => item.question === "أدفع إزاي؟")!.answer;
+    expect(answer(settings.paymentNote)).toBe("نص الحساب مقدم. الموقع نفسه مش بياخد أي فلوس.");
+    expect(answer("")).toContain(PAY_DEFAULT);
+    // Not every product has a price and not every governorate has a fee.
+    expect(trustAnswers(settings, 3).deliver).toContain("غير كده بنأكدها معاك على واتساب");
     expect(trustAnswers(settings, 3).deliver).toContain("لما تختار محافظتك");
   });
   it("a map link is https and a phone is a phone", () => {

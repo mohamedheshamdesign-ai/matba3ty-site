@@ -10,7 +10,8 @@ import { addMoney, priceOf } from "@/lib/money";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
 import { GOVERNORATES } from "@/lib/governorates";
-import { designLine, DESIGN_READY } from "@/lib/design-files";
+import { designLine, DESIGN_READY, LATE_FILE, type DesignFile } from "@/lib/design-files";
+import { recordLateDesign, type WhatsAppLeadClick } from "@/lib/record-whatsapp";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
 import { tellServer, track } from "@/lib/tracking/track";
 import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
@@ -18,6 +19,7 @@ import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { readCartState, updateCart, type CartItem } from "./cart";
 import { rememberOrder } from "./recent";
 import { useWhatNext } from "./motion";
+import { DesignQuestion, DESIGN_STATES } from "./choices";
 import { DesignUpload } from "./design-upload";
 import { RecentOrders } from "./recent-orders";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
@@ -43,6 +45,9 @@ const lineOf = (item: CartItem) => ({
     selectedChoices: item.selectedChoices,
   },
 });
+
+/** Ready, and promised in the chat instead of uploaded here. */
+const comesLater = (item: CartItem) => item.design === DESIGN_READY && !item.files?.length;
 
 const COUPON_KEY = "matba3ty-coupon";
 /** The code lasts for this visit, so choosing another product keeps it. */
@@ -183,7 +188,6 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
 
   const { closed: closeNext, ...whatNext } = useWhatNext({
     replyTime: catalog.settings.replyTime,
-    sendDesign: lines.some((item) => item.design === DESIGN_READY && !item.files?.length),
   });
   const begun = useRef(false);
   const setField = (field: keyof CustomerDraft) =>
@@ -201,13 +205,15 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       saveCustomer(next);
     };
 
-  const edit = useCallback(async (change: (current: CartItem[]) => CartItem[]) => {
+  const edit = useCallback(async (change: (current: CartItem[]) => CartItem[], sameOrder = false) => {
     setError("");
-    closeNext();
+    if (!sameOrder) closeNext();
     try {
       setItems(await updateCart(change));
+      return true;
     } catch {
       setError("تعذّر تعديل السلة. اسمح بالتخزين في المتصفح أو حدّث الصفحة وجرّب تاني.");
+      return false;
     }
   }, [closeNext]);
 
@@ -238,6 +244,32 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       design: designLine(item.design, item.files),
     })),
   }) : undefined;
+
+  const cartLead = (rows = lines): WhatsAppLeadClick => ({
+    origin: "cart",
+    productName: rows.map((item) => item.name).join(" + "),
+    choices: rows.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "),
+    quantity: rows.length === 1 ? rows[0].quantity : undefined,
+    shownPrice: total > 0 ? due : null,
+    governorate,
+    coupon: discount?.code,
+    preliminaryPrice: preliminary,
+    lines: rows.map(lineOf),
+    files: rows.flatMap((item, line) => (item.files ?? []).map(({ id }) => ({ id, line }))),
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
+    notes: [customer.notes, ...rows.map((item, index) =>
+      item.design ? `تصميم ${index + 1}: ${designLine(item.design, item.files)}` : "")].filter(Boolean).join(" · "),
+  });
+  /** The button was already pressed: the file has to reach that same order. */
+  async function changeFiles(key: string, files: DesignFile[]) {
+    const { code } = whatNext;
+    if (!(await edit((current) => current.map((entry) => entry.key === key ? { ...entry, files } : entry), true)) || !code) return;
+    const rows = lines.map((entry) => entry.key === key ? { ...entry, files } : entry);
+    if (await recordLateDesign({ ...cartLead(rows), code })) whatNext.designChanged(rows.some(comesLater));
+    else { closeNext(); setError(LATE_FILE); }
+  }
 
   return (
     <StoreFrame catalog={catalog}>
@@ -294,7 +326,12 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                     {item.design && <p className="muted">التصميم: {item.files?.length ? "مرفوع" : item.design}</p>}
                     {item.design === DESIGN_READY && catalog.requestsOpen && (
                       <DesignUpload files={item.files ?? []} product={item.name}
-                        onChange={(files) => void edit((current) => current.map((entry) => entry.key === item.key ? { ...entry, files } : entry))} />
+                        onChange={(files) => void changeFiles(item.key, files)} />
+                    )}
+                    {/* A line from a ready set, or an older cart: ask, never assume. */}
+                    {!item.design && catalog.requestsOpen && (
+                      <DesignQuestion value={undefined} onChange={(id) => void edit((current) => current.map((entry) => entry.key === item.key
+                        ? { ...entry, design: DESIGN_STATES.find((state) => state.id === id)!.message } : entry))} />
                     )}
                     {price !== null && (
                       <p className="cart-line-note">
@@ -424,24 +461,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 </button>
               ) : (
                 <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
-                  onClick={(code) => { rememberOrder(lines); whatNext.opened(code); }}
-                  lead={() => ({
-                    origin: "cart",
-                    productName: lines.map((item) => item.name).join(" + "),
-                    choices: lines.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "),
-                    quantity: lines.length === 1 ? lines[0].quantity : undefined,
-                    shownPrice: total > 0 ? due : null,
-                    governorate,
-                    coupon: discount?.code,
-                    preliminaryPrice: preliminary,
-                    lines: lines.map(lineOf),
-                    files: lines.flatMap((item, line) => (item.files ?? []).map(({ id }) => ({ id, line }))),
-                    customerName: customer.name,
-                    customerPhone: customer.phone,
-                    destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
-                    notes: [customer.notes, ...lines.map((item, index) =>
-                      item.design ? `تصميم ${index + 1}: ${designLine(item.design, item.files)}` : "")].filter(Boolean).join(" · "),
-                  })}>
+                  onClick={(code) => { rememberOrder(lines); whatNext.opened(code, lines.some(comesLater)); }}
+                  lead={cartLead}>
                   <WhatsAppIcon size={22} /> أكد على واتساب
                   {/* A preliminary or partial total never sits on the
                       confirm button; the labelled total is above it. */}

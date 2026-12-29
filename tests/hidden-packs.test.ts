@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { startingPriceInfo } from "../src/lib/discovery";
 import { priceApprovalSummary, shownStart } from "../src/lib/price-approval";
 import { publicCatalog } from "../src/lib/pricing";
+import { productFeed } from "../src/lib/product-feeds";
 import { cleanProductionState } from "../src/lib/production-initialization";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -22,6 +23,16 @@ describe("old packs behind a price table", () => {
     expect(seen).toBeGreaterThan(1);
     expect(shownStart(config, product)?.price).toBe(seen);
     expect(priceApprovalSummary(config).priced.find((item) => item.product.id === product.id)?.price).toBe(seen);
+  });
+  it("do not come back when the owner makes prices final", () => {
+    const { config, product } = shop();
+    const before = shownStart(config, product)!.price;
+    config.settings.pricesVerified = true; product.active = true;
+    const seen = publicCatalog(config, true).products.find((item) => item.id === product.id)!;
+    expect(startingPriceInfo(seen)?.price).toBe(before);
+    expect(seen.packs?.[0]).not.toHaveProperty("price");
+    expect(shownStart(config, product)?.price).toBe(before);
+    expect(productFeed(config).items.find((item) => item.id === product.id)?.price ?? `${before.toFixed(2)} EGP`).toBe(`${before.toFixed(2)} EGP`);
   });
   it("say nothing at all when the customer sees no price", () => {
     const { config, product } = shop();

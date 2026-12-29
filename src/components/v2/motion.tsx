@@ -126,13 +126,11 @@ export function InTurn({ className, label, children }: { className: string; labe
 interface NextNotes {
   /** The owner's own words about how soon they answer. */
   replyTime?: string;
-  /** The customer said a design is ready and did not upload it here. */
-  sendDesign?: boolean;
 }
 
 /** Said right after the order button opened WhatsApp, because the order is
  * not sent until the customer presses send there. */
-function WhatNext({ code, replyTime, sendDesign }: { code?: string } & NextNotes) {
+function WhatNext({ code, replyTime, sendDesign }: { code?: string; sendDesign?: boolean } & NextNotes) {
   const box = useRef<HTMLDivElement>(null);
   // The order bar of a phone sits far from here, so the page moves to it.
   useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: wantsLess() ? "auto" : "smooth" }); }, []);
@@ -154,12 +152,17 @@ function WhatNext({ code, replyTime, sendDesign }: { code?: string } & NextNotes
 
 /** The message carries this code, so the page can show the same one. */
 export function useWhatNext(notes: NextNotes = {}) {
-  const [sent, setSent] = useState<{ code?: string; press: number } | null>(null);
+  const [sent, setSent] = useState<{ code?: string; press: number; sendDesign?: boolean } | null>(null);
   /** Another choice is another order: the old code no longer fits it. */
   const closed = useCallback(() => setSent(null), []);
   return {
-    opened: (code?: string) => setSent((before) => ({ code, press: (before?.press ?? 0) + 1 })),
+    /** `sendDesign`: the message just opened says the file is coming there. */
+    opened: (code?: string, sendDesign?: boolean) => setSent((before) => ({ code, sendDesign, press: (before?.press ?? 0) + 1 })),
     closed,
-    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.press} code={sent.code} {...notes} />}</div>,
+    /** The order on screen, while it is still the one that was sent. */
+    code: sent?.code,
+    /** The record behind the code now holds these files, or none. */
+    designChanged: (sendDesign: boolean) => setSent((now) => now && { ...now, sendDesign }),
+    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.press} code={sent.code} sendDesign={sent.sendDesign} {...notes} />}</div>,
   };
 }

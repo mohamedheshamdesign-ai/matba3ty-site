@@ -5,6 +5,8 @@ export type DesignFile = { id: string; name: string };
 export const DESIGN_FILES_LIMIT = 3;
 export const DESIGN_FILE_TYPES = ".pdf,.ai,.psd,.png,.jpg,.jpeg";
 /** The answer to «التصميم جاهز؟» that opens the upload. */
+/** The order was already sent and its record could not take the new file. */
+export const LATE_FILE = "الملف اترفع، بس ما اتسجّلش مع الطلب اللي بعته. دوس «أكد على واتساب» تاني، أو ابعته في المحادثة.";
 export const DESIGN_READY = "عندي تصميم جاهز";
 
 /** What the message and the record say about the design. A ready design that

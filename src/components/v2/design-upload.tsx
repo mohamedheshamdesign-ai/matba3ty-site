@@ -24,6 +24,7 @@ export function DesignUpload({ files, onChange, size, sides, product }: {
   /** The file just picked, looked at on this device only. */
   const [picked, setPicked] = useState<{ id: string; file: File } | null>(null);
   // A choice made while a file is on its way must not lose it.
+  const box = useRef<HTMLDivElement>(null);
   const latest = useRef(files);
   const change = useRef(onChange);
   useEffect(() => { latest.current = files; change.current = onChange; });
@@ -47,15 +48,21 @@ export function DesignUpload({ files, onChange, size, sides, product }: {
     }
   }
 
+  /** The button pressed goes away with its file: the keyboard stays here. */
+  function remove(id: string) {
+    onChange(files.filter((item) => item.id !== id));
+    window.setTimeout(() => box.current?.querySelector("input")?.focus());
+  }
+
   return (
-    <div className="design-upload">
+    <div className="design-upload" ref={box}>
       {files.length > 0 && (
         <ul>
           {files.map((file) => (
             <li key={file.id}>
               <FileCheck2 size={20} aria-hidden="true" /> <bdi>{file.name}</bdi>
               <button type="button" aria-label={`شيل ${file.name}`} disabled={!!busy}
-                onClick={() => onChange(files.filter((item) => item.id !== file.id))}><X size={18} aria-hidden="true" /></button>
+                onClick={() => remove(file.id)}><X size={18} aria-hidden="true" /></button>
             </li>
           ))}
         </ul>
@@ -63,7 +70,7 @@ export function DesignUpload({ files, onChange, size, sides, product }: {
       {files.length < DESIGN_FILES_LIMIT && (
         <label className="design-pick" data-busy={!!busy || undefined}>
           <input type="file" className="picker-input" multiple accept={DESIGN_FILE_TYPES} disabled={!!busy}
-            aria-label={product ? `ارفع تصميم ${product}` : undefined}
+            aria-label={product ? `${files.length ? "ضيف ملف تاني" : "ارفع التصميم"}: ${product}` : undefined}
             onChange={(event) => {
               void add(Array.from(event.target.files ?? []));
               event.target.value = "";

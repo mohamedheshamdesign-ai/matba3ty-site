@@ -17,7 +17,7 @@ export function trustAnswers(settings: TrustSettings, zones = 0) {
   return {
     pay: settings.paymentNote || PAY_DEFAULT,
     deliver: settings.deliveryNote || (zones > 0
-      ? "تكلفة الشحن بتظهر لما تختار محافظتك، والميعاد بنأكده معاك على واتساب." : DELIVER_DEFAULT),
+      ? "لو سعر المنتج وشحن محافظتك متحددين، التكلفة بتظهر لما تختار محافظتك. غير كده بنأكدها معاك على واتساب، ومعاها الميعاد." : DELIVER_DEFAULT),
     reprint: settings.reprintNote || REPRINT_DEFAULT,
   };
 }

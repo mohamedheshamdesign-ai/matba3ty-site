@@ -52,6 +52,8 @@ export interface WhatsAppLead {
   lines?: { name: string; options: string; quantity?: number; price?: string }[];
   /** Designs the customer uploaded with it; `line` is the product's place. */
   files?: LeadFile[];
+  /** The message names an uploaded design that this record could not take. */
+  filesMissing?: true;
   /** The code written in the customer's message. */
   code?: string;
   /** Another request carries the same code: match by details, not by code. */
@@ -145,22 +147,36 @@ export function trimLeads(leads: WhatsAppLead[], limit = 1000): WhatsAppLead[] {
 const request = (lead: WhatsAppLead) =>
   JSON.stringify([lead.origin, lead.productId, lead.productName, lead.choices, lead.quantity, lead.lines]);
 
-/** Only files this same visitor uploaded, and no order holds yet. A name is
- * read from the stored file, never from the browser. */
+/** Only files this same visitor uploaded. One may serve two products, or come
+ * back with a repeated order. A name is read from the stored file, never from
+ * the browser. */
 function leadFiles(state: State, asked: LeadInput["files"], identity: string | undefined): LeadFile[] {
   if (!identity || !asked?.length) return [];
   return asked.flatMap(({ id, line }, index) => {
     const file = state.uploads.find((item) => item.id === id);
-    if (!file || file.purpose !== "design" || !sameHash(file.sessionHash, identity) || file.orderId || file.quotationId ||
-      asked.findIndex((item) => item.id === id) !== index) return [];
+    if (!file || file.purpose !== "design" || !sameHash(file.sessionHash, identity) ||
+      asked.findIndex((item) => item.id === id && item.line === line) !== index) return [];
     return [{ id, name: file.name, ...(line !== undefined && { line }) }];
   });
+}
+
+const mergeFiles = (old: LeadFile[] = [], fresh: LeadFile[]) =>
+  [...old, ...fresh.filter((file) => !old.some((item) => item.id === file.id))].slice(-60);
+
+/** A design that arrives after staff wrote the order down still reaches it. */
+function addToOrder(state: State, number: string | undefined, files: LeadFile[]) {
+  const order = number ? state.orders.find((item) => item.number === number) : undefined;
+  if (!order || !files.length || ["delivered", "cancelled"].includes(order.status)) return;
+  order.designFiles = mergeFiles(order.designFiles, files);
+  for (const upload of state.uploads)
+    if (files.some((file) => file.id === upload.id) && !upload.orderId && !upload.quotationId) upload.orderId = order.id;
 }
 
 /** Writes one press down. The same request pressed again carries the same
  * code, so it completes its first record instead of adding another. */
 export function saveLead(state: State, input: LeadInput, identity?: string): WhatsAppLead {
   const files = leadFiles(state, input.files, identity);
+  const filesMissing = (input.files ?? []).some(({ id }) => !files.some((file) => file.id === id));
   const known = {
     productId: input.productId, productName: input.productName, choices: input.choices,
     quantity: (input.lines?.length ?? 0) > 1 ? undefined : input.quantity,
@@ -173,6 +189,7 @@ export function saveLead(state: State, input: LeadInput, identity?: string): Wha
     id: randomUUID(), createdAt: new Date().toISOString(), status: "new", origin: input.origin,
     ...Object.fromEntries(Object.entries(known).filter(([, value]) => value)),
     ...(files.length && { files }),
+    ...(filesMissing && { filesMissing }),
   };
   const leads = state.whatsappLeads ?? [];
   const sharing = lead.code ? leads.filter((item) => item.code === lead.code) : [];
@@ -181,12 +198,15 @@ export function saveLead(state: State, input: LeadInput, identity?: string): Wha
     const { customerName, customerPhone, customerEmail, destination, notes } = lead;
     Object.assign(same, Object.fromEntries(
       Object.entries({ customerName, customerPhone, customerEmail, destination, notes }).filter(([, value]) => value)));
-    // A design added since the first press joins the ones staff already see.
-    const added = files.filter((file) => !same.files?.some((item) => item.id === file.id));
-    if (added.length) same.files = [...(same.files ?? []), ...added].slice(-60);
-    // Once staff closed it or made something of it, its amounts are what
-    // they worked from. A later press must not move them.
-    if (leadFinished(same.status) || same.orderNumber || same.quoteNumber) return same;
+    // Once staff closed it or made something of it, its amounts and files are
+    // what they worked from. A later press adds a design and moves nothing.
+    const settled = leadFinished(same.status) || same.orderNumber || same.quoteNumber;
+    // Before that the files follow the message: a design the customer swapped
+    // or took out must not be the one that gets printed.
+    const now = settled || filesMissing ? mergeFiles(same.files, files) : files;
+    if (now.length) same.files = now; else delete same.files;
+    if (filesMissing) same.filesMissing = true; else if (!settled) delete same.filesMissing;
+    if (settled) { addToOrder(state, same.orderNumber, files); return same; }
     // A code or a governorate added since the first press changed the total
     // in the message, so the record follows the message.
     for (const key of ["shownPrice", "printPrice", "coupon", "shipping", "preliminaryPrice"] as const)

@@ -616,9 +616,10 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           // Pack prices are public only while direct prices are open (this
           // list only exists then) and never for quote-mode products, so the
           // storefront can price choices instantly without a server round
-          // trip. Costs stay private.
+          // trip. Costs stay private. Beside a price table an old pack price
+          // is a leftover, sometimes a stand-in of 1, and is never shown.
           packs: packs?.map(({ id, name, price }) =>
-            saleMode === "quote" ? { id, name: fixPackName(name) } : { id, name: fixPackName(name), price }),
+            saleMode === "quote" || displayCombinations(product).length ? { id, name: fixPackName(name) } : { id, name: fixPackName(name), price }),
           sizeIds,
           paperIds,
           finishingIds,

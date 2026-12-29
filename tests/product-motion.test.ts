@@ -103,9 +103,12 @@ test("the clip has its own place under the pictures, and thumbnails have no capt
   // The owner asked for this twice (24 and 30 December 2026): never a gallery slide.
   const storefront = read("src/components/v2/storefront.tsx");
   const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home"));
-  const gallery = photos.slice(0, photos.indexOf("function ProductMotion"));
-  expect(gallery).not.toContain("<ProductVideo");
-  expect(gallery.indexOf("<ProductMotion")).toBeGreaterThan(gallery.indexOf("gallery-disclosure"));
+  const gallery = photos.slice(0, photos.indexOf("export function ProductMotion"));
+  expect(gallery.length).toBeGreaterThan(1000);
+  expect(gallery).not.toMatch(/<ProductVideo|<ProductMotion/);
+  const page = read("src/app/(ar)/products/[slug]/page.tsx");
+  expect(page.indexOf("<ProductMotion")).toBeGreaterThan(page.indexOf("<ProductConfigurator"));
+  expect(read("src/app/shop.css")).toContain(".product-layout > .product-motion { grid-area: 2 / 1; }");
   expect(photos).toContain("<ProductVideo");
   expect(photos).not.toContain("<small>{image.label}</small>");
 });

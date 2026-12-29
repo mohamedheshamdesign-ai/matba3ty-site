@@ -76,10 +76,14 @@ function named(state: State, line: { product: string; title: string }) {
   return { product: product?.id ?? "", title };
 }
 
-/** The designs a customer uploaded with the press, still in no order or quote. */
-const freeFiles = (state: State, from: WhatsAppLead | undefined) =>
-  (from?.files ?? []).filter(({ id }) => state.uploads.some((file) =>
-    file.id === id && file.purpose === "design" && !file.orderId && !file.quotationId));
+/** The designs a customer uploaded with the press. An earlier order or a
+ * declined quote may hold the same file: it stays theirs and is shown here too. */
+const pressFiles = (state: State, presses: readonly WhatsAppLead[]) => {
+  const files = presses.flatMap((press) => press.files ?? []);
+  return files.filter(({ id, line }, index) =>
+    files.findIndex((item) => item.id === id && item.line === line) === index &&
+    state.uploads.some((file) => file.id === id && file.purpose === "design"));
+};
 
 function lead(state: State, id: string | undefined) {
   if (!id) return;
@@ -173,7 +177,10 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
   const deposit = input.deposit && new Decimal(input.deposit).gt(0) ? input.deposit : "";
   if (deposit && total.lt(deposit)) throw new HttpError(400, "العربون أكبر من إجمالي الطلب.");
 
-  const customerFiles = freeFiles(state, from);
+  // Files of the quote itself are already on its items.
+  const quoted = new Set(quote ? quote.items.flatMap((item) => item.files) : []);
+  const customerFiles = pressFiles(state, from ? [from] : quote ? leadsOf(state, quote.number) : [])
+    .filter(({ id }) => !quoted.has(id));
   const token = randomBytes(32).toString("hex");
   const now = new Date().toISOString();
   const order: Order = {
@@ -230,7 +237,9 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
   };
   state.orders.push(order);
   const linked = new Set([...files, ...customerFiles.map(({ id }) => id)]);
-  state.uploads.forEach((file) => { if (linked.has(file.id)) file.orderId = order.id; });
+  state.uploads.forEach((file) => {
+    if (linked.has(file.id) && !file.orderId && !file.quotationId) file.orderId = order.id;
+  });
   if (quote) {
     quote.orderNumber = order.number;
     audit(state, agent.name, "quotation.converted", `${quote.number} ${order.number}`);
@@ -258,12 +267,12 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
   if (from?.orderNumber) throw new HttpError(409, "طلب الواتساب ده اتسجّل كطلب قبل كده.");
   if (from && (quoteOf(state, from)?.status ?? "declined") !== "declined") throw new HttpError(409, "طلب الواتساب ده اتعمله عرض سعر قبل كده.");
   const lines = input.lines.map((line) => ({ ...named(state, line), options: line.options, quantity: line.quantity }));
-  const customerFiles = freeFiles(state, from);
+  const customerFiles = pressFiles(state, from ? [from] : []);
   /** Three designs to an item, beside the product they came with. */
   const taken = new Set<string>();
-  const filesOf = (index: number) => customerFiles
-    .filter(({ id, line }) => !taken.has(id) && (line === undefined || line >= lines.length ? 0 : line) === index)
-    .slice(0, 3).map(({ id }) => { taken.add(id); return id; });
+  const filesOf = (index: number) => [...new Set(customerFiles
+    .filter(({ line }) => (line === undefined || line >= lines.length ? 0 : line) === index)
+    .map(({ id }) => id))].slice(0, 3).map((id) => { taken.add(id); return id; });
   const quote: Quotation = {
     ...(isPrelaunch() && { prelaunch: true as const }),
     key: input.key,
@@ -288,7 +297,9 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
     }),
   };
   queue.push(quote);
-  state.uploads.forEach((file) => { if (taken.has(file.id)) file.quotationId = quote.number; });
+  state.uploads.forEach((file) => {
+    if (taken.has(file.id) && !file.orderId && !file.quotationId) file.quotationId = quote.number;
+  });
   if (from) {
     from.status = "following";
     from.quoteNumber = quote.number;

@@ -8,6 +8,7 @@ export interface HomeFaqItem {
 }
 
 import type { AnchorBase } from "./approved-prices";
+import { PAY_DEFAULT } from "./trust";
 
 export type AnchorPair = { cards: AnchorBase | null; flyers: AnchorBase | null };
 
@@ -23,6 +24,7 @@ const priceAnswer = (anchors?: AnchorPair | null) =>
     ? `سعر الكروت الأساسي ${anchors.cards.price} جنيه ${forQuantity(anchors.cards.quantity)} والفلاير ${anchors.flyers.price} جنيه ${forQuantity(anchors.flyers.quantity)}، ودي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`
     : `السعر الأساسي للكروت والفلاير معتمد وبيظهر على صفحة كل منتج. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`;
 
+const SITE_TAKES_NOTHING = "الموقع نفسه مش بياخد أي فلوس.";
 export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   {
     question: "إزاي أطلب؟",
@@ -30,7 +32,7 @@ export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   },
   {
     question: "أدفع إزاي؟",
-    answer: "بنتفق معاك على طريقة الدفع على واتساب، قبل ما نبدأ الطباعة. الموقع نفسه مش بياخد أي فلوس.",
+    answer: `${PAY_DEFAULT} ${SITE_TAKES_NOTHING}`,
   },
   {
     question: "السعر اللي شايفه نهائي؟",
@@ -51,13 +53,17 @@ export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
 export function visibleHomeFaq(
   ownerFaq?: readonly HomeFaqItem[] | null,
   anchors?: AnchorPair | null,
+  /** The owner's own words about paying, when they are written. */
+  paymentNote?: string,
 ): HomeFaqItem[] {
   const faq = ownerFaq?.length
     ? ownerFaq
     : DEFAULT_HOME_FAQ.map((item) =>
         item.question === "السعر اللي شايفه نهائي؟"
           ? { ...item, answer: priceAnswer(anchors) }
-          : item,
+          : item.question === "أدفع إزاي؟" && paymentNote
+            ? { ...item, answer: `${paymentNote.replace(/[.\s]+$/, "")}. ${SITE_TAKES_NOTHING}` }
+            : item,
       );
   return faq
     .filter((item) => item.question?.trim() && item.answer?.trim())
@@ -68,10 +74,11 @@ export function visibleHomeFaq(
 export function homeFaqSchema(
   ownerFaq?: readonly HomeFaqItem[] | null,
   anchors?: AnchorPair | null,
+  paymentNote?: string,
 ) {
   return {
     "@type": "FAQPage",
-    mainEntity: visibleHomeFaq(ownerFaq, anchors).map((item) => ({
+    mainEntity: visibleHomeFaq(ownerFaq, anchors, paymentNote).map((item) => ({
       "@type": "Question",
       name: item.question,
       acceptedAnswer: { "@type": "Answer", text: item.answer },

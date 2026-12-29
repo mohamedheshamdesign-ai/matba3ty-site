@@ -192,7 +192,7 @@ export async function adminState(actor: Staff) {
     ].filter((value) => allowed(person, value as Permission)),
     version: configVersion(state.config),
     config: catalog
-      ? settings ? state.config : {...state.config, settings: {pricesVerified:state.config.settings.pricesVerified}}
+      ? settings ? state.config : {...state.config, work: [], reviews: [], settings: {pricesVerified:state.config.settings.pricesVerified}}
       : settings
         ? { settings: state.config.settings, work: state.config.work, reviews: state.config.reviews }
         : undefined,

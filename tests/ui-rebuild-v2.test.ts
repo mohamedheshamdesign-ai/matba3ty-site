@@ -20,7 +20,8 @@ describe("ui rebuild v2: WhatsApp recording at every entry point", () => {
     expect(product).toContain("shownPrice: price");
     expect(product).toContain("preliminaryPrice: price !== null && preliminary");
     expect(product).toContain("lines: quoteMode ? undefined");
-    expect(product).toContain("notes: `التصميم: ${designLine(designText(design), sentFiles)}`");
+    expect(product).toContain("notes: `التصميم: ${designLine(designText(design), designs)}`");
+    expect(product).toContain("orderLead = (designs = sentFiles)");
     // Owner edit 2026-12-23: the multi-product block is removed; cart and
     // WhatsApp actions stay in the price panel. Upload came back on 2026-12-29
     // (fix program P1) as one optional control beside «عندي تصميم جاهز».
@@ -92,9 +93,9 @@ describe("ui rebuild v2: honest price and one clear path", () => {
       expect(source).not.toContain("الدفع عند الاستلام متاح");
       expect(source).not.toContain("ادفع أونلاين");
     }
-    expect(storefront).toContain("visibleHomeFaq(content?.faq, slice.anchors)");
+    expect(storefront).toContain("visibleHomeFaq(content?.faq, slice.anchors, catalog.settings.paymentNote)");
     // How to pay is said once, in the owner's words or as «agreed on WhatsApp».
-    expect(read("src/lib/home-faq.ts")).toContain("بنتفق معاك على طريقة الدفع على واتساب");
+    expect(read("src/lib/trust.ts")).toContain("بنتفق معاك على طريقة الدفع على واتساب");
     expect(product).toContain("<PayAndDeliver");
   });
 

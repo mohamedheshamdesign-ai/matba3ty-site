@@ -709,7 +709,7 @@ function ProductPreview({ product, config }: { product: Product; config: ShopCon
   const settled = useDeferredValue(product);
   const from = useMemo(() => startingPriceInfo({
     ...settled,
-    packs: speakingPacks(config, settled),
+    packs: speakingPacks(settled),
     customerChoices: resolveCustomerChoices(config, settled),
     combinationPrices: settled.saleMode !== "detailed" ? []
       : settled.pricingMode === "auto" ? autoCombinationPrices(config, settled).entries : settled.combinationPrices,

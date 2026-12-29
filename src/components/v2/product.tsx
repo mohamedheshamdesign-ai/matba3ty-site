@@ -14,9 +14,9 @@ import { fetchLinePrices } from "@/lib/fetch-line-prices";
 import { GOVERNORATES } from "@/lib/governorates";
 import { priceOf } from "@/lib/money";
 import { quoteLink } from "@/lib/quote-handoff";
-import type { WhatsAppLeadClick } from "@/lib/record-whatsapp";
+import { recordLateDesign, type WhatsAppLeadClick } from "@/lib/record-whatsapp";
 import { whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
-import { designLine, type DesignFile } from "@/lib/design-files";
+import { designLine, LATE_FILE, type DesignFile } from "@/lib/design-files";
 import { debugEvent } from "@/lib/staging";
 import { tellServer, track } from "@/lib/tracking/track";
 import {
@@ -281,8 +281,8 @@ export function ProductConfigurator({ catalog, product }: {
   const panelRef = useRef<HTMLElement | null>(null);
   const whatNext = useWhatNext({
     replyTime: catalog.settings.replyTime,
-    sendDesign: design === "ready" && !files.length,
   });
+  const [lateFile, setLateFile] = useState("");
 
   const picks = normalizeSelections(groups, line.selectedChoices);
   const lineKey = JSON.stringify(line);
@@ -443,7 +443,7 @@ export function ProductConfigurator({ catalog, product }: {
     summary,
     design: designLine(designText(design), sentFiles),
   }) : undefined;
-  const orderLead = (): WhatsAppLeadClick => ({
+  const orderLead = (designs = sentFiles): WhatsAppLeadClick => ({
     origin: "product",
     productId: product.id,
     productName: product.name,
@@ -454,12 +454,23 @@ export function ProductConfigurator({ catalog, product }: {
     governorate: summary ? governorate : "",
     preliminaryPrice: price !== null && preliminary,
     lines: quoteMode ? undefined : [{ key: "line", line }],
-    files: sentFiles.map(({ id }) => ({ id, line: 0 })),
-    notes: `التصميم: ${designLine(designText(design), sentFiles)}`,
+    files: designs.map(({ id }) => ({ id, line: 0 })),
+    notes: `التصميم: ${designLine(designText(design), designs)}`,
     customerName: customer.name,
     customerPhone: customer.phone,
     destination: [customer.governorate, customer.address].filter(Boolean).join(" — "),
   });
+
+  /** The button was already pressed: the file has to reach that same order. */
+  async function changeFiles(next: DesignFile[]) {
+    setFiles(next);
+    setCartState("idle");
+    setLateFile("");
+    const { code } = whatNext;
+    if (!code) return;
+    if (await recordLateDesign({ ...orderLead(next), code })) whatNext.designChanged(!next.length);
+    else { whatNext.closed(); setLateFile(LATE_FILE); }
+  }
 
   const cartItem = () => ({
     ...line,
@@ -509,7 +520,7 @@ export function ProductConfigurator({ catalog, product }: {
     : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";
   const confirmLink = orderHref ? (
     <WhatsAppLeadLink className="button whatsapp" href={orderHref} lead={orderLead}
-      onClick={(code) => { rememberOrder([{ ...cartItem(), key: "line" }]); whatNext.opened(code); }}>
+      onClick={(code) => { rememberOrder([{ ...cartItem(), key: "line" }]); setLateFile(""); whatNext.opened(code, design === "ready" && !sentFiles.length); }}>
       <WhatsAppIcon size={22} /> أكد على واتساب
     </WhatsAppLeadLink>
   ) : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>;
@@ -557,11 +568,12 @@ export function ProductConfigurator({ catalog, product }: {
       {technical && <TechnicalFields catalog={catalog} product={product} line={line} change={change} />}
 
       <DesignQuestion value={design}
-        onChange={(next) => { setDesign(next); setCartState("idle"); }} />
+        onChange={(next) => { setDesign(next); setCartState("idle"); whatNext.closed(); }} />
       {design === "ready" && catalog.requestsOpen && !quoteForm && (
         <DesignUpload files={files} size={artwork} sides={printedSides}
-          onChange={(next) => { setFiles(next); setCartState("idle"); }} />
+          onChange={(next) => void changeFiles(next)} />
       )}
+      {lateFile && <p role="alert" className="error">{lateFile}</p>}
 
       <section className="price-panel" ref={panelRef} aria-label="ملخص السعر والطلب">
         <div aria-live="polite" className="stack">

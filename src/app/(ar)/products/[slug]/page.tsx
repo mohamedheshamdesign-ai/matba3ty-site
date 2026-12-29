@@ -5,7 +5,7 @@ import Link from "next/link";
 import { readFreshState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { productPage, shellCatalog } from "@/lib/listing";
-import { ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
+import { ProductMotion, ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
 import { ProductConfigurator } from "@/components/v2/product";
 import { OurWork } from "@/components/v2/trust";
 import { ProductDetailsSection } from "@/components/product-details";
@@ -107,6 +107,7 @@ export default async function ProductPage({ params }: Props) {
           </div>
           <ProductConfigurator key={product.id} catalog={catalog} product={product} />
         </div>
+        <ProductMotion product={product} />
       </div>
       <ProductDetailsSection product={product} />
       <OurWork proof={catalog} slug={product.slug} />

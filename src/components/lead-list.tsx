@@ -78,7 +78,7 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
                       <small className="lead-when">{lead.code && <><bdi dir="ltr" className="lead-code">{lead.code}</bdi> · </>}{when.format(new Date(lead.createdAt))}</small>
                       {lead.sameCode && <small className="lead-when">الكود ده مع طلب تاني، اتأكد من المواصفات.</small>}
                       {lead.lines && <ul className="lead-lines">{lead.lines.map((line, index) => <li key={index}>{line.name}{line.quantity && <> × <bdi>{line.quantity}</bdi></>}</li>)}</ul>}
-                      <DesignFileLinks files={lead.files} names={lead.lines?.map((line) => line.name)} />
+                      <DesignFileLinks files={lead.files} missing={lead.filesMissing} names={lead.lines?.map((line) => line.name)} />
                       <details>
                         <summary>التفاصيل</summary>
                         <dl>

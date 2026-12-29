@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { body, handle, json } from "@/lib/http";
+import { notifyOwner } from "@/lib/notifications";
 import { digest, guardOrigin, HttpError, rateLimit, session } from "@/lib/security";
 import { audit, mutate, readState, type ReorderOperation, type State } from "@/lib/storage";
 import { publicOrder } from "@/lib/orders";
@@ -193,10 +195,13 @@ export async function PATCH(request: Request) {
     const identity = await session(true);
     const input = decisionInput.parse(await body(request));
     if (input.action === "reorder") return reorder(input, identity);
-    if (input.action !== "download")
-      return json(
-        await mutate((state) => customerAction(state, input, identity)),
-      );
+    if (input.action !== "download") {
+      const result = await mutate((state) => customerAction(state, input, identity));
+      const event = input.action === "approve" ? "proof.approve" as const : "proof.revise" as const;
+      // The notice carries the number only; the words stay in the dashboard.
+      after(() => notifyOwner(event, input.number));
+      return json(result);
+    }
     const state = await readState();
     const order = trackedOrder(state, input, identity, true);
     const file = state.uploads.find(

@@ -5,7 +5,7 @@
 // payment from anyone.
 import { useState, type ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
-import { api, egp } from "@/lib/client";
+import { api, egp, ordersCount } from "@/lib/client";
 import {
   expenseCategories, live, monthOf, paymentMethods, shopDay,
   type BookEntry, type ExpenseCategory, type Payment, type PaymentMethod,
@@ -236,7 +236,7 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
         <h2>مكسب الطلبات اللي اتسلّمت</h2>
         {!current?.delivered ? <p className="muted">مفيش طلبات اتسلّمت في الشهر ده.</p> : current.profit === null ? (
           <>
-            <p><strong>التكلفة ناقصة</strong>، فمش هنقول رقم مش مظبوط. المبيعات <bdi>{egp(current.sales)}</bdi> من {current.delivered === 1 ? "طلب واحد" : `${current.delivered} طلب`}، ومنهم {current.missing.length} من غير تكلفة:</p>
+            <p><strong>التكلفة ناقصة</strong>، فمش هنقول رقم مش مظبوط. المبيعات <bdi>{egp(current.sales)}</bdi> من {ordersCount(current.delivered)}، ومنهم {current.missing.length} من غير تكلفة:</p>
             <p className="job-actions">{current.missing.slice(0, 8).map((number) => {
               const order = data.orders.find((item) => item.number === number);
               return <button key={number} type="button" className="chip-button" disabled={!order} onClick={() => order && openOrder(order.id)}><bdi dir="ltr">{number}</bdi></button>;

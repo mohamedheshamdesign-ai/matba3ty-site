@@ -9,6 +9,7 @@ import type { OrderStatus } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StoreFrame } from "./v2/storefront";
 import { readCart, updateCart, type CartItem } from "./v2/cart";
+import { RecentOrders } from "./v2/recent-orders";
 import { api, egp } from "@/lib/client";
 import { QuoteSummary, quoteMessage, quoteLabels, type Quote } from "./quote-summary";
 import { StagingPaymentSimulator } from "./staging-controls";
@@ -512,6 +513,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </button>}
           </section>
         )}
+        <RecentOrders />
         <section className="stack track-quotes" id="quotes">
           <h2>عندك عرض سعر؟ تابعه من هنا</h2>
           <p className="muted">ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>

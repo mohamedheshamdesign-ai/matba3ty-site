@@ -103,7 +103,7 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
     },
     {
       id: "sides",
-      name: "وش / وش وضهر",
+      name: "الطباعة",
       description: "",
       active: true,
       defaultValueId: "two-sides",

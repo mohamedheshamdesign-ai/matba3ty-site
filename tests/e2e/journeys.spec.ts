@@ -33,9 +33,45 @@ test("A: a visitor reaches a product from the home page and from search", async 
   await expect(page.locator("h1")).toHaveCount(1);
   await page.goto("/products?q=" + encodeURIComponent("كروت شخصية"));
   await page.locator(`main a[href="${product}"]`).first().click();
-  await expect(page).toHaveURL(new RegExp(product));
+  // The first visit compiles the page in development.
+  await expect(page).toHaveURL(new RegExp(product), { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText("كروت شخصية");
   await expect(page.getByRole("link", { name: "أكد على واتساب" }).first()).toHaveAttribute("href", /^https:\/\/wa\.me\/20\d{10}\?text=/);
+});
+
+test("A2: a returning visitor repeats the last WhatsApp request from the same device", async ({ page, context }) => {
+  await page.goto("/cart");
+  await expect(page.getByRole("heading", { name: "السلّة فاضية" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "اطلب تاني" })).toHaveCount(0);
+  await page.goto(product);
+  await shownPrice(page);
+  const popup = context.waitForEvent("page");
+  await page.locator(".price-panel").getByRole("link", { name: "أكد على واتساب" }).click();
+  await (await popup).close();
+  await page.goto("/track");
+  await expect(page.getByRole("heading", { name: "اطلب تاني" })).toBeVisible();
+  // An old saved price must never come back as today's price.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("mt_recent")!);
+    saved[0].items[0].price = "1";
+    localStorage.setItem("mt_recent", JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^اطلب .+ تاني$/ }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  const line = page.locator(".cart-line");
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText("نفس تصميم طلبي السابق");
+  await expect.poll(async () => amount(await line.locator(".cart-line-price").textContent())).toBeGreaterThan(1);
+  await expect(page.getByRole("heading", { name: "اطلب تاني" })).toHaveCount(0);
+  const saved = page.waitForRequest((request) => request.url().endsWith("/api/v1/whatsapp-leads"));
+  const second = context.waitForEvent("page");
+  await page.getByRole("link", { name: /أكد على واتساب/ }).last().click();
+  await (await second).close();
+  expect((await saved).postDataJSON().notes).toContain("نفس تصميم طلبي السابق");
+  await line.getByRole("button", { name: /احذف/ }).click();
+  await page.getByRole("button", { name: "امسح القايمة" }).click();
+  await expect(page.getByRole("heading", { name: "اطلب تاني" })).toHaveCount(0);
 });
 
 test("B: the price follows the choices and matches the server", async ({ page }) => {

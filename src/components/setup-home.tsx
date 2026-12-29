@@ -6,6 +6,7 @@ import {
   ChevronLeft, FileSpreadsheet, History, Layers, MessageCircle, Printer,
   Ruler, ScrollText, Sparkles, Store, TicketPercent, Truck, Users,
 } from "lucide-react";
+import { counted } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 
 export type SetupSection =
@@ -19,7 +20,7 @@ const groups: { title: string; note?: string; rows: Row[] }[] = [
     rows: [
       { key: "settings", name: "بيانات المتجر", hint: "اسم المطبعة، سياسة الطلبات، وأقل طلب", icon: Store },
       { key: "storefront", name: "رقم واتساب والتواصل", hint: "موجودين في «شكل المتجر»، آخر جزء في الصفحة", icon: MessageCircle },
-      { key: "shipping", name: "الشحن", hint: "كل محافظة ورسوم شحنها", icon: Truck, count: (config) => `${config.shipping.filter((zone) => zone.enabled).length} محافظة` },
+      { key: "shipping", name: "الشحن", hint: "كل محافظة ورسوم شحنها", icon: Truck, count: (config) => counted(config.shipping.filter((zone) => zone.enabled).length, "محافظة واحدة", "محافظتين", "محافظات", "محافظة") },
       { key: "discounts", name: "أكواد الخصم", hint: "كود، نسبة، وآخر يوم", icon: TicketPercent, count: (config) => `${config.discounts.filter((item) => item.active).length} شغّال` },
       { key: "staff", name: "حسابات الموظفين", hint: "مين يدخل الداشبورد، وكل واحد يشوف إيه", icon: Users },
     ],
@@ -28,11 +29,11 @@ const groups: { title: string; note?: string; rows: Row[] }[] = [
     title: "حساب تكلفة الطباعة",
     note: "محتاجها بس لو عايز السعر يتحسب لوحده. تقدر تسيبها وتكتب السعر بنفسك في صفحة كل منتج.",
     rows: [
-      { key: "papers", name: "الورق", hint: "الأنواع وسعر شراء كل نوع", icon: Layers, count: (config) => `${config.papers.length} نوع` },
-      { key: "finishing", name: "التشطيب", hint: "سيلوفان وقص ولزق، وتكلفة كل واحدة", icon: Sparkles, count: (config) => `${config.finishing.length} عملية` },
-      { key: "sizes", name: "مقاسات الطباعة", hint: "المقاسات اللي الحساب بيشتغل عليها", icon: Ruler, count: (config) => `${config.sizes.length} مقاس` },
-      { key: "machines", name: "الماكينات", hint: "تكلفة الضغطة والتجهيز", icon: Printer, count: (config) => `${config.machines.length} ماكينة` },
-      { key: "priceTables", name: "أسعار ملف الإكسل", hint: "جداول الأسعار اللي جت من ملفك", icon: FileSpreadsheet, count: (config) => `${config.priceTables.length} جدول` },
+      { key: "papers", name: "الورق", hint: "الأنواع وسعر شراء كل نوع", icon: Layers, count: (config) => counted(config.papers.length, "نوع واحد", "نوعين", "أنواع", "نوع") },
+      { key: "finishing", name: "التشطيب", hint: "سيلوفان وقص ولزق، وتكلفة كل واحدة", icon: Sparkles, count: (config) => counted(config.finishing.length, "عملية واحدة", "عمليتين", "عمليات", "عملية") },
+      { key: "sizes", name: "مقاسات الطباعة", hint: "المقاسات اللي الحساب بيشتغل عليها", icon: Ruler, count: (config) => counted(config.sizes.length, "مقاس واحد", "مقاسين", "مقاسات", "مقاس") },
+      { key: "machines", name: "الماكينات", hint: "تكلفة الضغطة والتجهيز", icon: Printer, count: (config) => counted(config.machines.length, "ماكينة واحدة", "ماكينتين", "ماكينات", "ماكينة") },
+      { key: "priceTables", name: "أسعار ملف الإكسل", hint: "جداول الأسعار اللي جت من ملفك", icon: FileSpreadsheet, count: (config) => counted(config.priceTables.length, "جدول واحد", "جدولين", "جداول", "جدول") },
     ],
   },
   {

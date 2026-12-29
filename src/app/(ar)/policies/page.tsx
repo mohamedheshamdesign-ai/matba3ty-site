@@ -7,7 +7,7 @@ import { shellCatalog } from "@/lib/listing";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageInfo} from '@/lib/discoverability';
-export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','راجع خيارات الشحن وتكلفته حسب المحافظة، وخطوات تأكيد الطلب واعتماد الملف قبل التنفيذ.');
+export const metadata = pageInfo('/policies','الشحن وسياسة الطلبات','إزاي بيتأكد طلبك في مطبعتي، والشحن حسب محافظتك، والتعديل أو الإلغاء قبل الطباعة، وبنستخدم بياناتك وملفاتك في إيه.');
 export default async function Policies() {
   const catalog = shellCatalog(publicCatalogForState(await readState()));
   // VIS-03: WhatsApp-only, no COD / bank-transfer promises on the site;
@@ -59,7 +59,7 @@ export default async function Policies() {
             <Link className="button secondary" href="/track">تتبع طلبك</Link>
           </div>
         )}
-        <h2>بياناتك وملفاتك</h2>
+        <h2 id="privacy">بياناتك وملفاتك</h2>
         <p>
           بنستخدم بيانات التواصل والعنوان لتنفيذ الطلب. الملفات خاصة، والوصول
           ليها مقتصر على فريق التنفيذ المصرّح له. احتفظ برمز التتبّع لنفسك وما تشاركهوش مع حد.

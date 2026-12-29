@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, CalendarClock, ClipboardList, FileCheck, FileText, MessageCircle, Tag } from "lucide-react";
 import type { adminState } from "@/lib/admin";
-import { egp, productsCount } from "@/lib/client";
+import { counted, egp, productsCount } from "@/lib/client";
 import { statusLabels, type ShopConfig } from "@/lib/schema";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 
@@ -37,6 +37,11 @@ export function nextStep(order: Order, permissions: string[]) {
 }
 
 const cairo = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
+
+/** A production day «2026-12-31», or a moment, as people say it. */
+const dayMonth = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long" });
+const dueDay = (day: string) => dayMonth.format(new Date(`${day}T12:00:00Z`));
+const clock = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
 
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
 export const leadStages = {
@@ -172,39 +177,6 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           {calm && <p className="muted" role="status">مفيش حاجة مستعجلة دلوقتي.</p>}
         </section>
       )}
-      {!production && data.permissions.includes("leads") && (
-        <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
-          <div className="row between">
-            <h2>آخر طلبات واتساب</h2>
-            <small className="muted">{todayLeads.length} النهاردة · {leads.length} إجمالي المسجل</small>
-            <button className="text-link" onClick={() => open("leads")}>عرض الكل</button>
-          </div>
-          {!leads.length ? (
-            <p className="admin-empty" role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا.</p>
-          ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table home-leads">
-                <thead><tr><th>المنتج</th><th>العميل</th><th>الكمية</th><th>السعر</th><th>الحالة</th><th>اليوم</th></tr></thead>
-                <tbody>
-                  {leads.slice(0, 6).map((lead) => (
-                    <tr key={lead.id}>
-                      <td data-label="المنتج">
-                        <button type="button" className="cell-link" onClick={() => open("leads")}>{lead.productName || "استفسار عام"}</button>
-                      </td>
-                      <td data-label="العميل"><bdi>{lead.customerName || "—"}</bdi></td>
-                      <td data-label="الكمية">{lead.quantity ?? "—"}</td>
-                      <td data-label="السعر">{lead.shownPrice ? <bdi>{egp(lead.shownPrice)}</bdi> : "على واتساب"}{lead.preliminaryPrice && <small> مبدئي</small>}</td>
-                      <td data-label="الحالة"><span className="lead-status" data-status={lead.status}>{leadStages[lead.status]}</span></td>
-                      <td data-label="اليوم">{cairo.format(new Date(lead.createdAt))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <small className="muted">الضغطة على واتساب استفسار للمتابعة، مش طلب مؤكد ولا بيع.</small>
-        </section>
-      )}
       {(work || finance) && <>
         {work && production && <div className="queue-links">
           {[['overdue','متأخر'],['due','تجهيز اليوم'],['upcoming','مواعيد قادمة'],['unassigned','بدون مسؤول'],['quality','مراجعة الجودة'],['eligible','جاهز للطباعة']].map(([key,title])=>
@@ -228,11 +200,11 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
               <label>المسؤول<select value={assigned} onChange={event=>{setAssigned(event.target.value);setLimit(6);}}><option value="">الكل</option>{staff.map(name=><option key={name}>{name}</option>)}</select></label>
               <button className="text-link" onClick={()=>choose('all')}>عرض الكل</button>
             </div>}
-            <small className="muted" role="status">{production ? `${visible.length} نتيجة` : `${visible.length} طلب مفتوح، المتأخر واللي تجهيزه النهاردة الأول`} · {today} بتوقيت القاهرة</small>
+            <small className="muted" role="status">{production ? `${visible.length} نتيجة` : `${visible.length ? counted(visible.length, "طلب واحد مفتوح", "طلبين مفتوحين", "طلبات مفتوحة", "طلب مفتوح") : "مفيش طلبات مفتوحة"}، المتأخر واللي تجهيزه النهاردة الأول`} · {today} بتوقيت القاهرة</small>
             {!visible.length && <p role="status">{production ? "مفيش طلبات في القائمة دي حاليًا." : "مفيش طلبات مفتوحة دلوقتي."}</p>}
             {visible.slice(0, shown).map((task) => (
               <button className="work-row task-row" data-work-id={task.id} key={task.id} onClick={() => {setLastOpened(task.id);open("orders", { id: task.id });}}>
-                <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due || 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
+                <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due ? dueDay(task.job.due) : 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
                 <span className="task-summary"><bdi className="task-number">{task.number}</bdi> · <span className="task-product">{task.product}</span>{task.count>1 && <bdi className="task-count"> +{task.count-1}</bdi>}{task.name && <bdi className="task-customer">{task.name}</bdi>}</span>
                 <strong className="task-next">{task.next}{work && (production || task.tags.has('revision')) && <small>{task.proof}{task.qualityStage && (task.job?.checked?' · تم فحص الجودة':' · الجودة لم تُراجع')}</small>}</strong>
                 <span className="task-status">{task.label}{work && <bdi>{task.job?.assignee || 'بدون مسؤول'}</bdi>}</span>
@@ -246,7 +218,7 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
             {pending.slice(-3).reverse().map((quote) => (
               <button className="work-row" key={quote.number} onClick={() => open("quotations", { search: quote.number })}>
                 <span><bdi>{quote.number}</bdi> · <bdi>{quote.name}</bdi></span>
-                <strong>{quote.items[0]?.title} · {quote.items.length} بنود</strong>
+                <strong>{quote.items[0]?.title}{quote.items.length > 1 && ` · ${counted(quote.items.length, "", "بندين", "بنود", "بند")}`}</strong>
                 <small>جهّز العرض · {cairo.format(new Date(quote.createdAt))}</small>
                 <ArrowUpLeft aria-hidden="true" size={18} />
               </button>
@@ -256,6 +228,39 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           </section>}
         </div>
       </>}
+      {!production && data.permissions.includes("leads") && (
+        <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
+          <div className="row between">
+            <h2>آخر طلبات واتساب</h2>
+            <small className="muted">{todayLeads.length} النهاردة · {leads.length} إجمالي المسجل</small>
+            <button className="text-link" onClick={() => open("leads")}>عرض الكل</button>
+          </div>
+          {!leads.length ? (
+            <p className="admin-empty" role="status">لسه مفيش ضغطات واتساب متسجلة. أول عميل يدوس «أكد على واتساب» هيظهر هنا.</p>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table home-leads">
+                <thead><tr><th>المنتج</th><th>العميل</th><th>الكمية</th><th>السعر</th><th>الحالة</th><th>الوقت</th></tr></thead>
+                <tbody>
+                  {leads.slice(0, 6).map((lead) => (
+                    <tr key={lead.id}>
+                      <td data-label="المنتج">
+                        <button type="button" className="cell-link" onClick={() => open("leads")}>{lead.productName || "استفسار عام"}</button>
+                      </td>
+                      <td data-label="العميل" data-empty={!lead.customerName || undefined}><bdi>{lead.customerName || "—"}</bdi></td>
+                      <td data-label="الكمية" data-empty={!lead.quantity || undefined}>{lead.quantity ? `× ${lead.quantity}` : "—"}</td>
+                      <td data-label="السعر">{lead.shownPrice ? <bdi>{egp(lead.shownPrice)}</bdi> : "على واتساب"}{lead.preliminaryPrice && <small> مبدئي</small>}</td>
+                      <td data-label="الحالة"><span className="lead-status" data-status={lead.status}>{leadStages[lead.status]}</span></td>
+                      <td data-label="الوقت">{(dayKey.format(new Date(lead.createdAt)) === day ? clock : dayMonth).format(new Date(lead.createdAt))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <small className="muted">الضغطة على واتساب استفسار للمتابعة، مش طلب مؤكد ولا بيع.</small>
+        </section>
+      )}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

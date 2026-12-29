@@ -97,6 +97,19 @@ export const defaultCategories: Category[] = [
   },
 ];
 
+/** Headings for the English catalog page. Categories the owner adds later
+ * have no English name, so their products fall under «More products». */
+export const categoryNamesEn: Record<string, string> = {
+  cards: "Cards",
+  "flyers-brochures": "Flyers, brochures and menus",
+  "paper-notebooks": "Stationery and notebooks",
+  "stickers-vinyl": "Stickers and labels",
+  packaging: "Bags, boxes and packaging",
+  "large-format": "Banners and large format",
+  promotional: "Promotional items and gifts",
+  "design-services": "Design services",
+};
+
 /** The one category each known product belongs to. Covers the whole
  * whole catalog exactly once; unknown owner products are never moved. */
 export const defaultCategoryIdByProduct: Record<string, string> = {

@@ -80,7 +80,7 @@ it("binds quote attachments once and returns a single reference on replay", () =
     quoteMessage(customerView(saved), "201000000000"),
   );
   expect(text).toContain(first.number);
-  expect(text).toContain("123 × 221");
+  expect(text).toContain("12.3 × 22.1 سم");
   expect(text).not.toContain(item.notes);
 });
 it("requires a current staff offer and never converts acceptance to production", () => {

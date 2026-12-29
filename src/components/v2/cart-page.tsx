@@ -14,6 +14,8 @@ import { trackConversion } from "@/lib/analytics-events";
 import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { readCartState, updateCart, type CartItem } from "./cart";
+import { rememberOrder } from "./recent";
+import { RecentOrders } from "./recent-orders";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
 
 // WhatsApp cart: collect several products, then send ONE message with every
@@ -327,7 +329,10 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 </button>
               ) : (
                 <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
-                  onClick={() => trackConversion("cart_send", { items: lines.length, value: total > 0 ? total : undefined })}
+                  onClick={() => {
+                    rememberOrder(lines);
+                    trackConversion("cart_send", { items: lines.length, value: total > 0 ? total : undefined });
+                  }}
                   lead={() => ({
                     origin: "cart",
                     productName: lines.map((item) => item.name).join(" + "),
@@ -355,6 +360,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
             </aside>
           </div>
         )}
+        <RecentOrders />
       </section>
     </StoreFrame>
   );

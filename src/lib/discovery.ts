@@ -315,7 +315,8 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
         ? { selections: combos[0].selections } : {}),
       // Normalise owner-entered units the same way ("لـ100 قطعة" stored
       // in the dashboard must not reach the customer with the tatweel).
-      basis: item.startingPriceUnit?.trim().replace(/لـ(?=\d)/g, "لعدد ") ||
+      // «للعلبة عند كميات» reads unfinished: the unit price follows the count.
+      basis: item.startingPriceUnit?.trim().replace(/لـ(?=\d)/g, "لعدد ").replace(/ عند كميات$/, "، حسب الكمية") ||
         (item.saleMode === "quote" ? "للوحدة" : comboBasis()),
     };
   }

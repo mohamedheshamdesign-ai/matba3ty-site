@@ -42,14 +42,14 @@ test("English page leads to Arabic products, then a quote request is reviewed an
   await inspect(page, "english");
   await page.getByRole("link", { name: /^Find flyers/ }).click();
   await page.locator('main a[href^="/products/flyers"]').first().click();
-  await expect(page.locator("main")).toHaveCSS("direction", "rtl");
+  await expect(page.locator("#main")).toHaveCSS("direction", "rtl");
   await inspect(page, "product");
   await page.goto("/quote?product=flyers");
   await expect(page.locator("main").first()).toHaveCSS("direction", "rtl");
   await page.locator("[name=quantity]").fill("321");
-  await page.getByText("مقاس خاص بالمليمتر").click();
-  await page.locator("[name=width]").fill("148");
-  await page.locator("[name=height]").fill("210");
+  await page.getByText("مقاس خاص بالسنتيمتر").click();
+  await page.locator("[name=width]").fill("14.8");
+  await page.locator("[name=height]").fill("21");
   const notes = page.locator("[name=notes]");
   // A text longer than the manual limit is refused with a reason.
   await notes.evaluate((field) => field.removeAttribute("maxlength"));
@@ -63,7 +63,7 @@ test("English page leads to Arabic products, then a quote request is reviewed an
   await page.locator("[name=phone]").fill("01000000000");
   await page.locator("[name=destination]").selectOption("القاهرة");
   await page.getByRole("button", { name: "راجع طلبك" }).click();
-  for (const text of ["فلايرات", "321", "148 × 210", atLimit])
+  for (const text of ["فلايرات", "321", "14.8 × 21", atLimit])
     await expect(page.locator(".brief-line")).toContainText(text);
   expect(page.url()).not.toMatch(/uploadId|price|artworkNote/);
   await inspect(page, "quote-review");

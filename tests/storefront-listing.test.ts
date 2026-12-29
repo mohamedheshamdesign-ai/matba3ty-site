@@ -180,9 +180,9 @@ describe("I-2/I-6/I-24: head, quote picker, alt and sitemap", () => {
     expect(quote).toContain("quote-picker-group");
     expect(quote).toContain("طلب مخصص أو محتاج مساعدة");
     expect(quote).not.toContain('<select\n                            name="product"');
-    // Multi-item, mm sizes, upload and summary stay.
+    // Multi-item, own size, upload and summary stay.
     expect(quote).toContain("أضف مطبوع تاني");
-    expect(quote).toContain("مقاس خاص بالمليمتر");
+    expect(quote).toContain("مقاس خاص بالسنتيمتر");
     expect(quote).toContain("ملخص اللي اخترته");
   });
 

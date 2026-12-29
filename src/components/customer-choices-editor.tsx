@@ -22,7 +22,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { api, UnconfirmedResponse } from "@/lib/client";
+import { api, counted, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { NumberInput } from "./number-field";
 import { PriceTicket, SheetDrawing } from "./price-ticket";
@@ -714,8 +714,8 @@ export function ChoiceLibraryEditor({
                     <td data-label="المجموعة"><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
                       {duplicateName && <> <span className="pm-status">اسم مكرر</span></>}
                       <br /><small>{scope}</small></td>
-                    <td data-label="مستخدمة في">{attached} منتج</td>
-                    <td data-label="الاختيارات">{group.values.length} اختيار<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
+                    <td data-label="مستخدمة في">{attached ? productsCount(attached) : "—"}</td>
+                    <td data-label="الاختيارات">{counted(group.values.length, "اختيار واحد", "اختيارين", "اختيارات", "اختيار")}<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
                     <td data-label="الحالة">
                       <select className="cell-select" aria-label={`حالة مجموعة ${group.name} — ${scope}`}
                         value={group.active ? "active" : "off"} disabled={busy}

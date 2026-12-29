@@ -88,7 +88,7 @@ export function LeadList({ data, action, busy }: { data: Data; action: Action; b
                         {stages.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </td>
-                    <td data-label="الرد">{link
+                    <td data-label="الرد" data-empty={!link || undefined}>{link
                       ? <a className="lead-reply" href={link} target="_blank" rel="noreferrer"><WhatsAppIcon size={17} />رد عليه</a>
                       : <small>من واتساب</small>}</td>
                     <td data-label="إجراءات"><RowMenu label={`إجراءات طلب ${name}`} items={[

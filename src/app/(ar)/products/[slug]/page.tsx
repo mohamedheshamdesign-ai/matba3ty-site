@@ -12,7 +12,7 @@ import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import listings from "@/lib/listings.json";
 import { egp } from "@/lib/client";
 import { description, shortBasis, startingPriceInfo } from "@/lib/discovery";
-import { productData, productInfo, translated } from "@/lib/discoverability";
+import { productData, productInfo, productSummary, translated } from "@/lib/discoverability";
 import { categoryPath } from "@/lib/categories";
 import { anchorBase } from "@/lib/approved-prices";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -41,12 +41,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   const about = description(product, catalog) || product.shortDescription || "";
   if (product.saleMode === "quote")
-    return productInfo(product, `${product.name} من مطبعتي — ابعت المقاس والكمية واطلب عرض سعر. ${about} التأكيد على واتساب قبل التنفيذ.`);
+    return productInfo(product, productSummary(about, "ابعت المقاس والكمية لمطبعتي، ونأكد السعر على واتساب قبل التنفيذ."));
+  // Only the base price the owner approved is quoted to search engines.
   const base = anchorBase(product);
-  const priceNote = catalog.settings.pricesVerified ? ""
-    : base ? ` (سعر ${base.unitLabel} ${base.price} جنيه معتمد، والكميات الأكبر أو الإضافات سعرها يُأكد على واتساب)`
-    : " (السعر يُأكد على واتساب)";
-  return productInfo(product, `${product.name} من مطبعتي — اختيارات بسيطة والسعر ظاهر قبل الطلب${priceNote}. ${about} أكد على واتساب وهنأكد التنفيذ معاك قبل ما نبدأ.`);
+  return productInfo(product, productSummary(about,
+    `${base ? `${base.unitLabel} بـ ${base.price} جنيه قبل الشحن. ` : ""}اختار المواصفات من مطبعتي، ونأكد السعر على واتساب قبل التنفيذ.`));
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -98,6 +97,7 @@ export default async function ProductPage({ params }: Props) {
             {start && (
               <p className="config-start">
                 {product.saleMode === "quote" ? "يبدأ من" : "ابتداءً من"} <strong><bdi>{egp(start.price)}</bdi></strong> · {shortBasis(start.basis)}
+                {product.pricedSize && <> · مقاس {product.pricedSize}</>}
               </p>
             )}
             {translated(product) && <Link className="text-link" lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link>}

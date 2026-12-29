@@ -18,6 +18,7 @@ import {
 import { defaultAutoPricing } from "./schema";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
+import { applyChoiceFit20261229 } from "./choice-fit";
 import { applyWorkbook20261224 } from "./workbook-20261224";
 import {
   vistaprintChoiceGroups, vistaprintProductSeeds, vistaprintQuantityLadders,
@@ -1240,7 +1241,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -1308,6 +1309,7 @@ export function cleanProductionState(): State {
     cardPaper20261223Applied: false,
     priceTables: [],
     workbook20261224Applied: false,
+    choiceFit20261229Applied: false,
     discounts: [],
     shipping: [{ id: "delivery-confirmation", name: "تأكيد التوصيل بعد المراجعة", fee: "0", enabled: false }],
     settings: {
@@ -1329,7 +1331,7 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  })))))))));
+  }))))))))));
   if (config.products.length !== 46 + vistaprintProductSeeds.length ||
       !config.vistaprintCatalogInitialized || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
@@ -1695,6 +1697,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     cardPaper20261223Applied: stored.cardPaper20261223Applied === true,
     priceTables: Array.isArray(stored.priceTables) ? stored.priceTables : defaults.priceTables,
     workbook20261224Applied: stored.workbook20261224Applied === true,
+    choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     settings: { ...defaults.settings, ...storedSettings },
@@ -1706,7 +1709,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))))))));
+    const seeded = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)))))))));
     const reseeded = configSchema.safeParse(seeded);
     const complete = repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
     // Seeding can add the very papers a blank mapping was waiting for. Fill
@@ -1752,6 +1755,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     cardPaper20261223Applied: stored.cardPaper20261223Applied === true,
     priceTables: Array.isArray(stored.priceTables) ? stored.priceTables : defaults.priceTables,
     workbook20261224Applied: stored.workbook20261224Applied === true,
+    choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     settings: { ...defaults.settings },
@@ -1822,7 +1826,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))))))));
+  const seededRepaired = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)))))))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

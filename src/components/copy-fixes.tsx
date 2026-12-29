@@ -47,7 +47,7 @@ export function CopyFixes({ config, apply }: { config: ShopConfig; apply: (keys:
                         aria-label={`صحّح ${fieldNames[fix.field]} في ${fix.owner}`} /></td>
                       <td data-label="المكان"><span>{fix.field === "name"
                         ? fix.kind === "category" ? "اسم تصنيف" : "اسم منتج"
-                        : <>{fieldNames[fix.field]} <small>({fix.owner})</small></>}</span></td>
+                        : <>{fieldNames[fix.field]}: <small>{fix.owner}</small></>}</span></td>
                       <td data-label="مكتوب دلوقتي"><span {...words}>{fix.from}</span></td>
                       <td data-label="هيبقى"><strong {...words}>{fix.to}</strong></td>
                     </tr>

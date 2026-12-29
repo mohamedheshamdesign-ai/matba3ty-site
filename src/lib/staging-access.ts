@@ -10,6 +10,7 @@ const publicAssets = new Set([
   "/robots.txt", "/manifest.webmanifest", "/sw.js", "/offline.html",
   "/shop/icon-180.png", "/shop/icon-192.png", "/shop/icon-512.png",
   "/fonts/arabic-regular.woff2", "/fonts/arabic-bold.woff2",
+  "/fonts/latin-regular.woff2", "/fonts/latin-bold.woff2",
 ]);
 export const cookie = "__Host-mt-preview";
 const lifetime = 12 * 3600;

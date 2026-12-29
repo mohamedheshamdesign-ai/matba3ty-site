@@ -171,6 +171,13 @@ describe("I-2/I-6/I-24: head, quote picker, alt and sitemap", () => {
     expect(preloads).toContain('href="/fonts/arabic-bold.woff2"');
     expect(preloads).toContain('href="/fonts/arabic-regular.woff2"');
     expect(preloads).toContain('rel="preload"');
+    // Numbers and English letters are the same family, not a system font.
+    const css = read("src/app/v2.css");
+    for (const file of ["latin-bold", "latin-regular"]) {
+      expect(preloads).toContain(`href="/fonts/${file}.woff2"`);
+      expect(css).toContain(`url("/fonts/${file}.woff2")`);
+    }
+    expect(css).toContain('font-family: "IBM Plex Sans Arabic", "Segoe UI"');
   });
 
   it("quote form uses a searchable grouped picker, not the huge select", () => {

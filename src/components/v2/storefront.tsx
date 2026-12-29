@@ -999,12 +999,13 @@ function Listing({
   }, []);
   // Filter/sort changes refetch from the server, which searches the full
   // catalog; the first render already carries the server-sliced page.
-  const firstRender = useRef(true);
+  const filterKey = [mode, sort, sectorId, days, quantity].join("|");
+  const shownFilters = useRef(filterKey);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    // Writing the address while a product is opening would cancel that press,
+    // so nothing happens until a filter really changes.
+    if (shownFilters.current === filterKey) return;
+    shownFilters.current = filterKey;
     const address = new URL(window.location.href);
     for (const [name, value, unset] of [
       ["mode", mode, "all"], ["sort", sort, "default"], ["days", days, ""],
@@ -1016,7 +1017,7 @@ function Listing({
     window.history.replaceState(null, "", address);
     void load(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, sort, sectorId, days, quantity]);
+  }, [filterKey]);
   const title = query
     ? <>نتائج البحث عن «<bdi>{query}</bdi>»</>
     : activeSector ? activeSector.name

@@ -78,6 +78,8 @@ test("a custom quote becomes an order and ends with its money written down", asy
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
     await invoice.getByRole("button", { name: "نشر المعاينة للعميل" }).click();
     await expect(invoice).toContainText("في انتظار موافقة العميل");
+    // The customer presses the same link in the chat again.
+    await customer.goto(link);
     await customer.getByRole("button", { name: /متابعة الطلب المرتبط/ }).click();
     const track = customer.locator(".tracking-wrap section[aria-live]").first();
     await expect(track).toContainText("بنراجع تصميمك");

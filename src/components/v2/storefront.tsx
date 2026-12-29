@@ -943,6 +943,7 @@ function Listing({
   const [quantity, setQuantity] = useState<ListingQuantity>("all");
   const [items, setItems] = useState<CardItem[]>(initial.items);
   const [total, setTotal] = useState(initial.total);
+  const [suggestions, setSuggestions] = useState(initial.suggestions ?? []);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<"list" | "more">();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -970,6 +971,7 @@ function Listing({
       const page = (await response.json()) as ListingPage;
       if (requestSeq.current !== seq) return;
       setTotal(page.total);
+      setSuggestions(page.suggestions ?? []);
       setItems((previous) => (append ? [...previous, ...page.items] : page.items));
     } catch {
       if (requestSeq.current === seq) setFailed(append ? "more" : "list");
@@ -1132,6 +1134,7 @@ function Listing({
             )}
           </>
         ) : failed !== "list" && !busy ? (
+          <>
           <div className="panel stack no-results">
             <h2>{query ? <>ملقيناش «<bdi>{query}</bdi>»</> : "مفيش منتجات هنا دلوقتي"}</h2>
             <p className="muted">
@@ -1152,6 +1155,18 @@ function Listing({
               )}
             </div>
           </div>
+          {!!suggestions.length && (
+            <>
+              <nav className="suggest-categories" aria-label="تصنيفات المطبوعات">
+                {categories.map((item) => <Link key={item.id} href={categoryPath(item.id)}>{item.name}</Link>)}
+              </nav>
+              <h2 className="suggest-title">منتجات ممكن تفيدك</h2>
+              <div className="product-grid">
+                {suggestions.map((product) => <ProductCard key={product.id} product={product} />)}
+              </div>
+            </>
+          )}
+          </>
         ) : null}
         {activeCategory?.description && (
           <section className="reading" style={{ paddingTop: 48 }} aria-label={`عن ${activeCategory.name}`}>

@@ -19,7 +19,7 @@ import {
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
-import { catalogFilter } from "@/lib/discovery";
+import { searchCatalog } from "@/lib/discovery";
 import { GOVERNORATES } from "@/lib/governorates";
 
 type Attachment = { id: string; name: string };
@@ -68,7 +68,7 @@ function ProductPicker({
   const listId = useId();
   const term = draft?.trim() ?? "";
   const visible = term && term !== selected?.name
-    ? products.filter(catalogFilter(term))
+    ? searchCatalog(products, term)
     : products;
   const groups = categories
     .map((category) => ({

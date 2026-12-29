@@ -40,16 +40,10 @@ export function searchQuantity(query: string, item: SearchProduct) {
   const quantity = Number(values[0]);
   if (pieceQuantities(item).includes(quantity)) return quantity;
 }
+/** Does this one product answer the query? Lists use `searchCatalog`, which
+ * also corrects a typo and orders the results. */
 export function catalogFilter(query:string) {
-  const terms=searchTerms(query);
-  const quantities=terms.filter(t=>/^\d+$/.test(t)).map(Number);
-  const words=terms.filter(t=>!/^\d+$/.test(t)).join(' ');
-  return (item:SearchProduct)=>{
-    if (!quantities.every(n=>pieceQuantities(item).includes(n))) return false;
-    if (!words || matches(item,words)) return true;
-    const alias=aliases.get(item.id);
-    return !!alias && matches({...item,englishName:`${item.englishName??''} ${alias}`,categoryId:'',otherCategories:[]},words);
-  };
+  return (item:SearchProduct)=>searchCatalog([item],query).length>0;
 }
 export function description(item: Listing, catalog: PublicCatalog) {
   const repeated =
@@ -148,78 +142,187 @@ export function foldSearchText(text: string) {
 const fold = foldSearchText;
 
 // Customer vocabulary -> catalog vocabulary (I-4). Keys and values are
-// written naturally and folded once below; a query word matches when the
-// word itself or any of its synonyms appears in the item text.
+// written naturally and folded once below.
 const SYNONYM_GROUPS: string[][] = [
-  ["فلاير", "فلايرات", "بروشور", "بروشورات", "منشور", "منشورات", "flyer", "flyers", "brochure", "brochures", "leaflet", "leaflets"],
-  ["استيكر", "ستيكر", "استيكرات", "ستيكرات", "استكر", "ملصق", "ملصقات", "لاصق", "sticker", "stickers", "label", "labels"],
-  ["كروت", "كارت", "بطاقات", "بطاقة", "card", "cards"],
+  ["فلاير", "فلايرات", "فلير", "فلايرز", "منشور", "منشورات", "بروشور", "بروشورات", "flyer", "flyers", "leaflet", "leaflets", "brochure", "brochures"],
+  ["مطوية", "مطويات", "بروشور", "بروشورات", "brochure", "brochures"],
+  ["استيكر", "ستيكر", "استيكرات", "ستيكرات", "استكر", "ستكر", "ملصق", "ملصقات", "sticker", "stickers", "label", "labels"],
+  ["ليبل", "ليبلات", "لابل", "label", "labels"],
+  ["كروت", "كارت", "كرت", "كارد", "بطاقات", "بطاقة", "card", "cards"],
+  ["بزنس", "بيزنس", "شخصي", "شخصية", "business", "visiting"],
   ["شنط", "شنطة", "أكياس", "كيس", "حقيبة", "حقائب", "bag", "bags"],
-  ["مج", "مجات", "كوب", "أكواب", "mug", "mugs", "cup"],
-  ["منيو", "قائمة", "menu", "menus"],
-  ["رولاب", "رول", "رول أب", "rollup", "roll up", "ستاند"],
-  ["بانر", "بنر", "لافتة", "لافتات", "يافطة", "يفط", "banner", "banners", "sign"],
-  ["علب", "علبة", "بوكس", "box", "boxes"],
+  ["كوباية", "كوبايات", "كوب", "أكواب", "مج", "مجات", "mug", "mugs", "cup", "cups"],
+  ["منيو", "منيوهات", "مينيو", "قائمة", "menu", "menus"],
+  ["رولاب", "رول أب", "rollup", "roll up"],
+  ["بانر", "بنر", "بانرات", "لافتة", "لافتات", "يافطة", "يفط", "يفطة", "banner", "banners", "sign", "signs"],
+  ["علب", "علبة", "بوكس", "بوكسات", "كرتونة", "كراتين", "box", "boxes"],
   ["تغليف", "packaging", "package"],
-  ["نوت بوك", "نوت", "دفتر", "دفاتر", "كراسة", "notebook", "notebooks"],
-  ["روشتات", "روشتة", "prescription", "prescriptions"],
-  ["ليترهيد", "letterhead", "letterheads"],
-  ["ختم", "أختام", "stamp", "stamps"],
+  ["نوت بوك", "نوتبوك", "نوت", "دفتر", "دفاتر", "كراسة", "كشكول", "كشاكيل", "notebook", "notebooks"],
+  ["أجندة", "أجندات", "اچندة", "agenda", "agendas"],
+  ["روشتات", "روشتة", "روشيتة", "prescription", "prescriptions"],
+  ["ليترهيد", "لترهيد", "letterhead", "letterheads"],
+  ["ختم", "أختام", "أكلاشيه", "أكلاشيهات", "stamp", "stamps"],
   ["دعوات", "دعوة", "invitation", "invitations"],
+  ["فرح", "أفراح", "زفاف", "خطوبة", "wedding"],
   ["شهادات", "شهادة", "certificate", "certificates"],
-  ["أظرف", "ظرف", "envelope", "envelopes"],
+  ["أظرف", "ظرف", "ظروف", "envelope", "envelopes"],
   ["فواتير", "فاتورة", "invoice", "invoices"],
-  ["كارنيه", "كارنيهات"],
+  ["بادج", "بادجات", "باج", "باجات", "كارنيه", "كارنيهات", "badge", "badges", "id cards"],
   ["لانيارد", "lanyard", "lanyards"],
-  ["يونيفورم", "تيشيرت", "تيشرت", "uniform", "uniforms"],
+  ["تيشيرت", "تيشرت", "تيشيرتات", "تيشرتات", "tshirt", "tshirts", "t shirt", "t shirts"],
+  ["يونيفورم", "uniform", "uniforms"],
   ["كانفس", "كانفاس", "canvas"],
   ["بوستر", "بوسترات", "poster", "posters"],
-  ["كتالوج", "كتيب", "catalog", "catalogue", "booklet"],
-  ["تقويم", "نتيجة", "calendar", "calendars"],
+  ["كتالوج", "كتالوجات", "كتيب", "كتيبات", "catalog", "catalogue", "catalogues", "booklet", "booklets"],
+  ["تقويم", "نتيجة", "نتايج", "كلندر", "كالندر", "calendar", "calendars"],
   ["فولدر", "فولدرات", "ملف", "folder", "folders"],
   ["لوجو", "شعار", "logo"],
   ["تصميم", "design"],
   ["هدايا", "هدية", "gift", "gifts"],
-  ["مذكرات", "مذكرة"],
+  ["مذكرات", "مذكرة", "ملزمة", "ملازم"],
   ["أغلفة", "غلاف", "cover", "covers"],
-  ["فليكس", "فيليكس", "flex"],
+  ["فليكس", "فيليكس", "فلكس", "flex"],
   ["فينيل", "vinyl"],
   ["سي ثرو", "see through", "seethrough"],
-  ["تيكيت", "تذاكر", "تذكرة", "ticket", "tickets"],
+  ["تيكيت", "تيكت", "تذاكر", "تذكرة", "ticket", "tickets"],
   ["كوبون", "كوبونات", "coupon", "coupons"],
+  ["قلم", "أقلام", "pen", "pens"],
+  ["درع", "دروع", "shield", "shields"],
+  ["ميدالية", "ميداليات", "keychain", "keychains"],
+  ["كاب", "كابات", "cap", "caps"],
 ];
-const synonyms = new Map<string, string[]>();
+const synonyms = new Map<string, Set<string>>();
 for (const group of SYNONYM_GROUPS) {
-  const folded = [...new Set(group.map(fold))];
+  const folded = group.map(fold);
   for (const word of folded)
-    synonyms.set(word, [...new Set([...(synonyms.get(word) ?? []), ...folded])]);
+    synonyms.set(word, new Set([...(synonyms.get(word) ?? []), ...folded]));
 }
-function wordVariants(word: string): string[] {
-  return synonyms.get(word) ?? [word];
+// One way only: every roll-up is a stand, but a roll-up search wants roll-ups,
+// and a book with glue binding is not a sticker.
+for (const [word, extra] of [
+  ["ستاند", ["رول أب", "إكس بانر", "بوب أب", "stand", "stands"]],
+  ["stand", ["ستاند"]],
+  ["لاصق", ["استيكر", "ستيكر", "ملصق", "ملصقات", "sticker", "stickers"]],
+] as const)
+  synonyms.set(fold(word), new Set([fold(word), ...extra.map(fold)]));
+
+// Written with a space by some and joined by others; one form is searched.
+const PHRASES: [RegExp, string][] = [
+  [/(^|\s)تي شي?رت(ات)?(?=\s|$)/g, "$1تيشيرت"],
+  [/(^|\s)(رول اب|roll up|رولات)(?=\s|$)/g, "$1رولاب"],
+  [/(^|\s)نوت بوك(?=\s|$)/g, "$1نوتبوك"],
+  [/(^|\s)t shirts?(?=\s|$)/g, "$1tshirt"],
+];
+// Words that say "I want to print" and not what to print.
+const FILLER = new Set(
+  ["طباعة", "طبع", "اطبع", "نطبع", "مطبوع", "مطبوعة", "عايز", "عايزة", "عاوز", "محتاج", "عمل", "اعمل",
+    "سعر", "أسعار", "بكام", "كام", "في", "من", "على", "مع", "أو", "و", "عن", "لعمل",
+    "print", "printing", "printed", "price", "for", "and", "the"].map(fold),
+);
+
+/** «و», «ب», «ل» and «ال» are written joined to the word in Arabic. */
+const PARTICLE = "(?:و?(?:بال|لل|ال|ب|ل)?)";
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const wholeWord = (word: string) => new RegExp(`(^| )${PARTICLE}${escape(word)}(?= |$)`);
+const wordStart = (word: string) => new RegExp(`(^| )${PARTICLE}${escape(word)}`);
+const plain = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+type SearchEntry<T> = { item: T; name: string; names: string; text: string };
+function searchEntry<T extends SearchProduct>(item: T): SearchEntry<T> {
+  const name = plain(item.name);
+  const names = `${name}${plain([item.englishName, aliases.get(item.id), item.id].join(" "))}`;
+  return {
+    item, name, names,
+    text: `${names}${plain([
+      item.shortDescription, item.slug, item.description, uses[item.id],
+      ...purposes.filter((purpose) => purpose.ids.includes(item.id)).map((purpose) => purpose.name),
+      ...defaultCategories.filter((c) => c.id === item.categoryId || item.otherCategories.includes(c.id)).map((c) => c.name),
+      ...sectors.filter((sector) => sector.productIds.includes(item.id)).map((sector) => sector.name),
+    ].join(" "))}`,
+  };
 }
-export function matches(item: Listing, query: string) {
-  const text = fold(
-    [
-      item.name,
-      item.englishName,
-      item.shortDescription,
-      item.slug,
-      item.id,
-      item.description,
-      uses[item.id],
-      ...purposes.filter(purpose => purpose.ids.includes(item.id)).map(purpose => purpose.name),
-      item.categoryId,
-      defaultCategories.find((c) => c.id === item.categoryId)?.name ?? "",
-      ...sectors.filter((sector) => sector.productIds.includes(item.id))
-        .map((sector) => sector.name),
-      ...item.otherCategories,
-    ].join(" "),
-  );
-  return fold(query)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => wordVariants(word).some((variant) => text.includes(variant)));
+
+type WordTest = { name: (entry: SearchEntry<unknown>) => boolean; any: (entry: SearchEntry<unknown>) => boolean };
+/** What was typed may be the start of a word, so results appear while typing.
+ * A synonym has to be the whole word: «كوب» is not «كوبون». */
+function wordTest(typed: string, meanings: Iterable<string>): WordTest {
+  const others = [...meanings].map(wholeWord);
+  const start = typed.length < 4 && others.length ? wholeWord(typed) : wordStart(typed);
+  const name = (entry: SearchEntry<unknown>) =>
+    start.test(entry.names) || others.some((test) => test.test(entry.names));
+  // Two or three letters start too many unrelated words inside a description.
+  const inText = typed.length > 3 ? start : wholeWord(typed);
+  return { name, any: (entry) => name(entry) || inText.test(entry.text) || others.some((test) => test.test(entry.text)) };
+}
+
+/** One letter added, missing, changed, or two neighbours swapped. */
+export function oneTypoApart(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return a === b;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
+  if (b.length > a.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+/** The products that answer a query, best first. */
+export function searchCatalog<T extends SearchProduct>(items: readonly T[], query: string): T[] {
+  const terms = searchTerms(query);
+  const quantities = terms.filter((term) => /^\d+$/.test(term)).map(Number);
+  const entries = items
+    .filter((item) => quantities.every((quantity) => pieceQuantities(item).includes(quantity)))
+    .map(searchEntry);
+  const written = plain(terms.filter((term) => !/^\d+$/.test(term)).join(" ")).trim();
+  const phrase = PHRASES.reduce(
+    (text, [pattern, replacement]) => text.replace(pattern, replacement), written);
+  const typed = phrase.split(" ").filter(Boolean);
+  const meaningful = typed.filter((word) => !FILLER.has(word));
+  const words = meaningful.length ? meaningful : typed;
+  if (!words.length) return entries.map((entry) => entry.item);
+
+  let vocabulary: Set<string> | undefined;
+  const known = () => {
+    vocabulary ??= new Set([...synonyms.keys(), ...entries.flatMap((entry) => entry.names.split(" "))]);
+    return vocabulary;
+  };
+  const tests: WordTest[] = [];
+  for (const raw of words) {
+    const bare = raw.replace(/^و?(?:بال|لل|ال)(?=.{3})/, "");
+    const word = bare !== raw && known().has(bare) && !known().has(raw) ? bare : raw;
+    let test = wordTest(word, synonyms.get(word) ?? []);
+    if (!entries.some(test.any)) {
+      // Only a longer word nobody knows is corrected, so real words never drift.
+      const close = word.length < 5 ? []
+        : [...known()].filter((candidate) => candidate.length > 3 && oneTypoApart(word, candidate));
+      if (!close.length) continue;
+      test = wordTest(close[0], new Set(close.flatMap((candidate) => [candidate, ...(synonyms.get(candidate) ?? [])])));
+      if (!entries.some(test.any)) continue;
+    }
+    tests.push(test);
+  }
+  if (!tests.length) return [];
+
+  let found = entries.filter((entry) => tests.every((test) => test.any(entry)));
+  if (!found.length) {
+    // «شهادة تقدير»: nothing says both, so offer what is named after most of it.
+    const score = (entry: SearchEntry<T>) => tests.filter((test) => test.name(entry)).length;
+    const best = Math.max(...entries.map(score));
+    found = best ? entries.filter((entry) => score(entry) === best) : [];
+  }
+  // Names that open with the phrase («علب» finds boxes before box design),
+  // then the phrase in the name, the words in the name, the meaning in the
+  // name, then the rest. Stable within each band.
+  const rank = ({ name, names, ...entry }: SearchEntry<T>) => {
+    if (name.startsWith(` ${written}`)) return 0;
+    if (name.includes(written)) return 1;
+    if (words.every((word) => name.includes(word))) return 2;
+    return tests.every((test) => test.name({ name, names, ...entry })) ? 3 : 4;
+  };
+  return found
+    .map((entry, index) => ({ item: entry.item, index, rank: rank(entry) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.item);
 }
 
 // Two customer sale-mode labels only (UX-04): internal instant/detailed/

@@ -71,7 +71,7 @@ test("English page leads to Arabic products, then a quote request is reviewed an
   await expect(notes).toHaveValue(atLimit);
   await page.locator("main button[type=submit]").click();
   await page.locator("main button[type=submit]").click();
-  await expect(page.locator("main code")).toBeVisible();
+  await expect(page.getByRole("button", { name: "نسخ رابط العرض" })).toBeVisible();
 });
 
 test('the buyer sees that one proof covers both items before approval', async ({ page }) => {
@@ -170,7 +170,7 @@ test("slow tracking keeps one reference and a full cart prevents reorder request
   await expect(form.locator("input").first()).toBeDisabled();
   await expect(form.locator("input").last()).toBeDisabled();
   release();
-  await expect(history.first()).toContainText("اعتمدت المعاينة");
+  await expect(history.first()).toContainText("التصميم معتمد");
   await page.evaluate(() =>
     localStorage.setItem(
       "mt_cart",

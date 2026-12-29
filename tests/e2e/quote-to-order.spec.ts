@@ -167,7 +167,8 @@ test("typed work survives, and nothing saved is called unsaved", async ({ employ
     await openSection(staff, "customers");
     await staff.locator("#main").getByRole("searchbox").last().fill(name);
     await staff.locator("#main").getByRole("button", { name: new RegExp(name) }).first().click();
-    await staff.locator("#main").getByRole("button", { name: /كرّر/ }).first().click();
+    await staff.locator("#main").getByLabel(/^إجراءات MT-/).first().click();
+    await staff.getByText("كرّر الطلب", { exact: true }).first().click();
     await expect(form.getByLabel("السعر كله")).toHaveValue("250");
     expect(dialogs).toEqual([]);
   } finally { await staff.close(); }

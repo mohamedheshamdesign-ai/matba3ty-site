@@ -123,8 +123,10 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
         customer: { name, phone, address: delivery === "pickup" ? "" : address }, governorate,
         delivery, shipping: delivery === "paid" ? shipping || "0" : "0", deposit, due, design: design as DesignState, notes, lines: items,
       };
-      setSaved(await api<Saved>("admin/orders/staff", body));
+      const result = await api<Saved>("admin/orders/staff", body);
+      // The list has the order before the button that opens it appears.
       await refresh().catch(() => setError("الطلب اتسجّل، بس القايمة محتاجة تحديث."));
+      setSaved(result);
     } catch (cause) {
       setError(cause instanceof UnconfirmedResponse
         ? "النت قطع ومش متأكدين إنه اتسجّل. اضغط الزرار تاني، ومش هيتسجّل مرتين."

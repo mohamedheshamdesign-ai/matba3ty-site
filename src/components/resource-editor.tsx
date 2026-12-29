@@ -6,9 +6,10 @@
 // changed, and the rare tools (Excel, bulk percentage) stay folded.
 import { useImperativeHandle, useRef, useState, type Ref, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { api, egp } from "@/lib/client";
+import { api, counted, egp } from "@/lib/client";
 import { fieldLabels } from "@/lib/field-labels";
 import { plainNumber } from "@/lib/number-input";
+import { isGovernorate, storedZones, withFee, zoneRows, type Zone } from "@/lib/shipping-zones";
 import type { ShopConfig } from "@/lib/schema";
 import type { Action, EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
@@ -24,10 +25,11 @@ const units: Record<string, string> = { sheet: "الشيت", ream: "الرزمة
 const bases: Record<string, string> = { "per-sheet": "كل شيت", "per-piece": "كل قطعة", "per-batch": "الدفعة كلها", fixed: "الشغلانة كلها" };
 
 /** What each list says, adds and shows. `page` lists open a full page for
- * the fields that do not fit a row. */
-const lists: Record<ListSection, { intro: string; add: string; saved: string; page: boolean; on?: "visible" | "enabled" | "active"; price?: string }> = {
+ * the fields that do not fit a row. Shipping has nothing to add: Egypt's
+ * governorates are always listed. */
+const lists: Record<ListSection, { intro: string; add?: string; saved: string; page: boolean; on?: "visible" | "enabled" | "active"; price?: string }> = {
   categories: { intro: "الترتيب هنا هو ترتيب ظهورهم في المتجر. اللي تقفله بيختفي من المتجر، ومنتجاته تفضل موجودة.", add: "تصنيف جديد", saved: "التصنيفات", page: true, on: "visible" },
-  shipping: { intro: "كل محافظة ورسوم شحنها. اللي تقفلها مش هتظهر للعميل.", add: "محافظة جديدة", saved: "الشحن", page: false, on: "enabled" },
+  shipping: { intro: "اكتب سعر الشحن قدام المحافظات اللي بتشحن لها، وسيب الباقي فاضي.", saved: "المحافظات", page: false, on: "enabled" },
   discounts: { intro: "الكود بيقلّل سعر الطباعة بس، من غير الشحن.", add: "كود جديد", saved: "أكواد الخصم", page: false, on: "active" },
   sizes: { intro: "المقاسات بالملّي. الحساب الأوتوماتيك بيشتغل عليها.", add: "مقاس جديد", saved: "المقاسات", page: false },
   papers: { intro: "سعر شراء الورق عليك. تغييره بيغيّر أسعار المنتجات اللي سعرها بيتحسب لوحده.", add: "ورق جديد", saved: "الورق", page: true, price: "pricePerUnit" },
@@ -43,7 +45,7 @@ const code = () => `new-${crypto.randomUUID().slice(0, 8)}`;
 function blank(section: ListSection): Row {
   switch (section) {
     case "categories": return { id: code(), name: "", description: "", visible: true, sortOrder: 999, seoTitle: "", seoDescription: "", turnaroundText: "" };
-    case "shipping": return { id: code(), name: "", fee: "0", enabled: true };
+    case "shipping": return {};
     case "discounts": return { code: `NEW${crypto.randomUUID().slice(0, 4).toUpperCase()}`, percent: 5, minimum: "0", expires: endOfDay(cairoDay(new Date(Date.now() + 30 * 86400000))), active: false };
     case "sizes": return { id: code(), name: "", width: 0, height: 0 };
     case "papers": return { id: code(), name: "", group: "", unit: "sheet", pricePerUnit: "0", gsm: null, sizeCm: "70x100", sheetsPerReam: null };
@@ -106,19 +108,22 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   section: ResourceSection; config: ShopConfig; version: string; busy: boolean; action: Action;
   ownerControls: boolean; editorGuard: Ref<EditorGuard>; openContact?: () => void;
 }) {
-  const [value, setCurrent] = useState<unknown>(() => structuredClone(config[section]));
+  // Shipping shows every governorate and stores only the priced ones.
+  const opened = () => section === "shipping" ? zoneRows(config.shipping) : structuredClone(config[section]);
+  const stored = (current: unknown) => section === "shipping" ? storedZones(current as Zone[]) : current;
+  const [value, setCurrent] = useState<unknown>(opened);
   const saved = useRef(false);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const table = useRef<HTMLDivElement>(null);
-  const dirty = JSON.stringify(value) !== JSON.stringify(config[section]);
+  const dirty = JSON.stringify(stored(value)) !== JSON.stringify(stored(opened()));
   useImperativeHandle(editorGuard, (): EditorGuard => ({ version, changed: () => !saved.current && dirty }), [version, dirty]);
   function setValue(next: unknown) {
     saved.current = false;
     setCurrent(next);
   }
   const save = () => action(async () => {
-    await api("admin", { section, value, version }, "PATCH");
+    await api("admin", { section, value: stored(value), version }, "PATCH");
     saved.current = true;
   }, "اتحفظ.");
 
@@ -127,7 +132,7 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
       <strong role="status">فيه تعديلات لسه ما اتحفظتش</strong>
       <button type="button" className="button secondary" disabled={busy} onClick={() => {
         if (!window.confirm("ترجّع كل حاجة زي ما كانت؟")) return;
-        setValue(structuredClone(config[section]));
+        setValue(opened());
         setEditing(null);
       }}>إلغاء</button>
       <button type="button" className="button" data-action="save" disabled={busy} onClick={() => void save()}>{busy ? "جاري الحفظ…" : "حفظ"}</button>
@@ -171,7 +176,7 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   const current = editing === null ? undefined : rows[editing];
   if (current && editing !== null)
     return (
-      <EditPage title={current.name ? String(current.name) : spec.add} backLabel="رجوع للجدول" onBack={() => setEditing(null)}>
+      <EditPage title={current.name ? String(current.name) : spec.add ?? ""} backLabel="رجوع للجدول" onBack={() => setEditing(null)}>
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           {section === "finishing" ? <FinishingForm row={current as never} onChange={(next) => update(editing, next)} />
             : section === "machines" ? <MachineForm row={current as never} onChange={(next) => update(editing, next)} />
@@ -203,8 +208,21 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
       ["وقت التنفيذ", (row: Row) => <small>{String(row.turnaroundText || "الوقت المبدئي")}</small>],
     ],
     shipping: [
-      ["المحافظة", (row: Row, i: number) => text(row, i, "name", "اسم المحافظة")],
-      ["رسوم الشحن", (row: Row, i: number) => number(row, i, "fee", "رسوم الشحن", "ج")],
+      ["المحافظة", (row: Row, i: number) => isGovernorate(String(row.name)) ? <strong>{String(row.name)}</strong> : text(row, i, "name", "اسم المكان")],
+      ["رسوم الشحن", (row: Row, i: number) => (
+        <span className="pc-money">
+          <input className="cell-input" dir="ltr" inputMode="decimal" enterKeyHint="next" placeholder="—" aria-label={`رسوم الشحن — ${titleOf(row)}`} value={String(row.fee)}
+            onChange={(event) => {
+              const fee = plainNumber(event.target.value);
+              if (/^(\d{1,8}(\.\d{0,2})?)?$/.test(fee)) update(i, withFee(row as Zone, fee));
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              event.currentTarget.closest("tr")?.nextElementSibling?.querySelector<HTMLInputElement>(".cell-input")?.focus();
+            }} /> {Number(row.fee) === 0 && row.fee !== "" ? "مجاني" : "ج"}
+        </span>
+      )],
     ],
     discounts: [
       ["الكود", (row: Row, i: number) => <input className="cell-text" dir="ltr" maxLength={30} aria-label={`الكود — ${titleOf(row)}`} value={String(row.code)}
@@ -240,13 +258,14 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
 
   const visible = new Set(findItems(rows.map((row, index) => ({ id: String(index), label: titleOf(row), note: `${row.group ?? ""} ${row.gsm ?? ""}` })), query).map((item) => Number(item.id)));
   const unpriced = spec.price ? rows.filter((row) => !(Number(row[row.method === "offset" ? "thousandCost" : spec.price!]) > 0)).length : 0;
+  const open = section === "shipping" ? rows.filter((row) => row.enabled && row.fee !== "").length : 0;
   const menu = (row: Row, index: number): RowMenuItem[] => [
     ...(spec.page ? [{ label: "تعديل كامل", disabled: busy, onSelect: () => setEditing(index) }] : []),
     ...(section === "categories" ? [
       { label: "طلّعه لفوق", disabled: busy || index === 0, onSelect: () => move(index, -1) },
       { label: "نزّله لتحت", disabled: busy || index === rows.length - 1, onSelect: () => move(index, 1) },
     ] : []),
-    { label: "نسخ", disabled: busy, onSelect: () => copyRow(row) },
+    ...(section === "shipping" ? [] : [{ label: "نسخ", disabled: busy, onSelect: () => copyRow(row) }]),
     { label: "حذف", danger: true, disabled: busy, onSelect: () => removeRow(index) },
   ];
 
@@ -254,22 +273,23 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
     <section className="stack">
       <div className="list-head">
         <p>{spec.intro}</p>
-        <button type="button" className="button" disabled={busy} onClick={() => addRow(blank(section))}><Plus size={18} aria-hidden />{spec.add}</button>
+        {spec.add && <button type="button" className="button" disabled={busy} onClick={() => addRow(blank(section))}><Plus size={18} aria-hidden />{spec.add}</button>}
+        {section === "shipping" && <strong role="status">{open ? `بتشحن لـ${counted(open, "محافظة واحدة", "محافظتين", "محافظات", "محافظة")}` : "لسه مفيش محافظة ليها سعر"}</strong>}
       </div>
       {rows.length > 8 && <label className="list-search"><span className="sr-only">بحث في {spec.saved}</span>
         <input type="search" value={query} placeholder={`ابحث في ${spec.saved}…`} onChange={(event) => setQuery(event.target.value)} /></label>}
       {unpriced > 0 && <p className="muted">{unpriced} من {rows.length} لسه من غير سعر، ومش بيدخلوا في الحساب.</p>}
       {rows.length ? (
         <div className="admin-table-wrap" ref={table}>
-          <table className="admin-table list-table">
+          <table className={`admin-table list-table${section === "shipping" ? " zone-table" : ""}`}>
             <thead><tr>{columns.map(([title]) => <th key={title}>{title}</th>)}{spec.on && <th>شغّال</th>}<th><span className="sr-only">إجراءات</span></th></tr></thead>
             <tbody>
               {rows.map((row, index) => visible.has(index) && (
-                <tr key={index} data-off={(spec.on && row[spec.on] === false) || undefined}>
+                <tr key={index} data-off={(spec.on && row[spec.on] === false && row.fee !== "") || undefined}>
                   {columns.map(([title, cell]) => <td key={title} data-label={title}>{cell(row, index)}</td>)}
-                  {spec.on && <td data-label="شغّال"><input type="checkbox" role="switch" aria-label={`${titleOf(row)} شغّال`} checked={row[spec.on] !== false}
-                    onChange={(event) => update(index, { [spec.on!]: event.target.checked })} /></td>}
-                  <td data-label="إجراءات"><RowMenu label={`إجراءات ${titleOf(row)}`} items={menu(row, index)} /></td>
+                  {spec.on && <td data-label="شغّال">{!(section === "shipping" && row.fee === "") && <input type="checkbox" role="switch" aria-label={`${titleOf(row)} شغّال`} checked={row[spec.on] !== false}
+                    onChange={(event) => update(index, { [spec.on!]: event.target.checked })} />}</td>}
+                  <td data-label="إجراءات">{!(section === "shipping" && isGovernorate(String(row.name))) && <RowMenu label={`إجراءات ${titleOf(row)}`} items={menu(row, index)} />}</td>
                 </tr>
               ))}
             </tbody>

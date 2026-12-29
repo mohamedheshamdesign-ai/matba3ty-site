@@ -1,10 +1,12 @@
 "use client";
 import { isPrelaunch } from "@/lib/prelaunch";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PublicCatalog } from "@/lib/pricing";
-import { statusLabels } from "@/lib/schema";
+import { customerStatus, statusName, type DeliveryWay } from "@/lib/order-status";
+import { dayPassed } from "@/lib/books";
+import { readPrivateLink } from "@/lib/private-link";
 import type { OrderStatus } from "@/lib/schema";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StoreFrame } from "./v2/storefront";
@@ -37,11 +39,14 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     </button>
   );
 }
-// One client-side navigation only. Never put the private tracking code in a URL.
+// One client-side navigation only. The private code may arrive after the # of
+// a private link, which no server sees; it leaves the address at once.
 
 let trackingHandoff = "";
 const tidyNumber = (value: string) => value.replace(/\s+/g, "").toUpperCase();
 interface Tracked {
+  delivery?: DeliveryWay;
+  typedPrice?: true;
   reviewOnly: boolean;
   payment: string;
   paymentVerified: boolean;
@@ -81,7 +86,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   const [reviewed, setReviewed] = useState("");
   const [feedback, setFeedback] = useState("");
   const [history, setHistory] = useState<{
-    orders: { number: string; status: OrderStatus }[];
+    orders: { number: string; status: OrderStatus; delivery?: DeliveryWay }[];
     quotes: { number: string; status: Quote["status"] }[];
   }>();
   const [quote, setQuote] = useState<Quote>();
@@ -123,9 +128,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           },
       );
     } catch (err) {
-      setQError((err as Error).message);
-      setQuote(undefined);
-      setAuthorizedQuote(undefined);
+      // A refused answer keeps the offer on the page, in its newest state.
+      const latest = decision && await api<Quote>("quotations", { number: reference, token: code, action: "lookup" }).catch(() => undefined);
+      setQError(!latest || latest.status === quote?.status && latest.version === quote?.version ? (err as Error).message
+        : latest.status === "pending" ? "المطبعة بتعدّل العرض ده دلوقتي. افتح الرابط تاني بعد شوية وهتلاقي العرض الجديد."
+        : latest.status === "offered" ? "العرض اتغيّر. ده آخر نسخة منه، راجعها قبل ما توافق." : "ده آخر وضع للعرض.");
+      if (!decision) setAuthorizedQuote(undefined);
+      if (latest || !decision) setQuote(latest || undefined);
     } finally {
       setBusy(false);
     }
@@ -204,6 +213,23 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Someone who pressed a private link came for that one record, not for a form.
+  const [linked, setLinked] = useState(false);
+  const hideForms = linked && (busy || !!quote || !!order);
+  const openPrivateLink = useEffectEvent(() => {
+    const link = readPrivateLink(window.location.hash);
+    if (!link) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setLinked(true); setQuote(undefined); setOrder(undefined);
+    if (link.kind === "quote") {
+      setQNumber(link.number); setQToken(link.token);
+      void reviewQuote(undefined, link.number, link.token)
+        .then(() => window.scrollTo(0, 0));
+    } else {
+      setNumber(link.number); setToken(link.token);
+      void lookupOrder(link.number, link.token);
+    }
+  });
   const numberInput = useRef<HTMLInputElement>(null);
   const quoteInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -215,6 +241,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       if (typedQuote) setQNumber((current) => current || typedQuote);
       const requested = trackingHandoff;
       trackingHandoff = "";
+      openPrivateLink();
       if (requested && !typed) setNumber(requested);
       try {
         const last = JSON.parse(
@@ -230,7 +257,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         })
         .catch(() => setHistory(undefined));
     }, 0);
-    return () => window.clearTimeout(timer);
+    // The same tab may receive another link after the page is open.
+    const opened = () => openPrivateLink();
+    window.addEventListener("hashchange", opened);
+    return () => { window.clearTimeout(timer); window.removeEventListener("hashchange", opened); };
   }, []);
   async function lookupOrder(reference = number, code = token) {
     setBusy(true);
@@ -257,15 +287,15 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       <div className="tracking-wrap stack">
         <div>
           <div className="eyebrow">معاك خطوة بخطوة</div>
-          <h1 className="page-title">طلبك وصل لفين؟</h1>
-          <p className="muted">
+          <h1 className="page-title">{hideForms && !order ? "عرض السعر بتاعك" : "طلبك وصل لفين؟"}</h1>
+          <p className="muted" hidden={hideForms}>
             اكتب رقم الطلب اللي وصلك بعد التأكيد، وهنقولك هو فين دلوقتي.
           </p>
-          <a className="text-link" href="#quotes">
+          <a className="text-link" href="#quotes" hidden={hideForms}>
             عندك عرض سعر؟ تابعه من هنا
           </a>
         </div>
-        {!!history?.orders.length && (
+        {!hideForms && !!history?.orders.length && (
           <section className="stack" aria-label="آخر طلباتك">
             <h2>آخر طلباتك على الجهاز ده</h2>
             <div className="recent-orders">
@@ -283,15 +313,17 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   }}
                 >
                   <strong dir="ltr">{o.number}</strong>
-                  <span>{plainStatus[latestStatuses[o.number] ?? o.status]}</span>
+                  <span>{customerStatus({ ...o, status: latestStatuses[o.number] ?? o.status })}</span>
                   <small>تابع الطلب ده ↖</small>
                 </button>
               ))}
             </div>
           </section>
         )}
+        {hideForms && busy && !quote && !order && <p role="status">جاري الفتح…</p>}
         <form
           className="panel stack"
+          hidden={hideForms}
           onSubmit={(event) => {
             event.preventDefault();
             void lookupOrder();
@@ -373,8 +405,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         {order && (
           <section className="panel stack" aria-live="polite">
             <div className="track-status-head">
-              <h2 className="track-status-sentence">{plainStatus[order.status]}</h2>
-              <p className="muted">{nextStep[order.status]}</p>
+              <h2 className="track-status-sentence">{proofReady(order) ? "معاينة تصميمك جاهزة" : customerStatus(order)}</h2>
+              {proofReady(order)
+                ? <p>حمّلها وراجعها، وبعدها وافق عليها عشان نبدأ الطباعة. <a className="text-link" href="#proof">راجع المعاينة</a></p>
+                : <p className="muted">{nextStep(order)}</p>}
               <p className="order-ref">
                 <span>رقم الطلب:</span> <strong dir="ltr">{order.number}</strong>{" "}
                 <CopyButton value={order.number} label="نسخ رقم الطلب" />
@@ -385,10 +419,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   <CopyButton value={token} label="نسخ رمز التتبّع" />
                 </p>
               )}
-              {shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`) && (
+              {shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusName(order)}.`) && (
                 <WhatsAppLeadLink className="button whatsapp"
-                  href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusLabels[order.status]}.`)!}
-                  lead={{ origin: "contact", orderRef: order.number, notes: `استفسار عن طلب — الحالة وقت الضغطة: ${statusLabels[order.status]}` }}>
+                  href={shopWhatsApp(`أهلًا مطبعتي، عايز أسأل عن طلب ${order.number} — الحالة الحالية: ${statusName(order)}.`)!}
+                  lead={{ origin: "contact", orderRef: order.number, notes: `استفسار عن طلب — الحالة وقت الضغطة: ${statusName(order)}` }}>
                   اسأل عن طلبك على واتساب
                 </WhatsAppLeadLink>
               )}
@@ -411,7 +445,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                       <span className="track-stage-body">
                         <b>{stage.label}</b>
                         {state === "current" && stage.currentLabel?.[order.status] && (
-                          <small>{stage.currentLabel[order.status]}</small>
+                          <small>{order.delivery === "pickup" && order.status === "ready" ? "جاهز، ومستنيك تستلمه" : proofReady(order) ? "المعاينة جاهزة ومستنية موافقتك" : stage.currentLabel[order.status]}</small>
                         )}
                         {entry && (
                           <small>{new Date(entry.date).toLocaleString("ar-EG-u-nu-latn")}</small>
@@ -469,6 +503,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : (
                 <>
                   <button
+                    id="proof"
                     disabled={busy}
                     className="button secondary"
                     onClick={() => respond("download")}
@@ -504,7 +539,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   </button>
                 </>
               ))}
-            {catalog.requestsOpen && <button
+            {catalog.requestsOpen && !order.typedPrice && <button
               disabled={busy}
               className="button secondary"
               onClick={() => respond("reorder")}
@@ -513,11 +548,11 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </button>}
           </section>
         )}
-        <RecentOrders />
+        {!hideForms && <RecentOrders />}
         <section className="stack track-quotes" id="quotes">
-          <h2>عندك عرض سعر؟ تابعه من هنا</h2>
-          <p className="muted">ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>
-          {!!history?.quotes.length && (
+          <h2 hidden={hideForms}>عندك عرض سعر؟ تابعه من هنا</h2>
+          <p className="muted" hidden={hideForms}>ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>
+          {!hideForms && !!history?.quotes.length && (
             <div>
               {history.quotes.map((q) => (
                 <button
@@ -537,6 +572,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           )}
           <form
             className="panel stack"
+            hidden={hideForms}
             onSubmit={(e) => {
               e.preventDefault();
               void reviewQuote();
@@ -590,7 +626,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             <button className="button" disabled={busy}>
               {busy ? "جاري البحث…" : "راجع عرض السعر"}
             </button>
-            {qError && (
+            {qError && !quote && (
               <p role="alert" className="error">
                 {qError}
               </p>
@@ -598,8 +634,12 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           </form>
           {quote && (
             <article className="panel stack brief" aria-live="polite">
+              {qError && <p role="alert" className="error">{qError}</p>}
               <QuoteSummary quote={quote} />
-              {quote.status === "offered" && (
+              {quote.status === "offered" && dayPassed(quote.offer?.validUntil) && (
+                <p className="notice">مدة العرض انتهت. كلّمنا على واتساب وهنبعتلك عرض محدّث.</p>
+              )}
+              {quote.status === "offered" && !dayPassed(quote.offer?.validUntil) && (
                 <>
                   <p>
                     {catalog.requestsOpen
@@ -612,7 +652,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                       disabled={busy}
                       onClick={() => reviewQuote("accepted")}
                     >
-                      {isPrelaunch() ? "أسجّل موافقتي المبدئية" : "أوافق على العرض"}
+                      أوافق على العرض
                     </button>
                     <button
                       className="button secondary"
@@ -652,7 +692,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : null}
             </article>
           )}
-          {catalog.requestsOpen && <Link href="/quote" className="text-link">
+          {hideForms && <button type="button" className="text-link track-token-toggle" onClick={() => setLinked(false)}>عندك رقم تاني تتابعه؟</button>}
+          {catalog.requestsOpen && !hideForms && <Link href="/quote" className="text-link">
             طلب عرض سعر جديد
           </Link>}
         </section>
@@ -661,16 +702,6 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   );
 }
 
-const plainStatus: Record<OrderStatus, string> = {
-  new: "استلمنا طلبك",
-  design_review: "بنراجع تصميمك",
-  approved: "اعتمدت المعاينة وهنبدأ التنفيذ",
-  production: "طلبك في الطباعة دلوقتي",
-  ready: "طلبك جاهز وهيخرج للتوصيل",
-  shipped: "طلبك خرج للتوصيل",
-  delivered: "طلبك اتسلّم",
-  cancelled: "الطلب اتلغى",
-};
 const trackStages: {
   label: string;
   statuses: OrderStatus[];
@@ -685,11 +716,11 @@ const trackStages: {
   { label: "اعتماد المعاينة", statuses: ["approved"] },
   { label: "الطباعة", statuses: ["production"] },
   {
-    label: "التوصيل",
+    label: "التسليم",
     statuses: ["ready", "shipped", "delivered"],
     currentLabel: {
-      ready: "جاهز وهيخرج للتوصيل",
-      shipped: "خرج للتوصيل",
+      ready: "جاهز للتسليم",
+      shipped: "خرج للعنوان بتاعك",
       delivered: "تم التسليم",
     },
   },
@@ -699,13 +730,19 @@ function stageIndex(status: OrderStatus): number {
   return index < 0 ? 0 : index;
 }
 
-const nextStep: Record<OrderStatus, string> = {
+/** The shop sent a proof and waits for this customer. */
+const proofReady = (order: Tracked) => order.status === "design_review" && !!order.proof && !order.proof.feedback;
+const nextStep = (order: Pick<Tracked, "status" | "delivery" | "typedPrice">) =>
+  order.delivery === "pickup" && order.status === "ready" ? "الطباعة خلصت. كلّمنا على واتساب قبل ما تيجي تستلمه."
+  : order.typedPrice && order.status === "delivered" ? "تم التسليم. شكرًا إنك طبعت معانا."
+  : nextSteps[order.status];
+const nextSteps: Record<OrderStatus, string> = {
   new: "استلمنا الطلب. الخطوة الجاية مراجعة التصميم.",
   design_review: "راجع المعاينة هنا لما تكون جاهزة.",
   approved: "النسخة معتمدة. هنأكد معاك التنفيذ على واتساب.",
   production: "الطباعة بدأت. تابع الحالة هنا لحد ما تجهز.",
-  ready: "الطباعة جاهزة وفي انتظار الشحن.",
-  shipped: "الطلب خرج للتوصيل.",
+  ready: "الطباعة خلصت. هنكلمك قبل ما الطلب يخرج.",
+  shipped: "الطلب في الطريق ليك.",
   delivered: "تم التسليم. تقدر تعيد الطلب بالأسعار الحالية.",
   cancelled: "الطلب اتلغى. لو محتاج مساعدة تواصل مع خدمة العملاء على واتساب.",
 };

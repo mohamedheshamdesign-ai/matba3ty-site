@@ -43,8 +43,9 @@ const snapshot = z.object({
       id: z.uuid(),
       number: z.string().min(1),
       sourceQuote:z.object({number:z.string(),version:z.int().positive()}).optional(),
+      typedPrice: z.literal(true).optional(),
       lines: z
-        .array(z.object({ input: z.object({ uploadId: z.uuid() }) }))
+        .array(z.object({ input: z.object({ uploadId: z.uuid().optional() }) }))
         .min(1),
       receiptId: z.uuid().optional(),
       proof: z.object({ id: z.uuid() }).optional(),
@@ -190,6 +191,11 @@ export function checkBackup(raw: unknown) {
         throw new Error('Unmatched quote conversion');
     }
     for (const line of order.lines) {
+      // An order staff wrote down may start before its artwork arrives.
+      if (!line.input.uploadId) {
+        if (order.typedPrice) continue;
+        throw new Error("Missing, reused or mismatched attachment");
+      }
       checkLink(line.input.uploadId, "design", order.id);
       const file=files.get(line.input.uploadId)!;
       if(order.sourceQuote && (!file.sessionHash || file.path!==`${file.sessionHash}/${file.id}`))

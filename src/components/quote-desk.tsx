@@ -1,12 +1,16 @@
 "use client";
 import { isStaging } from "@/lib/staging";
 import { StagingMessage } from "./staging-message";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { staffView } from "@/lib/quotations";
 import { api, egp, UnconfirmedResponse } from "@/lib/client";
-import { QuoteSummary, quoteLabels, quoteMessage } from "./quote-summary";
+import { offerTotalName, QuoteSummary, quoteLabels, quoteMessage, sayDay } from "./quote-summary";
+import { dayPassed, shopDay } from "@/lib/books";
+import { MoneyInput } from "./money";
+import { PrivateLinkButton } from "./private-link-button";
 import { ArrowRight } from "lucide-react";
 import type { OfferDraft } from "@/lib/job-management";
+type Promised = { validUntil: string; leadTime: string; deposit: string };
 type Attempts = Record<string, {total:string;message:string}>;
 
 function piastres(value: string) {
@@ -15,26 +19,43 @@ function piastres(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
+/** What staff typed for an offer and have not published or saved yet. */
+type Unsent = { total: string; terms: string; explain: boolean; amounts: string[]; version: number; promise: Promised };
+export type UnsentOffers = Map<string, Unsent>;
+
 function OfferForm({
   quote,
+  unsent, id,
   busy,
   publish,
   savedDraft,
 }: {
   quote: ReturnType<typeof staffView>;
+  unsent: UnsentOffers; id: string;
   busy: boolean;
-  publish: (total: string, message: string, draftVersion: number, terms:string, amounts?:string[]) => Promise<void>;
+  publish: (total: string, message: string, draftVersion: number, terms:string, amounts:string[]|undefined, promise: Promised) => Promise<void>;
   savedDraft:(draft:OfferDraft)=>void;
 }) {
-  const [total, setTotal] = useState(quote.draft?.total || "");
-  const [terms, setTerms] = useState(quote.draft?.terms || "");
-  const [explain, setExplain] = useState(quote.draft?.explain || false);
+  // A newer draft from another device wins over what was left here.
+  const [kept] = useState(() => {
+    const left = unsent.get(id);
+    return left && left.version >= (quote.draft?.version ?? 0) ? left : undefined;
+  });
+  const [total, setTotal] = useState(kept?.total ?? quote.draft?.total ?? "");
+  const [terms, setTerms] = useState(kept?.terms ?? quote.draft?.terms ?? "");
+  const [promise, setPromise] = useState<Promised>(kept?.promise ?? {
+    validUntil: quote.draft?.validUntil ?? "", leadTime: quote.draft?.leadTime ?? "", deposit: quote.draft?.deposit ?? "",
+  });
+  const tooMuch = Number(promise.deposit) > Number(total) && Number(total) > 0;
+  const [explain, setExplain] = useState(kept?.explain ?? quote.draft?.explain ?? false);
   const [version, setVersion] = useState(quote.draft?.version || 0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [amounts, setAmounts] = useState<string[]>(() =>
-    quote.draft?.amounts ?? Array(quote.items.length + 1).fill(""),
+    kept?.amounts ?? quote.draft?.amounts ?? Array(quote.items.length + 1).fill(""),
   );
+  useEffect(() => { unsent.set(id, { total, terms, explain, amounts, version, promise }); },
+    [unsent, id, total, terms, explain, amounts, version, promise]);
   const parts = amounts.map(piastres);
   const complete = parts.every((value) => value !== undefined);
   const sum = complete ? parts.reduce((a, b) => a + b, 0) : undefined;
@@ -54,7 +75,7 @@ function OfferForm({
           .join("\n")
       : "";
   const message = [terms.trim(), breakdown].filter(Boolean).join("\n\n");
-  const invalid = message.length > 1000 || (explain && difference !== 0);
+  const invalid = message.length > 1000 || (explain && difference !== 0) || tooMuch || !delivered;
   return (
     <fieldset className="quote-edit stack" disabled={saving}>
     <form
@@ -62,22 +83,12 @@ function OfferForm({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!busy && !invalid && terms.trim().length >= 3)
-          await publish(total, message, version, terms.trim(),explain?amounts:undefined);
+          await publish(total, message, version, terms.trim(),explain?amounts:undefined,promise);
       }}
     >
       <label>
-        الإجمالي النهائي شامل التسليم بالجنيه
-        <input
-          name="total"
-          type="number"
-          min="0.01"
-          max="99999999.99"
-          step="0.01"
-          required
-          value={total}
-          onChange={(e) => setTotal(e.target.value)}
-          disabled={busy}
-        />
+        {offerTotalName} بالجنيه
+        <MoneyInput name="total" required value={total} onChange={setTotal} disabled={busy} />
       </label>
       {quote.items.length > 0 && (
         <label className="row">
@@ -103,22 +114,11 @@ function OfferForm({
                 {item
                   ? `${index + 1}. ${item.title} × ${item.quantity}`
                   : "تكلفة التسليم"}
-                <input
-                  type="number"
+                <MoneyInput
                   name="amount"
-                  inputMode="decimal"
                   required
-                  min="0"
-                  max="99999999.99"
-                  step="0.01"
                   value={value}
-                  onChange={(e) =>
-                    setAmounts(
-                      amounts.map((amount, n) =>
-                        n === index ? e.target.value : amount,
-                      ),
-                    )
-                  }
+                  onChange={(next) => setAmounts(amounts.map((amount, n) => n === index ? next : amount))}
                 />
               </label>
             );
@@ -143,6 +143,12 @@ function OfferForm({
           </div>
         </fieldset>
       )}
+      <div className="editor-grid">
+        <label>العرض ساري لحد<input type="date" min={shopDay()} value={promise.validUntil} disabled={busy} onChange={(e) => setPromise({ ...promise, validUntil: e.target.value })} /></label>
+        <label>هيجهز في<input maxLength={80} placeholder="مثلًا: 4 أيام شغل" value={promise.leadTime} disabled={busy} onChange={(e) => setPromise({ ...promise, leadTime: e.target.value })} /></label>
+        <label>العربون المطلوب بالجنيه<MoneyInput placeholder="سيبه فاضي لو مفيش" value={promise.deposit} disabled={busy} onChange={(deposit) => setPromise({ ...promise, deposit })} /></label>
+      </div>
+      {tooMuch && <p className="error" role="status">العربون أكبر من إجمالي العرض.</p>}
       <label>
         المواصفات المتفق عليها وتفاصيل الشحن وشروط العرض
         <textarea
@@ -179,7 +185,7 @@ function OfferForm({
       setSaving(true);
       setNotice("");
       try {
-        const saved = await api<OfferDraft>("admin/jobs", {kind:"draft",number:quote.number,value:{total,terms,explain,amounts,version}}, "PATCH");
+        const saved = await api<OfferDraft>("admin/jobs", {kind:"draft",number:quote.number,value:{total,terms,explain,amounts,version,...promise}}, "PATCH");
         setVersion(saved.version);
         savedDraft(saved);
         setNotice("اتحفظت المسودة للموظفين فقط. العميل لسه مش شايف العرض.");
@@ -191,7 +197,8 @@ function OfferForm({
 }
 
 export function QuoteDesk({
-  convert, viewOrder, canConvert,
+  unsent, owner,
+  convert, viewOrder,
   quotes,
   published,
   reconcile,
@@ -200,8 +207,10 @@ export function QuoteDesk({
   initialFilter,
   initialQuery,
 }: {
+  /** Kept by the dashboard, so another page does not lose a typed offer. */
+  unsent: UnsentOffers;
+  owner: string;
   convert: (quote: ReturnType<typeof staffView>)=>void;
-  canConvert: (quote: ReturnType<typeof staffView>)=>boolean;
   viewOrder: (number:string)=>void;
   quotes: ReturnType<typeof staffView>[];
   published: (saved: ReturnType<typeof staffView>) => Promise<void>;
@@ -311,19 +320,20 @@ export function QuoteDesk({
               <OfferForm
                 key={`${q.version}-${q.draft?.version??0}`}
                 quote={q}
+                unsent={unsent} id={`${owner}:${q.number}:${q.version}`}
                 busy={busy || !!uncertain[q.number]}
                 savedDraft={draft=>{savedDraft(q.number,draft);setMessage("اتحفظت المسودة للموظفين فقط.");}}
-                publish={async (total, message, draftVersion, terms, amounts) => {
+                publish={async (total, message, draftVersion, terms, amounts, promise) => {
                   setBusy(true);
                   setMessage("");
                   try {
                     const saved = await api<ReturnType<typeof staffView>>(
                       "admin/quotations",
-                      { total, message:terms, amounts, number: q.number, version: q.version, draftVersion },
+                      { total, message:terms, amounts, number: q.number, version: q.version, draftVersion, ...promise },
                       "PATCH",
                     );
                     await published(saved);
-                    setMessage("العرض متاح للعميل في التتبّع. بلّغه بمراجعته.");
+                    setMessage("العرض جاهز. جهّز رابطه وابعته للعميل.");
                   } catch (error) {
                     // A clear refusal has a reason; only a lost reply is uncertain.
                     if (!(error instanceof UnconfirmedResponse)) {
@@ -341,10 +351,26 @@ export function QuoteDesk({
           {q.status === "accepted" && (q.orderNumber ?
             <button className="text-link" onClick={()=>viewOrder(q.orderNumber!)}>عرض الطلب المرتبط <bdi>{q.orderNumber}</bdi></button> :
             <div className="notice">
-              <p>اتصل بالعميل لتأكيد خطوات التنفيذ والدفع. قبول العرض لا يبدأ الطباعة.</p>
-              {canConvert(q) ? <button className="button" disabled={busy} onClick={()=>convert(q)}>راجع البنود وحوّل العرض لطلب</button> :
-              <p>التحويل المباشر محتاج عنوان تسليم كامل ورقم موبايل صحيح ومنتجات بكميات متاحة. راجع التفاصيل مع العميل.</p>}
+              <p>العميل وافق. كمّل عنوانه والعربون، والطلب هيتسجّل بنفس سعر العرض.</p>
+              <button className="button" disabled={busy} onClick={()=>convert(q)}>حوّل العرض لطلب</button>
             </div>)}
+          {(q.status === "offered" || q.status === "declined") && <div className="job-actions">
+            {q.status === "offered" && dayPassed(q.offer?.validUntil) && <p className="notice">العرض انتهى {sayDay(q.offer!.validUntil!)}. اسحبه وابعت واحد محدّث.</p>}
+            {q.status === "offered" && !isStaging() && <PrivateLinkButton kind="quote" number={q.number} phone={q.phone}
+              message={`أهلًا ${q.name}، ده عرض السعر بتاعك ${q.number}. افتحه ووافق عليه من هنا:`} />}
+            <button type="button" className="text-link" disabled={busy} onClick={async () => {
+              if (q.status === "offered" && !window.confirm("تسحب العرض وتعدّله؟ العميل مش هيقدر يوافق عليه لحد ما تنشر الجديد.")) return;
+              setBusy(true); setMessage("");
+              try {
+                await published(await api<ReturnType<typeof staffView>>("admin/quotations", { action: "withdraw", number: q.number, version: q.version }, "PATCH"));
+                setMessage("اتسحب العرض. عدّله وانشره تاني.");
+              } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
+            }}>اسحب العرض وعدّله</button>
+          </div>}
+          {!!q.earlierOffers.length && <details className="entry-more">
+            <summary>عروض قبل كده ({q.earlierOffers.length})</summary>
+            <ul>{q.earlierOffers.map((offer) => <li key={offer.until}><bdi>{egp(offer.total)}</bdi> · {offer.status === "declined" ? "العميل رفضه" : "اتسحب"} {sayDay(shopDay(offer.until))}</li>)}</ul>
+          </details>}
           {isStaging() ? <StagingMessage channel="whatsapp" /> : <a
             className="text-link"
             href={quoteMessage(q, `2${q.phone}`)}

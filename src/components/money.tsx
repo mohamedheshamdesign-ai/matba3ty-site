@@ -91,6 +91,8 @@ export function OrderMoney({ order, action, busy, canRecord }: {
   const [saved, setSaved] = useState<{ amount: string; refund: boolean }>();
   const entry = useBookEntry(action);
   const returning = refund || state === "owed";
+  // The agreed deposit is one press until the first money arrives.
+  const deposit = Number(paid) === 0 && order.deposit && Number(order.deposit) < Number(rest) ? order.deposit : "";
   const possible = canRecord && !order.reviewOnly && (returning ? Number(paid) > 0 : Number(rest) > 0);
   const open = possible && (writing || returning);
   const rows = live(order.payments).filter((row) => Number(row.amount) > 0);
@@ -117,7 +119,8 @@ export function OrderMoney({ order, action, busy, canRecord }: {
           {receipt && <a className="lead-reply" href={receipt} target="_blank" rel="noreferrer"><WhatsAppIcon size={17} />جهّز رسالة للعميل</a>}
         </div>
       )}
-      {possible && !open && <button type="button" className="button money-open" onClick={() => { setSaved(undefined); setWriting(true); }}>سجّل مبلغ وصلك</button>}
+      {possible && !open && <button type="button" className="button money-open" onClick={() => { setSaved(undefined); setWriting(true); if (deposit) { setAmount(deposit); setNote("عربون"); } }}>
+        {deposit ? <>سجّل العربون <bdi>{egp(deposit)}</bdi></> : "سجّل مبلغ وصلك"}</button>}
       {open && (
         <form className="stack" aria-label={returning ? "تسجيل مرتجع" : "تسجيل مبلغ"} onSubmit={(event) => {
           event.preventDefault();

@@ -38,6 +38,7 @@ vi.mock("../src/lib/security", () => ({
   session: async () => "fictional-buyer-session",
   digest: (value: string) => `digest:${value}`,
   sameHash: (left: string, right: string) => left === right,
+  holdsCode: (record: { tokenHash: string }, token: string) => record.tokenHash === `digest:${token}`,
   HttpError: fixture.HttpError,
 }));
 vi.mock("../src/lib/storage", () => ({

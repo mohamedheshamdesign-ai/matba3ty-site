@@ -4,7 +4,7 @@
 // what they still owe, and what they ordered before.
 import { useState } from "react";
 import { egp } from "@/lib/client";
-import { statusLabels } from "@/lib/schema";
+import { statusName } from "@/lib/order-status";
 import type { Data } from "./admin";
 import { Figure } from "./money";
 import { waLink } from "./lead-list";
@@ -107,7 +107,7 @@ function CustomerPage({ customer, open, repeat, back }: {
                 <td data-label="التاريخ">{day(order.createdAt)}</td>
                 <td data-label="الإجمالي"><bdi>{egp(order.total)}</bdi></td>
                 <td data-label="الباقي">{Number(order.money.rest) > 0 ? <bdi>{egp(order.money.rest)}</bdi> : "—"}</td>
-                <td data-label="الحالة">{statusLabels[order.status]}</td>
+                <td data-label="الحالة">{statusName(order)}</td>
                 <td data-label="إجراءات"><RowMenu label={`إجراءات ${order.number}`} items={[
                   { label: "فتح الطلب", onSelect: () => open("orders", { id: order.id }) },
                   ...(repeat ? [{ label: "كرّر الطلب", onSelect: () => repeat(order) }] : []),

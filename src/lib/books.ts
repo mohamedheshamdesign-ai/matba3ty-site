@@ -140,6 +140,8 @@ export type OrderMoney = ReturnType<typeof orderMoney>;
 /* ---------- The month ---------- */
 const cairoDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Cairo" });
 export const shopDay = (date: string | Date = new Date()) => cairoDay.format(new Date(date));
+/** «Valid until» includes its own day. */
+export const dayPassed = (day: string | undefined, today = shopDay()) => !!day && day < today;
 export const monthOf = (value: string) => value.slice(0, 7);
 
 type MonthOrder = MoneyOrder & {

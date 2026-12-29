@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { priceApprovalSummary, priceStateHeadline } from "../src/lib/price-approval";
-import { whatsappLeadStatuses } from "../src/lib/whatsapp-leads";
+import { publicAudit } from "../src/lib/audit-view";
+import { leadStage, leadStageName, leadStages, whatsappLeadStatuses } from "../src/lib/lead-status";
 import { report } from "../src/lib/admin";
 import type { ShopConfig } from "../src/lib/schema";
 import { demoConfig } from "../src/lib/seed";
@@ -113,14 +114,15 @@ describe("C: quick order and simulator guidance", () => {
 
 describe("E: WhatsApp lead follow-up, activity, accounts, sales wording", () => {
   it("follow-up stages extend the model without invalidating stored values", () => {
-    expect(whatsappLeadStatuses).toEqual([
-      "new", "contacted", "waiting_details", "quote_created", "done",
-    ]);
-    const admin = read("src/components/work-queue.tsx");
-    for (const label of ["تم الرد", "بانتظار التفاصيل", "تم إنشاء عرض"])
-      expect(admin).toContain(label);
-    expect(read("src/app/api/v1/admin/whatsapp-leads/route.ts"))
-      .toContain("z.enum(whatsappLeadStatuses)");
+    // Four stages to choose from; the five older values stay readable.
+    expect(Object.keys(leadStages)).toEqual(["new", "following", "converted", "lost"]);
+    for (const older of ["new", "contacted", "waiting_details", "quote_created", "done"] as const) {
+      expect(whatsappLeadStatuses).toContain(older);
+      expect(leadStageName(older)).toBeTruthy();
+    }
+    expect(leadStage("quote_created")).toBe("following");
+    // Finished is not the same as sold: the old value never said how it ended.
+    expect(leadStage("done")).toBe("done");
   });
 
   it("leads are never counted as sales: the report reads orders only", () => {
@@ -141,15 +143,34 @@ describe("E: WhatsApp lead follow-up, activity, accounts, sales wording", () => 
 
   it("a config edit records both price history and activity (fixture-verified wiring)", () => {
     const adminLib = read("src/lib/admin.ts");
-    // updateSection: one mutation pushes priceHistory AND audit together,
-    // so an empty activity log beside a filled price log is the prelaunch
-    // display gate in adminState, not a recording gap.
+    // updateSection: one mutation pushes priceHistory AND audit together.
     expect(adminLib).toContain("state.priceHistory.push({");
     expect(adminLib).toContain("audit(state, person.name, `config.${section}.updated`, section)");
-    expect(adminLib).toContain("person.role === \"owner\" && !isPrelaunch()");
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("سجل النشاط مخفي خلال الإطلاق الأولي");
+    expect(admin).not.toContain("سجل النشاط مخفي خلال الإطلاق الأولي");
     expect(admin).not.toContain("أي تعديل أو دخول هيظهر هنا");
+  });
+
+  it("the owner reads this shop's activity, without the old preview's", () => {
+    const line = (actor: string, action: string, details: string) => ({ at: "2026-12-29T10:00:00.000Z", actor, action, details });
+    const kept = [
+      line("Owner", "config.products.updated", "products"),
+      line("Owner", "order.status", "MT-REAL01: ready"),
+      line("customer", "quote.requested", "Q-REAL01"),
+    ];
+    const hidden = [
+      line("Sample worker", "config.products.updated", "products"),
+      line("Owner", "order.status", "MT-DEMO01: ready"),
+      line("customer", "quote.requested", "Q-DEMO01"),
+      line("Owner", "staging.reset", ""),
+      line("staging", "config.products.updated", "products"),
+    ];
+    const shown = publicAudit({
+      audit: [...kept, ...hidden], staff: [{ name: "Owner" }],
+      orders: [{ number: "MT-REAL01", prelaunch: true }, { number: "MT-DEMO01" }],
+      quotations: [{ number: "Q-REAL01", prelaunch: true }, { number: "Q-DEMO01" }],
+    } as never);
+    expect(shown).toEqual(kept);
   });
 
   it("accounts show a readable name/role and hide internal IDs", () => {

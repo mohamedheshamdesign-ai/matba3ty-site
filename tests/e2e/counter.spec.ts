@@ -21,7 +21,7 @@ test("a quote request with a file reaches the team, gets an itemised offer and i
   await page.locator("main button[type=submit]").click();
   await expect(page.locator(".brief-line")).toHaveCount(2);
   await page.locator("main button[type=submit]").click();
-  await expect(page.locator("main code")).toBeVisible();
+  await expect(page.getByRole("button", { name: "نسخ رابط العرض" })).toBeVisible();
   const { quotes } = await (await page.request.post("/api/v1/history", { headers })).json();
   expect(quotes).toHaveLength(1);
   const reference: string = quotes[0].number;

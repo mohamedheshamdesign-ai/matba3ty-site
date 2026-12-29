@@ -8,6 +8,12 @@ const version = z.int().min(0).max(Number.MAX_SAFE_INTEGER - 1);
 const reference = z.string().trim().toUpperCase().min(1).max(32);
 const amount = z.string().regex(/^(?:\d{1,8}(?:\.\d{1,2})?)?$/);
 
+/** What an offer may promise besides its price. */
+export const quotePromise = {
+  validUntil: z.union([z.literal(""), z.iso.date()]).default(""),
+  leadTime: z.string().trim().max(80).default(""),
+  deposit: amount.default(""),
+};
 const jobSchema = z.strictObject({
   assignee: z.string().trim().max(120),
   due: z.union([z.literal(""), z.iso.date()]).default(""),
@@ -22,10 +28,14 @@ const draftSchema = z.strictObject({
   terms: z.string().max(1000),
   amounts: z.array(amount).max(9),
   explain: z.boolean(),
+  ...quotePromise,
   version,
 });
 export type Job = z.infer<typeof jobSchema>;
-export type OfferDraft = z.infer<typeof draftSchema>;
+type Promised = keyof typeof quotePromise;
+type FullDraft = z.infer<typeof draftSchema>;
+/** Drafts saved before offers had a date, a lead time and a deposit lack them. */
+export type OfferDraft = Omit<FullDraft, Promised> & Partial<Pick<FullDraft, Promised>>;
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("job"), number: reference, value: jobSchema }),

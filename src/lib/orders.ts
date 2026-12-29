@@ -6,6 +6,7 @@ import { checkoutSchema, type OrderStatus, type Staff } from "./schema";
 import { audit, isDemo, mutate, readState, requireCustomerRequests, type Order, type State } from "./storage";
 import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { fixProductName } from "./display-text";
+import { nextStatuses } from "./order-status";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
 import { isStaging } from "./staging";
@@ -13,7 +14,7 @@ import { isPrelaunch, reviewOnly } from "./prelaunch";
 
 // Preview and creation require unused files. A saved checkout requires the
 // same private files, now attached to that specific order.
-function ownsUpload(
+export function ownsUpload(
   state: State,
   id: string | undefined,
   purpose: "design" | "receipt",
@@ -356,21 +357,11 @@ export async function createOrder(
 export function transition(order: Order, status: OrderStatus) {
   if (reviewOnly(order) && !["design_review", "cancelled"].includes(status))
     throw new HttpError(403, "الطلب ده للمراجعة بس. سجّله من «طلب جديد» عشان يتنفّذ.");
-  const next: Record<OrderStatus, OrderStatus[]> = {
-    new: ["design_review", "cancelled"],
-    design_review: ["approved", "cancelled"],
-    approved: ["production", "cancelled"],
-    production: ["ready"],
-    ready: ["shipped"],
-    shipped: ["delivered"],
-    delivered: [],
-    cancelled: [],
-  };
-  if (!next[order.status].includes(status))
-    throw new HttpError(400, "راجع البيانات وحاول تاني.");
+  if (!nextStatuses(order).includes(status))
+    throw new HttpError(400, "الخطوة دي مش اللي بعد حالة الطلب دلوقتي. حدّث الصفحة وراجعه.");
   if (status === 'ready' && (!order.job?.checked || (order.lines.length > 1 &&
       (order.job.items?.length !== order.lines.length || order.job.items.some(stage => stage !== 'finished')))))
-    throw new HttpError(409, 'راجع كل بند وأكّد الجودة والكمية قبل التجهيز للشحن.');
+    throw new HttpError(409, 'راجع كل بند وأكّد الجودة والكمية قبل ما الطلب يبقى جاهز.');
   if (
     (status === "approved" || status === "production") &&
     !order.proof?.approvedAt
@@ -395,6 +386,8 @@ export function publicOrder(order: Order) {
     id: order.id,
     number: order.number,
     status: order.status,
+    delivery: order.delivery,
+    typedPrice: order.typedPrice,
     proof: order.proof,
     createdAt: order.createdAt,
     history: order.history,

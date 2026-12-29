@@ -29,10 +29,11 @@ export function POST(request: Request) {
       orders: orders
         .slice(-20)
         .reverse()
-        .map(({ number, status, createdAt }) => ({
+        .map(({ number, status, createdAt, delivery }) => ({
           number,
           status,
           createdAt,
+          delivery,
         })),
       quotes: quotes
         .slice(-20)

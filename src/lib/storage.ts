@@ -26,6 +26,16 @@ export interface Order {
   /** Recorded by the team on the public shop, so it is a real order. */
   open?: true;
   sourceQuote?: { number: string; version: number };
+  /** The WhatsApp press this order came from. */
+  leadId?: string;
+  /** Staff typed the agreed price; the catalogue never set it. */
+  typedPrice?: true;
+  delivery?: import("./order-status").DeliveryWay;
+  design?: import("./order-status").DesignState;
+  /** What the customer agreed to pay first. Money received is in `payments`. */
+  deposit?: string;
+  /** Hashes of private codes given after the first one. */
+  moreTokenHashes?: string[];
   demoPayment?: DemoOutcome;
   job?: import("./job-management").Job;
   id: string;
@@ -110,6 +120,8 @@ export interface State {
   authChanges?: import("./auth-policy").AuthChange[];
   ownerBootstrap?: OwnerBootstrapState;
   ownerReady?: boolean;
+  /** Names people here had before a rename, so their activity stays readable. */
+  formerStaffNames?: string[];
   stagingProject?: string;
   homeDraft?: import("./home-content").HomeContent;
   previousHome?: import("./home-content").HomeContent;

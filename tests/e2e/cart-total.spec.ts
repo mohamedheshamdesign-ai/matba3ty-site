@@ -185,4 +185,5 @@ test("a page older than the price never goes back to its old numbers", async ({ 
   await expect(table).toContainText("بيتحدّث…");
   await expect(price).toHaveText(/\d/);
   expect(await price.textContent()).not.toBe(first);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

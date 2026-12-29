@@ -399,6 +399,9 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .he-item { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
 .he-tools, .he-publish { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 :is(.he-media, .he-item) img { width: 84px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+/* The frame is drawn at its real width and scaled down, so the stage needs a height of its own. */
+.he-stage { height: min(75vh, 900px); margin-inline: auto; overflow: hidden; }
+.he-stage iframe { display: block; border: 0; transform-origin: top right; }
 .he-preview { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-size: 16px; }
 .he-row-actions button, .job-actions button:not(.button),
 .admin-main button:is([aria-label^="تقديم"], [aria-label^="تأخير"], [aria-label^="حذف"], [aria-label^="نقل"]) {

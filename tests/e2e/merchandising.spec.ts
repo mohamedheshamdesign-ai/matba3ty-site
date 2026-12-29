@@ -149,6 +149,18 @@ test("home content is previewed as a draft, published, then restored", async ({ 
   await expect(buyer.locator("h1")).toHaveText(before);
   await page.locator('[data-action="preview"]').click();
   await expect(page.frameLocator(".he-preview iframe").locator("h1")).toHaveText(headline);
+  // The preview must be tall enough to judge the page, and fill its stage, in both modes.
+  for (const mode of ["الهاتف", "شاشة واسعة"]) {
+    await page.locator(".he-preview").getByRole("button", { name: mode }).click();
+    await expect.poll(async () => {
+      const stage = await page.locator(".he-stage").boundingBox();
+      const frame = await page.locator(".he-stage iframe").boundingBox();
+      if (!stage || !frame) return "no preview";
+      if (stage.height < 400) return `stage is ${stage.height} px tall`;
+      return Math.abs(stage.x - frame.x) < 2 && Math.abs(stage.width - frame.width) < 2 &&
+        Math.abs(stage.height - frame.height) < 2 ? "fits" : JSON.stringify({ stage, frame });
+    }).toBe("fits");
+  }
   await page.screenshot({ path: info.outputPath("preview.png") });
   await saved(page, "admin/home", () => page.locator('[data-action="publish"]').click());
   await buyer.reload();

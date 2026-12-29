@@ -1,8 +1,11 @@
-import { expect, test } from "./fixtures";
+import { expect, test } from "./staff-fixture";
 import { openSection } from "./helpers";
 
 const product = "/products/business-cards";
 type Config = { shipping: object[]; discounts: object[]; settings: object; products: { id: string; slug: string }[] };
+
+test.beforeEach(({ context }) =>
+  context.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, (route) => route.fulfill({ body: "blocked in tests" })));
 
 test("the fee and the code reach the cart, the message and the order staff write", async ({ page, employee }, info) => {
   test.setTimeout(90_000);

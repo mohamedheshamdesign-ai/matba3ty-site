@@ -209,14 +209,18 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
   }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Someone who pressed a private link came for that one record, not for a form.
+  const [linked, setLinked] = useState(false);
+  const hideForms = linked && (busy || !!quote || !!order);
   const openPrivateLink = useEffectEvent(() => {
     const link = readPrivateLink(window.location.hash);
     if (!link) return;
     window.history.replaceState(null, "", window.location.pathname);
+    setLinked(true); setQuote(undefined); setOrder(undefined);
     if (link.kind === "quote") {
       setQNumber(link.number); setQToken(link.token);
       void reviewQuote(undefined, link.number, link.token)
-        .then(() => document.getElementById("quotes")?.scrollIntoView({ block: "start" }));
+        .then(() => window.scrollTo(0, 0));
     } else {
       setNumber(link.number); setToken(link.token);
       void lookupOrder(link.number, link.token);
@@ -279,15 +283,15 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
       <div className="tracking-wrap stack">
         <div>
           <div className="eyebrow">معاك خطوة بخطوة</div>
-          <h1 className="page-title">طلبك وصل لفين؟</h1>
-          <p className="muted">
+          <h1 className="page-title">{hideForms && !order ? "عرض السعر بتاعك" : "طلبك وصل لفين؟"}</h1>
+          <p className="muted" hidden={hideForms}>
             اكتب رقم الطلب اللي وصلك بعد التأكيد، وهنقولك هو فين دلوقتي.
           </p>
-          <a className="text-link" href="#quotes">
+          <a className="text-link" href="#quotes" hidden={hideForms}>
             عندك عرض سعر؟ تابعه من هنا
           </a>
         </div>
-        {!!history?.orders.length && (
+        {!hideForms && !!history?.orders.length && (
           <section className="stack" aria-label="آخر طلباتك">
             <h2>آخر طلباتك على الجهاز ده</h2>
             <div className="recent-orders">
@@ -312,8 +316,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </div>
           </section>
         )}
+        {hideForms && busy && !quote && !order && <p role="status">جاري الفتح…</p>}
         <form
           className="panel stack"
+          hidden={hideForms}
           onSubmit={(event) => {
             event.preventDefault();
             void lookupOrder();
@@ -535,11 +541,11 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             </button>}
           </section>
         )}
-        <RecentOrders />
+        {!hideForms && <RecentOrders />}
         <section className="stack track-quotes" id="quotes">
-          <h2>عندك عرض سعر؟ تابعه من هنا</h2>
-          <p className="muted">ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>
-          {!!history?.quotes.length && (
+          <h2 hidden={hideForms}>عندك عرض سعر؟ تابعه من هنا</h2>
+          <p className="muted" hidden={hideForms}>ده مكان عروض الأسعار بس، برقم العرض اللي بيبدأ بـ Q. أرقام الطلبات بتتابع من فوق.</p>
+          {!hideForms && !!history?.quotes.length && (
             <div>
               {history.quotes.map((q) => (
                 <button
@@ -559,6 +565,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           )}
           <form
             className="panel stack"
+            hidden={hideForms}
             onSubmit={(e) => {
               e.preventDefault();
               void reviewQuote();
@@ -677,7 +684,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : null}
             </article>
           )}
-          {catalog.requestsOpen && <Link href="/quote" className="text-link">
+          {hideForms && <button type="button" className="text-link track-token-toggle" onClick={() => setLinked(false)}>عندك رقم تاني تتابعه؟</button>}
+          {catalog.requestsOpen && !hideForms && <Link href="/quote" className="text-link">
             طلب عرض سعر جديد
           </Link>}
         </section>

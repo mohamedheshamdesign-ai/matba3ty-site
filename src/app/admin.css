@@ -740,6 +740,8 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .board-card .chip-button { min-height: 40px; padding: 4px 8px; font-size: 14px; }
 
 /* ---------- Writing down an agreed order or quote ---------- */
+.lead-table td[data-label="الرد"] > * + * { margin-inline-start: 10px; }
+div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .staff-order > .panel { margin: 0; padding: 18px; border: 1px solid var(--line); min-width: 0; }
 .staff-order > fieldset > h2 { margin: 0; font-size: 18px; }
 .staff-line { display: grid; grid-template-columns: 1fr 1fr 44px; align-items: end; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
@@ -764,3 +766,4 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .lead-stage[data-status="new"] { border-color: var(--pink) !important; }
 .lead-stage[data-status="following"] { border-color: #0284c7 !important; }
 .lead-stage[data-status="converted"] { border-color: #0b6b4e !important; }
+.order-agreement > .chip-button, .brief .chip-button:has(> svg) { display: inline-flex; align-items: center; gap: 8px; }

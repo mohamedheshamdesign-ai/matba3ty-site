@@ -326,7 +326,7 @@ main#main > .reading, main#main > .brief, main#main > .tracking-wrap { margin-to
 .reading h2 { font-size: 21px; margin-top: 14px; }
 .reading .button { align-self: flex-start; min-width: min(320px, 100%); }
 @media (max-width: 599px) { .reading .button { align-self: stretch; } }
-.brief { max-width: 840px; }
+.brief { width: 100%; max-width: 840px; }
 .brief.stack { gap: 20px; }
 .tracking-wrap { max-width: 840px; margin-inline: auto; }
 main#main > .page-title { margin-block: 36px 24px; }

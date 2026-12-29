@@ -99,9 +99,9 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
                         {stages.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </td>
-                    <td data-label="الرد" data-empty={!link || undefined}>{link
+                    <td data-label="الرد" data-empty={(!link && !lead.orderNumber && !lead.quoteNumber && (!make || leadFinished(lead.status))) || undefined}>{link
                       ? <a className="lead-reply" href={link} target="_blank" rel="noreferrer"><WhatsAppIcon size={17} />رد عليه</a>
-                      : <small>من واتساب</small>}
+                      : <small>من واتساب</small>}{" "}
                       {lead.orderNumber ? <button type="button" className="text-link" onClick={() => openOrder(lead.orderNumber!)}>افتح الطلب</button>
                         : lead.quoteNumber ? <button type="button" className="text-link" onClick={() => openQuote(lead.quoteNumber!)}>افتح العرض</button>
                         : make && !leadFinished(lead.status) && <button type="button" className="chip-button" onClick={() => make({ kind: "order", lead })}>سجّله طلب</button>}</td>

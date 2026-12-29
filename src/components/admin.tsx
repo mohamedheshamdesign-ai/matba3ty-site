@@ -1084,22 +1084,22 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "audit" && (
           <section className="table-wrap" tabIndex={0} aria-label="سجل النشاط">
-            <table>
+            <table className="admin-table">
               <thead>
                 <tr>
-                  <th>الوقت</th>
-                  <th>المستخدم</th>
                   <th>العملية</th>
+                  <th>المستخدم</th>
+                  <th>الوقت</th>
                   <th>التفاصيل</th>
                 </tr>
               </thead>
               <tbody>
                 {data.audit.map((item) => (
                   <tr key={item.id}>
-                    <td>{new Date(item.date).toLocaleString("ar-EG-u-nu-latn")}</td>
-                    <td>{item.actor === "guest" ? "عميل" : item.actor}</td>
                     <td>{auditActionLabel(item.action)}</td>
-                    <td>{sectionNames[item.details as keyof typeof sectionNames] ?? auditDetailsLabel(item.details)}</td>
+                    <td data-label="المستخدم">{item.actor === "guest" ? "عميل" : item.actor}</td>
+                    <td data-label="الوقت">{new Date(item.date).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "medium", timeStyle: "short" })}</td>
+                    <td data-label="التفاصيل">{sectionNames[item.details as keyof typeof sectionNames] ?? auditDetailsLabel(item.details)}</td>
                   </tr>
                 ))}
               </tbody>

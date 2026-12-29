@@ -2,10 +2,13 @@ import { expect, test } from "./staff-fixture";
 import { randomUUID } from "node:crypto";
 import { openOrder, openQuote, openSection, picks } from "./helpers";
 
+// A step that never comes fails here, not at the end of the test.
+test.use({ actionTimeout: 15_000 });
+
 // The whole road of one job the catalogue cannot price: the customer asks,
 // staff price it by hand, the customer accepts from a private link, staff
 // turn it into an order, and it is printed, delivered and paid in two parts.
-test("a custom quote becomes an order and ends with its money written down", async ({ employee, browser, page: buyer, baseURL }) => {
+test("a custom quote becomes an order and ends with its money written down", async ({ employee, browser, page: buyer, baseURL }, info) => {
   test.setTimeout(150_000);
   const headers = { Origin: new URL(baseURL!).origin };
   const name = `Fictional road ${randomUUID().slice(0, 8)}`;
@@ -41,6 +44,7 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await expect(offer).toContainText("4 أيام شغل");
     expect(customer.url()).not.toContain(number);
     await fits(customer);
+    await customer.screenshot({ path: info.outputPath("offer.png"), fullPage: true });
     await offer.getByRole("button", { name: /أوافق على العرض|أسجّل موافقتي/ }).click();
     await expect(offer).toContainText("تم قبول العرض");
 
@@ -52,16 +56,19 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await form.getByLabel("العنوان بالتفصيل").fill("شارع تجريبي 12، الدور التالت");
     await form.getByText("مستنيينه من العميل").click();
     await fits(staff);
+    await staff.screenshot({ path: info.outputPath("form.png"), fullPage: true });
     await form.getByRole("button", { name: /سجّل الطلب/ }).click();
     const done = staff.getByRole("status", { name: "الطلب اتسجّل" });
     await expect(done).toContainText("1,234");
     const order = await done.locator("h2 bdi").innerText();
+    await staff.screenshot({ path: info.outputPath("saved.png"), fullPage: true });
     await done.getByRole("button", { name: "افتح الطلب" }).click();
 
     const invoice = staff.locator(".invoice");
     await expect(invoice.locator("h2").first()).toHaveText(order);
     await expect(invoice).toContainText("8.5 × 5.5");
     await expect(invoice).toContainText("سعر متفق عليه");
+    await staff.screenshot({ path: info.outputPath("order.png"), fullPage: true });
     await invoice.getByRole("button", { name: /سجّل العربون/ }).click();
     await invoice.getByRole("button", { name: "سجّل المبلغ" }).click();
     await expect(invoice.locator(".money-box")).toContainText("734");
@@ -69,7 +76,7 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await invoice.getByRole("button", { name: "ابدأ مراجعة التصميم" }).click();
     await invoice.locator("input[type=file]").setInputFiles({ name: "proof.png", mimeType: "image/png",
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
-    await invoice.getByRole("button", { name: /ابعت|إرسال|ارفع/ }).last().click();
+    await invoice.getByRole("button", { name: "نشر المعاينة للعميل" }).click();
     await expect(invoice).toContainText("في انتظار موافقة العميل");
     await customer.getByRole("button", { name: /متابعة الطلب المرتبط/ }).click();
     const track = customer.locator(".tracking-wrap section[aria-live]").first();
@@ -99,6 +106,6 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await expect(month).toContainText(order);
     await expect(month.locator("li, tr").filter({ hasText: order }).first()).toContainText("734");
     await fits(staff);
-    await customer.reload();
+    await staff.screenshot({ path: info.outputPath("money.png"), fullPage: true });
   } finally { await staff.close(); await phone.close(); }
 });

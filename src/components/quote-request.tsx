@@ -19,7 +19,7 @@ import {
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
-import { catalogFilter } from "@/lib/discovery";
+import { searchCatalog } from "@/lib/discovery";
 import { GOVERNORATES } from "@/lib/governorates";
 
 type Attachment = { id: string; name: string };
@@ -68,7 +68,7 @@ function ProductPicker({
   const listId = useId();
   const term = draft?.trim() ?? "";
   const visible = term && term !== selected?.name
-    ? products.filter(catalogFilter(term))
+    ? searchCatalog(products, term)
     : products;
   const groups = categories
     .map((category) => ({
@@ -337,12 +337,6 @@ export function QuoteRequest({
             <h1 className="page-title">استلمنا طلب التسعير</h1>
             {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومفيش دفع أونلاين.</p>}
             <QuoteSummary quote={result} />
-            {result.items.map((item, index) => {
-              const summary = (item as { choicesSummary?: string }).choicesSummary;
-              return summary ? (
-                <p key={index}><span className="muted">اختياراتك: </span>{summary}</p>
-              ) : null;
-            })}
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
               {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}

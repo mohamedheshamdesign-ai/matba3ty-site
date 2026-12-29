@@ -943,6 +943,7 @@ function Listing({
   const [quantity, setQuantity] = useState<ListingQuantity>("all");
   const [items, setItems] = useState<CardItem[]>(initial.items);
   const [total, setTotal] = useState(initial.total);
+  const [suggestions, setSuggestions] = useState(initial.suggestions ?? []);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<"list" | "more">();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -970,6 +971,7 @@ function Listing({
       const page = (await response.json()) as ListingPage;
       if (requestSeq.current !== seq) return;
       setTotal(page.total);
+      setSuggestions(page.suggestions ?? []);
       setItems((previous) => (append ? [...previous, ...page.items] : page.items));
     } catch {
       if (requestSeq.current === seq) setFailed(append ? "more" : "list");
@@ -997,12 +999,13 @@ function Listing({
   }, []);
   // Filter/sort changes refetch from the server, which searches the full
   // catalog; the first render already carries the server-sliced page.
-  const firstRender = useRef(true);
+  const filterKey = [mode, sort, sectorId, days, quantity].join("|");
+  const shownFilters = useRef(filterKey);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    // Writing the address while a product is opening would cancel that press,
+    // so nothing happens until a filter really changes.
+    if (shownFilters.current === filterKey) return;
+    shownFilters.current = filterKey;
     const address = new URL(window.location.href);
     for (const [name, value, unset] of [
       ["mode", mode, "all"], ["sort", sort, "default"], ["days", days, ""],
@@ -1014,7 +1017,7 @@ function Listing({
     window.history.replaceState(null, "", address);
     void load(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, sort, sectorId, days, quantity]);
+  }, [filterKey]);
   const title = query
     ? <>نتائج البحث عن «<bdi>{query}</bdi>»</>
     : activeSector ? activeSector.name
@@ -1132,6 +1135,7 @@ function Listing({
             )}
           </>
         ) : failed !== "list" && !busy ? (
+          <>
           <div className="panel stack no-results">
             <h2>{query ? <>ملقيناش «<bdi>{query}</bdi>»</> : "مفيش منتجات هنا دلوقتي"}</h2>
             <p className="muted">
@@ -1152,6 +1156,18 @@ function Listing({
               )}
             </div>
           </div>
+          {!!suggestions.length && (
+            <>
+              <nav className="suggest-categories" aria-label="تصنيفات المطبوعات">
+                {categories.map((item) => <Link key={item.id} href={categoryPath(item.id)}>{item.name}</Link>)}
+              </nav>
+              <h2 className="suggest-title">منتجات ممكن تفيدك</h2>
+              <div className="product-grid">
+                {suggestions.map((product) => <ProductCard key={product.id} product={product} />)}
+              </div>
+            </>
+          )}
+          </>
         ) : null}
         {activeCategory?.description && (
           <section className="reading" style={{ paddingTop: 48 }} aria-label={`عن ${activeCategory.name}`}>

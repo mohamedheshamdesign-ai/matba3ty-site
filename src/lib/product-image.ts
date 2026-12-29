@@ -134,6 +134,34 @@ export function productImage(id: string, image: string) {
   return bundledGalleries[id]?.main ?? "";
 }
 
+/** The third picture of these products shows something else: a mouse pad page
+ * with pens, a cloth bag page with paper bags. Every picture was looked at on
+ * 29 December 2026. They stay out until a right one replaces them. */
+export const wrongThirdPictures: readonly string[] = [
+  // Pens, keychains, mugs, paper bags, T-shirts, plain boxes
+  "mouse-pads", "keychains", "promotional-pens", "paper-cups", "coasters", "tumblers-bottles",
+  "tote-bags", "hoodies", "pizza-boxes", "wrapping-paper", "food-boxes", "mailer-boxes", "rigid-gift-boxes",
+  // Padded envelopes on the page of a thin plastic mailer
+  "poly-mailers",
+  // Another card, certificate or menu
+  "thank-you", "wedding-invitations", "event-invitations", "loyalty-cards", "gift-certificates",
+  "table-tents", "event-wristbands", "bookmarks",
+  // Two products that show each other
+  "printing-posters", "foam-board-signs", "light-box", "acrylic-signs", "desk-calendars", "wall-calendars",
+  // A sticker sheet where the product is a roll or a window, and the reverse
+  "roll-labels", "waterproof-roll-labels", "bottle-jar-labels", "window-stickers", "sheet-labels",
+  // Canvas and loose photo prints
+  "photo-prints", "photo-magnets-keychains",
+];
+const notThisProduct = new Set(wrongThirdPictures.map((id) => bundledGalleries[id].size));
+
+/** The pictures of a product in order, cover first, without the wrong ones. */
+export function ownPictures(product: { id: string; image?: string; gallery?: string[] }): string[] {
+  return [productImage(product.id, product.image ?? ""), ...(product.gallery ?? [])].filter(
+    (image, index, all) => image && !notThisProduct.has(image) && all.indexOf(image) === index,
+  );
+}
+
 /** Launch products photographed in the Blender studio (28 December 2026).
  * Their third picture is another angle of the product, not a size guide. */
 const studioAngles = new Set(Object.values(studioPhotos).flat().map((name) => `${name}-size`));
@@ -147,14 +175,15 @@ export interface GalleryImage {
   alt: string;
 }
 
+/** File names ending in "-size" are an old habit: none shows a measurement
+ * (scripts/derive-product-gallery.py). A real guide is marked by the owner. */
 export function galleryKind(image: string): GalleryKind {
   if (image.endsWith("-detail")) return "detail";
-  if (image.endsWith("-size")) return "size";
   return "extra";
 }
 
 /** Ordered gallery for a product page: main image first, then the stored
- * gallery entries (detail close-up, size guide, or owner additions).
+ * gallery entries (detail close-up, another view, or owner additions).
  * Degrades to just the main image when no gallery is stored. Alt text is
  * always descriptive Arabic, generated from the product name when the
  * owner has not written their own. */
@@ -164,21 +193,20 @@ export function productGallery(product: {
   image?: string;
   imageAlt?: string;
   gallery?: string[];
+  sizeGuide?: string;
 }): GalleryImage[] {
-  const main = productImage(product.id, product.image ?? "");
-  const ids = [main, ...(product.gallery ?? [])].filter(
-    (image, index, all) => image && all.indexOf(image) === index,
-  );
-  return ids.map((image, index) => {
-    const kind = index === 0 ? "main" : galleryKind(image);
+  return ownPictures(product).map((image, index) => {
+    const kind = index === 0 ? "main" : image === product.sizeGuide ? "size" : galleryKind(image);
+    const bundledThird = isBundledImage(image) && image.endsWith("-size");
     const label =
       kind === "main"
         ? "الصورة الرئيسية"
         : kind === "detail"
           ? "تفاصيل قريبة"
           : kind === "size"
-            ? studioAngles.has(image) ? "من زاوية تانية" : "دليل المقاس"
-            : `صورة إضافية ${index + 1}`;
+            ? "دليل المقاس"
+            : studioAngles.has(image) ? "من زاوية تانية"
+              : bundledThird ? "صورة إضافية" : `صورة إضافية ${index + 1}`;
     const alt =
       kind === "main"
         ? product.imageAlt?.trim() ||
@@ -187,8 +215,9 @@ export function productGallery(product: {
         : kind === "detail"
           ? `تفاصيل قريبة لخامة وتشطيب ${product.name} من مطبعتي`
           : kind === "size"
-            ? studioAngles.has(image) ? `${product.name} من زاوية تانية، تصميم للتوضيح` : `دليل مقاس ${product.name} من مطبعتي`
-            : `${product.name} — صورة إضافية ${index + 1} من مطبعتي`;
+            ? `دليل مقاس ${product.name} من مطبعتي`
+            : studioAngles.has(image) ? `${product.name} من زاوية تانية، تصميم للتوضيح`
+              : bundledThird ? `${product.name} — صورة إضافية من مطبعتي` : `${product.name} — صورة إضافية ${index + 1} من مطبعتي`;
     return { id: image, kind, label, alt };
   });
 }

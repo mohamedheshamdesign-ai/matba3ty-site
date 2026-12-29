@@ -111,7 +111,7 @@ p { margin: 0; }
 .grid.two { grid-template-columns: 1fr; }
 @media (min-width: 900px) { .grid.two { grid-template-columns: 1fr 1fr; gap: 24px; } }
 .muted { color: var(--slate-600); }
-.page-title { font-size: clamp(28px, 5vw, 36px); }
+.page-title { font-size: clamp(28px, 5vw, 36px); overflow-wrap: anywhere; }
 .whitespace { white-space: pre-line; }
 .breadcrumb {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
@@ -195,7 +195,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .category-card-body { display: flex; }
 
 /* ---------- Listing tools (category / search) ---------- */
-.no-results { text-align: center; align-items: center; }
+.no-results { text-align: center; align-items: center; overflow-wrap: anywhere; }
 
 /* ---------- Product page / configurator ---------- */
 .upload-box {

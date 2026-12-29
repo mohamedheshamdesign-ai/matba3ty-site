@@ -157,6 +157,8 @@ export type ProductDetails = z.infer<typeof productDetailsSchema>;
 export const productSchema = z.object({
   details: productDetailsSchema.optional(),
   gallery: z.array(id).max(5).optional(),
+  /** The gallery picture that really shows measurements, marked by the owner. */
+  sizeGuide: id.optional(),
   englishName: z.string().trim().max(120).optional(),
   shortDescription: z.string().trim().max(250).optional(),
   seoTitle: z.string().trim().max(120).optional(),

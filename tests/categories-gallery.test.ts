@@ -10,7 +10,7 @@ import {
   defaultCategoryIdByProduct,
   sectors,
 } from "../src/lib/categories";
-import { productGallery } from "../src/lib/product-image";
+import { productGallery, wrongThirdPictures } from "../src/lib/product-image";
 import { publicCatalog } from "../src/lib/pricing";
 import { sitemapEntries } from "../src/lib/discoverability";
 import { startingPriceInfo } from "../src/lib/discovery";
@@ -90,18 +90,42 @@ describe("categories", () => {
 });
 
 describe("gallery", () => {
-  it("seeds main + detail + size for every product with Arabic alt text", () => {
+  it("calls a picture a size guide only when the owner marks it", () => {
+    const product = { id: "x", name: "منتج", image: "media-1", gallery: ["media-2", "media-3"] };
+    expect(productGallery(product).map((image) => image.kind)).toEqual(["main", "extra", "extra"]);
+    const marked = productGallery({ ...product, sizeGuide: "media-3" });
+    expect(marked.map((image) => image.label)).toEqual(["الصورة الرئيسية", "صورة إضافية 2", "دليل المقاس"]);
+    expect(productGallery({ ...product, sizeGuide: "media-1" })[0].kind).toBe("main");
+  });
+
+  it("leaves pictures of another product out of the page, the data and the sitemap", () => {
+    const config = cleanProductionState().config;
+    expect(wrongThirdPictures).toHaveLength(35);
+    const entries = sitemapEntries(config, "https://example.com");
+    for (const id of wrongThirdPictures) {
+      const product = config.products.find((item) => item.id === id)!;
+      expect(productGallery(product), id).toHaveLength(2);
+      const images = entries.find((entry) => entry.url.endsWith(`/products/${product.slug}`))?.images ?? [];
+      expect(images.some((url) => /-size\.webp$/.test(url)), id).toBe(false);
+    }
+  });
+
+  it("seeds main, detail and another view for every product, without the wrong pictures", () => {
     const config = cleanProductionState().config;
     for (const product of config.products) {
       const gallery = productGallery(product);
+      expect(product.gallery, product.id).toHaveLength(2);
+      const wrong = wrongThirdPictures.includes(product.id);
       expect(gallery.map((image) => image.kind), product.id)
-        .toEqual(["main", "detail", "size"]);
+        .toEqual(wrong ? ["main", "detail"] : ["main", "detail", "extra"]);
       expect(gallery[0].id).toMatch(/-egypt-main$/);
       expect(gallery[1].id).toBe(gallery[0].id.replace(/-main$/, "-detail"));
-      expect(gallery[2].id).toBe(gallery[0].id.replace(/-main$/, "-size"));
       expect(gallery.every((image) => image.alt.trim())).toBe(true);
       expect(product.imageAlt).toContain("من مطبعتي");
-      expect(gallery[2].alt).toMatch(/دليل مقاس|من زاوية تانية/);
+      if (wrong) continue;
+      expect(gallery[2].id).toBe(gallery[0].id.replace(/-main$/, "-size"));
+      expect(gallery[2].label).toMatch(/^(صورة إضافية|من زاوية تانية)$/);
+      expect(gallery[2].alt).not.toContain("مقاس");
     }
     const entries = sitemapEntries(config, "https://example.com");
     const cards = entries.find((e) => e.url.endsWith("/products/business-cards"))!;

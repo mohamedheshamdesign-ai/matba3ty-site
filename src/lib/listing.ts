@@ -1,9 +1,8 @@
 import type { PublicCatalog } from "./pricing";
 import {
-  catalogFilter,
-  foldSearchText,
   matchesSaleMode,
   quantityOptions,
+  searchCatalog,
   startingPriceInfo,
   type Listing,
 } from "./discovery";
@@ -119,6 +118,8 @@ export interface ListingQuery {
 export interface ListingPage {
   items: CardItem[];
   total: number;
+  /** Known products to offer when a search finds nothing. */
+  suggestions?: CardItem[];
 }
 
 const SMALL_MAX_MINIMUM = 50;
@@ -151,30 +152,16 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
       matchesSaleMode(item, query.mode ?? "all") &&
       quantityBand(item, query.quantity ?? "all"),
   );
-  if (query.q) items = items.filter(catalogFilter(query.q));
+  if (query.q) {
+    // Judge the words on the whole shop, so a filter never changes their meaning.
+    const kept = new Set(items.map((item) => item.id));
+    items = searchCatalog(all, query.q).filter((item) => kept.has(item.id));
+  }
   const cards = items.map((item) => cardItem(item, catalog));
   const visible = query.maxDays
     ? cards.filter((card) => card.turnaroundDays !== undefined && card.turnaroundDays <= query.maxDays!)
     : cards;
   const sort = query.sort ?? "default";
-  if (sort === "default" && query.q) {
-    // Relevance: names that open with the phrase («علب» finds boxes before
-    // box design), then the phrase anywhere in the name, then every query
-    // word in the name, then the rest. Stable within each band.
-    const phrase = foldSearchText(query.q).trim();
-    const words = phrase.split(/\s+/).filter((word) => !/^\d+$/.test(word));
-    const rank = (card: CardItem) => {
-      const name = foldSearchText(card.name);
-      if (phrase && name.startsWith(phrase)) return -1;
-      if (phrase && name.includes(phrase)) return 0;
-      if (words.length && words.every((word) => name.includes(word))) return 1;
-      return 2;
-    };
-    visible
-      .map((card, index) => ({ card, index, rank: rank(card) }))
-      .sort((a, b) => a.rank - b.rank || a.index - b.index)
-      .forEach((entry, index) => (visible[index] = entry.card));
-  }
   if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name, "ar"));
   if (sort === "price-asc" || sort === "price-desc")
     visible.sort((a, b) => {
@@ -191,7 +178,13 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
     );
   const offset = Math.max(0, query.offset ?? 0);
   const limit = Math.min(48, Math.max(1, query.limit ?? LISTING_PAGE_SIZE));
-  return { items: visible.slice(offset, offset + limit), total: visible.length };
+  return {
+    items: visible.slice(offset, offset + limit),
+    total: visible.length,
+    ...(query.q && !visible.length && {
+      suggestions: homeSlice(catalog, { featured: [], count: 6 }).featured,
+    }),
+  };
 }
 
 /** Parse and clamp listing params from a URL (shared by page + API route).

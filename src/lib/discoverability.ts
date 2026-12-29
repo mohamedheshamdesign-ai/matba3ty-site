@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { isStaging } from './staging';
 import type { Listing } from './discovery';
 import type { ShopConfig } from './schema';
-import { imagePath, productImage, productGallery } from './product-image';
+import { imagePath, ownPictures, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
 import { resolveProductVideo } from './product-video';
 import { anchorBase } from './approved-prices';
@@ -150,7 +150,7 @@ export function sitemapEntries(config:ShopConfig, base:string|URL) {
   const products=config.products.filter(isShown);
   const imagesByRoute=new Map<string,string[]>();
   for (const product of products) {
-    const images=[...new Set([productImage(product.id, product.image), ...(product.gallery ?? [])].filter(Boolean))]
+    const images=ownPictures(product)
       .map(id=>new URL(imagePath(id), base).href);
     if (!images.length) continue;
     imagesByRoute.set(`/products/${product.slug}`, images);

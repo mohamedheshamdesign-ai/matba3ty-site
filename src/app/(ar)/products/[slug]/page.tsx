@@ -82,12 +82,15 @@ export default async function ProductPage({ params }: Props) {
     <StoreFrame catalog={catalog} hideFloating activeCategory={product.categoryId}>
       <script type="application/ld+json"
         dangerouslySetInnerHTML={productData(product, about, false, category, catalog.settings.pricesVerified)} />
+      <div className="crumb-row">
       <nav className="breadcrumb" aria-label="مسار التنقل">
         <Link href="/">الرئيسية</Link> <span aria-hidden="true">/</span>{" "}
         <Link href="/products">المطبوعات</Link>{" "}
         {category && <><span aria-hidden="true">/</span> <Link href={categoryPath(category.id)}>{category.name}</Link>{" "}</>}
         <span aria-hidden="true">/</span> <span aria-current="page">{product.name}</span>
       </nav>
+      {translated(product) && <Link className="text-link" lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link>}
+      </div>
       <div className="product-layout">
         <div className="product-media"><ProductPhotos product={product} /></div>
         <div className="config">
@@ -100,7 +103,6 @@ export default async function ProductPage({ params }: Props) {
                 {product.pricedSize && <> · مقاس {product.pricedSize}</>}
               </p>
             )}
-            {translated(product) && <Link className="text-link" lang="en" dir="ltr" href={`/en/products/${product.slug}`}>English</Link>}
           </div>
           <ProductConfigurator key={product.id} catalog={catalog} product={product} />
         </div>

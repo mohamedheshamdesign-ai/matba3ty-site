@@ -26,6 +26,9 @@ export function fixSalesClaim(text: string): string {
 
 export function fixProductName(name: string): string {
   let fixed = fixSalesClaim(name);
+  // Stored names stay as they are until staff approve the corrections listed
+  // on the dashboard's products page (copy-fixes.ts). Until then this keeps
+  // the shop, quotes and orders reading the same name.
   for (const [pattern, replacement] of NAME_FIXES) fixed = fixed.replace(pattern, replacement);
   return fixed.replace(/\s+/g, " ").trim();
 }

@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { checkoutSchema, type OrderStatus, type Staff } from "./schema";
 import { audit, isDemo, mutate, readState, requireCustomerRequests, type Order, type State } from "./storage";
 import { currentStaff, digest, HttpError, sameHash } from "./security";
+import { fixProductName } from "./display-text";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
 import { isStaging } from "./staging";
@@ -165,8 +166,12 @@ export function conversionSource(state: State, priced: ReturnType<typeof calcula
       const file = state.uploads.find(f=>f.id===line.input.uploadId);
       if (!file || file.path!==`${file.sessionHash}/${file.id}`) return false;
       const size = state.config.sizes.find(s => s.id === line.input.sizeId);
-      return !line.input.packId && item.product === line.input.productId && item.title === line.productName &&
-        item.quantity === line.quantity && (!item.width || (item.width === size?.width && item.height === size.height)) &&
+      return !line.input.packId && item.product === line.input.productId && fixProductName(item.title) === line.productName &&
+        item.quantity === line.quantity &&
+        // What the customer picked is part of the accepted offer; the count is checked on its own.
+        (item.choices ?? []).every(asked => asked.quantity || line.selectedChoices?.some(pick =>
+          pick.groupId === asked.groupId && pick.valueId === asked.valueId)) &&
+        (!item.width || (item.width === size?.width && item.height === size.height)) &&
         (!amounts || new Decimal(amounts[index]).eq(line.price));
     });
   if (!valid) throw new HttpError(409, 'بيانات العميل أو البنود أو التسليم مش مطابقة للعرض المقبول. راجع التفاصيل مع العميل قبل تسجيل الطلب.');

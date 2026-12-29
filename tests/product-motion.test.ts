@@ -1,11 +1,14 @@
 import { expect, test } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   bundledVideos,
+  clipSubjects,
   MAX_VIDEO_BYTES,
   resolveProductVideo,
   videoSeoName,
 } from "../src/lib/product-video";
+import { publicCatalog } from "../src/lib/pricing";
+import { cleanProductionState } from "../src/lib/production-initialization";
 import { productSchema } from "../src/lib/schema";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -47,7 +50,30 @@ test("motion stays off cards and respects performance contract in code", () => {
   expect(player).toContain("IntersectionObserver");
   // Interactive 3D viewer removed 2026-12-23 at the owner's direction.
   expect(storefront).not.toContain("Product3D");
-  expect(Object.keys(bundledVideos).length).toBeGreaterThanOrEqual(147);
+});
+
+test("a clip appears only on a product it actually shows", () => {
+  const catalog = publicCatalog(cleanProductionState().config);
+  const products = [...catalog.products, ...catalog.inquiries];
+  const reviewed = new Map(clipSubjects.flatMap(({ clip, shows }) => shows.map((id) => [id, clip])));
+  for (const product of products) {
+    const clip = resolveProductVideo(product)?.src.match(/motion\/(.+)\.mp4$/)?.[1];
+    expect(clip, product.id).toBe(reviewed.get(product.id));
+  }
+  // One product never sits under two clips, and every clip has its files.
+  expect(reviewed.size).toBe(clipSubjects.flatMap(({ shows }) => shows).length);
+  for (const { clip, shows } of clipSubjects) {
+    expect(shows.length, clip).toBeLessThanOrEqual(3);
+    for (const file of [`${clip}.mp4.b64`, `${clip}-poster.webp.b64`])
+      expect(existsSync(new URL(`../assets/product-videos/${file}`, import.meta.url)), file).toBe(true);
+  }
+  // Clips that show several products at once belong to none of them.
+  for (const mixed of ["promo-loop", "sign-board-loop", "label-tag-loop", "notebook-calendar-loop", "poster-canvas-loop",
+    "folded-brochure-loop", "envelope-mailer-loop", "wrap-tape-loop", "bottle-cup-loop", "apparel-loop", "roll-up-loop"])
+    expect(clipSubjects.some(({ clip }) => clip === mixed), mixed).toBe(false);
+  // The pages that showed business cards before.
+  for (const id of ["nfc-cards", "tickets-vouchers", "greeting-cards", "appointment", "sebaa-invitations"])
+    expect(bundledVideos[id], id).toBeUndefined();
 });
 
 test("images serve originals directly (no Vercel transformation quota)", () => {

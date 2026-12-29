@@ -252,7 +252,7 @@ export function QuoteDesk({
             {visible.map((q) => (
               <tr key={q.number}>
                 <td data-label="العميل"><button type="button" className="cell-link" onClick={() => show(q.number)}><bdi>{q.name}</bdi></button><small className="lead-when" dir="ltr">{q.number}</small></td>
-                <td data-label="طالب إيه"><span>{(!q.items[0]?.product && q.items[0]?.notes.split("\n")[0].slice(0, 60)) || q.items[0]?.title} × {q.items[0]?.quantity}{q.items.length > 1 && <small> و{q.items.length - 1} كمان</small>}</span></td>
+                <td data-label="طالب إيه"><span>{(!q.items[0]?.product && q.items[0]?.notes.split("\n")[0].slice(0, 60)) || q.items[0]?.title} × {q.items[0]?.quantity}{q.items.length > 1 && <small> و{q.items.length - 1} كمان</small>}{q.items[0]?.choicesSummary && <small className="lead-when">{q.items[0].choicesSummary}</small>}</span></td>
                 <td data-label="التاريخ">{new Date(q.createdAt).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" })}</td>
                 <td data-label="السعر">{q.offer ? <bdi>{egp(q.offer.total)}</bdi> : q.draft?.total ? <small>مسودة</small> : "—"}</td>
                 <td data-label="الحالة"><span className="lead-status" data-tone={{ pending: "orange", offered: "violet", accepted: "green", declined: "red" }[q.status]}>{quoteLabels[q.status]}</span></td>

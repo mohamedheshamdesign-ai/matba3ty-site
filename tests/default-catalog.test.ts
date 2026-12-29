@@ -404,10 +404,10 @@ describe("discoverability", () => {
     const thankYou = entries.find((entry) =>
       entry.url.endsWith("/products/thank-you"),
     )!;
+    // Its third picture shows another product, so search engines never get it.
     expect(thankYou.images).toEqual([
       "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-main.webp",
       "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-detail.webp",
-      "https://www.matba3ty.store/shop/thank-you-cards-printing-egypt-size.webp",
     ]);
     // English competitor pages carry the same images.
     const rollUpEn = entries.find((entry) =>

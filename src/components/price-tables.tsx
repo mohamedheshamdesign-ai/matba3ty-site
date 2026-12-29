@@ -1,6 +1,7 @@
 "use client";
 
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
+import { isPriceApproved } from "@/lib/approved-prices";
 import { api } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { RowMenu } from "./row-menu";
@@ -64,6 +65,11 @@ export function PriceTablesEditor({
     );
   }
 
+  const approved = (slug: string) => {
+    const product = config.products.find((item) => item.slug === slug);
+    return !!product && isPriceApproved(product, config.settings);
+  };
+
   return (
     <section className="stack" aria-label="أسعار ملف الإكسل">
       <div className="panel stack">
@@ -109,7 +115,7 @@ export function PriceTablesEditor({
                   <td data-label="المنتج المرتبط">{table.productSlug || "—"}</td>
                   <td data-label="الصفوف">{table.rows.length}</td>
                   <td data-label="الحالة">
-                    <span className="pm-status">سعر مبدئي للاعتماد</span>
+                    <span className="pm-status">{approved(table.productSlug) ? "سعر المنتج معتمد" : "سعر مبدئي للاعتماد"}</span>
                   </td>
                   <td data-label="إجراءات">
                     <RowMenu
@@ -152,7 +158,7 @@ export function PriceTablesEditor({
         <div className="panel stack">
           <div className="row between">
             <h2>{selected.name}</h2>
-            <span className="pm-status">أسعار مبدئية — الاعتماد من «مراجعة الأسعار»</span>
+            <span className="pm-status">{approved(selected.productSlug) ? "سعر المنتج معتمد" : "أسعار مبدئية — الاعتماد من «مراجعة الأسعار»"}</span>
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table price-table-grid">

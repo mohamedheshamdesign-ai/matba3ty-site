@@ -24,6 +24,10 @@ import { prepareReorderUploads } from "../src/lib/tracking";
 import { checkBackup, shopBackup } from "../src/lib/backup";
 import { digest } from "../src/lib/security";
 import { demoConfig } from "../src/lib/seed";
+import { saveBookEntry } from "../src/lib/books-server";
+import { shopDay } from "../src/lib/books";
+import { orderView } from "../src/lib/admin";
+import { saveJob } from "../src/lib/job-management";
 
 beforeEach(() => { saved.queue = Promise.resolve(); });
 afterEach(() => vi.unstubAllEnvs());
@@ -72,7 +76,9 @@ test.each([[true, false], [true, true], [false, false]])("quotation marker %s su
   const before = JSON.stringify(saved.state);
   await expect(createOrder({ ...input, idempotencyKey: randomUUID() }, seller, actor)).rejects.toMatchObject({ status: 400 });
   expect(JSON.stringify(saved.state)).toBe(before);
-  if (marked) {
+  // On the public shop the team recorded it, so it is real. Elsewhere a marked order stays for review.
+  expect(order.open === true).toBe(publicHost);
+  if (marked && !publicHost) {
     vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", undefined);
     order.proof = { id: randomUUID(), sentAt: new Date().toISOString(), approvedAt: new Date().toISOString() };
     order.job = { version: 1, priority: "normal", due: "", notes: "", assignee: "Fictional operator", checked: true };
@@ -132,4 +138,49 @@ test("public recovery cannot return or recreate an unmarked saved order with its
   vi.stubEnv("NEXT_PUBLIC_MATBA3TY_PRELAUNCH", "true");
   await expect(createOrder(input, seller, actor)).rejects.toMatchObject({ status: 409 });
   expect(JSON.stringify(saved.state)).toBe(before);
+});
+
+test("an order the team records on the public shop is real, from the deposit to the delivery", async () => {
+  const { actor, seller, input } = fixture(true, true);
+  const made = await createOrder(input, seller, actor);
+  const order = () => saved.state.orders[0];
+  expect(order()).toMatchObject({ prelaunch: true, open: true });
+  expect(orderView(order(), true, true).reviewOnly).toBe(false);
+
+  await saveBookEntry(actor, { action: "payment.add", id: randomUUID(), orderId: order().id, kind: "in", amount: "50", method: "cash", day: shopDay(), note: "" });
+  expect(orderView(order(), true, true).money.paid).toBe("50");
+
+  transition(order(), "design_review");
+  const proofId = randomUUID();
+  // The print still waits for the customer.
+  expect(() => transition(order(), "approved")).toThrow(expect.objectContaining({ status: 400 }));
+  order().proof = { id: proofId, sentAt: new Date().toISOString() };
+  const token = "token" in made ? made.token! : "";
+  customerAction(saved.state, { number: order().number, token, action: "approve", proofId }, "another phone");
+  expect(order().status).toBe("approved");
+  transition(order(), "production");
+  saveJob(saved.state, { kind: "job", number: order().number, value: { assignee: "", due: "", priority: "normal", notes: "", checked: true, version: order().job!.version } }, actor.name);
+  for (const next of ["ready", "shipped", "delivered"] as const) transition(order(), next);
+  expect(order().status).toBe("delivered");
+  // Online payment stays closed whatever the order is.
+  expect(() => calculateOrder(saved.state, { ...input, payment: "paymob" }, seller)).toThrow();
+});
+
+test("a request sent from outside stays for review until the team records it", async () => {
+  const { buyer, input } = fixture(true, true);
+  saved.state.ownerReady = true;
+  saved.state.config.settings.quoteRequestsEnabled = true;
+  saved.state.uploads[0].sessionHash = buyer;
+  saved.state.uploads[0].path = `${buyer}/${saved.state.uploads[0].id}`;
+  saved.state.uploads[0].prelaunch = true;
+  const guest: Partial<typeof input> & Omit<typeof input, "sourceQuote" | "confirmedTerms"> = { ...input };
+  delete guest.sourceQuote;
+  delete guest.confirmedTerms;
+  const priced = calculateOrder(saved.state, guest, buyer);
+  saved.state.orders.push({ ...priced, prelaunch: true, id: randomUUID(), number: "MT-FAKE000001", status: "design_review", history: [], customer: guest.customer, payment: "whatsapp" } as never);
+  const order = saved.state.orders[0];
+  expect(orderView(order, true, true).reviewOnly).toBe(true);
+  expect(() => transition(order, "production")).toThrow(expect.objectContaining({ status: 403 }));
+  await expect(saveBookEntry(saved.state.staff[0], { action: "payment.add", id: randomUUID(), orderId: order.id, kind: "in", amount: "5", method: "cash", day: shopDay(), note: "" }))
+    .rejects.toMatchObject({ status: 403 });
 });

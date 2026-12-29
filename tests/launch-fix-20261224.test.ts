@@ -79,7 +79,7 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     });
     expect(JSON.stringify(anchored)).toContain("200 جنيه للمية");
     expect(JSON.stringify(anchored)).toContain("310 جنيه للمية");
-    expect(JSON.stringify(schema)).toContain("24–48 ساعة");
+    expect(JSON.stringify(schema)).toContain("مكتوب على كارت كل منتج");
   });
 
   it("owner FAQ replaces the default in both places", () => {
@@ -96,11 +96,11 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
 });
 
 describe("llms and sitemap approved wording", () => {
-  it("llms states approved bases exact and the rest preliminary", () => {
+  it("llms states approved bases exact and the rest confirmed on WhatsApp", () => {
     const llms = read("src/app/llms.txt/route.ts");
     expect(llms).toContain("anchorBase(p)");
     expect(llms).not.toContain("250 جنيه لعدد 100 فلاير");
-    expect(llms).toContain("باقي الأسعار الظاهرة مبدئية");
+    expect(llms).toContain("باقي الأسعار الظاهرة تُأكد على واتساب");
   });
 
   it("/products is in public paths and the sitemap", () => {

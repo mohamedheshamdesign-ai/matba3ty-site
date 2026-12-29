@@ -41,6 +41,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
 let trackingHandoff = "";
 const tidyNumber = (value: string) => value.replace(/\s+/g, "").toUpperCase();
 interface Tracked {
+  reviewOnly: boolean;
   payment: string;
   paymentVerified: boolean;
   paymentStarted?: boolean;
@@ -426,7 +427,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 <bdi>{egp(line.price)}</bdi>
               </p>
             ))}
-            <strong>{isPrelaunch() ? "الإجمالي التقديري" : "إجمالي الطلب"}: <bdi>{egp(order.total)}</bdi></strong>
+            <strong>{order.reviewOnly ? "الإجمالي التقديري" : "إجمالي الطلب"}: <bdi>{egp(order.total)}</bdi></strong>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">
                 عملية الدفع محتاجة مراجعة. تواصل مع المطبعة قبل أي محاولة تانية.
@@ -477,14 +478,14 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                   {order.lines.length > 1 && (
                     <p className="notice">الموافقة بتشمل كل بنود الطلب ({order.lines.length}). راجع كل التصميمات في الملف، ولو فيه تصميم ناقص أو محتاج تعديل، اطلب تعديل قبل الموافقة.</p>
                   )}
-                  {!isPrelaunch() && <button
+                  {!order.reviewOnly && <button
                     disabled={busy || reviewed !== order.proof.id}
                     className="button"
                     onClick={() => respond("approve")}
                   >
                     {order.lines.length > 1 ? "راجعت كل البنود وأوافق على طباعتها" : "راجعت النسخة وأوافق على طباعتها"}
                   </button>}
-                  {isPrelaunch() && <p className="notice">اعتماد الطباعة متوقف خلال الإطلاق الأولي؛ يمكنك مراجعة الملف وطلب تعديل.</p>}
+                  {order.reviewOnly && <p className="notice">الطلب للمراجعة بس. حمّل النسخة أو اطلب تعديل، والتأكيد على واتساب.</p>}
                   <label className="field">
                     ملاحظات للمطبعة
                     <textarea

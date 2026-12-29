@@ -15,15 +15,13 @@ export type AnchorPair = { cards: AnchorBase | null; flyers: AnchorBase | null }
 export const forQuantity = (quantity: number) =>
   quantity === 100 ? "للمية" : `لعدد ${quantity} قطعة`;
 
-const cardsTime = (anchors?: AnchorPair | null) => anchors?.cards?.turnaround ?? "24–48 ساعة";
-
-const timeAnswer = (anchors?: AnchorPair | null) =>
-  `الكروت تنفيذها ${cardsTime(anchors)} من اعتماد التصميم. باقي المنتجات وقت تنفيذها المبدئي مكتوب عليها وبيتأكد على واتساب حسب الشغل، والتوصيل وموعد التسليم بيتأكدوا حسب المحافظة والطلب.`;
+// The time itself is written on the product card only (turnaround.ts).
+const TIME_ANSWER = "وقت التنفيذ مكتوب على كارت كل منتج، وبيتحسب من اعتماد التصميم. التوصيل وموعد التسليم بيتأكدوا معاك على واتساب حسب المحافظة والطلب.";
 
 const priceAnswer = (anchors?: AnchorPair | null) =>
   anchors?.cards && anchors?.flyers
-    ? `سعر الكروت الأساسي ${anchors.cards.price} جنيه ${forQuantity(anchors.cards.quantity)} والفلاير ${anchors.flyers.price} جنيه ${forQuantity(anchors.flyers.quantity)}، ودي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت ${cardsTime(anchors)}.`
-    : `السعر الأساسي للكروت والفلاير معتمد وبيظهر على صفحة كل منتج. أي كميات أكبر أو إضافات أو منتجات تانية سعرها مبدئي وبيتأكد معاك على واتساب قبل التنفيذ، ووقت التنفيذ بيتأكد حسب الشغل ما عدا الكروت ${cardsTime(anchors)}.`;
+    ? `سعر الكروت الأساسي ${anchors.cards.price} جنيه ${forQuantity(anchors.cards.quantity)} والفلاير ${anchors.flyers.price} جنيه ${forQuantity(anchors.flyers.quantity)}، ودي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`
+    : `السعر الأساسي للكروت والفلاير معتمد وبيظهر على صفحة كل منتج. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`;
 
 export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   {
@@ -44,7 +42,7 @@ export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [
   },
   {
     question: "التنفيذ والتوصيل بياخدوا قد إيه؟",
-    answer: timeAnswer(),
+    answer: TIME_ANSWER,
   },
 ];
 
@@ -59,9 +57,7 @@ export function visibleHomeFaq(
     : DEFAULT_HOME_FAQ.map((item) =>
         item.question === "السعر اللي شايفه نهائي؟"
           ? { ...item, answer: priceAnswer(anchors) }
-          : item.question === "التنفيذ والتوصيل بياخدوا قد إيه؟"
-            ? { ...item, answer: timeAnswer(anchors) }
-            : item,
+          : item,
       );
   return faq
     .filter((item) => item.question?.trim() && item.answer?.trim())

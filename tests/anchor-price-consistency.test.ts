@@ -46,13 +46,16 @@ describe("anchor price consistency (one source)", () => {
     expect(JSON.stringify(schema)).toContain("310 جنيه للمية");
   });
 
-  it("the FAQ repeats the card time written in the dashboard", () => {
+  it("the time follows the dashboard, and the FAQ points to the card instead of repeating it", () => {
     const written = { ...cards, turnaroundText: "أسبوع لعشر أيام" };
+    expect(anchorBases([written, flyers]).cards?.turnaround).toBe("أسبوع لعشر أيام");
     const text = JSON.stringify(homeFaqSchema(undefined, anchorBases([written, flyers])));
-    expect(text).toContain("أسبوع لعشر أيام");
+    expect(text).not.toContain("أسبوع لعشر أيام");
     expect(text).not.toContain("24–48");
+    // The word belongs to the cart and the WhatsApp message only.
+    expect(text).not.toContain("مبدئي");
     // Nothing written: the time the owner approved stays.
-    expect(JSON.stringify(homeFaqSchema(undefined, anchorBases([cards, flyers])))).toContain("24–48 ساعة");
+    expect(anchorBases([cards, flyers]).cards?.turnaround).toBe("24–48 ساعة");
     // A time written for the whole category counts too.
     expect(anchorBases([{ ...cards, slug: "printing-business-cards", categoryId: "cards" }], [{ id: "cards", turnaroundText: "3 أيام" }]).cards?.turnaround).toBe("3 أيام");
   });

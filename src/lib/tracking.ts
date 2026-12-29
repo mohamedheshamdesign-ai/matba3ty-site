@@ -5,7 +5,7 @@ import { audit, canAcceptRequests, requireCustomerRequests, type ReorderItem, ty
 import { digest, HttpError, sameHash } from "./security";
 import { publicOrder, transition } from "./orders";
 import { publicQuote } from "./pricing";
-import { isPrelaunch } from "./prelaunch";
+import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { findQuote } from "./quotations";
 
 export const trackingInput = z.object({
@@ -166,8 +166,8 @@ export function customerAction(
     try { requireCustomerRequests(state); }
     catch { throw new HttpError(503, "استقبال طلبات جديدة متوقف مؤقتًا."); }
   }
-  if (input.action === "approve" && (isPrelaunch() || order.prelaunch))
-    throw new HttpError(403, "اعتماد التنفيذ متوقف خلال الإطلاق الأولي. الطلب محفوظ للمراجعة.");
+  if (input.action === "approve" && reviewOnly(order))
+    throw new HttpError(403, "الطلب محفوظ للمراجعة بس. كلّمنا على واتساب عشان نأكده.");
   if (input.action === "reorder") {
     if (!preparedUploads) throw new HttpError(409, "تعذّر تجهيز ملف إعادة الطلب.");
     const items = reorderItems(state, input, identity, preparedUploads);

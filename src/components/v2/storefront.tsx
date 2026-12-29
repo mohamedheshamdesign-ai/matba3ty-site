@@ -22,7 +22,6 @@ import {
 } from "@/lib/listing";
 import { categoryPath, sectors } from "@/lib/categories";
 import { imagePath, isBundledImage, productGallery } from "@/lib/product-image";
-import { turnaroundFor } from "@/lib/turnaround";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -1037,12 +1036,6 @@ function Listing({
         </nav>
         <h1 className="page-title">{title}</h1>
         <p className="lead">{lead}</p>
-        {activeCategory && (
-          <p className="card-turnaround">
-            <Clock3 size={16} aria-hidden="true" />
-            {isolateRanges(activeCategory.id === "flyers-brochures" ? "وقت التنفيذ يُؤكد على واتساب حسب الشغل" : turnaroundFor({ categoryId: activeCategory.id }, activeCategory).text)}
-          </p>
-        )}
       </div>
       <div className="container">
         <div className="listing-tools">

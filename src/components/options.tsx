@@ -28,7 +28,7 @@ export type ChoiceLine = LineInput & { selectedChoices?: SelectedChoice[] };
 
 type FullProduct = PublicCatalog["products"][number];
 type Product = { id: string; packs?: { id: string }[] } & Partial<Pick<FullProduct,
-  "listed" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors" | "turnaround">> & {
+  "listed" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors">> & {
   combinationPrices?: { selections?: SelectedChoice[]; price: string }[];
 };
 
@@ -170,7 +170,6 @@ export function firstLine(product: Product, includeCustomerChoices = true): Choi
     finishingIds: [],
     packId: product.listed ? product.packs?.[0]?.id : undefined,
     ink: product.colors?.[0],
-    turnaround: product.turnaround?.[0],
     ...(groups.length ? { selectedChoices: opening } : {}),
   };
 }

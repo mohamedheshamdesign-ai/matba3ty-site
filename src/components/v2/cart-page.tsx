@@ -33,7 +33,7 @@ const lineOf = (item: CartItem) => ({
     quantity: (item.packs ?? 1) > 1
       ? item.baseQuantity ?? Math.max(1, Math.round(item.quantity / item.packs!))
       : item.quantity,
-    packId: item.packId, ink: item.ink, turnaround: item.turnaround,
+    packId: item.packId, ink: item.ink,
     selectedChoices: item.selectedChoices,
   },
 });

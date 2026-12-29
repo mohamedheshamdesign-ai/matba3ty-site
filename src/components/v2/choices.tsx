@@ -149,11 +149,10 @@ type LineProduct = {
   listed?: boolean;
   packs?: { id: string; name: string }[];
   colors?: string[];
-  turnaround?: string[];
   customerChoices?: unknown;
 };
 
-/** Pack / ink / turnaround selectors for a priced line (staff quick order
+/** Pack / ink selectors for a priced line (staff quick order
  * and simulator use it without customer choices). */
 export function Options({
   product, line, change, includeCustomerChoices = true,
@@ -185,7 +184,7 @@ export function Options({
         </label>
       )}
       {!groups.length &&
-        ([["ink", "الألوان", product.colors], ["turnaround", "مدة التجهيز", product.turnaround]] as const).map(
+        ([["ink", "الألوان", product.colors]] as const).map(
           ([key, label, choices]) =>
             choices?.length === 1 ? (
               <p key={key} className="field"><span>{label}</span><strong>{choices[0]}</strong></p>

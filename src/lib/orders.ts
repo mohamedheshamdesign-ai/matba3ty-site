@@ -8,7 +8,7 @@ import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { priceLine } from "./pricing";
 import { paymobEnabled } from "./payment-settings";
 import { isStaging } from "./staging";
-import { isPrelaunch } from "./prelaunch";
+import { isPrelaunch, reviewOnly } from "./prelaunch";
 
 // Preview and creation require unused files. A saved checkout requires the
 // same private files, now attached to that specific order.
@@ -304,6 +304,8 @@ export async function createOrder(
     const now = new Date().toISOString();
     const order: Order = {
       ...((isPrelaunch() || source?.prelaunch) && {prelaunch: true as const}),
+      // Only the team can turn a request into a real order.
+      ...(isPrelaunch() && agent && {open: true as const}),
       ...priced,
       ...(input.sourceQuote && {sourceQuote:input.sourceQuote}),
       salesAgent: agent?.name,
@@ -347,8 +349,8 @@ export async function createOrder(
   });
 }
 export function transition(order: Order, status: OrderStatus) {
-  if ((isPrelaunch() || order.prelaunch) && !["design_review", "cancelled"].includes(status))
-    throw new HttpError(403, "الطلب للمراجعة فقط. التنفيذ والشحن متوقفان خلال الإطلاق الأولي.");
+  if (reviewOnly(order) && !["design_review", "cancelled"].includes(status))
+    throw new HttpError(403, "الطلب ده للمراجعة بس. سجّله من «طلب جديد» عشان يتنفّذ.");
   const next: Record<OrderStatus, OrderStatus[]> = {
     new: ["design_review", "cancelled"],
     design_review: ["approved", "cancelled"],
@@ -384,7 +386,7 @@ export function transition(order: Order, status: OrderStatus) {
 }
 export function publicOrder(order: Order) {
   return {
-    prelaunch: order.prelaunch,
+    reviewOnly: reviewOnly(order),
     id: order.id,
     number: order.number,
     status: order.status,

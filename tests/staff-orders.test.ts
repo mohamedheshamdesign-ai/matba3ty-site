@@ -159,6 +159,44 @@ for (const live of [false, true]) describe(live ? "on the public shop" : "in the
     expect(second).toMatchObject({ status: "converted", orderNumber: state.orders[1].number });
   });
 
+  it("never makes two orders out of one job", () => {
+    const state = shop();
+    const press = (extra = {}) => {
+      const lead = { id: randomUUID(), createdAt: new Date().toISOString(), status: "new" as const, origin: "quote", ...extra };
+      state.whatsappLeads!.push(lead);
+      return lead;
+    };
+    const order = (leadId: string) => ({ ...base, key: randomUUID(), leadId, lines: [{ title: "فلاير", quantity: 100, price: "310" }] });
+    // The customer sent a quote on the site, then pressed WhatsApp.
+    const number = accepted(state, ["900", "400", "50"]);
+    const sent = press({ orderRef: number });
+    expect(() => createStaffOrder(state, order(sent.id), desk, agent)).toThrow(/عرض سعر/);
+    createStaffOrder(state, { ...base, key: randomUUID(), quote: { number, version: 3 }, delivery: "paid", shipping: "50", lines: lines("900", "400") }, desk, agent);
+    expect(sent).toMatchObject({ status: "converted", orderNumber: state.orders[0].number });
+    expect(() => createStaffOrder(state, order(sent.id), desk, agent)).toThrow();
+    // An order first, then a quote or its conversion from a tab left open.
+    const second = press();
+    const quoted = { key: randomUUID(), leadId: second.id, customer: { name: "عميل تجريبي", phone: "01000000000" }, governorate: "القاهرة", lines: [{ title: "فلاير", quantity: 100 }] };
+    const opened = createStaffQuote(state, quoted, agent);
+    createStaffOrder(state, order(second.id), desk, agent);
+    expect(() => createStaffQuote(state, { ...quoted, key: randomUUID() }, agent)).toThrow();
+    offerQuote(state, { number: opened.number, version: 1, message: "شروط تجريبية", total: "310" }, agent.name);
+    const { token } = freshPrivateCode(state, { kind: "quote", number: opened.number }, agent);
+    decideQuote(state, { number: opened.number, token, version: 2, decision: "accepted" }, "someone");
+    expect(() => createStaffOrder(state, { ...base, key: randomUUID(), quote: { number: opened.number, version: 3 }, lines: [{ quantity: 1, price: "310" }] }, desk, agent)).toThrow(/قبل كده/);
+    expect(state.orders).toHaveLength(2);
+  });
+
+  it("never guesses the profit of an agreed price, or hides a lost artwork link", () => {
+    const state = shop();
+    createStaffOrder(state, { ...base, key: randomUUID(), lines: [{ title: "ستيكر", quantity: 50, price: "1000" }] }, desk, agent);
+    state.orders[0].status = "delivered";
+    expect(report(state)).toMatchObject({ revenue: "1000", costUnknown: 1 });
+    expect(() => checkBackup(shopBackup(state))).not.toThrow();
+    delete state.orders[0].typedPrice;
+    expect(() => checkBackup(shopBackup(state))).toThrow(/attachment/);
+  });
+
   it("withdraws an offer, keeps what was sent, and never accepts an expired one", () => {
     const state = shop();
     const request = requestQuote(state, { key: randomUUID(), name: "عميل تجريبي", phone: "01000000000", destination: "الجيزة", items: [{ product: "", quantity: 5, notes: "بند تجريبي", files: [] }] }, buyer);
@@ -182,6 +220,10 @@ for (const live of [false, true]) describe(live ? "on the public shop" : "in the
     const again = freshPrivateCode(state, { kind: "order", number: made.number }, agent);
     for (const token of [made.token!, again.token]) expect(trackedOrder(state, { number: made.number, token }, "someone").number).toBe(made.number);
     expect(JSON.stringify(state)).not.toContain(again.token);
+    // Sent to the wrong number: only the new link opens it, and the customer's first one.
+    const only = freshPrivateCode(state, { kind: "order", number: made.number, only: true }, agent);
+    expect(() => trackedOrder(state, { number: made.number, token: again.token }, "someone")).toThrow();
+    for (const token of [made.token!, only.token]) expect(trackedOrder(state, { number: made.number, token }, "someone").number).toBe(made.number);
     expect(() => trackedOrder(state, { number: made.number, token: "0".repeat(64) }, "someone")).toThrow();
   });
 });

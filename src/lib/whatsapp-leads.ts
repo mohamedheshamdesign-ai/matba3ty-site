@@ -93,11 +93,14 @@ export function verifiedLeadLines(
   config: ShopConfig,
   input: Pick<LeadInput, "lines" | "productName" | "choices" | "quantity">,
 ): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "preliminaryPrice" | "lines">> {
-  const lines = input.lines?.length ? priceLines(config, input.lines) : [];
+  // A price nobody can check here is not written down as a price: staff
+  // start the order from it.
+  if (!input.lines?.length) return { shownPrice: undefined, preliminaryPrice: undefined };
+  const lines = priceLines(config, input.lines);
   if (!lines.length || lines.some((line) => line.status === "unavailable" || line.status === "changed"))
     // The product changed under the customer: keep their words, but a price
     // the shop cannot reproduce is not recorded as a price.
-    return lines.length ? { shownPrice: undefined, preliminaryPrice: undefined } : {};
+    return { shownPrice: undefined, preliminaryPrice: undefined };
   const total = addMoney(...lines.map((line) => line.price ?? 0)) ?? 0;
   return {
     productName: lines.map((line) => line.name).join(" + "),

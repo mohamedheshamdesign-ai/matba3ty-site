@@ -162,7 +162,7 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
           <button type="button" className="text-link" disabled={busy} onClick={close}>سيبه وابدأ من الأول</button>
         </div>
         {quote && <QuoteSummary quote={quote} />}
-        {lead && <p className="muted">{lead.code && <>كود الطلب <bdi dir="ltr">{lead.code}</bdi> · </>}راجع الكلام اللي اتفقتوا عليه في الشات، وكمّل الناقص.</p>}
+        {lead && <p className="muted">{lead.code && <>كود الطلب <bdi dir="ltr">{lead.code}</bdi> · </>}راجع الكلام اللي اتفقتوا عليه في الشات، وكمّل الناقص.{lead.preliminaryPrice && " السعر المكتوب مبدئي، راجعه قبل ما تسجّل."}</p>}
         {repeat && <p className="muted">دي بيانات المرة اللي فاتت بسعرها. راجع السعر قبل ما تسجّل.</p>}
       </section>}
 

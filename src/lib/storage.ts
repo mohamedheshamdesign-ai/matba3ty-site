@@ -120,6 +120,8 @@ export interface State {
   authChanges?: import("./auth-policy").AuthChange[];
   ownerBootstrap?: OwnerBootstrapState;
   ownerReady?: boolean;
+  /** Names people here had before a rename, so their activity stays readable. */
+  formerStaffNames?: string[];
   stagingProject?: string;
   homeDraft?: import("./home-content").HomeContent;
   previousHome?: import("./home-content").HomeContent;

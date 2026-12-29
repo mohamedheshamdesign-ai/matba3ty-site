@@ -75,10 +75,14 @@ test("WhatsApp leads record complete details; owner always sees them, staff need
     destination: "Fictional address",
     source: "utm_source=google · utm_medium=cpc · utm_campaign=spring",
     referrer: "https://example.com/landing", productName: "Fictional cards",
-    choices: "130 جرام · وش وضهر", quantity: 500, shownPrice: "300",
-    preliminaryPrice: true, orderRef: "MT-TEST-1", notes: "Fictional note",
+    choices: "130 جرام · وش وضهر", quantity: 500,
+    orderRef: "MT-TEST-1", notes: "Fictional note",
     page: "/cart",
   });
+  // Sent without the configured lines, a price cannot be checked, and staff
+  // start an order from this record: it is not kept as a price.
+  expect(lead).not.toHaveProperty("shownPrice");
+  expect(lead).not.toHaveProperty("preliminaryPrice");
   expect(lead.createdAt).toBeTruthy();
   fixture.state.whatsappLeads = [lead];
 

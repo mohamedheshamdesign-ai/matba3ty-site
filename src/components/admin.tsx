@@ -996,7 +996,7 @@ export function Admin({ demo }: { demo: boolean }) {
                 ["مبيعات مسلّمة", egp(data.report.revenue)],
                 ["طلبات مسلّمة", String(data.report.delivered)],
                 ["طلبات قيد التنفيذ والمتابعة", String(data.report.outstanding)],
-                ["المبيعات ناقص تكلفة الإنتاج", egp(data.report.profit)],
+                ["المبيعات ناقص تكلفة الإنتاج", data.report.costUnknown ? `ناقصها تكلفة ${data.report.costUnknown === 1 ? "طلب واحد" : `${data.report.costUnknown} طلبات`}` : egp(data.report.profit)],
                 ["طلبات مفتوحة ومسلّمة", String(data.report.orders)],
                 ["طلبات محجوزة بالشحن", egp(data.report.booked)],
                 ["تكلفة إنتاج مسلّمة", egp(data.report.cost)],

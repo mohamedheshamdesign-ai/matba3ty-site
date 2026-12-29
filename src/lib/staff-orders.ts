@@ -11,6 +11,7 @@ import { digest, HttpError, sameHash } from "./security";
 import { snapshotSummary } from "./customer-choices";
 import { audit, type Order, type State } from "./storage";
 import type { Quotation } from "./quotations";
+import type { WhatsAppLead } from "./whatsapp-leads";
 import { ownsUpload } from "./orders";
 
 // Orders and quotes the team writes down after agreeing with a customer. The
@@ -80,6 +81,13 @@ function lead(state: State, id: string | undefined) {
   return found;
 }
 
+/** The quote this press led to: opened from it by staff, or sent by the
+ * customer on the site just before pressing. */
+const quoteOf = (state: State, from: WhatsAppLead) =>
+  mine(state.quotations?.find((quote) => quote.number === (from.quoteNumber ?? from.orderRef)));
+const leadsOf = (state: State, number: string) =>
+  (state.whatsappLeads ?? []).filter((entry) => entry.quoteNumber === number || entry.orderRef === number);
+
 /** The sizes and words the customer accepted, as one line for the order. */
 function quotedOptions(entry: Quotation["items"][number]) {
   return [
@@ -121,6 +129,12 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
   const quote = input.quote && acceptedQuote(state, input.quote);
   const from = lead(state, input.leadId);
   if (from?.orderNumber) throw new HttpError(409, "طلب الواتساب ده اتسجّل كطلب قبل كده.");
+  const open = from && !quote ? quoteOf(state, from) : undefined;
+  if (open?.orderNumber) throw new HttpError(409, `العميل ده عنده طلب متسجّل بالفعل: ${open.orderNumber}. افتحه من جدول الطلبات.`);
+  if (open && (open.status === "offered" || open.status === "accepted"))
+    throw new HttpError(409, `العميل ده عنده عرض سعر ${open.number}. حوّل العرض نفسه لطلب، أو اسحبه الأول.`);
+  const already = quote && leadsOf(state, quote.number).find((entry) => entry.orderNumber);
+  if (already) throw new HttpError(409, `الشغل ده اتسجّل قبل كده في الطلب ${already.orderNumber}.`);
   if (quote && input.lines.length !== quote.items.length)
     throw new HttpError(400, "عدد البنود مش زي العرض المقبول.");
 
@@ -209,8 +223,7 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
     quote.orderNumber = order.number;
     audit(state, agent.name, "quotation.converted", `${quote.number} ${order.number}`);
   }
-  const origin = from ?? state.whatsappLeads?.find((entry) => quote && entry.quoteNumber === quote.number);
-  if (origin) {
+  for (const origin of from ? [from] : quote ? leadsOf(state, quote.number) : []) {
     origin.status = "converted";
     origin.orderNumber = order.number;
   }
@@ -230,7 +243,8 @@ export function createStaffQuote(state: State, raw: unknown, agent: Staff) {
     return { number: saved.number, existing: true };
   }
   const from = lead(state, input.leadId);
-  if (from?.quoteNumber) throw new HttpError(409, "طلب الواتساب ده اتعمله عرض سعر قبل كده.");
+  if (from?.orderNumber) throw new HttpError(409, "طلب الواتساب ده اتسجّل كطلب قبل كده.");
+  if (from && (quoteOf(state, from)?.status ?? "declined") !== "declined") throw new HttpError(409, "طلب الواتساب ده اتعمله عرض سعر قبل كده.");
   const lines = input.lines.map((line) => ({ ...named(state, line), options: line.options, quantity: line.quantity }));
   const quote: Quotation = {
     ...(isPrelaunch() && { prelaunch: true as const }),
@@ -271,17 +285,22 @@ export function setDesign(order: Order, raw: unknown) {
   order.design = z.enum(keysOf(designStates)).parse(raw);
 }
 
-const linkInput = z.strictObject({ kind: z.enum(["quote", "order"]), number: z.string().trim().toUpperCase().max(32) });
+const linkInput = z.strictObject({
+  kind: z.enum(["quote", "order"]), number: z.string().trim().toUpperCase().max(32),
+  /** Close the links staff made before this one. */
+  only: z.boolean().default(false),
+});
 /** A fresh private code for a customer who lost theirs, or never had one.
- * Only its hash is kept, and codes given earlier keep working. */
+ * Only its hash is kept. The code the customer first got keeps working, and
+ * so do the last five made here, unless staff ask for this one only. */
 export function freshPrivateCode(state: State, raw: unknown, agent: Staff) {
-  const { kind, number } = linkInput.parse(raw);
+  const { kind, number, only } = linkInput.parse(raw);
   const record = kind === "quote"
     ? mine(state.quotations?.find((entry) => entry.number === number))
     : mine(state.orders.find((entry) => entry.number === number));
   if (!record) throw new HttpError(404, kind === "quote" ? "عرض السعر مش موجود." : "الطلب مش موجود.");
   const token = randomBytes(32).toString("hex");
-  record.moreTokenHashes = [...(record.moreTokenHashes ?? []), digest(token)].slice(-5);
+  record.moreTokenHashes = [...(only ? [] : record.moreTokenHashes ?? []), digest(token)].slice(-5);
   audit(state, agent.name, "private-link.made", number);
   return { kind, number, token };
 }

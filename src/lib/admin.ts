@@ -22,7 +22,7 @@ import { priceApprovalSummary } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
-import { monthBooks, orderMoney } from "./books";
+import { costMissing, monthBooks, orderMoney } from "./books";
 
 export const sections = [
   "papers",
@@ -134,6 +134,8 @@ export function report(state: {orders: Order[]; quotations?: {status: import('./
     revenue: revenue.toString(),
     cost: cost.toString(),
     profit: revenue.minus(cost).toString(),
+    // An agreed price has no cost beside it, so the profit is not known.
+    costUnknown: delivered.filter((order) => order.lines.some(costMissing)).length,
     shipping: sum(retained, "shipping").toString(),
     discounts: sum(retained, "discount").toString(),
   };
@@ -478,6 +480,8 @@ export async function saveStaff(person: Staff, raw: unknown) {
     state.staff = next.map((p) =>
       p.id === previous.id ? { ...p, username: previous.username } : p,
     );
+    if (previous.name !== record.name)
+      state.formerStaffNames = [...new Set([...(state.formerStaffNames ?? []), previous.name])].slice(-100);
     audit(state, person.name, "staff.updated", record.id);
     return { ok: true };
   });

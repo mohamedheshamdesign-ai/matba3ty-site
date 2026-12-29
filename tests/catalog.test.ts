@@ -36,13 +36,31 @@ it("quotes the selected bundle, omits cost and keeps a copy of the original offe
   expect(result.snapshot.pack).toMatchObject({ price: "145" });
   expect(() => priceLine(config, { ...line, quantity: 2 })).toThrow();
 });
-it("validates configurable colors and turnaround", () => {
+it("validates configurable colors, and never repeats a time as an option", () => {
   const config = structuredClone(demoConfig);
   Object.assign(config.products[0], {
     colors: ["Fake ink"],
     turnaround: ["Fake time"],
   });
   const line = firstLine(publicCatalog(config).products[0]);
-  expect(priceLine(config, line).options).toContain("Fake ink · Fake time");
-  expect(() => priceLine(config, { ...line, turnaround: "invalid" })).toThrow();
+  const priced = priceLine(config, line);
+  expect(priced.options).toContain("Fake ink");
+  expect(priced.options).not.toContain("Fake time");
+  expect(JSON.stringify(publicCatalog(config))).not.toContain("Fake time");
+  // A cart saved before this still works, at the same price.
+  expect(priceLine(config, { ...line, turnaround: "Fake time" }).price).toBe(priced.price);
+  expect(() => priceLine(config, { ...line, ink: "invalid" })).toThrow();
+});
+it("says suggested only on the choice the page opens with", () => {
+  const config = structuredClone(demoConfig);
+  const catalog = publicCatalog(config);
+  for (const product of [...catalog.products, ...catalog.inquiries]) {
+    const opening = [...product.combinationPrices].filter((entry) => Number(entry.price) > 0)
+      .sort((a, b) => Number(a.price) - Number(b.price))[0];
+    for (const pick of opening?.selections ?? []) {
+      const group = product.customerChoices.find((item) => item.id === pick.groupId);
+      for (const value of group?.values ?? [])
+        if (value.id !== pick.valueId) expect(value.hint, `${product.id}: ${value.label}`).not.toBe("اختيار مقترح");
+    }
+  }
 });

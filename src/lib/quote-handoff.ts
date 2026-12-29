@@ -27,7 +27,6 @@ export function quoteLink(line: LineInput) {
   for (const choice of line.selectedChoices ?? [])
     query.append("choice", `${choice.groupId}:${choice.valueId}`);
   if (line.ink) query.set("ink", line.ink);
-  if (line.turnaround) query.set("turn", line.turnaround);
   return `/quote?${query}`;
 }
 
@@ -40,10 +39,8 @@ export function quoteFields(
     catalog.inquiries.find((p) => p.id === query.product);
   if (!product) return;
   const ink = product.colors?.find((value) => value === query.ink);
-  const turn = product.turnaround?.find((value) => value === query.turn);
-  if ((product.colors?.length && !ink) || (product.turnaround?.length && !turn))
-    return;
-  const extras = [ink, turn].filter(Boolean);
+  if (product.colors?.length && !ink) return;
+  const extras = [ink].filter(Boolean);
 
   // Customer choices travel as repeated choice=group:value and must match
   // the product's assigned groups exactly: one known value per group, no

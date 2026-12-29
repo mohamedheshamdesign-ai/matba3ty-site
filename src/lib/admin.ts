@@ -15,7 +15,7 @@ import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
-import { isPrelaunch } from "./prelaunch";
+import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary } from "./price-approval";
 import { explainConfigError } from "./config-errors";
@@ -50,7 +50,7 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
   if (!orders && !finance) throw new HttpError(403, "غير مسموح.");
   return {
     id: order.id, number: order.number, status: order.status,
-    prelaunch: order.prelaunch,
+    reviewOnly: reviewOnly(order),
     createdAt: order.createdAt, history: order.history,
     subtotal: order.subtotal, discount: order.discount, shipping: order.shipping,
     shippingName: order.shippingName, total: order.total,
@@ -145,7 +145,7 @@ export async function adminState(actor: Staff) {
   const finance = allowed(person, "finance");
   const orders = allowed(person, "orders");
   // Review-only orders never count as sales, in the report or in the month.
-  const real = isPrelaunch() ? [] : state.orders.filter((order) => !order.prelaunch);
+  const real = state.orders.filter((order) => !reviewOnly(order));
   return {
     salesCatalog: allowed(person, "orders")
       ? publicCatalog(state.config, canAcceptRequests(state))

@@ -23,6 +23,8 @@ import type { priceLine } from "./pricing";
 export type PricedLine = ReturnType<typeof priceLine>;
 export interface Order {
   prelaunch?: true;
+  /** Recorded by the team on the public shop, so it is a real order. */
+  open?: true;
   sourceQuote?: { number: string; version: number };
   demoPayment?: DemoOutcome;
   job?: import("./job-management").Job;

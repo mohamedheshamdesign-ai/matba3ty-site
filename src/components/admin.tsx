@@ -1185,7 +1185,7 @@ function Orders({
             {(!['cancelled','delivered'].includes(order.status) || order.paymentReversed || !order.customer) && <span>{statusLabels[order.status]}</span>}
             <h3>{nextStep(order, data.permissions)}</h3>
           </div>
-          {!order.prelaunch && !isStaging() && <OrderMoney key={order.id} order={order} action={action} busy={busy} canRecord={data.permissions.includes("finance")} />}
+          {!order.reviewOnly && !isStaging() && <OrderMoney key={order.id} order={order} action={action} busy={busy} canRecord={data.permissions.includes("finance")} />}
           {order.customer && <p>
             {order.customer.name} ·{" "}
             <span dir="ltr">{order.customer.phone}</span>

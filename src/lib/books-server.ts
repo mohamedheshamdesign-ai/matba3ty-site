@@ -4,7 +4,7 @@ import {
   bookEntry, live, materialState, orderMoney, shopDay,
   type Material, type Payment,
 } from "./books";
-import { isPrelaunch } from "./prelaunch";
+import { isPrelaunch, reviewOnly } from "./prelaunch";
 import type { Staff } from "./schema";
 import { currentStaff, HttpError } from "./security";
 import { isStaging } from "./staging";
@@ -42,7 +42,7 @@ export async function saveBookEntry(person: Staff, raw: unknown) {
         if (isStaging()) throw new HttpError(403, "المدفوعات متوقفة في نسخة الاختبار.");
         const order = state.orders.find((item) => item.id === entry.orderId && (!isPrelaunch() || item.prelaunch === true));
         if (!order) throw new HttpError(404, "الطلب مش موجود.");
-        if (order.prelaunch) throw new HttpError(403, "ده طلب للمراجعة بس. تسجيل الفلوس بيبدأ مع الطلبات الفعلية.");
+        if (reviewOnly(order)) throw new HttpError(403, "ده طلب للمراجعة بس. تسجيل الفلوس بيبدأ مع الطلبات الفعلية.");
         const payments = order.payments ??= [];
         if (entry.action === "payment.void") {
           const row = payments.find((item) => item.id === entry.id);

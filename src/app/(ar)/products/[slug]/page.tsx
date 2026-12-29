@@ -44,8 +44,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return productInfo(product, `${product.name} من مطبعتي — ابعت المقاس والكمية واطلب عرض سعر. ${about} التأكيد على واتساب قبل التنفيذ.`);
   const base = anchorBase(product);
   const priceNote = catalog.settings.pricesVerified ? ""
-    : base ? ` (سعر ${base.unitLabel} ${base.price} جنيه معتمد، والكميات الأكبر أو الإضافات سعرها مبدئي يُأكد على واتساب)`
-    : " (سعر مبدئي يُأكد على واتساب)";
+    : base ? ` (سعر ${base.unitLabel} ${base.price} جنيه معتمد، والكميات الأكبر أو الإضافات سعرها يُأكد على واتساب)`
+    : " (السعر يُأكد على واتساب)";
   return productInfo(product, `${product.name} من مطبعتي — اختيارات بسيطة والسعر ظاهر قبل الطلب${priceNote}. ${about} أكد على واتساب وهنأكد التنفيذ معاك قبل ما نبدأ.`);
 }
 

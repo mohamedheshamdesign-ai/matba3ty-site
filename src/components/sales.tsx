@@ -1,5 +1,4 @@
 "use client";
-import { isPrelaunch } from "@/lib/prelaunch";
 import { useState } from "react";
 import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -35,7 +34,7 @@ import { QuoteSummary } from "./quote-summary";
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
   const [kind, setKind] = useState("invoice");
   const job = kind === "job";
-  const requestOnly = isPrelaunch() || order.prelaunch;
+  const requestOnly = order.reviewOnly;
   if (!order.customer) return null;
   return (
     <div className="row">
@@ -112,7 +111,7 @@ export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
             )}
             {kind === "invoice" && (
               <p>
-                {requestOnly ? "لا دفع أو تحصيل خلال الإطلاق الأولي" : isStaging()
+                {requestOnly ? "لا دفع أو تحصيل على طلب للمراجعة" : isStaging()
                   ? order.payment === "cod" ? "الدفع عند الاستلام — اختبار فقط" : "وسيلة الدفع للاختبار فقط؛ لا تثبت تحصيل مبلغ حقيقي"
                   : order.paymentReversed ? "الدفع ملغي أو مسترد" : order.payment === "whatsapp"
                   ? "تأكيد على واتساب — بدون دفع أونلاين" : order.payment === "cod"
@@ -264,9 +263,8 @@ export function QuickOrder({
     return (
       <section className="panel stack">
         <h2 tabIndex={-1} ref={el=>{el?.focus()}}>{ticket.existing ? 'الطلب مسجّل بالفعل' : 'تم تسجيل الطلب'} <bdi>{ticket.number}</bdi></h2>
-        <strong>{isPrelaunch() ? "الإجمالي التقديري" : "الإجمالي"} <bdi>{egp(ticket.total)}</bdi></strong>
-        {isPrelaunch() && <p className="notice">طلب للمراجعة فقط. لا يبدأ التنفيذ أو الدفع أو الشحن.</p>}
-        {ticket.token ? <><p>{isPrelaunch() ? "سلّم العميل رمز التتبّع الخاص لمتابعة الطلب ومراجعة الملف فقط" : "سلّم العميل رمز التتبّع الخاص لاعتماد التصميم"}</p>
+        <strong>الإجمالي <bdi>{egp(ticket.total)}</bdi></strong>
+        {ticket.token ? <><p>سلّم العميل رمز التتبّع الخاص لاعتماد التصميم</p>
         <code className="token" dir="ltr">
           {ticket.token}
         </code></> : <p>التصميم مرتبط بالطلب الأصلي. رمز التتبّع الخاص مش متاح هنا. راجع المسؤول لتنسيق اعتماد التصميم مع العميل.</p>}
@@ -597,7 +595,7 @@ export function QuickOrder({
         )}
         {source && currentReview && <label className="row"><input name="confirmedTerms" type="checkbox" required onChange={e=>e.stopPropagation()}/>راجعت كل المواصفات والملفات ومبالغ البنود والتسليم مع العميل وتأكدت من مطابقتها للعرض.</label>}
         <button className="button" disabled={busy || !lines.length || (!!source && lines.length!==source.items.length)}>
-          {currentReview ? `${isPrelaunch() ? "حفظ طلب للمراجعة" : "تأكيد الطلب"} ${egp(currentReview.total)}` : "راجع الإجمالي"}
+          {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
         </fieldset>
       </form>

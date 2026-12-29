@@ -91,7 +91,7 @@ export function OrderMoney({ order, action, busy, canRecord }: {
   const [saved, setSaved] = useState<{ amount: string; refund: boolean }>();
   const entry = useBookEntry(action);
   const returning = refund || state === "owed";
-  const possible = canRecord && !order.prelaunch && (returning ? Number(paid) > 0 : Number(rest) > 0);
+  const possible = canRecord && !order.reviewOnly && (returning ? Number(paid) > 0 : Number(rest) > 0);
   const open = possible && (writing || returning);
   const rows = live(order.payments).filter((row) => Number(row.amount) > 0);
   const chat = order.customer && waLink(order.customer.phone);
@@ -144,7 +144,7 @@ export function OrderMoney({ order, action, busy, canRecord }: {
         </form>
       )}
       {!!rows.length && <PaymentRows rows={rows} order={order} action={action} busy={busy} canRecord={canRecord} />}
-      {canRecord && !open && state !== "owed" && Number(paid) > 0 && !order.prelaunch &&
+      {canRecord && !open && state !== "owed" && Number(paid) > 0 && !order.reviewOnly &&
         <button type="button" className="text-link" onClick={() => { setSaved(undefined); setRefund(true); setAmount(""); }}>رجّعت مبلغ للعميل؟ سجّله</button>}
     </section>
   );
@@ -276,7 +276,7 @@ function ExpenseForm({ action, busy }: { action: Action; busy: boolean }) {
 }
 function Outstanding({ data, openOrder }: { data: Data; openOrder: (id: string) => void }) {
   const [limit, setLimit] = useState(6);
-  const real = data.orders.filter((order) => !order.prelaunch);
+  const real = data.orders.filter((order) => !order.reviewOnly);
   const owed = real.filter((order) => order.money.state === "owed");
   const due = real.filter((order) => Number(order.money.rest) > 0);
   const rows = [...owed, ...due.reverse()];

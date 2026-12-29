@@ -105,13 +105,10 @@ export function priceLine(
       product.saleMode !== "quote" && !(pricingOptions.displayOnly && product.inquiries)))
     throw new Error("المنتج غير متاح.");
   const ink = line.ink ?? product.colors?.[0];
-  const turnaround = line.turnaround ?? product.turnaround?.[0];
-  if (
-    (ink && !product.colors?.includes(ink)) ||
-    (turnaround && !product.turnaround?.includes(turnaround))
-  )
-    throw new Error("راجع الألوان ووقت التجهيز.");
-  const extras = [ink, turnaround].filter(Boolean) as string[];
+  if (ink && !product.colors?.includes(ink)) throw new Error("راجع الألوان.");
+  // The time is not a choice: turnaround.ts is its only source, and an old
+  // cart that still carries one is priced without it.
+  const extras = [ink].filter(Boolean) as string[];
 
   // Customer choices: exactly one selection per assigned group, and the
   // technical mapping behind the selection is authoritative over the raw
@@ -496,8 +493,17 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   // Resolved customer choices for display: labels, hints, price effect and
   // the default selection only. Technical mapping IDs (paper/finishing) and
   // unassigned library groups never leave the server.
-  const publicChoices = (product: ShopConfig["products"][number]) =>
-    resolveCustomerChoices(config, product).map((group) => ({
+  const publicChoices = (product: ShopConfig["products"][number]) => {
+    // The page opens on the cheapest priced choices, so only those may say
+    // "suggested". Otherwise the page selects one paper and suggests another.
+    const opening = displayCombinations(product).filter((entry) => Number(entry.price) > 0)
+      .sort((a, b) => Number(a.price) - Number(b.price))[0]?.selections;
+    const hintOf = (groupId: string, value: { id: string; hint: string }) => {
+      const hint = fixSalesClaim(value.hint);
+      const open = opening?.find((entry) => entry.groupId === groupId);
+      return hint === "اختيار مقترح" && open && open.valueId !== value.id ? "" : hint;
+    };
+    return resolveCustomerChoices(config, product).map((group) => ({
       id: group.id,
       name: fixSalesClaim(group.name),
       description: fixSalesClaim(group.description),
@@ -505,12 +511,13 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       values: group.values.map((value) => ({
         id: value.id,
         label: fixSalesClaim(value.label),
-        hint: fixSalesClaim(value.hint),
+        hint: hintOf(group.id, value),
         priceDelta: value.priceDelta,
         ...(value.sides ? { sides: value.sides } : {}),
         ...(value.quantity ? { quantity: value.quantity } : {}),
       })),
     }));
+  };
   if (home && restricted) Object.assign(home, { email: "", social: "" });
   if (home && !home.whatsapp) home.whatsapp = config.settings.whatsapp || DEFAULT_WHATSAPP;
   const visibleProducts = config.products.filter(product => product.active && directPricesOpen);
@@ -544,8 +551,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       config.products.some(product => product.saleMode === "detailed" &&
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
-      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaround, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaround, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -563,7 +570,6 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           image,
           otherCategories,
           colors,
-          turnaround,
           turnaroundText,
           listed,
           packs,
@@ -586,7 +592,6 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           image: productImage(id, image),
           otherCategories,
           colors,
-          turnaround,
           turnaroundText,
           listed,
           // Pack prices are public only while direct prices are open (this

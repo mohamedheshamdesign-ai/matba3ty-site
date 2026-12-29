@@ -55,7 +55,7 @@ export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
             <thead><tr><th>العميل</th><th>الموبايل</th><th>الطلبات</th><th>عروض الأسعار</th><th>الباقي عليه</th><th>آخر تعامل</th></tr></thead>
             <tbody>
               {visible.slice(0, limit).map((customer) => {
-                const rest = sum(customer.orders.filter((order) => !order.prelaunch), (order) => order.money.rest);
+                const rest = sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
                 return (
                   <tr key={customer.phone}>
                     <td data-label="العميل"><button type="button" className="cell-link" onClick={() => setPhone(customer.phone)}><bdi>{customer.names.at(-1)}</bdi></button></td>
@@ -81,7 +81,7 @@ function CustomerPage({ customer, open, repeat, back }: {
   customer: Customer; back: () => void;
   open: (section: "orders" | "quotations", target: QueueTarget) => void; repeat?: (order: Order) => void;
 }) {
-  const real = customer.orders.filter((order) => !order.prelaunch && order.status !== "cancelled");
+  const real = customer.orders.filter((order) => !order.reviewOnly && order.status !== "cancelled");
   const chat = waLink(customer.phone);
   const address = customer.orders.at(-1)?.customer?.address;
   const orders = [...customer.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

@@ -181,6 +181,7 @@ export async function adminState(actor: Staff) {
       "finance",
       "staff",
       "settings",
+      "marketing",
       "backup",
     ].filter((value) => allowed(person, value as Permission)),
     version: configVersion(state.config),

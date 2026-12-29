@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ProductVideo as ProductVideoData } from "@/lib/product-video";
-import { trackConversion } from "@/lib/analytics-events";
 
 /** Calm product loop: poster first, loads/plays only while visible,
  * muted + playsInline, paused off-screen, never autoplays for
@@ -71,10 +70,7 @@ export function ProductVideo({ video, productName }: {
         playsInline
         preload="none"
         aria-label={video.alt}
-        onPlay={() => {
-          setPlaying(true);
-          trackConversion("product_video_play", { product_name: productName });
-        }}
+        onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onError={() => setFailed(true)}
       />

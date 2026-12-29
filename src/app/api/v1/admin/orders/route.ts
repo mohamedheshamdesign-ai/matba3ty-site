@@ -15,6 +15,7 @@ import { statuses } from "@/lib/schema";
 import { createOrder, transition } from "@/lib/orders";
 import { setDesign } from "@/lib/staff-orders";
 import { publishProof } from "@/lib/tracking";
+import { afterReply, reportSale } from "@/lib/tracking/server";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
 
@@ -23,10 +24,9 @@ export async function POST(request: Request) {
     await guardOrigin(request);
     const person = await staff("orders");
     await rateLimit("pos", 100, 3600, person.id);
-    return json(
-      await createOrder(await body(request), await session(), person),
-      201,
-    );
+    const order = await createOrder(await body(request), await session(), person);
+    afterReply(() => reportSale({ number: order.number }));
+    return json(order, 201);
   });
 }
 export async function PATCH(request: Request) {
@@ -51,8 +51,7 @@ export async function PATCH(request: Request) {
       .parse(await body(request));
     const person = await staff(input.verifyPayment ? "finance" : "orders");
     if (input.verifyPayment && (isStaging() || isPrelaunch())) throw new HttpError(403, "المدفوعات متوقفة.");
-    return json(
-      await mutate((state) => {
+    const saved = await mutate((state) => {
         currentStaff(state.staff, person, input.verifyPayment ? "finance" : "orders", state.authChanges);
         const order = state.orders.find((item) => item.id === input.id && (!isPrelaunch() || item.prelaunch === true));
         if (!order) throw new HttpError(404, "الطلب مش موجود.");
@@ -87,7 +86,8 @@ export async function PATCH(request: Request) {
           `${order.number}: ${order.status}`,
         );
         return { ok: true };
-      }),
-    );
+      });
+    if (input.status) afterReply(() => reportSale({ id: input.id }));
+    return json(saved);
   });
 }

@@ -262,6 +262,7 @@ export const permissions = [
   "finance",
   "staff",
   "settings",
+  "marketing",
   "backup",
 ] as const;
 export type Permission = (typeof permissions)[number];

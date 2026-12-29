@@ -28,6 +28,8 @@ import { whatsappUrl } from "@/lib/whatsapp-order";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { saleModeOf } from "../options";
 import { readCart } from "./cart";
+import { track } from "@/lib/tracking/track";
+import { ConsentLink } from "../analytics";
 import { StagingMessage } from "../staging-message";
 import { resolveProductVideo, resolveRotation } from "@/lib/product-video";
 import { ProductVideo } from "../product-video";
@@ -431,7 +433,7 @@ export function Header({
             <Link href="/products">{en ? "All Products" : "كل المطبوعات"}</Link>
             {catalog.requestsOpen && <Link href="/quote">{en ? "Quote" : "اطلب عرض سعر"}</Link>}
             <Link href={en ? "/en/guide" : "/guide"}>{en ? "Guide" : "إزاي تطلب؟"}</Link>
-            <Link href="/track">{en ? "Track" : "تتبّع طلبك"}</Link>
+            <a href="/track">{en ? "Track" : "تتبّع طلبك"}</a>
             <Link href="/policies" className="nav-extra">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
             <Link href="/contact">{en ? "Contact" : "تواصل معانا"}</Link>
             <Link href="/about" className="nav-extra">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
@@ -520,9 +522,11 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
           <h3>{en ? "Help" : "خلّينا نساعدك"}</h3>
           <Link href={en ? "/en/guide" : "/guide"}>{en ? "Guide & prepare artwork" : "إزاي تطلب وتجهّز تصميمك؟"}</Link>
           {catalog.requestsOpen && <Link href="/quote">{en ? "Quote" : "اطلب عرض سعر"}</Link>}
-          <Link href="/track">{en ? "Track" : "تتبّع طلبك"}</Link>
+          {/* A full page load: nothing that measures stays open beside a private page. */}
+          <a href="/track">{en ? "Track" : "تتبّع طلبك"}</a>
           <Link href="/policies">{en ? "Shipping & order policy (Arabic)" : "الشحن وسياسة الطلبات"}</Link>
           <Link href="/about">{en ? "About Matba3ty (Arabic)" : "عن مطبعتي"}</Link>
+          <ConsentLink en={en} />
         </nav>
         <div>
           <h3>{en ? "Contact" : "على تواصل"}</h3>
@@ -979,6 +983,16 @@ function Listing({
       if (requestSeq.current === seq) setBusy(false);
     }
   }
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current) return;
+    told.current = true;
+    if (query) track("search", { term: query }, { once: query });
+    if (initial.items.length) track("view_list", {
+      listName: query ? "search" : category ?? sector ?? "all",
+      items: initial.items.slice(0, 10).map((item) => ({ id: item.id, name: item.name, category: item.categoryId })),
+    });
+  }, [category, initial, query, sector]);
   // Filters live in the address too, so going back from a product or sharing
   // the page keeps the same list.
   useEffect(() => {

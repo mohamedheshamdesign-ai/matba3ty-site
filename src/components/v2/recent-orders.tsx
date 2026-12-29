@@ -1,5 +1,5 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
@@ -15,7 +15,6 @@ export function RecentOrders() {
   const [orders, setOrders] = useState<RecentOrder[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const router = useRouter();
   const inCart = usePathname() === "/cart";
 
   useEffect(() => {
@@ -42,7 +41,8 @@ export function RecentOrders() {
         return [...current, ...order.items.map((item) => ({ ...item, key: crypto.randomUUID(), design: SAME_DESIGN }))];
       });
       if (inCart) window.scrollTo({ top: 0 });
-      else router.push("/cart");
+      // Shown on the page that follows orders, which has a stricter policy.
+      else window.location.assign("/cart"); // eslint-disable-line @next/next/no-location-assign-relative-destination
     } catch (cause) {
       setError(cause instanceof RangeError
         ? `السلة بتشيل ${CART_LIMIT} بند. احذف حاجة منها الأول.`

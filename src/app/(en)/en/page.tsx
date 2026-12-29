@@ -89,9 +89,9 @@ export default async function EnglishGuide() {
           {catalog.requestsOpen ? <>Save the reference and private code. Use them on a different device to
           check your quote, review a proof or {catalog.prelaunch ? "add the same files to a cart for a fresh estimate. Orders are confirmed with customer service on WhatsApp; there is no online payment" : "repeat an order at today’s price"}.</> : "Use the tracking page to review requests you have already submitted, or order on WhatsApp."}
         </p>
-        <Link className="text-link" href="/track">
+        <a className="text-link" href="/track">
           Track existing requests (Arabic)
-        </Link>
+        </a>
         {catalog.settings.home?.faq.some(item=>item.questionEn && item.answerEn) && (
           <section>
             <h2>Frequently asked questions</h2>

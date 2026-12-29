@@ -4,6 +4,7 @@ import { StagingBanner } from "@/components/staging-banner";
 import { isStaging } from "@/lib/staging";
 import { previewOnly, site } from "@/lib/discoverability";
 import { Analytics } from "@/components/analytics";
+import { readTracking, verifyTags } from "@/lib/tracking/settings";
 import { FontPreloads } from "@/components/font-preloads";
 
 export const rootViewport: Viewport = {
@@ -12,6 +13,19 @@ export const rootViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
 };
+
+/** Proof that the domain is the owner's: what was pasted in the dashboard
+ * first, then what the hosting settings hold. Next.js writes each token as a
+ * plain attribute, so nothing pasted can become markup. */
+export function siteVerification(tracking?: unknown): Metadata["verification"] {
+  const { meta, google, bing, pinterest, tiktok } = readTracking(tracking).verify;
+  const other = Object.fromEntries(Object.entries({
+    [verifyTags.bing]: bing || process.env.NEXT_PUBLIC_BING_VERIFICATION, [verifyTags.meta]: meta,
+    [verifyTags.pinterest]: pinterest, [verifyTags.tiktok]: tiktok,
+  }).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  const code = google || process.env.NEXT_PUBLIC_GSC_VERIFICATION;
+  return { ...(code && { google: code }), ...(Object.keys(other).length && { other }) };
+}
 
 export const rootMetadata: Metadata = {
   metadataBase: site,
@@ -31,16 +45,7 @@ export const rootMetadata: Metadata = {
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "مطبعتي Matba3ty — مطبوعات شغلك من مكان واحد" }],
   },
   twitter: { card: "summary_large_image" },
-  // Search-engine verification slots (SEO-01): absent until the owner
-  // sets the real tokens from Search Console / Bing Webmaster Tools.
-  verification: {
-    ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION
-      ? { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION }
-      : {}),
-    ...(process.env.NEXT_PUBLIC_BING_VERIFICATION
-      ? { other: { "msvalidate.01": process.env.NEXT_PUBLIC_BING_VERIFICATION } }
-      : {}),
-  },
+  verification: siteVerification(),
 };
 
 /** Shared document shell for the two root layouts: Arabic pages render

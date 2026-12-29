@@ -130,6 +130,8 @@ export interface State {
   whatsappLeads?: import("./whatsapp-leads").WhatsAppLead[];
   expenses?: import("./books").Expense[];
   materials?: import("./books").Material[];
+  /** «الإعلانات والتتبّع»: public numbers and switches. Tokens never. */
+  tracking?: import("./tracking/settings").TrackingSettings;
   rollRates?: import("./books").RollRate[];
   config: ShopConfig;
   staff: Staff[];

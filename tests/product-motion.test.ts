@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import {
   bundledVideos,
   clipSubjects,
@@ -81,13 +81,18 @@ test("images serve originals directly (no Vercel transformation quota)", () => {
   expect(config).toContain("images: { unoptimized: true }");
 });
 
-test("conversion events are env-gated, no fake IDs", () => {
-  const events = read("src/lib/analytics-events.ts");
-  expect(events).toContain("NEXT_PUBLIC_GA4_ID");
-  expect(events).not.toMatch(/G-[A-Z0-9]{6,}|GTM-[A-Z0-9]{6,}/);
-  expect(read("src/components/v2/product.tsx")).toContain('trackConversion("add_to_cart"');
-  expect(read("src/components/v2/cart-page.tsx")).toContain('trackConversion("cart_send"');
-  expect(read("src/lib/client.ts")).toContain('trackConversion("quote_submit")');
+test("conversion events carry no fake IDs and all go through one function", () => {
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name)).map((name) => name.replaceAll("\\", "/"));
+  const speaks = files.filter((name) => /\b(?:fbq|gtag|ttq|snaptr|dataLayer)\b/.test(read(`src/${name}`)));
+  // Only the platforms' own files know the platforms' words.
+  expect(speaks.filter((name) => !name.startsWith("lib/tracking/platforms/"))).toEqual([]);
+  // The dashboard shows an example of each number's shape; it is never loaded.
+  for (const name of files.filter((item) => item !== "components/ads-tracking.tsx")) expect(read(`src/${name}`), name).not.toMatch(/["'`](?:G-[A-Z0-9]{8,}|GTM-[A-Z0-9]{6,}|AW-\d{8,})["'`]/);
+  expect(read("src/components/v2/product.tsx")).toContain('track("add_to_cart"');
+  expect(read("src/components/v2/cart-page.tsx")).toContain('track("begin_checkout"');
+  expect(read("src/components/v2/cart-page.tsx")).toContain("<WhatsAppLeadLink");
+  expect(read("src/components/whatsapp-lead-link.tsx")).toContain("recordWhatsAppClick(");
+  expect(read("src/components/quote-request.tsx")).toContain('track("quote_request"');
 });
 
 test("video stays below gallery, thumbnails have no caption text (owner 2026-12-24)", () => {

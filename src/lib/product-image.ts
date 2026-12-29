@@ -153,6 +153,13 @@ export const wrongThirdPictures: readonly string[] = [
   // Canvas and loose photo prints
   "photo-prints", "photo-magnets-keychains",
 ];
+/** The cover of these products shows a near neighbour: boxes that share one
+ * picture, a bubble mailer for a plastic one, a hang tag for a gift tag. They
+ * stay on the shop, but no ad may use them until a right cover replaces them. */
+export const wrongMainPictures: readonly string[] = [
+  "poly-mailers", "gift-tags", "mailer-boxes", "rigid-gift-boxes", "food-boxes",
+  "waterproof-roll-labels", "bottle-jar-labels", "event-invitations", "photo-magnets-keychains",
+];
 const notThisProduct = new Set(wrongThirdPictures.map((id) => bundledGalleries[id].size));
 
 /** The pictures of a product in order, cover first, without the wrong ones. */

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import redirects from "./redirects.json";
 import { validHostedMode } from "./src/lib/deployment-policy";
+import { platforms } from "./src/lib/tracking/platforms";
 
 const staging = process.env.NEXT_PUBLIC_MATBA3TY_STAGING === "true";
 const prelaunch = process.env.NEXT_PUBLIC_MATBA3TY_PRELAUNCH === "true";
@@ -20,29 +21,19 @@ if (!staging && (process.env.STAGING_PROJECT_REF || process.env.STAGING_SERVICE_
   throw new Error("Staging credentials require a staging build");
 }
 
-// ANL-02: CSP opens only for analytics vendors the owner actually
-// configured via env; with no IDs set the policy stays self-only.
-const analyticsCsp = (() => {
-  const script: string[] = [], connect: string[] = [], img: string[] = [], frame: string[] = [];
-  if (process.env.NEXT_PUBLIC_GTM_ID) {
-    script.push("https://www.googletagmanager.com");
-    connect.push("https://www.googletagmanager.com");
-    img.push("https://www.googletagmanager.com");
-    frame.push("https://www.googletagmanager.com");
-  }
-  if (process.env.NEXT_PUBLIC_GA4_ID) {
-    script.push("https://www.googletagmanager.com");
-    connect.push("https://www.google-analytics.com", "https://analytics.google.com", "https://www.googletagmanager.com");
-    img.push("https://www.google-analytics.com", "https://www.googletagmanager.com");
-  }
-  if (process.env.NEXT_PUBLIC_META_PIXEL_ID) {
-    script.push("https://connect.facebook.net");
-    connect.push("https://www.facebook.com");
-    img.push("https://www.facebook.com");
-  }
-  const join = (hosts: string[]) => [...new Set(hosts)].join(" ");
-  return { script: join(script), connect: join(connect), img: join(img), frame: join(frame) };
-})();
+// Public pages may load the measuring tools the owner can switch on in the
+// dashboard. The list is fixed, so a number saved there works without a new
+// build, and no saved text can ever add a host. Private pages allow nothing
+// from outside: no order code or dashboard screen shares a page with a tracker.
+const hostsOf = (kind: "script" | "connect" | "img" | "frame") =>
+  [...new Set(Object.values(platforms).flatMap(({ hosts }) => hosts[kind] ?? []))].join(" ");
+const outside = { script: hostsOf("script"), connect: hostsOf("connect"), img: hostsOf("img"), frame: hostsOf("frame") };
+const nothing = { script: "", connect: "", img: "", frame: "" };
+const policy = (open: typeof outside) => ({
+  key: "Content-Security-Policy",
+  value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""} ${open.script}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${open.img}; font-src 'self'; connect-src 'self' ${open.connect}; ${open.frame ? `frame-src ${open.frame}; ` : ""}frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
+});
+const privatePages = "admin|api|auth|setup|track|account|checkout|orders";
 
 const config: NextConfig = {
   // Serve the already-small WebP originals directly in every mode:
@@ -103,12 +94,10 @@ const config: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          {
-            key: "Content-Security-Policy",
-            value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""} ${analyticsCsp.script}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${analyticsCsp.img}; font-src 'self'; connect-src 'self' ${analyticsCsp.connect}; ${analyticsCsp.frame ? `frame-src ${analyticsCsp.frame}; ` : ""}frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
-          },
         ],
       },
+      { source: `/((?!(?:${privatePages})(?:/|$)).*)`, headers: [policy(staging ? nothing : outside)] },
+      { source: `/:place(${privatePages})/:path*`, headers: [policy(nothing)] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },

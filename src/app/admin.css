@@ -767,3 +767,7 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .lead-stage[data-status="following"] { border-color: #0284c7 !important; }
 .lead-stage[data-status="converted"] { border-color: #0b6b4e !important; }
 .order-agreement > .chip-button, .brief .chip-button:has(> svg) { display: inline-flex; align-items: center; gap: 8px; }
+/* Approving several waiting prices at once, from the price review. */
+.price-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.price-name { display: flex; align-items: center; gap: 12px; }
+.price-name input { flex: none; }

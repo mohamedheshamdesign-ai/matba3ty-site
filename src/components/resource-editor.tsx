@@ -9,6 +9,7 @@ import { Plus } from "lucide-react";
 import { api, counted, egp } from "@/lib/client";
 import { fieldLabels } from "@/lib/field-labels";
 import { plainNumber } from "@/lib/number-input";
+import { priceApprovalSummary } from "@/lib/price-approval";
 import { isGovernorate, storedZones, withFee, zoneRows, type Zone } from "@/lib/shipping-zones";
 import type { ShopConfig } from "@/lib/schema";
 import type { Action, EditorGuard } from "./admin";
@@ -104,9 +105,9 @@ function PaperCost({ row }: { row: Row }) {
   );
 }
 
-export function ResourceEditor({ section, config, version, busy, action, ownerControls, editorGuard, openContact }: {
+export function ResourceEditor({ section, config, version, busy, action, ownerControls, editorGuard, openContact, openPrices, openSettings }: {
   section: ResourceSection; config: ShopConfig; version: string; busy: boolean; action: Action;
-  ownerControls: boolean; editorGuard: Ref<EditorGuard>; openContact?: () => void;
+  ownerControls: boolean; editorGuard: Ref<EditorGuard>; openContact?: () => void; openPrices?: () => void; openSettings?: () => void;
 }) {
   // Shipping shows every governorate and stores only the priced ones.
   const opened = () => section === "shipping" ? zoneRows(config.shipping) : structuredClone(config[section]);
@@ -143,6 +144,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
     return (
       <form className="stack" onSubmit={(event) => { event.preventDefault(); if (dirty) void save(); }}>
         <Editor path="operating" config={config} ownerControls={ownerControls} value={value} onChange={setValue} />
+        {openPrices && !config.settings.pricesVerified && priceApprovalSummary(config).blocked &&
+          <p>اعتماد الأسعار مقفول لحد ما كل منتج ظاهر يبقى ليه سعر. <button type="button" className="text-link" onClick={openPrices}>وريني اللي ناقص</button></p>}
         {openContact && <p>رقم واتساب والبريد والعنوان في «شكل المتجر». <button type="button" className="text-link" onClick={openContact}>افتحه</button></p>}
         <button type="submit" hidden />
         {saveBar}
@@ -276,6 +279,9 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
         {spec.add && <button type="button" className="button" disabled={busy} onClick={() => addRow(blank(section))}><Plus size={18} aria-hidden />{spec.add}</button>}
         {section === "shipping" && <strong role="status">{open ? `بتشحن لـ${counted(open, "محافظة واحدة", "محافظتين", "محافظات", "محافظة")}` : "لسه مفيش محافظة ليها سعر"}</strong>}
       </div>
+      {section === "shipping" && openSettings && <p>{Number(config.settings.freeShippingFrom) > 0
+        ? <>الشحن مجاني لما المطبوعات توصل <bdi>{egp(config.settings.freeShippingFrom)}</bdi>. </> : "عايز الشحن يبقى مجاني من مبلغ معين؟ "}
+        <button type="button" className="text-link" onClick={openSettings}>{Number(config.settings.freeShippingFrom) > 0 ? "غيّره" : "اكتبه في بيانات المتجر"}</button></p>}
       {rows.length > 8 && <label className="list-search"><span className="sr-only">بحث في {spec.saved}</span>
         <input type="search" value={query} placeholder={`ابحث في ${spec.saved}…`} onChange={(event) => setQuery(event.target.value)} /></label>}
       {unpriced > 0 && <p className="muted">{unpriced} من {rows.length} لسه من غير سعر، ومش بيدخلوا في الحساب.</p>}
@@ -349,6 +355,7 @@ function ListTools({ section, version, busy, dirty, action, ownerControls, count
             <label htmlFor="paper-percent">زوّد كل أسعار الورق بنسبة <small>(أو -5 تنقّص)</small></label>
             <input id="paper-percent" className="cell-input" dir="ltr" placeholder="10" value={percent} onChange={(event) => setPercent(event.target.value)} />
             <button className="button secondary" disabled={busy || dirty || !step || step < -90 || step > 500}>طبّق ٪</button>
+            {!dirty && percent !== "" && (!step || step < -90 || step > 500) && <small>اكتب رقم من -90 لـ 500.</small>}
           </form>
         )}
         {(section === "papers" || section === "finishing") && ownerControls && (

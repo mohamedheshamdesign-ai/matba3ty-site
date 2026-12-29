@@ -18,7 +18,7 @@ import { isStaging } from "./staging";
 import { publicAudit } from "./audit-view";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
-import { priceApprovalSummary } from "./price-approval";
+import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
@@ -364,16 +364,29 @@ export async function updateSection(
       const beforeById = new Map(before.products.map(product => [product.id, product]));
       for (const product of after.products) {
         const previous = beforeById.get(product.id);
-        if (!previous) { product.seededPrice = false; continue; }
+        // The approved figure is the shop's own, never the browser's. It is
+        // written with an approval and leaves with it.
+        const approve = () => {
+          product.seededPrice = false;
+          const start = shownStart(after, product);
+          product.approvedPrice = start ? String(start.price) : undefined;
+        };
+        // A copy of a product keeps waiting for the approval its source waits for.
+        if (!previous) {
+          if (product.seededPrice) product.approvedPrice = undefined; else approve();
+          continue;
+        }
         const priceOf = (item: typeof product) => JSON.stringify([
           item.combinationPrices.map(entry => [entry.selections, entry.price]),
           item.startingPrice, item.pricingMode,
           item.pricingMode === "auto" ? item.autoPricing : null,
         ]);
         if (priceOf(product) !== priceOf(previous)) {
-          product.seededPrice = false;
+          approve();
           for (const entry of product.combinationPrices) entry.seeded = false;
-        }
+        } else if (product.seededPrice) product.approvedPrice = undefined;
+        else if (previous.seededPrice || product.approvedPrice === "") approve();
+        else product.approvedPrice = previous.approvedPrice;
       }
     }
     // Price approval lock (same rule as the dashboard price center):

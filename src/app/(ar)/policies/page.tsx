@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { egp } from "@/lib/client";
 import { StoreFrame } from "@/components/v2/storefront";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import { publicCatalogForState } from "@/lib/pricing";
@@ -39,6 +40,9 @@ export default async function Policies() {
               </li>
             ))}
           </ul>
+        )}
+        {Number(catalog.settings.freeShippingFrom) > 0 && catalog.shipping.some((item) => Number(item.fee) > 0) && (
+          <p>الشحن مجاني للمحافظات دي لما المطبوعات توصل <bdi>{egp(catalog.settings.freeShippingFrom)}</bdi>.</p>
         )}
         <h2>تأكيد الطلب</h2>
         <p>

@@ -7,6 +7,8 @@ import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
 import { productImage } from "./product-image";
+import { couponsOpen } from "./cart-summary";
+import { approvedStart } from "./price-approval";
 import { selectionKey } from "./combination-price";
 import { autoCombinationPrices, autoPriceForSelection, pricedSize } from "./auto-pricing";
 import { visibleCategories } from "./categories";
@@ -547,6 +549,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     requestsOpen,
       checkoutOpen: requestsOpen && (isDemo() || isStaging() || config.settings.pricesVerified) &&
         (!isPrelaunch() || directPricesOpen) && config.products.some(product => product.active),
+    // Only whether typing a code can help. The codes themselves stay private.
+    couponsOpen: couponsOpen(config),
     // WhatsApp cart (owner request 2026-12-21): multi-item ordering through
     // one WhatsApp message. Independent of price approval — preliminary
     // prices stay labelled preliminary in the cart and the message. No
@@ -556,7 +560,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricedSize: pricedSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricedSize: pricedSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: Boolean(approvedStart(config, product)) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -617,6 +621,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           startingPriceUnit: product.startingPriceUnit,
           priceMatrixGroupIds: displayMatrixIds(product),
           combinationPrices: displayCombinations(product),
+          priceApproved: Boolean(approvedStart(config, product)),
         };
       }),
     // Only master rows referenced by visible (direct-priced) products are
@@ -643,6 +648,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
        // The number comes from the owner's dashboard settings; the seed
        // default only fills it while settings are still empty.
        whatsapp: config.settings.whatsapp || DEFAULT_WHATSAPP,
+       freeShippingFrom: config.settings.freeShippingFrom,
        pricesVerified:!restricted && config.settings.pricesVerified,
       transferEnabled,
        ...(!isPrelaunch() && { minimumOrder: config.settings.minimumOrder }),

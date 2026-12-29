@@ -17,6 +17,9 @@ export interface WhatsAppLeadClick {
   customerPhone?: string;
   customerEmail?: string;
   destination?: string;
+  governorate?: string;
+  /** The code that worked in the cart. The server checks it again. */
+  coupon?: string;
   notes?: string;
   orderRef?: string;
   /** The code already written in the message. */
@@ -83,6 +86,8 @@ export function recordWhatsAppClick(lead: WhatsAppLeadClick): void {
       customerPhone: (lead.customerPhone ?? "").slice(0, 20),
       customerEmail: (lead.customerEmail ?? "").slice(0, 160),
       destination: (lead.destination ?? "").slice(0, 300),
+      governorate: (lead.governorate ?? "").slice(0, 60),
+      coupon: (lead.coupon ?? "").slice(0, 30),
       notes: (lead.notes ?? "").slice(0, 1000),
       ...(lead.lines?.length ? { lines: lead.lines } : {}),
       orderRef: (lead.orderRef ?? "").slice(0, 60),

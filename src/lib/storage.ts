@@ -261,8 +261,11 @@ function normalizeState(state: State): State {
 // The cache is keyed by deployment identity and never shared across
 // staging/prelaunch/production; the local demo file is never cached because
 // tests and tools may rewrite it outside this process.
+// Each server instance has its own copy and a save clears only the copy of
+// the instance that made it. So an expired copy, or any copy behind a page
+// that is about to be stored, is kept only if the row still has its revision.
 const READ_CACHE_MS = 5_000;
-let readCache: { identity: string; expiresAt: number; value: State } | null = null;
+let readCache: { identity: string; expiresAt: number; revision: number; value: State } | null = null;
 let readInFlight: { identity: string; promise: Promise<State> } | null = null;
 function stateIdentity(): string | null {
   if (isDemo()) return null;
@@ -274,28 +277,52 @@ export function invalidateStateCache() {
   readCache = null;
   readInFlight = null;
 }
-async function loadStateFresh(): Promise<State> {
-  let state = (await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned())).value;
-  if (isPrelaunch() && isEmptyProductionBaseline(state))
-    state = { ...state, ...cleanProductionState() };
-  return normalizeState(state);
+async function loadStateFresh(): Promise<{ value: State; revision: number }> {
+  const { value, revision } = await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned());
+  const state = isPrelaunch() && isEmptyProductionBaseline(value)
+    ? { ...value, ...cleanProductionState() } : value;
+  return { value: normalizeState(state), revision };
+}
+/** The stored revision alone, without the whole document. Unknown on any
+ * doubt: the caller then reads everything. */
+async function storedRevision(): Promise<number | undefined> {
+  // The private preview checks its visitor on every full read.
+  if (isStaging()) return;
+  try {
+    const { data } = await supabase().from("shop_state").select("revision").eq("id", 1).single();
+    return data?.revision as number | undefined;
+  } catch { return; }
+}
+async function loadCurrent(identity: string): Promise<{ value: State; revision: number }> {
+  const known = readCache;
+  return known?.identity === identity && (await storedRevision()) === known.revision ? known : loadStateFresh();
 }
 export async function readState(): Promise<State> {
   const identity = stateIdentity();
-  if (!identity) return loadStateFresh();
+  if (!identity) return (await loadStateFresh()).value;
   const now = Date.now();
   if (readCache?.identity === identity && readCache.expiresAt > now)
     return structuredClone(readCache.value);
   if (readInFlight?.identity === identity)
     return structuredClone(await readInFlight.promise);
-  const promise = loadStateFresh();
+  return loadShared(identity);
+}
+/** For pages that are stored after they are built: never from a copy older
+ * than the last save, whichever instance made it. */
+export async function readFreshState(): Promise<State> {
+  const identity = stateIdentity();
+  return identity ? loadShared(identity) : (await loadStateFresh()).value;
+}
+async function loadShared(identity: string): Promise<State> {
+  let revision = 0;
+  const promise = loadCurrent(identity).then((current) => { revision = current.revision; return current.value; });
   readInFlight = { identity, promise };
   try {
     const value = await promise;
     // A mutate may have invalidated while this load was in flight; only
     // repopulate when this load is still the current one.
     if (readInFlight?.promise === promise) {
-      readCache = { identity, expiresAt: Date.now() + READ_CACHE_MS, value };
+      readCache = { identity, expiresAt: Date.now() + READ_CACHE_MS, revision, value };
       readInFlight = null;
     }
     return structuredClone(value);

@@ -119,3 +119,55 @@ it("serves a baseline carrying extra empty keys from the source catalog without 
   expect(() => storage.requireCustomerRequests(read)).toThrow("Customer requests are unavailable");
   expect(rpc).not.toHaveBeenCalled();
 });
+
+it("builds a stored page from the last save, even when another instance made it", async () => {
+  const value = state();
+  await hosted(value);
+  let row = { value: structuredClone(value), revision: 7 };
+  const reads: string[] = [];
+  let columns = "";
+  const query = {
+    select: (asked: string) => { columns = asked; return query; }, eq: () => query,
+    single: async () => {
+      reads.push(columns);
+      return { data: columns === "revision" ? { revision: row.revision } : structuredClone(row), error: null };
+    },
+  };
+  vi.doMock("@supabase/supabase-js", () => ({ createClient: () => ({ from: () => query }) }));
+  vi.resetModules();
+  const { readState, readFreshState } = await import("../src/lib/storage");
+  const name = value.config.settings.shopName;
+  expect((await readState()).config.settings.shopName).toBe(name);
+
+  // Nothing saved since: the copy is confirmed without reading the shop again.
+  await readFreshState();
+  expect(reads).toEqual(["value,revision", "revision"]);
+
+  // Another server instance saves. This one still holds its own copy.
+  row = { value: structuredClone(row.value), revision: 8 };
+  row.value.config.settings.shopName = "اسم جديد تجريبي";
+  expect((await readState()).config.settings.shopName).toBe(name);
+  expect((await readFreshState()).config.settings.shopName).toBe("اسم جديد تجريبي");
+  expect((await readState()).config.settings.shopName).toBe("اسم جديد تجريبي");
+});
+
+it("reads everything when the revision cannot be confirmed", async () => {
+  const value = state();
+  await hosted(value);
+  const reads: string[] = [];
+  let columns = "";
+  const query = {
+    select: (asked: string) => { columns = asked; return query; }, eq: () => query,
+    single: async () => {
+      reads.push(columns);
+      if (columns === "revision") throw new Error("network");
+      return { data: { value: structuredClone(value), revision: 7 }, error: null };
+    },
+  };
+  vi.doMock("@supabase/supabase-js", () => ({ createClient: () => ({ from: () => query }) }));
+  vi.resetModules();
+  const { readState, readFreshState } = await import("../src/lib/storage");
+  await readState();
+  await readFreshState();
+  expect(reads).toEqual(["value,revision", "revision", "value,revision"]);
+});

@@ -535,6 +535,14 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .cart-line-price small { color: var(--slate-600); }
 .cart-summary { position: sticky; top: 96px; padding: 20px; border: 0; border-radius: 20px; background: var(--mist); }
 .cart-summary h2 { font-size: 20px; }
+/* The code and the parts of the total sit between the details and the total. */
+.cart-coupon summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.cart-coupon-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.cart-coupon-form .error { grid-column: 1 / -1; margin: 0; }
+.cart-coupon-form .error:empty { display: none; }
+.cart-parts { display: grid; gap: 6px; margin: 0; }
+.cart-parts > div { display: flex; justify-content: space-between; gap: 12px; }
+.cart-parts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .cart-total { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .cart-total strong { font-size: 24px; font-variant-numeric: tabular-nums; }
 .cart-order { width: 100%; min-height: 56px; padding-inline: 16px; font-size: 17px; white-space: nowrap; }

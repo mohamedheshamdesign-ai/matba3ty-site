@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardList, ShoppingBag } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
+import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
 import { saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
 import { egp } from "@/lib/client";
@@ -74,10 +76,12 @@ function StickyOrderBar({ priceText, unitText, panelRef, children }: {
 /** Quantity ladder with the real total, the per-piece price and the
  * computed saving for each rung. Every number comes from the product's own
  * price table; none is a marketing figure. */
-function QuantityTable({ group, current, priceFor, onPick }: {
+function QuantityTable({ group, current, priceFor, outdated, onPick }: {
   group: CustomerChoiceGroup;
   current?: string;
   priceFor: (valueId: string) => number | null;
+  /** The shop answered with a newer price than this table holds. */
+  outdated: boolean;
   onPick: (valueId: string) => void;
 }) {
   const rows = group.values
@@ -112,7 +116,7 @@ function QuantityTable({ group, current, priceFor, onPick }: {
                       {value.label}
                     </button>
                   </td>
-                  <td>{price !== null ? <bdi>{egp(price)}</bdi> : "على واتساب"}</td>
+                  <td>{price !== null ? <bdi>{egp(price)}</bdi> : outdated ? "بيتحدّث…" : "على واتساب"}</td>
                   <td>
                     {unit !== null ? <bdi>{egp(unit)}</bdi> : "—"}
                     {saving > 0 && <span className="save">أوفر <bdi>{saving}٪</bdi></span>}
@@ -243,7 +247,7 @@ function CustomerFields({ customer, onChange }: {
   );
 }
 
-type Priced = { key: string; result?: LinePrice; failed?: boolean };
+type Priced = { key: string; place: string; result?: LinePrice; summary?: CartSummary; failed?: boolean };
 
 export function ProductConfigurator({ catalog, product }: {
   catalog: PublicCatalog;
@@ -271,11 +275,18 @@ export function ProductConfigurator({ catalog, product }: {
   const lineKey = JSON.stringify(line);
   const answer = priced?.key === lineKey ? priced : null;
   const tablePrice = quoteMode || !quantityGroup ? null : combinationPriceFor(product, picks);
+  const { governorate } = customer;
+  // The fee belongs to the governorate on screen, not to the last answer.
+  const summary = answer?.place === governorate ? answer.summary : undefined;
+  const shipping = summary?.shipping;
   const price = quoteMode ? null
     : answer?.result ? priceOf(answer.result.price)
     : tablePrice;
   const stale = answer?.result?.status === "changed" || answer?.result?.status === "unavailable";
   const checking = !quoteMode && !answer;
+  // A page kept from before a price change shows one price, never two: the
+  // table waits while the page brings its new numbers.
+  const outdated = answer?.result?.status === "priced" && tablePrice !== null && price !== null && price !== tablePrice;
   const unreachable = Boolean(answer?.failed) && price === null;
   const priceOnWhatsApp = quoteMode || (price === null && !checking && !unreachable && !stale);
   // Until the server confirms this exact line, nothing is called final.
@@ -345,17 +356,31 @@ export function ProductConfigurator({ catalog, product }: {
     if (quoteMode) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchLinePrices([{ key: "line", line: JSON.parse(lineKey) as ChoiceLine }], controller.signal)
-        .then((results) => setPriced({ key: lineKey, result: results.get("line") }))
+      fetchLinePrices([{ key: "line", line: JSON.parse(lineKey) as ChoiceLine }], { governorate }, controller.signal)
+        .then(({ prices, summary: total }) => setPriced({ key: lineKey, place: governorate, result: prices.get("line"), summary: total }))
         .catch(() => {
-          if (!controller.signal.aborted) setPriced({ key: lineKey, failed: true });
+          if (!controller.signal.aborted) setPriced({ key: lineKey, place: governorate, failed: true });
         });
     }, 200);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [lineKey, attempt, quoteMode]);
+  }, [lineKey, governorate, attempt, quoteMode]);
+
+  const router = useRouter();
+  const refreshes = useRef(0);
+  useEffect(() => {
+    if (!outdated) { refreshes.current = 0; return; }
+    const timer = window.setInterval(() => {
+      if (refreshes.current >= 5) return window.clearInterval(timer);
+      refreshes.current += 1;
+      router.refresh();
+    }, 1500);
+    refreshes.current += 1;
+    router.refresh();
+    return () => window.clearInterval(timer);
+  }, [outdated, router]);
 
   const whatsapp = catalog.settings.whatsapp;
   const orderHref = whatsapp ? whatsappProductUrl(whatsapp, {
@@ -366,6 +391,7 @@ export function ProductConfigurator({ catalog, product }: {
     price,
     preliminary,
     customer,
+    summary,
     design: designText(design),
   }) : undefined;
   const orderLead = (): WhatsAppLeadClick => ({
@@ -374,7 +400,8 @@ export function ProductConfigurator({ catalog, product }: {
     productName: product.name,
     choices: optionsText,
     quantity: hasQuantity ? quantity : undefined,
-    shownPrice: price,
+    shownPrice: price !== null && summary ? summary.total : price,
+    governorate,
     preliminaryPrice: price !== null && preliminary,
     lines: quoteMode ? undefined : [{ key: "line", line }],
     notes: `التصميم: ${designText(design)}`,
@@ -457,7 +484,9 @@ export function ProductConfigurator({ catalog, product }: {
       {quantityGroup && !quoteMode && (
         <QuantityTable group={quantityGroup}
           current={picks.find((item) => item.groupId === quantityGroup.groupId)?.valueId}
-          priceFor={(valueId) => combinationPriceFor(product, withQuantity(valueId))}
+          outdated={outdated}
+          priceFor={(valueId) => !outdated ? combinationPriceFor(product, withQuantity(valueId))
+            : valueId === picks.find((item) => item.groupId === quantityGroup.groupId)?.valueId ? price : null}
           onPick={(valueId) => pick(withQuantity(valueId))} />
       )}
       {product.listed && product.packs && !openPack && (
@@ -492,7 +521,9 @@ export function ProductConfigurator({ catalog, product }: {
             <>
               <p className="price-per-piece">
                 {quantity > 1 && !product.listed && <><bdi>{egp(price / quantity)}</bdi> للقطعة · </>}
-                قبل الشحن. الشحن بيتأكد على واتساب حسب عنوانك.
+                {shipping
+                  ? <>قبل الشحن. شحن {shipping.name}: {Number(shipping.fee) > 0 ? <><bdi>{egp(shipping.fee)}</bdi>، والإجمالي شامل الشحن <bdi>{egp(summary!.total)}</bdi></> : "مجاني"}.</>
+                  : "قبل الشحن. الشحن بيتأكد على واتساب حسب عنوانك."}
               </p>
             </>
           )}

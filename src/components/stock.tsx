@@ -85,6 +85,7 @@ function MaterialForm({ material, action, busy, done }: {
           <select value={unit} disabled={!!live(material?.moves).length} onChange={(event) => setUnit(event.target.value)}>
             {materialUnits.map((item) => <option key={item}>{item}</option>)}
           </select>
+          {!!live(material?.moves).length && <small>ثابتة عشان فيه كميات متسجّلة بيها.</small>}
         </label>
         <label className="field">نبّهني لما توصل لكام؟ <small>اختياري</small>
           <MoneyInput value={minimum} onChange={setMinimum} />
@@ -135,7 +136,7 @@ function MaterialPage({ material, first, action, busy, close }: {
             <label className="field">ملاحظة<input value={note} maxLength={200} placeholder={kind === "use" ? "مثلًا: رقم الطلب" : "مثلًا: اسم المورد"} onChange={(event) => setNote(event.target.value)} /></label>
           </div>
         </details>
-        <div className="job-actions"><button className="button" disabled={busy || quantity === "" || (kind !== "count" && !(Number(quantity) > 0))}>سجّل</button></div>
+        <div className="job-actions"><button className="button" disabled={busy || quantity === "" || (kind !== "count" && !(Number(quantity) > 0))}>سجّل</button>{quantity === "" && <small>اكتب الكمية الأول.</small>}</div>
       </form>
       <h3>آخر الحركات</h3>
       {!moves.length ? <p className="muted">لسه مفيش حركات. ابدأ بـ«عدّيت الموجود».</p> : (

@@ -44,6 +44,8 @@ const orderInput = z.strictObject({
   governorate: z.string().trim().max(60).default(""),
   delivery: z.enum(keysOf(deliveryWays)),
   shipping: amount.default("0"),
+  /** Taken off the print, from the code in the customer's own request. */
+  discount: amount.default("0"),
   deposit: z.union([z.literal(""), amount]).default(""),
   due: z.union([z.literal(""), z.iso.date()]).default(""),
   design: z.enum(keysOf(designStates)),
@@ -150,7 +152,9 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
   if (delivery !== "paid" && new Decimal(input.shipping).gt(0))
     throw new HttpError(400, "مبلغ التوصيل بيتكتب بس لما العميل يدفعه في الطلب.");
   const subtotal = lines.reduce((sum, line) => sum.plus(line.price), new Decimal(0));
-  const total = subtotal.plus(input.shipping);
+  if (quote && new Decimal(input.discount).gt(0)) throw new HttpError(400, "العرض المقبول مبلغه نهائي، ومفيش خصم فوقه.");
+  if (new Decimal(input.discount).gt(0) && subtotal.lte(input.discount)) throw new HttpError(400, "الخصم لازم يكون أقل من سعر المطبوعات.");
+  const total = subtotal.minus(input.discount).plus(input.shipping);
   if (total.lte(0)) throw new HttpError(400, "اكتب سعر الطلب.");
   if (quote) {
     const amounts = quote.offerAmounts;
@@ -206,7 +210,7 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
     subtotal: subtotal.toString(),
     shipping: input.shipping,
     shippingName: input.governorate || quote?.destination.slice(0, 60) || (delivery === "pickup" ? "استلام من المطبعة" : ""),
-    discount: "0",
+    discount: input.discount,
     total: total.toString(),
     payment: "whatsapp",
     paymentVerified: false,

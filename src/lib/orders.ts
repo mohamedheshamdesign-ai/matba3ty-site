@@ -8,6 +8,7 @@ import { currentStaff, digest, HttpError, sameHash } from "./security";
 import { fixProductName } from "./display-text";
 import { nextStatuses } from "./order-status";
 import { priceLine } from "./pricing";
+import { applyCoupon, freeDelivery } from "./cart-summary";
 import { paymobEnabled } from "./payment-settings";
 import { isStaging } from "./staging";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
@@ -103,31 +104,21 @@ export function calculateOrder(
     );
   let discount = new Decimal(0);
   if (input.discountCode) {
-    const code = config.discounts.find(
-      (item) =>
-        item.code === input.discountCode.toUpperCase() &&
-        item.active &&
-        Date.parse(item.expires) > Date.now() &&
-        subtotal.gte(item.minimum),
-    );
-    if (!code)
-      throw new HttpError(
-        400,
-        "الكود غير صالح للطلب ده. راجع شروطه أو امسحه وكمّل.",
-      );
-    discount = subtotal
-      .times(code.percent)
-      .div(100)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+    const coupon = applyCoupon(config, input.discountCode, subtotal);
+    if (coupon.problem)
+      throw new HttpError(400, `${coupon.problem} راجع الكود أو امسحه وكمّل.`);
+    discount = new Decimal(coupon.discount);
   }
-  const total = subtotal.minus(discount).plus(shipping.fee);
+  // An accepted offer keeps the delivery it was accepted with.
+  const fee = !input.sourceQuote && freeDelivery(config, subtotal.minus(discount)) ? "0" : shipping.fee;
+  const total = subtotal.minus(discount).plus(fee);
   if (total.lte(0)) throw new HttpError(400, "راجع الإجمالي قبل تأكيد الطلب.");
   return {
     input,
     lines,
     subtotal: subtotal.toString(),
     shippingId: shipping.id,
-    shipping: shipping.fee,
+    shipping: fee,
     shippingName: shipping.name,
     discount: discount.toString(),
     total: total.toString(),

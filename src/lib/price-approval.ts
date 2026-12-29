@@ -21,7 +21,7 @@
 // (c) final price needs a human on WhatsApp — quote products, products
 //     with no price yet, and shipping while no zone is enabled.
 import type { ShopConfig } from "./schema";
-import { autoStartingPrice } from "./auto-pricing";
+import { autoCombinationPrices, autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
 import { startingPriceInfo } from "./discovery";
 import { isPriceApproved } from "./approved-prices";
@@ -70,6 +70,22 @@ export interface PriceApprovalSummary {
   /** True while approval must stay locked. */
   blocked: boolean;
   states: PriceStates;
+}
+
+/** The price the customer sees first, worked out like the product page does. */
+export function shownStart(config: ShopConfig, product: Product) {
+  if (product.saleMode === "quote") return null;
+  return startingPriceInfo({
+    ...product,
+    customerChoices: resolveCustomerChoices(config, product),
+    ...(product.pricingMode === "auto" && { combinationPrices: autoCombinationPrices(config, product).entries }),
+  });
+}
+/** The shown starting price while it is still exactly the one approved. */
+export function approvedStart(config: ShopConfig, product: Product) {
+  if (product.seededPrice || !product.approvedPrice) return null;
+  const start = shownStart(config, product);
+  return start && start.price === Number(product.approvedPrice) ? start : null;
 }
 
 export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {

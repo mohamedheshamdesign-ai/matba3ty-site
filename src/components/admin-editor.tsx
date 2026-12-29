@@ -6,7 +6,7 @@ import { fieldLabels as labels } from "@/lib/field-labels";
 import { plainNumber } from "@/lib/number-input";
 
 
-const moneyFields = new Set(["pricePerUnit", "clickCostPerSheet", "setupCost", "price", "minCharge", "fee", "minimum", "minimumOrder", "minJobPrice", "cost"]);
+const moneyFields = new Set(["pricePerUnit", "clickCostPerSheet", "setupCost", "price", "minCharge", "fee", "minimum", "minimumOrder", "minJobPrice", "freeShippingFrom", "cost"]);
 const choices: Record<string, [string, string][]> = {
   unit: [
     ["sheet", "شيت"],
@@ -221,7 +221,7 @@ export function Editor({
       const groups: [string, string[]][] = [
         ["المتجر", ["shopName", "about"]],
         ["الطلبات والسياسات", ["policyNote", "artworkNote", "quoteRequestsEnabled"]],
-        ["الأسعار", ["minimumOrder", "minJobPrice", "roundingStep", "pricesVerified"]],
+        ["الأسعار", ["minimumOrder", "freeShippingFrom", "minJobPrice", "roundingStep", "pricesVerified"]],
       ];
       const grouped = new Set(groups.flatMap(([, keys]) => keys));
       const renderField = (key: string) => (

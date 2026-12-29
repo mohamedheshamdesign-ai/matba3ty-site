@@ -8,25 +8,26 @@ import { useMemo, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
-import { isPriceApproved } from "@/lib/approved-prices";
+import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
 
 type State = "missing" | "waiting" | "approved" | "quote";
 const stateNames: Record<State, string> = { missing: "من غير سعر", waiting: "مستني موافقتك", approved: "معتمد", quote: "بعرض سعر" };
 const order: State[] = ["missing", "waiting", "approved", "quote"];
 
-export function PriceCenter({ config, busy = false, openProduct, openSettings, approveBasePrice }: {
+export function PriceCenter({ config, busy = false, openProduct, openSettings, approvePrices }: {
   config: ShopConfig;
   busy?: boolean;
   /** Open one product's edit page, or the product list without an id. */
   openProduct: (productId?: string) => void;
   openSettings: () => void;
-  /** Mark one product's shown base price owner-approved (clears seeded). */
-  approveBasePrice?: (productId: string) => void;
+  /** Approve the shown prices of these products, or take one back. */
+  approvePrices?: (productIds: string[], approved: boolean) => void;
 }) {
   const { priced, missing, quote, blocked, states } = useMemo(() => priceApprovalSummary(config), [config]);
   const verified = states.policyApproved;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<State | "">("");
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
   const rows = useMemo(() => [
     ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, note: reason })),
@@ -45,6 +46,14 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
   const needle = query.trim().toLowerCase();
   const found = rows.filter((row) => !needle || row.product.name.toLowerCase().includes(needle));
   const visible = found.filter((row) => !filter || row.state === filter);
+  // Only what is on screen and still waiting can be approved together.
+  const waiting = approvePrices ? visible.filter((row) => row.state === "waiting").map((row) => row.product.id) : [];
+  const chosen = waiting.filter((id) => picked.has(id));
+  const pick = (id: string, on: boolean) => setPicked((known) => {
+    const next = new Set(known);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
 
   return (
     <section className="stack price-center" aria-labelledby="price-center-title">
@@ -60,6 +69,7 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
           : "كل الأسعار متراجعة. فاضل خطوة واحدة: تخليها نهائية قدام العميل."}</p>
         {!verified && total > 0 && <div className="price-final">
           <button type="button" className={blocked || states.base.preliminary > 0 ? "button secondary" : "button"} disabled={blocked} onClick={openSettings}>خلي الأسعار نهائية</button>
+          {blocked && <button type="button" className="text-link" onClick={() => setFilter("missing")}>وريني اللي من غير سعر</button>}
           <small>بيفتح الإعدادات. قبلها العميل بيشوف إن السعر بيتأكد على واتساب.</small>
         </div>}
       </div>
@@ -77,17 +87,28 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
         </div>
       </div>
 
+      {waiting.length > 1 && <div className="price-pick">
+        <span role="status">{chosen.length ? `اخترت ${productsCount(chosen.length)}` : "علّم على الأسعار اللي راجعتها عشان تعتمدها مرة واحدة."}</span>
+        {chosen.length > 0 && <button type="button" className="button" disabled={busy} onClick={() => {
+          if (!window.confirm(`تعتمد أسعار ${productsCount(chosen.length)} زي ما هي؟ تقدر تتراجع عن أي واحد بعدها.`)) return;
+          approvePrices!(chosen, true);
+          setPicked(new Set());
+        }}>اعتمد المختار ({chosen.length})</button>}
+      </div>}
+
       {visible.length ? <div className="admin-table-wrap">
         <table className="admin-table price-table">
           <thead><tr><th>المنتج</th><th>بيبدأ من</th><th>الحالة</th><th><span className="sr-only">إجراءات</span></th></tr></thead>
           <tbody>
             {visible.map(({ product, price, state, note }) => (
               <tr key={product.id}>
-                <td data-label="المنتج"><span><button type="button" className="cell-link" onClick={() => openProduct(product.id)}>{product.name}</button>{note && <small className="lead-when">{note}</small>}</span></td>
+                <td data-label="المنتج"><span className="price-name">{waiting.length > 1 && state === "waiting" && <input type="checkbox" aria-label={`اختار ${product.name}`} checked={picked.has(product.id)} disabled={busy}
+                  onChange={(event) => pick(product.id, event.target.checked)} />}<span><button type="button" className="cell-link" onClick={() => openProduct(product.id)}>{product.name}</button>{note && <small className="lead-when">{note}</small>}</span></span></td>
                 <td data-label="بيبدأ من">{price === undefined ? "—" : <strong><bdi>{egp(price)}</bdi></strong>}</td>
                 <td data-label="الحالة"><span className={`price-center-status${state === "approved" ? " ok" : state === "quote" ? "" : " pending"}`}>{stateNames[state]}</span></td>
                 <td className="cell-action">
-                  {state === "waiting" && approveBasePrice && <button type="button" className="button" disabled={busy} aria-label={`اعتمد سعر ${product.name}`} onClick={() => approveBasePrice(product.id)}>اعتمد</button>}
+                  {state === "waiting" && approvePrices && <button type="button" className="button" disabled={busy} aria-label={`اعتمد سعر ${product.name}`} onClick={() => approvePrices([product.id], true)}>اعتمد</button>}
+                  {state === "approved" && approvePrices && !verified && !isApprovedSlug(product.slug) && <button type="button" className="text-link" disabled={busy} aria-label={`تراجع عن اعتماد سعر ${product.name}`} onClick={() => approvePrices([product.id], false)}>تراجع</button>}
                   <button type="button" className={state === "missing" ? "button" : "button secondary"} aria-label={`${state === "missing" ? "حط سعر" : state === "waiting" ? "عدّل" : "افتحه"} ${product.name}`} onClick={() => openProduct(product.id)}>{state === "missing" ? "حط سعر" : state === "waiting" ? "عدّل" : "افتحه"}</button>
                 </td>
               </tr>

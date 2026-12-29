@@ -6,8 +6,8 @@ import { leadFinished, whatsappLeadStatuses, type WhatsAppLeadStatus } from "./l
 import { orderCodePattern } from "./order-code";
 import type { ShopConfig, Staff } from "./schema";
 import { currentStaff, HttpError } from "./security";
+import { cartSummary, type CouponAnswer, type DeliveryAnswer } from "./cart-summary";
 import { linePricesInput, priceLines } from "./line-prices";
-import { addMoney } from "./money";
 
 // WhatsApp order/lead recording: clicking «اطلب على واتساب» records the
 // complete request in the dashboard BEFORE wa.me opens — customer name and
@@ -30,8 +30,13 @@ export interface WhatsAppLead {
   /** Plain-language choices summary, e.g. «100 جرام · وش وضهر». */
   choices?: string;
   quantity?: number;
-  /** Price shown to the customer at click time (EGP), if any. */
+  /** Total shown to the customer at click time (EGP), if any: the print,
+   * less the code, plus the delivery when its fee is known. */
   shownPrice?: string;
+  /** The print alone, kept when the total holds more than that. */
+  printPrice?: string;
+  coupon?: Pick<CouponAnswer, "code" | "discount">;
+  shipping?: DeliveryAnswer;
   preliminaryPrice?: boolean;
   /** From the order/quote form when the customer filled it in. Absent on a
    * bare click — then name/phone only appear inside WhatsApp itself. */
@@ -74,6 +79,8 @@ export const whatsappLeadInput = z.object({
   customerPhone: z.string().trim().max(20).optional().default(""),
   customerEmail: text(160),
   destination: text(300),
+  governorate: text(60),
+  coupon: text(30),
   notes: text(1000),
   /** Configured lines; when present the server's own price is recorded. */
   lines: linePricesInput.shape.lines.optional(),
@@ -91,8 +98,8 @@ type LeadInput = z.infer<typeof whatsappLeadInput>;
  * such and never counted in the total. */
 export function verifiedLeadLines(
   config: ShopConfig,
-  input: Pick<LeadInput, "lines" | "productName" | "choices" | "quantity">,
-): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "preliminaryPrice" | "lines">> {
+  input: Pick<LeadInput, "lines" | "productName" | "choices" | "quantity"> & { governorate?: string; coupon?: string },
+): Partial<Pick<WhatsAppLead, "productName" | "choices" | "quantity" | "shownPrice" | "printPrice" | "coupon" | "shipping" | "preliminaryPrice" | "lines">> {
   // A price nobody can check here is not written down as a price: staff
   // start the order from it.
   if (!input.lines?.length) return { shownPrice: undefined, preliminaryPrice: undefined };
@@ -101,7 +108,8 @@ export function verifiedLeadLines(
     // The product changed under the customer: keep their words, but a price
     // the shop cannot reproduce is not recorded as a price.
     return { shownPrice: undefined, preliminaryPrice: undefined };
-  const total = addMoney(...lines.map((line) => line.price ?? 0)) ?? 0;
+  const { subtotal, coupon, shipping, total } = cartSummary(config, lines.map((line) => line.price), input);
+  const discount = coupon && !coupon.problem ? { code: coupon.code, discount: coupon.discount } : undefined;
   return {
     productName: lines.map((line) => line.name).join(" + "),
     choices: lines.length === 1
@@ -114,7 +122,10 @@ export function verifiedLeadLines(
     lines: lines.length === 1 ? undefined : lines.map((line) => ({
       name: line.name ?? "", options: line.options ?? "", quantity: line.quantity ?? undefined, price: line.price ? String(line.price) : undefined,
     })),
-    shownPrice: total > 0 ? String(total) : undefined,
+    shownPrice: Number(subtotal) > 0 ? total : undefined,
+    printPrice: discount || shipping ? subtotal : undefined,
+    coupon: discount,
+    shipping,
     preliminaryPrice: lines.some((line) => line.preliminary) || undefined,
   };
 }
@@ -152,6 +163,11 @@ export function saveLead(state: State, input: LeadInput): WhatsAppLead {
     const { customerName, customerPhone, customerEmail, destination, notes } = lead;
     Object.assign(same, Object.fromEntries(
       Object.entries({ customerName, customerPhone, customerEmail, destination, notes }).filter(([, value]) => value)));
+    // A code or a governorate added since the first press changed the total
+    // in the message, so the record follows the message.
+    for (const key of ["shownPrice", "printPrice", "coupon", "shipping"] as const)
+      if (lead[key]) Object.assign(same, { [key]: lead[key] });
+      else delete same[key];
     return same;
   }
   // Two different requests on one code: say so on both, and keep both.

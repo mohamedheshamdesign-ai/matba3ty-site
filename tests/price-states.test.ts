@@ -132,8 +132,8 @@ describe("dashboard wording and home order", () => {
       "خلي الأسعار نهائية",
     ]) expect(center).toContain(label);
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("approveBasePrice=");
-    expect(admin).toContain("seededPrice: false");
+    expect(admin).toContain("approvePrices=");
+    expect(read("src/app/api/v1/admin/price-approval/route.ts")).toContain("seededPrice: false");
     // Final prices stay locked while any product has no price.
     expect(center).toContain("disabled={blocked}");
   });

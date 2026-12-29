@@ -33,7 +33,9 @@ export function JobEditor({number,initial,refresh,lines,printing,locked}:{number
           </select>
         </label>)}
       </fieldset>}
-      {lines.length>1 && !printing && !value.checked && <small>سجّل اكتمال كل بند أثناء الطباعة قبل تأكيد الجودة.</small>}
+      {locked ? <small>الطباعة خلصت أو الطلب اتقفل، فمراجعة الجودة مش بتتغيّر دلوقتي.</small>
+        : lines.length>1 && !printing && !value.checked ? <small>سجّل اكتمال كل بند أثناء الطباعة قبل تأكيد الجودة.</small>
+        : lines.length>1 && value.items?.some(item=>item!=="finished") && <small>خلي كل البنود اللي فوق «اكتمل البند» الأول، وبعدها أكد الجودة.</small>}
       <label className="row"><input type="checkbox" disabled={locked || (lines.length>1 && (!printing || value.items?.some(item=>item!=="finished")))} checked={value.checked} onChange={e=>update({...value,checked:e.target.checked})}/>{printing || locked ? 'تمت مراجعة الجودة والكمية' : 'راجعت مواصفات الطلب قبل الطباعة'}</label>
       <button className="button" disabled={saving}>حفظ تفاصيل الإنتاج</button>
     </form>

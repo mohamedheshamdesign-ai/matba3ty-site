@@ -106,7 +106,7 @@ function AccessPicker({ value, onChange }: { value: Access; onChange: (value: Ac
                     setCustom(true);
                     onChange({ role: "sales", permissions: on ? list.filter((key) => key !== item.key) : [...list, item.key] });
                   }} />
-                <span><strong>{item.name}</strong><small>{item.opens}</small></span>
+                <span><strong>{item.name}</strong><small>{on && list.length === 1 ? "لازم يفتح حاجة واحدة على الأقل. عايز تمنعه خالص؟ وقّف الحساب نفسه." : item.opens}</small></span>
                 {item.care && <em>{item.care}</em>}
               </label>
             );

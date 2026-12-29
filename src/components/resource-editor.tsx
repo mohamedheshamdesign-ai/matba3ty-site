@@ -15,11 +15,15 @@ import type { ShopConfig } from "@/lib/schema";
 import type { Action, EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
 import { FinishingForm, MachineForm } from "./cost-forms";
+import { ReviewForm, WorkForm } from "./proof-forms";
+import Image from "next/image";
+import { imagePath } from "@/lib/product-image";
+import { readyWork, reviewMissing, WORK_MINIMUM, workMissing } from "@/lib/proof";
 import { EditPage, RowMenu, type RowMenuItem } from "./row-menu";
 import { findItems } from "./search-add";
 
 type Row = Record<string, unknown>;
-export type ListSection = "categories" | "papers" | "finishing" | "sizes" | "machines" | "shipping" | "discounts";
+export type ListSection = "categories" | "papers" | "finishing" | "sizes" | "machines" | "shipping" | "discounts" | "work" | "reviews";
 export type ResourceSection = ListSection | "settings";
 
 const units: Record<string, string> = { sheet: "الشيت", ream: "الرزمة", kg: "الكيلو" };
@@ -35,6 +39,8 @@ const lists: Record<ListSection, { intro: string; add?: string; saved: string; p
   sizes: { intro: "المقاسات بالملّي. الحساب الأوتوماتيك بيشتغل عليها.", add: "مقاس جديد", saved: "المقاسات", page: false },
   papers: { intro: "سعر شراء الورق عليك. تغييره بيغيّر أسعار المنتجات اللي سعرها بيتحسب لوحده.", add: "ورق جديد", saved: "الورق", page: true, price: "pricePerUnit" },
   finishing: { intro: "السيلوفان والقص واللزق وغيرهم، وتكلفة كل واحدة عليك.", add: "تشطيب جديد", saved: "التشطيب", page: true, price: "price" },
+  work: { intro: `صور شغل حقيقي طبعته، بموافقة صاحبه. بيظهر في صفحات المنتجات و«عن مطبعتي» لما يبقى عندك ${WORK_MINIMUM} صور جاهزة.`, add: "شغل جديد", saved: "الشغل", page: true, on: "visible" },
+  reviews: { intro: "كلام العملاء زي ما قالوه، بمصدره وموافقتهم. طول ما القايمة فاضية مفيش حاجة بتظهر للعميل.", add: "رأي جديد", saved: "الآراء", page: true, on: "visible" },
   machines: { intro: "تكلفة الطباعة على كل ماكينة. غيّرها هنا مرة واحدة، وكل المنتجات المربوطة بيها تتحسب من جديد.", add: "ماكينة جديدة", saved: "الماكينات", page: true, price: "clickCostPerSheet" },
 };
 /** Fields the owner rarely touches; folded at the end of the full page. */
@@ -51,6 +57,8 @@ function blank(section: ListSection): Row {
     case "sizes": return { id: code(), name: "", width: 0, height: 0 };
     case "papers": return { id: code(), name: "", group: "", unit: "sheet", pricePerUnit: "0", gsm: null, sizeCm: "70x100", sheetsPerReam: null };
     case "finishing": return { id: code(), name: "", basis: "per-sheet", price: "0", setupCost: "0", minCharge: "0" };
+    case "work": return { id: code(), photo: "", name: "", note: "", productId: "", permission: false, visible: true };
+    case "reviews": return { id: code(), name: "", text: "", source: "", permission: false, visible: true };
     case "machines": return { id: code(), name: "", sheetW: 0, sheetH: 0, clickCostPerSheet: "", setupCost: "", setupSheets: 0, runWastePct: 0, finishingWastePct: 0 };
   }
 }
@@ -183,6 +191,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           {section === "finishing" ? <FinishingForm row={current as never} onChange={(next) => update(editing, next)} />
             : section === "machines" ? <MachineForm row={current as never} onChange={(next) => update(editing, next)} />
+            : section === "work" ? <WorkForm row={current as never} products={config.products ?? []} onChange={(next) => update(editing, next)} />
+            : section === "reviews" ? <ReviewForm row={current as never} onChange={(next) => update(editing, next)} />
             : <><Editor key={editing} path="resource" config={config} ownerControls={ownerControls}
             value={pick(current, (key) => !rare.has(key) && !inRow.has(key))} onChange={(next) => update(editing, next as Row)} />
           {section === "papers" && <PaperCost row={current} />}
@@ -250,6 +260,16 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
       ["بيتحسب على", (row: Row) => bases[String(row.basis)] ?? ""],
       ["التكلفة", (row: Row, i: number) => <>{number(row, i, "price", "التكلفة", "ج")}{Array.isArray(row.tiers) && row.tiers.length > 0 && <small className="cell-note">وأرخص من {row.tiers[0].from}</small>}</>],
     ],
+    work: [
+      ["الشغل", (row: Row, i: number) => <span className="proof-name">{row.photo ? <Image unoptimized src={imagePath(String(row.photo))} alt="" width={64} height={48} /> : null}{name(row, i)}</span>],
+      ["الحالة", (row: Row) => <small>{workMissing(row as never) || (row.visible ? "جاهز" : "مقفول")}</small>],
+    ],
+    reviews: [
+      ["العميل", name],
+      ["الرأي", (row: Row) => <small>{String(row.text || "—")}</small>],
+      ["المصدر", (row: Row) => <small>{String(row.source || "—")}</small>],
+      ["الحالة", (row: Row) => <small>{reviewMissing(row as never) || (row.visible ? "ظاهر" : "مقفول")}</small>],
+    ],
     machines: [
       ["الماكينة", name],
       ["أكبر شيت", (row: Row) => <bdi dir="ltr">{String(row.sheetW)} × {String(row.sheetH)} مم</bdi>],
@@ -277,6 +297,10 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
       <div className="list-head">
         <p>{spec.intro}</p>
         {spec.add && <button type="button" className="button" disabled={busy} onClick={() => addRow(blank(section))}><Plus size={18} aria-hidden />{spec.add}</button>}
+        {section === "work" && rows.length > 0 && <strong role="status">{(() => {
+          const ready = readyWork(rows as never).length;
+          return ready < WORK_MINIMUM ? `جاهز ${ready} من ${WORK_MINIMUM}، ولسه مش ظاهر للعميل` : `${ready} جاهزين وظاهرين للعميل`;
+        })()}</strong>}
         {section === "shipping" && <strong role="status">{open ? `بتشحن لـ${counted(open, "محافظة واحدة", "محافظتين", "محافظات", "محافظة")}` : "لسه مفيش محافظة ليها سعر"}</strong>}
       </div>
       {section === "shipping" && openSettings && <p>{Number(config.settings.freeShippingFrom) > 0
@@ -306,7 +330,7 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
         <p className="admin-empty" role="status">لسه مفيش حاجة هنا. دوس «{spec.add}» وابدأ.</p>
       )}
       {saveBar}
-      <ListTools section={section} version={version} busy={busy} dirty={dirty} action={action} ownerControls={ownerControls} count={rows.length} />
+      {section !== "work" && section !== "reviews" && <ListTools section={section} version={version} busy={busy} dirty={dirty} action={action} ownerControls={ownerControls} count={rows.length} />}
     </section>
   );
 }

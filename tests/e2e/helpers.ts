@@ -39,7 +39,7 @@ const places: Record<string, string[]> = {
   "الطلبات": ["leads", "orders", "quotations", "production", "pos"],
   "العملاء": ["customers"],
   "المنتجات": ["products", "prices", "choiceGroups", "categories"],
-  "شكل المتجر": ["storefront"],
+  "شكل المتجر": ["storefront", "work", "reviews"],
   "الفلوس": ["money", "stock", "reports"],
 };
 

@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   Building2, ChevronLeft, ChevronRight, Clock3, Gift, House, LayoutGrid, Megaphone,
-  Menu, Palette, PenTool, Play, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
+  Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
   UtensilsCrossed, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -21,9 +21,10 @@ import {
   type ListingQuantity, type ListingSort,
 } from "@/lib/listing";
 import { categoryPath, sectors } from "@/lib/categories";
-import { imageSources, isBundledImage, productGallery, versioned, type ImageFocus } from "@/lib/product-image";
+import { imageSources, isBundledImage, productGallery, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
+import { isolateRanges } from "@/lib/display-text";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { saleModeOf } from "../options";
@@ -31,10 +32,11 @@ import { readCart } from "./cart";
 import { track } from "@/lib/tracking/track";
 import { ConsentLink } from "../analytics";
 import { StagingMessage } from "../staging-message";
-import { resolveProductVideo, resolveRotation, type ProductVideo as ProductVideoData } from "@/lib/product-video";
+import { resolveProductVideo, resolveRotation } from "@/lib/product-video";
 import { ProductVideo } from "../product-video";
-import { lifePhotoOf } from "@/lib/life-photos";
+import { lifePhotoOf, sectorPhotos } from "@/lib/life-photos";
 import { HeroShowcase } from "./hero-showcase";
+import { SectorBundle } from "./sector-bundle";
 import { InTurn, useCalm } from "./motion";
 
 // Matba3ty storefront v2 (from scratch, 2026-12-20): same routes, same
@@ -150,11 +152,6 @@ export function Artwork({
       />
     </div>
   );
-}
-
-/** Keep numeric ranges (2–3) reading left-to-right inside Arabic text. */
-export function isolateRanges(text: string): string {
-  return text.replace(/(\d+)–(\d+)/g, "\u2066$1–$2\u2069");
 }
 
 /** Meaningful Arabic alt for every cover (I-24): the owner's alt when he
@@ -635,17 +632,14 @@ export function RelatedProducts({ items }: { items: CardItem[] }) {
   );
 }
 
-/** One stop in the product gallery: a picture, or the product's clip. */
-type Slide = { id: string; label: string; alt: string; clip?: ProductVideoData };
+/** One picture in the product gallery. */
+type Slide = { id: string; label: string; alt: string };
 
 export function ProductPhotos({ product }: { product: Listing }) {
   const own = productGallery(product);
   // Our own illustration joins our own pictures, never the owner's uploads.
   const life = own.length > 0 && own.every((image) => isBundledImage(image.id)) ? lifePhotoOf(product.id) : undefined;
   const images: Slide[] = [...own.map(({ id, label, alt }) => ({ id, label, alt })), ...(life ? [{ id: life.file, label: "في الاستخدام", alt: life.alt }] : [])];
-  // The clip is the second thing to see, where a phone shows it at once.
-  const clip = resolveRotation(product) ?? resolveProductVideo(product);
-  if (clip && images.length) images.splice(1, 0, { id: clip.src, label: "فيديو", alt: clip.alt, clip });
   const [active, setActive] = useState(0);
   const [before, setBefore] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
@@ -696,13 +690,11 @@ export function ProductPhotos({ product }: { product: Listing }) {
         }}
       >
         {/* The picture before stays under the new one until that is there. */}
-        {under && !under.clip && !current.clip && (
+        {under && (
           <div className="gallery-under" aria-hidden="true"><Artwork size="main" eager image={under.id} focus={focusOf(under)} /></div>
         )}
-        {current.clip
-          ? <ProductVideo key={current.id} video={current.clip} productName={product.name} />
-          : <Artwork key={current.id} size="main" priority fade={before !== null} alt={current.alt} kind={product.artwork}
-              color={under && !under.clip ? "transparent" : product.color} image={current.id} focus={focusOf(current)} />}
+        <Artwork key={current.id} size="main" priority fade={before !== null} alt={current.alt} kind={product.artwork}
+          color={under ? "transparent" : product.color} image={current.id} focus={focusOf(current)} />
         {images.length > 1 && (
           <>
             <button type="button" className="gallery-arrow gallery-prev" aria-label="الصورة اللي قبلها" onClick={() => move(-1)}><ChevronRight aria-hidden="true" /></button>
@@ -710,11 +702,11 @@ export function ProductPhotos({ product }: { product: Listing }) {
             <span className="gallery-counter" aria-live="polite"><bdi>{active + 1} / {images.length}</bdi><span className="sr-only"> · {current.label}</span></span>
           </>
         )}
-        {!current.clip && <button type="button" className="gallery-zoom" aria-pressed={zoomed}
+        <button type="button" className="gallery-zoom" aria-pressed={zoomed}
           aria-label={zoomed ? "تصغير الصورة" : "تكبير الصورة"}
           onClick={() => setZoomed((value) => !value)}>
           {zoomed ? <ZoomOut size={20} aria-hidden="true" /> : <ZoomIn size={20} aria-hidden="true" />}
-        </button>}
+        </button>
       </div>
       {images.length > 1 && (
         <div className="gallery" ref={thumbs}>
@@ -722,26 +714,28 @@ export function ProductPhotos({ product }: { product: Listing }) {
             <button type="button" key={image.id} aria-pressed={index === active}
               aria-label={image.label}
               onClick={() => show(index)}>
-              {image.clip ? <ClipThumb clip={image.clip} />
-                : <Artwork size="thumb" image={image.id} kind={product.artwork} alt={image.label} focus={focusOf(image)} />}
+              <Artwork size="thumb" image={image.id} kind={product.artwork} alt={image.label} focus={focusOf(image)} />
             </button>
           ))}
         </div>
       )}
-      <p className="gallery-disclosure">{clip ? "الصور والفيديو للتوضيح" : "الصور للتوضيح"}، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
+      <p className="gallery-disclosure">الصور للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
+      <ProductMotion product={product} />
     </div>
   );
 }
 
-/** The still of the clip with a play mark. Our own stills have a small copy. */
-function ClipThumb({ clip }: { clip: ProductVideoData }) {
-  const small = clip.poster.replace(/^\/shop\/motion\/(?=[^/]+$)/, "/shop/motion/w320/");
+/** The product's clip, in its own place under the pictures and never among
+ * them (owner, 24 and 30 December 2026). On a phone it follows the choices. */
+function ProductMotion({ product }: { product: Listing }) {
+  const clip = resolveRotation(product) ?? resolveProductVideo(product);
+  if (!clip) return null;
   return (
-    <span className="artwork clip-thumb">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {clip.poster && <img src={versioned(small)} alt="" loading="lazy" decoding="async" />}
-      <Play size={20} aria-hidden="true" />
-    </span>
+    <section className="product-motion" aria-label={`فيديو ${product.name}`}>
+      <h2>شوفه من كل ناحية</h2>
+      <ProductVideo video={clip} productName={product.name} />
+      <p>فيديو توضيحي، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
+    </section>
   );
 }
 
@@ -1021,6 +1015,7 @@ function Listing({
   const [items, setItems] = useState<CardItem[]>(initial.items);
   const [total, setTotal] = useState(initial.total);
   const [suggestions, setSuggestions] = useState(initial.suggestions ?? []);
+  const [bundle, setBundle] = useState(initial.bundle);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<"list" | "more">();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1028,6 +1023,7 @@ function Listing({
   const categories = visibleCategoryList(catalog);
   const activeCategory = categories.find((c) => c.id === category);
   const activeSector = sectors.find((s) => s.id === sectorId);
+  const sectorPhoto = activeSector && !query && !category ? sectorPhotos[activeSector.id] : undefined;
   const filters = {
     q: query || undefined,
     category,
@@ -1049,6 +1045,7 @@ function Listing({
       if (requestSeq.current !== seq) return;
       setTotal(page.total);
       setSuggestions(page.suggestions ?? []);
+      if (!append) setBundle(page.bundle);
       setItems((previous) => (append ? [...previous, ...page.items] : page.items));
     } catch {
       if (requestSeq.current === seq) setFailed(append ? "more" : "list");
@@ -1124,10 +1121,19 @@ function Listing({
             ? <><Link href="/products">المطبوعات</Link> <span aria-hidden="true">/</span> <span aria-current="page">{query ? "البحث" : activeSector?.name ?? activeCategory?.name}</span></>
             : <span aria-current="page">كل المطبوعات</span>}
         </nav>
-        <h1 className="page-title">{title}</h1>
-        <p className="lead">{lead}</p>
+        <div className={sectorPhoto ? "sector-head" : undefined}>
+          <div>
+            <h1 className="page-title">{title}</h1>
+            <p className="lead">{lead}</p>
+          </div>
+          {sectorPhoto && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, 100vw" alt={sectorPhoto.alt} width={640} height={480} />
+          )}
+        </div>
       </div>
       <div className="container">
+        {bundle && !query && <SectorBundle key={bundle.name} bundle={bundle} />}
         <div className="listing-tools">
           <p className="result-count" role="status">
             {busy ? "جاري التحميل…" : productsCount(total)}

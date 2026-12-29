@@ -181,7 +181,10 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   /** What the customer is asked to confirm: print, code and delivery. */
   const due = priceOf(summary?.total) ?? total;
 
-  const { closed: closeNext, ...whatNext } = useWhatNext();
+  const { closed: closeNext, ...whatNext } = useWhatNext({
+    replyTime: catalog.settings.replyTime,
+    sendDesign: lines.some((item) => item.design === DESIGN_READY && !item.files?.length),
+  });
   const begun = useRef(false);
   const setField = (field: keyof CustomerDraft) =>
     (event: { target: { value: string } }) => {
@@ -448,7 +451,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
               {whatNext.panel}
               <small className="muted">
                 الرسالة هتتفتح في واتساب وانت اللي بتبعتها. السلة هتفضل محفوظة لحد ما تمسحها،
-                والطلب بيتأكد لما نرد عليك. مفيش دفع أونلاين أو دفع عند الاستلام.
+                والطلب بيتأكد لما نرد عليك. <Link className="text-link" href="/policies#pay">إزاي هتدفع وهتستلم؟</Link>
               </small>
             </aside>
           </div>

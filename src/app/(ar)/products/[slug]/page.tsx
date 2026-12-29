@@ -7,6 +7,7 @@ import { publicCatalogForState } from "@/lib/pricing";
 import { productPage, shellCatalog } from "@/lib/listing";
 import { ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
 import { ProductConfigurator } from "@/components/v2/product";
+import { OurWork } from "@/components/v2/trust";
 import { ProductDetailsSection } from "@/components/product-details";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import listings from "@/lib/listings.json";
@@ -108,6 +109,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
       <ProductDetailsSection product={product} />
+      <OurWork proof={catalog} slug={product.slug} />
       <RelatedProducts items={related} />
     </StoreFrame>
   );

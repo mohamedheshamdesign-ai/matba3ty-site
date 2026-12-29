@@ -820,3 +820,8 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .design-file-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 260px; }
 .design-file-links bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .design-file-links svg { flex: none; }
+.proof-name { display: inline-flex; align-items: center; gap: 12px; }
+.proof-name img { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; }
+/* A tick with its sentence. */
+.he-check { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.he-check input[type="checkbox"] { flex: none; margin: 0; }

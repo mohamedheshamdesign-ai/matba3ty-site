@@ -29,6 +29,7 @@ import { DesignUpload } from "./design-upload";
 import { WhatsAppIcon } from "./storefront";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
 import { rememberOrder } from "./recent";
+import { LeadTime, PayAndDeliver } from "./trust";
 import { CountingPrice, flyToCart, useWhatNext } from "./motion";
 import { SizeGuide } from "./size-guide";
 import { readPrintSize } from "@/lib/size-guide";
@@ -278,7 +279,10 @@ export function ProductConfigurator({ catalog, product }: {
   const [cartState, setCartState] = useState<"idle" | "busy" | "saved">("idle");
   const [error, setError] = useState("");
   const panelRef = useRef<HTMLElement | null>(null);
-  const whatNext = useWhatNext();
+  const whatNext = useWhatNext({
+    replyTime: catalog.settings.replyTime,
+    sendDesign: design === "ready" && !files.length,
+  });
 
   const picks = normalizeSelections(groups, line.selectedChoices);
   const lineKey = JSON.stringify(line);
@@ -574,6 +578,7 @@ export function ProductConfigurator({ catalog, product }: {
             <strong>{quoteMode ? "السعر" : `إجمالي ${quantityText}`}</strong>
             <bdi className="price"><CountingPrice amount={price} text={priceText} /></bdi>
           </div>
+          <LeadTime product={product} categories={catalog.categories} />
           {price !== null && (
             <>
               <p className="price-per-piece">
@@ -628,7 +633,7 @@ export function ProductConfigurator({ catalog, product }: {
         )}
         <CustomerFields customer={customer}
           onChange={(next) => { setCustomer(next); saveCustomer(next); }} />
-        <small>هنجهّزلك رسالة بكل اختياراتك، والطلب بيتأكد معاك على واتساب. مفيش دفع أونلاين أو دفع عند الاستلام.</small>
+        <small>هنجهّزلك رسالة بكل اختياراتك، والطلب بيتأكد معاك على واتساب.</small>
         {whatsapp && groups.length > 0 && (
           <small>
             عايز مواصفات مختلفة؟{" "}
@@ -644,6 +649,7 @@ export function ProductConfigurator({ catalog, product }: {
           </small>
         )}
       </section>
+      <PayAndDeliver catalog={catalog} />
     </div>
   );
 }

@@ -12,6 +12,8 @@ export async function exportWorkbook(config: ShopConfig, includeSettings = true)
   workbook.creator = "Matba3ty";
   for (const section of sections) {
     if (section === 'settings' && !includeSettings) continue;
+    // Photos and permissions are decided one by one, not in a sheet.
+    if (section === "work" || section === "reviews") continue;
     const sheet = workbook.addWorksheet(section, {
       views: [{ rightToLeft: true }],
     });

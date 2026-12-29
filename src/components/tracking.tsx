@@ -468,7 +468,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               </p>
             )}
             {order.payment === "whatsapp" ? (
-              <p>تأكيد الطلب بيتم مع خدمة العملاء على واتساب. مفيش دفع أونلاين.</p>
+              <p>تأكيد الطلب بيتم مع خدمة العملاء على واتساب.</p>
             ) : order.payment !== "cod" && (
               <p>
                 {isStaging()

@@ -1,5 +1,6 @@
 import { isShown } from "./product-visibility";
 import "server-only";
+import { publicWork } from "./proof";
 import type { Staff } from "./schema";
 import { currentStaff, digest, HttpError } from "./security";
 import { maxRegistryBytes, maxVideoBytes, maxWebpBytes, mediaId, mediaIsIntact } from "./media-id";
@@ -184,6 +185,7 @@ export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
     );
   const home = config.settings.home;
   return (
+    publicWork(config).some((item) => item.photo === id) ||
     (home?.heroImage === id && !home.hidden?.includes("hero")) ||
     (home?.promoImage === id && !home.hidden?.includes("promo"))
   );

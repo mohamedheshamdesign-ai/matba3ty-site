@@ -93,8 +93,9 @@ describe("ui rebuild v2: honest price and one clear path", () => {
       expect(source).not.toContain("ادفع أونلاين");
     }
     expect(storefront).toContain("visibleHomeFaq(content?.faq, slice.anchors)");
-    expect(read("src/lib/home-faq.ts")).toContain("مفيش دفع أونلاين");
-    expect(product).toContain("مفيش دفع أونلاين أو دفع عند الاستلام");
+    // How to pay is said once, in the owner's words or as «agreed on WhatsApp».
+    expect(read("src/lib/home-faq.ts")).toContain("بنتفق معاك على طريقة الدفع على واتساب");
+    expect(product).toContain("<PayAndDeliver");
   });
 
   it("home is single-purpose sections without repeating the catalog", () => {

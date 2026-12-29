@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { StoreFrame } from "@/components/v2/storefront";
+import { OurWork } from "@/components/v2/trust";
 import { publicCatalogForState } from "@/lib/pricing";
 import { shellCatalog } from "@/lib/listing";
+import { proofFor } from "@/lib/proof";
 import { readState } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 import {pageData,pageInfo} from '@/lib/discoverability';
 const about = 'مطبعتي مطبعة أونلاين في مصر: اختار المطبوعات والمواصفات من الموقع، وراجع التصميم معانا، والسعر والتنفيذ بيتأكدوا على واتساب قبل ما نبدأ.';
 export const metadata = pageInfo('/about','إحنا مين وإزاي بنطبع طلبك',about);
 export default async function About() {
-  const catalog = shellCatalog(publicCatalogForState(await readState()));
+  const full = publicCatalogForState(await readState());
+  const catalog = shellCatalog(full);
   return (
     <StoreFrame catalog={catalog}>
       <script type="application/ld+json" dangerouslySetInnerHTML={pageData('AboutPage','/about','عن مطبعتي',about)} />
@@ -30,6 +33,7 @@ export default async function About() {
           </Link>
         </div>
       </article>
+      <OurWork proof={proofFor(full)} />
     </StoreFrame>
   );
 }

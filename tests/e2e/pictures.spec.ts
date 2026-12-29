@@ -2,42 +2,38 @@ import { expect, test } from "@playwright/test";
 
 // Pictures, clips and small movements, as a customer meets them.
 
-test("the clip is second in the gallery, plays there, and has its own pause", async ({ page }) => {
+test("the clip has its own place under the pictures, plays there, and has its own pause", async ({ page, isMobile }) => {
   await page.goto("/products/flyers");
-  const main = page.locator(".gallery-main");
-  await expect(main.locator("video")).toHaveCount(0);
-  await expect(page.locator(".gallery button").nth(1)).toHaveAccessibleName("فيديو");
-  await page.getByRole("button", { name: "الصورة اللي بعدها" }).click();
-  const video = main.locator("video");
+  await expect(page.locator(".gallery-main video")).toHaveCount(0);
+  await expect(page.locator(".gallery").getByRole("button", { name: "فيديو" })).toHaveCount(0);
+  const clip = page.locator(".product-motion"), video = clip.locator("video");
+  const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+  expect(await top(".product-motion")).toBeGreaterThan(await top(".gallery-disclosure"));
+  // On a phone the choices come first, then the clip.
+  if (isMobile) expect(await top(".product-motion")).toBeGreaterThan(await top(".price-panel"));
+  await clip.scrollIntoViewIfNeeded();
   await expect.poll(() => video.evaluate((clip: HTMLVideoElement) => !clip.paused && clip.muted)).toBe(true);
   await page.getByRole("button", { name: /^وقّف الفيديو/ }).click();
   await expect.poll(() => video.evaluate((clip: HTMLVideoElement) => clip.paused)).toBe(true);
   await page.getByRole("button", { name: /^شغّل الفيديو/ }).click();
   await expect.poll(() => video.evaluate((clip: HTMLVideoElement) => clip.paused)).toBe(false);
-  // Leaving the clip leaves no player behind.
-  await page.getByRole("button", { name: "الصورة اللي بعدها" }).click();
-  await expect(video).toHaveCount(0);
-  await expect(main.locator("img").last()).toHaveJSProperty("complete", true);
-});
-
-test("the keyboard, a pause and the thumbnails keep their place", async ({ page }) => {
-  await page.goto("/products/flyers");
-  await page.getByRole("button", { name: "تكبير الصورة" }).focus();
-  await page.keyboard.press("ArrowLeft");
-  const video = page.locator(".gallery-main video");
-  await expect(video).toHaveCount(1);
-  await expect(page.locator(".gallery-main")).toBeFocused();
   // Paused is not stopped: it goes on from the same moment.
   await expect.poll(() => video.evaluate((clip: HTMLVideoElement) => clip.currentTime)).toBeGreaterThan(0.6);
   await page.getByRole("button", { name: /^وقّف الفيديو/ }).click();
   const paused = await video.evaluate((clip: HTMLVideoElement) => clip.currentTime);
   await page.waitForTimeout(300);
   expect(await video.evaluate((clip: HTMLVideoElement) => clip.currentTime)).toBeCloseTo(paused, 1);
+});
+
+test("the keyboard and the thumbnails keep their place", async ({ page }) => {
+  await page.goto("/products/flyers");
+  await page.getByRole("button", { name: "تكبير الصورة" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".gallery-main")).toBeFocused();
+  await expect(page.locator(".gallery button").nth(1)).toHaveAttribute("aria-pressed", "true");
   // Every thumbnail is whole while its picture is on the stage.
   const count = await page.locator(".gallery button").count(), top = await page.evaluate(() => window.scrollY);
-  for (let at = 3; at < count; at++) await page.keyboard.press("ArrowLeft");
+  for (let at = 2; at < count; at++) await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".gallery button").last()).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.locator(".gallery").evaluate((row) => {
     const [a, b] = [row.getBoundingClientRect(), row.lastElementChild!.getBoundingClientRect()];
@@ -68,12 +64,12 @@ test.describe("less motion", () => {
     await expect(page.getByRole("button", { name: "شغّل الحركة" })).toBeVisible();
     await expect(page.locator(".hero-stage-line")).toHaveCount(0);
     await page.goto("/products/flyers");
-    await page.getByRole("button", { name: "الصورة اللي بعدها" }).click();
+    await page.locator(".product-motion").scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: /^شغّل الفيديو/ })).toBeVisible();
     expect(clips).toEqual([]);
     // Asked for by hand, it plays.
     await page.getByRole("button", { name: /^شغّل الفيديو/ }).click();
-    await expect.poll(() => page.locator(".gallery-main video").evaluate((clip: HTMLVideoElement) => clip.paused)).toBe(false);
+    await expect.poll(() => page.locator(".product-motion video").evaluate((clip: HTMLVideoElement) => clip.paused)).toBe(false);
     // The price changes at once, with no numbers in between.
     await page.locator(".quantity-table button").nth(2).click();
     await expect(page.locator(".price-panel .counting-shown")).toHaveText("");

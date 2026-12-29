@@ -64,6 +64,13 @@ export const lifePhotos = {
   },
 } satisfies Record<string, LifePhoto>;
 
+/** The picture at the top of a sector page. A sector without a right one, such
+ * as gifts, has none. */
+export const sectorPhotos: Record<string, LifePhoto> = {
+  companies: lifePhotos.office, restaurants: lifePhotos.cafe, medical: lifePhotos.clinic,
+  exhibitions: lifePhotos.expo, "design-sector": lifePhotos.design,
+};
+
 /** The picture of a product in real use, if there is one. */
 export function lifePhotoOf(id: string): LifePhoto | undefined {
   const all: LifePhoto[] = Object.values(lifePhotos);

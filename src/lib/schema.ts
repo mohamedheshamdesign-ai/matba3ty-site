@@ -301,11 +301,40 @@ export const discountSchema = z.object({
   expires: z.iso.datetime(),
   active: z.boolean(),
 });
+export const REVIEW_SOURCES = ["واتساب", "فيسبوك", "إنستجرام", "جوجل", "كلمنا بنفسه"] as const;
+/** A photo of a job the shop really printed. */
+export const workSchema = z.object({
+  id,
+  photo: z.string().max(100).default(""),
+  name: z.string().trim().max(120).default(""),
+  note: z.string().trim().max(300).default(""),
+  productId: z.string().max(100).default(""),
+  permission: z.boolean().default(false),
+  visible: z.boolean().default(true),
+});
+export const reviewSchema = z.object({
+  id,
+  name: z.string().trim().max(120).default(""),
+  text: z.string().trim().max(600).default(""),
+  source: z.enum(["", ...REVIEW_SOURCES]).default(""),
+  permission: z.boolean().default(false),
+  visible: z.boolean().default(true),
+});
 export const settingsSchema = z.object({
   home: homeSchema.optional(),
   about: z.string().max(4000).default(""),
   policyNote: z.string().max(4000).default(""),
   artworkNote: z.string().max(4000).default(""),
+  // Trust texts and contact details. Empty means the shop says nothing: no
+  // default here may ever become a promise.
+  paymentNote: z.string().trim().max(600).default(""),
+  deliveryNote: z.string().trim().max(600).default(""),
+  reprintNote: z.string().trim().max(1500).default(""),
+  replyTime: z.string().trim().max(120).default(""),
+  hours: z.string().trim().max(200).default(""),
+  phone: z.string().trim().regex(/^$|^\+?[0-9][0-9 -]{5,18}[0-9]$/).default(""),
+  mapUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(500)]).default(""),
+  registration: z.string().trim().max(200).default(""),
   shopName: title,
   headline: title,
   description: z.string().max(500),
@@ -387,6 +416,9 @@ export const configSchema = z
     choiceFit20261229Applied: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
+    // Real work and reviews: empty until the owner adds them, never seeded.
+    work: z.array(workSchema).max(60).default([]),
+    reviews: z.array(reviewSchema).max(60).default([]),
     settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
@@ -399,6 +431,8 @@ export const configSchema = z
       config.products,
       config.choiceGroups,
       config.shipping,
+      config.work,
+      config.reviews,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
         ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });

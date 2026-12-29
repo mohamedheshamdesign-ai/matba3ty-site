@@ -12,6 +12,7 @@ import { approvedStart } from "./price-approval";
 import { selectionKey } from "./combination-price";
 import { autoCombinationPrices, autoPriceForSelection, pricedSize } from "./auto-pricing";
 import { visibleCategories } from "./categories";
+import { publicReviews, publicWork } from "./proof";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
 import {
   resolveCustomerChoices,
@@ -24,6 +25,14 @@ import {
 } from "./customer-choices";
 
 export type PriceState = "confirmed" | "quote";
+
+/** The first card weights were described with a word that does not help
+ * anyone choose. Only that exact stored text is replaced; whatever the owner
+ * writes in the dashboard is shown as written. */
+const PLAIN_HINTS: Record<string, { from: string; to: string }> = {
+  "card-paper-300": { from: "اختيار مقترح", to: "كفاية لمعظم المحلات" },
+  "card-paper-350": { from: "أتقل وأفخم — السعر يُأكد على واتساب", to: "أسمك وبيقف في الإيد" },
+};
 
 /**
  * A line that cannot carry an honest direct price (quote-mode product, or a
@@ -505,6 +514,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     const opening = displayCombinations(product).filter((entry) => Number(entry.price) > 0)
       .sort((a, b) => Number(a.price) - Number(b.price))[0]?.selections;
     const hintOf = (group: { id: string; defaultValueId: string }, value: { id: string; hint: string }) => {
+      const plain = PLAIN_HINTS[value.id];
+      if (plain && plain.from === value.hint.trim()) return plain.to;
       const hint = fixSalesClaim(value.hint);
       const open = opening?.find((entry) => entry.groupId === group.id)?.valueId ?? group.defaultValueId;
       return hint === "اختيار مقترح" && open !== value.id ? "" : hint;
@@ -633,6 +644,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     finishing: config.finishing.filter(item => visibleProducts.some(p => p.finishingIds.includes(item.id)))
       .map(({ id, name }) => ({ id, name })),
     shipping: config.shipping.filter((item) => item.enabled),
+    work: publicWork(config),
+    reviews: publicReviews(config),
     settings: {
       home,
       shopName:config.settings.shopName,
@@ -641,6 +654,14 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       about:config.settings.about,
       policyNote:config.settings.policyNote,
       artworkNote:config.settings.artworkNote,
+      paymentNote: config.settings.paymentNote ?? "",
+      deliveryNote: config.settings.deliveryNote ?? "",
+      reprintNote: config.settings.reprintNote ?? "",
+      replyTime: config.settings.replyTime ?? "",
+      hours: config.settings.hours ?? "",
+      phone: config.settings.phone ?? "",
+      mapUrl: config.settings.mapUrl ?? "",
+      registration: config.settings.registration ?? "",
       banner:config.settings.banner,
        // Shown once the owner fills it in; the private preview keeps it hidden.
        email:isStaging() ? "" : config.settings.email,

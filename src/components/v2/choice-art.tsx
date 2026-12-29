@@ -9,6 +9,16 @@ const MEDIA = `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/choices`;
 const PAPERS = [60, 70, 80, 90, 100, 115, 120, 130, 150, 170, 200, 250];
 const CARDS = [300, 350];
 
+/** Small, medium and large of one box kind. Boxes that are not listed show
+ * their size as words: another kind's picture would be a wrong promise. */
+const BOX_KIND: Record<string, string> = {
+  "printing-boxes": "box", "pizza-boxes": "pizza", "mailer-boxes": "mailer", "shipping-boxes": "shipping",
+  "pillow-gift-boxes": "pillow", "rigid-gift-boxes": "rigid", "food-boxes": "food",
+};
+/** The banner on a wall stands for these only. Canvas, stickers for glass and
+ * tablecloths use the size drawing under the choices. */
+const WALL_BANNERS = new Set(["shop-printing-banners", "printing-banners", "shop-printing-flex", "printing-flex", "fabric-banners"]);
+
 const BY_ID: Record<string, string> = {
   "one-side": "one-side", "two-sides": "two-sides",
   "no-lamination": "lamination-none", "matte-lamination": "lamination-matte", "gloss-lamination": "lamination-gloss",
@@ -27,8 +37,12 @@ function near(weights: number[], gsm: number) {
 }
 
 export function choicePicture(groupId: string, value: { id: string; label: string }, productSlug = ""): string | undefined {
+  if (/^size-\dx\d$/.test(value.id) && !WALL_BANNERS.has(productSlug)) return undefined;
   if (Object.hasOwn(BY_ID, value.id)) return BY_ID[value.id];
-  if (/^bag-[sml]$/.test(value.id)) return /box/.test(productSlug) ? value.id.replace("bag", "box") : value.id;
+  if (/^bag-[sml]$/.test(value.id)) {
+    if (/box/.test(productSlug)) return BOX_KIND[productSlug] && value.id.replace("bag", BOX_KIND[productSlug]);
+    return /bag/.test(productSlug) ? value.id : undefined;
+  }
   const gsm = /paper/.test(groupId) ? Number(value.label.match(/(\d{2,3})\s*(?:جرام|جم)/)?.[1]) : 0;
   if (!gsm) return undefined;
   const card = near(CARDS, gsm);

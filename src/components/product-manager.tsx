@@ -8,7 +8,7 @@ import { api, egp, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
 import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
-import { priceApprovalSummary } from "@/lib/price-approval";
+import { priceApprovalSummary, speakingPacks } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
@@ -709,6 +709,7 @@ function ProductPreview({ product, config }: { product: Product; config: ShopCon
   const settled = useDeferredValue(product);
   const from = useMemo(() => startingPriceInfo({
     ...settled,
+    packs: speakingPacks(config, settled),
     customerChoices: resolveCustomerChoices(config, settled),
     combinationPrices: settled.saleMode !== "detailed" ? []
       : settled.pricingMode === "auto" ? autoCombinationPrices(config, settled).entries : settled.combinationPrices,

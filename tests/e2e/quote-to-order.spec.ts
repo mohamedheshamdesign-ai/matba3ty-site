@@ -82,7 +82,7 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await customer.goto(link);
     await customer.getByRole("button", { name: /متابعة الطلب المرتبط/ }).click();
     const track = customer.locator(".tracking-wrap section[aria-live]").first();
-    await expect(track).toContainText("بنراجع تصميمك");
+    await expect(track).toContainText("معاينة تصميمك جاهزة");
     const file = customer.waitForEvent("download");
     await track.getByRole("button", { name: "تحميل نسخة المراجعة" }).click();
     await file;
@@ -110,4 +110,63 @@ test("a custom quote becomes an order and ends with its money written down", asy
     await fits(staff);
     await staff.screenshot({ path: info.outputPath("money.png"), fullPage: true });
   } finally { await staff.close(); await phone.close(); }
+});
+
+test("typed work survives, and nothing saved is called unsaved", async ({ employee, page: buyer, baseURL }) => {
+  const headers = { Origin: new URL(baseURL!).origin };
+  const name = `Fictional draft ${randomUUID().slice(0, 8)}`;
+  const staff = await employee.newPage();
+  const dialogs: string[] = [];
+  staff.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
+  try {
+    const asked = await buyer.request.post("/api/v1/quotations", { headers, data: {
+      key: randomUUID(), name, phone: "01000000000", destination: "الجيزة",
+      items: [{ product: "", quantity: 3, files: [], notes: "بند تجريبي" }],
+    } });
+    const { number, token } = await asked.json();
+    await buyer.request.post("/api/v1/whatsapp-leads", { headers, data: { origin: "product", productName: name, choices: "ورق أصفر · الكمية: 100", quantity: 100 } });
+
+    await staff.goto("/admin");
+    let quote = await openQuote(staff, number);
+    await quote.getByLabel(/إجمالي العرض شامل التسليم/).fill("١٥٠٠");
+    await quote.getByLabel(/المواصفات المتفق عليها/).fill("نص لسه ما اتبعتش");
+    await openSection(staff, "orders");
+    quote = await openQuote(staff, number);
+    await expect(quote.getByLabel(/إجمالي العرض شامل التسليم/)).toHaveValue("1500");
+    await expect(quote.getByLabel(/المواصفات المتفق عليها/)).toHaveValue("نص لسه ما اتبعتش");
+    await quote.getByRole("button", { name: "نشر العرض للعميل" }).click();
+
+    // The shop takes the offer back while the customer is reading it.
+    await buyer.goto(`/track#q=${number}&t=${token}`);
+    const offer = buyer.locator("#quotes article");
+    await expect(offer).toContainText("1,500");
+    await quote.getByRole("button", { name: /اسحب العرض/ }).click();
+    await expect(quote.getByRole("button", { name: "نشر العرض للعميل" })).toBeVisible();
+    await offer.getByRole("button", { name: "أوافق على العرض" }).click();
+    await expect(offer).toContainText("المطبعة بتعدّل العرض");
+    await expect(offer).toContainText(number);
+
+    // A press becomes an order; the old quantity stays out of the words.
+    dialogs.length = 0;
+    await openSection(staff, "leads");
+    await staff.getByRole("searchbox", { name: /ابحث|بحث/ }).last().fill(name);
+    await staff.locator("#main").getByRole("button", { name: "سجّله طلب" }).first().click();
+    const form = staff.getByRole("form", { name: "طلب جديد" });
+    await expect(form.getByLabel("المواصفات")).toHaveValue("ورق أصفر");
+    await form.getByLabel("اسم العميل").fill(name);
+    await form.getByLabel("رقم الموبايل").fill("01000000000");
+    await form.getByLabel("السعر كله").fill("250");
+    await form.getByLabel("العنوان بالتفصيل").fill("شارع تجريبي 12، الدور التالت");
+    await form.getByText("مستنيينه من العميل").click();
+    await form.getByRole("button", { name: /سجّل الطلب/ }).click();
+    await expect(staff.getByRole("status", { name: "الطلب اتسجّل" })).toBeVisible();
+
+    // Leaving the saved order for another job asks nothing.
+    await openSection(staff, "customers");
+    await staff.locator("#main").getByRole("searchbox").last().fill(name);
+    await staff.locator("#main").getByRole("button", { name: new RegExp(name) }).first().click();
+    await staff.locator("#main").getByRole("button", { name: /كرّر/ }).first().click();
+    await expect(form.getByLabel("السعر كله")).toHaveValue("250");
+    expect(dialogs).toEqual([]);
+  } finally { await staff.close(); }
 });

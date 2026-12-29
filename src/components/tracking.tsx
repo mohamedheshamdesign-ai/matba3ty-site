@@ -128,9 +128,13 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           },
       );
     } catch (err) {
-      setQError((err as Error).message);
-      setQuote(undefined);
-      setAuthorizedQuote(undefined);
+      // A refused answer keeps the offer on the page, in its newest state.
+      const latest = decision && await api<Quote>("quotations", { number: reference, token: code, action: "lookup" }).catch(() => undefined);
+      setQError(!latest || latest.status === quote?.status && latest.version === quote?.version ? (err as Error).message
+        : latest.status === "pending" ? "المطبعة بتعدّل العرض ده دلوقتي. افتح الرابط تاني بعد شوية وهتلاقي العرض الجديد."
+        : latest.status === "offered" ? "العرض اتغيّر. ده آخر نسخة منه، راجعها قبل ما توافق." : "ده آخر وضع للعرض.");
+      if (!decision) setAuthorizedQuote(undefined);
+      if (latest || !decision) setQuote(latest || undefined);
     } finally {
       setBusy(false);
     }
@@ -401,8 +405,10 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
         {order && (
           <section className="panel stack" aria-live="polite">
             <div className="track-status-head">
-              <h2 className="track-status-sentence">{customerStatus(order)}</h2>
-              <p className="muted">{nextStep(order)}</p>
+              <h2 className="track-status-sentence">{proofReady(order) ? "معاينة تصميمك جاهزة" : customerStatus(order)}</h2>
+              {proofReady(order)
+                ? <p>حمّلها وراجعها، وبعدها وافق عليها عشان نبدأ الطباعة. <a className="text-link" href="#proof">راجع المعاينة</a></p>
+                : <p className="muted">{nextStep(order)}</p>}
               <p className="order-ref">
                 <span>رقم الطلب:</span> <strong dir="ltr">{order.number}</strong>{" "}
                 <CopyButton value={order.number} label="نسخ رقم الطلب" />
@@ -439,7 +445,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                       <span className="track-stage-body">
                         <b>{stage.label}</b>
                         {state === "current" && stage.currentLabel?.[order.status] && (
-                          <small>{order.delivery === "pickup" && order.status === "ready" ? "جاهز، ومستنيك تستلمه" : stage.currentLabel[order.status]}</small>
+                          <small>{order.delivery === "pickup" && order.status === "ready" ? "جاهز، ومستنيك تستلمه" : proofReady(order) ? "المعاينة جاهزة ومستنية موافقتك" : stage.currentLabel[order.status]}</small>
                         )}
                         {entry && (
                           <small>{new Date(entry.date).toLocaleString("ar-EG-u-nu-latn")}</small>
@@ -497,6 +503,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
               ) : (
                 <>
                   <button
+                    id="proof"
                     disabled={busy}
                     className="button secondary"
                     onClick={() => respond("download")}
@@ -619,7 +626,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
             <button className="button" disabled={busy}>
               {busy ? "جاري البحث…" : "راجع عرض السعر"}
             </button>
-            {qError && (
+            {qError && !quote && (
               <p role="alert" className="error">
                 {qError}
               </p>
@@ -627,6 +634,7 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
           </form>
           {quote && (
             <article className="panel stack brief" aria-live="polite">
+              {qError && <p role="alert" className="error">{qError}</p>}
               <QuoteSummary quote={quote} />
               {quote.status === "offered" && dayPassed(quote.offer?.validUntil) && (
                 <p className="notice">مدة العرض انتهت. كلّمنا على واتساب وهنبعتلك عرض محدّث.</p>
@@ -722,6 +730,8 @@ function stageIndex(status: OrderStatus): number {
   return index < 0 ? 0 : index;
 }
 
+/** The shop sent a proof and waits for this customer. */
+const proofReady = (order: Tracked) => order.status === "design_review" && !!order.proof && !order.proof.feedback;
 const nextStep = (order: Pick<Tracked, "status" | "delivery" | "typedPrice">) =>
   order.delivery === "pickup" && order.status === "ready" ? "الطباعة خلصت. كلّمنا على واتساب قبل ما تيجي تستلمه."
   : order.typedPrice && order.status === "delivered" ? "تم التسليم. شكرًا إنك طبعت معانا."

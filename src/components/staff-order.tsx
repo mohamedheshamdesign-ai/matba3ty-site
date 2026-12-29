@@ -32,30 +32,36 @@ type Saved = { number: string; id?: string; total?: string; token?: string };
 const cents = (value: string) => Math.round(Number(value || 0) * 100);
 const newLine = (line: Partial<Line> = {}): Line => ({ id: crypto.randomUUID(), product: "", title: "", options: "", quantity: "", price: "", ...line });
 
+/** The quantity has its own field; an old number left in the words prints wrong. */
+const withoutQuantity = (options: string) =>
+  options.split(" · ").filter((part) => !/^الكمية\s*:/.test(part.trim())).join(" · ");
+
 function firstLines({ quote, lead, repeat }: StaffStart): Line[] {
   if (quote) return quote.items.map((item, index) => newLine({
     product: item.product, title: item.title, quantity: String(item.quantity),
     price: quote.offerAmounts?.[index] ?? (quote.items.length === 1 ? quote.offer?.total ?? "" : ""),
   }));
   if (repeat) return repeat.lines.map((line) => newLine({
-    title: line.productName, options: line.options, quantity: String(line.quantity), price: line.price,
+    title: line.productName, options: withoutQuantity(line.options), quantity: String(line.quantity), price: line.price,
   }));
   if (!lead) return [];
   if (lead.lines?.length) return lead.lines.map((line) => newLine({
-    title: line.name, options: line.options, quantity: String(line.quantity ?? ""), price: line.price ?? "",
+    title: line.name, options: withoutQuantity(line.options), quantity: String(line.quantity ?? ""), price: line.price ?? "",
   }));
   return lead.productName ? [newLine({
-    product: lead.productId ?? "", title: lead.productName, options: lead.choices ?? "",
+    product: lead.productId ?? "", title: lead.productName, options: withoutQuantity(lead.choices ?? ""),
     quantity: String(lead.quantity ?? ""), price: lead.shownPrice ?? "",
   })] : [];
 }
 
-export function StaffOrder({ start, products, refresh, close, openOrder, openQuote }: {
+export function StaffOrder({ start, products, refresh, close, done, openOrder, openQuote }: {
   start: StaffStart;
   products: { id: string; name: string }[];
   refresh: () => Promise<unknown>;
   /** Leaves this form empty again. */
   close: () => void;
+  /** The order is written down: nothing here is waiting to be saved. */
+  done: () => void;
   openOrder: (saved: { number: string; id?: string }) => void;
   openQuote: (number: string) => void;
 }) {
@@ -85,6 +91,7 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
   const single = quote && !quote.offerAmounts && lines.length === 1;
   const prices = single ? [String((cents(quote.offer!.total) - paidDelivery) / 100)] : lines.map((line) => line.price);
   const total = prices.reduce((sum, price) => sum + cents(price), paidDelivery);
+  const deliveryTooBig = Boolean(single && paidDelivery >= cents(quote.offer!.total));
   const gap = quote?.offer ? cents(quote.offer.total) - total : 0;
   const change = (id: string, next: Partial<Line>) => setLines((list) => list.map((line) => (line.id === id ? { ...line, ...next } : line)));
 
@@ -124,6 +131,7 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
         delivery, shipping: delivery === "paid" ? shipping || "0" : "0", deposit, due, design: design as DesignState, notes, lines: items,
       };
       const result = await api<Saved>("admin/orders/staff", body);
+      done();
       // The list has the order before the button that opens it appears.
       await refresh().catch(() => setError("الطلب اتسجّل، بس القايمة محتاجة تحديث."));
       setSaved(result);
@@ -219,6 +227,7 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
         </div>
         <p className="staff-total">الإجمالي <strong><bdi>{egp(total / 100)}</bdi></strong>
           {Number(deposit) > 0 && total >= cents(deposit) && <small>الباقي بعد العربون <bdi>{egp((total - cents(deposit)) / 100)}</bdi></small>}</p>
+        {deliveryTooBig && <p className="error" role="status">مبلغ التوصيل لازم يكون أقل من إجمالي العرض.</p>}
         {gap !== 0 && <p className="error" role="status">العميل وافق على {egp(quote!.offer!.total)}. المبالغ هنا {gap > 0 ? "أقل" : "أكتر"} بـ {egp(Math.abs(gap) / 100)}.</p>}
       </fieldset>}
 
@@ -241,7 +250,7 @@ export function StaffOrder({ start, products, refresh, close, openOrder, openQuo
       </fieldset>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="job-actions">
-        <button className="button" disabled={busy || gap !== 0}>{busy ? "بنسجّل…" : asQuote ? "افتح العرض وسعّره" : `سجّل الطلب${total ? ` — ${egp(total / 100)}` : ""}`}</button>
+        <button className="button" disabled={busy || gap !== 0 || deliveryTooBig}>{busy ? "بنسجّل…" : asQuote ? "افتح العرض وسعّره" : `سجّل الطلب${total ? ` — ${egp(total / 100)}` : ""}`}</button>
       </div>
     </form>
   );

@@ -1,7 +1,7 @@
 "use client";
 import { isStaging } from "@/lib/staging";
 import { StagingMessage } from "./staging-message";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { staffView } from "@/lib/quotations";
 import { api, egp, UnconfirmedResponse } from "@/lib/client";
 import { offerTotalName, QuoteSummary, quoteLabels, quoteMessage, sayDay } from "./quote-summary";
@@ -19,30 +19,43 @@ function piastres(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
+/** What staff typed for an offer and have not published or saved yet. */
+type Unsent = { total: string; terms: string; explain: boolean; amounts: string[]; version: number; promise: Promised };
+export type UnsentOffers = Map<string, Unsent>;
+
 function OfferForm({
   quote,
+  unsent, id,
   busy,
   publish,
   savedDraft,
 }: {
   quote: ReturnType<typeof staffView>;
+  unsent: UnsentOffers; id: string;
   busy: boolean;
   publish: (total: string, message: string, draftVersion: number, terms:string, amounts:string[]|undefined, promise: Promised) => Promise<void>;
   savedDraft:(draft:OfferDraft)=>void;
 }) {
-  const [total, setTotal] = useState(quote.draft?.total || "");
-  const [terms, setTerms] = useState(quote.draft?.terms || "");
-  const [promise, setPromise] = useState<Promised>({
+  // A newer draft from another device wins over what was left here.
+  const [kept] = useState(() => {
+    const left = unsent.get(id);
+    return left && left.version >= (quote.draft?.version ?? 0) ? left : undefined;
+  });
+  const [total, setTotal] = useState(kept?.total ?? quote.draft?.total ?? "");
+  const [terms, setTerms] = useState(kept?.terms ?? quote.draft?.terms ?? "");
+  const [promise, setPromise] = useState<Promised>(kept?.promise ?? {
     validUntil: quote.draft?.validUntil ?? "", leadTime: quote.draft?.leadTime ?? "", deposit: quote.draft?.deposit ?? "",
   });
   const tooMuch = Number(promise.deposit) > Number(total) && Number(total) > 0;
-  const [explain, setExplain] = useState(quote.draft?.explain || false);
+  const [explain, setExplain] = useState(kept?.explain ?? quote.draft?.explain ?? false);
   const [version, setVersion] = useState(quote.draft?.version || 0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [amounts, setAmounts] = useState<string[]>(() =>
-    quote.draft?.amounts ?? Array(quote.items.length + 1).fill(""),
+    kept?.amounts ?? quote.draft?.amounts ?? Array(quote.items.length + 1).fill(""),
   );
+  useEffect(() => { unsent.set(id, { total, terms, explain, amounts, version, promise }); },
+    [unsent, id, total, terms, explain, amounts, version, promise]);
   const parts = amounts.map(piastres);
   const complete = parts.every((value) => value !== undefined);
   const sum = complete ? parts.reduce((a, b) => a + b, 0) : undefined;
@@ -62,7 +75,7 @@ function OfferForm({
           .join("\n")
       : "";
   const message = [terms.trim(), breakdown].filter(Boolean).join("\n\n");
-  const invalid = message.length > 1000 || (explain && difference !== 0) || tooMuch;
+  const invalid = message.length > 1000 || (explain && difference !== 0) || tooMuch || !delivered;
   return (
     <fieldset className="quote-edit stack" disabled={saving}>
     <form
@@ -75,17 +88,7 @@ function OfferForm({
     >
       <label>
         {offerTotalName} بالجنيه
-        <input
-          name="total"
-          type="number"
-          min="0.01"
-          max="99999999.99"
-          step="0.01"
-          required
-          value={total}
-          onChange={(e) => setTotal(e.target.value)}
-          disabled={busy}
-        />
+        <MoneyInput name="total" required value={total} onChange={setTotal} disabled={busy} />
       </label>
       {quote.items.length > 0 && (
         <label className="row">
@@ -111,22 +114,11 @@ function OfferForm({
                 {item
                   ? `${index + 1}. ${item.title} × ${item.quantity}`
                   : "تكلفة التسليم"}
-                <input
-                  type="number"
+                <MoneyInput
                   name="amount"
-                  inputMode="decimal"
                   required
-                  min="0"
-                  max="99999999.99"
-                  step="0.01"
                   value={value}
-                  onChange={(e) =>
-                    setAmounts(
-                      amounts.map((amount, n) =>
-                        n === index ? e.target.value : amount,
-                      ),
-                    )
-                  }
+                  onChange={(next) => setAmounts(amounts.map((amount, n) => n === index ? next : amount))}
                 />
               </label>
             );
@@ -205,6 +197,7 @@ function OfferForm({
 }
 
 export function QuoteDesk({
+  unsent, owner,
   convert, viewOrder,
   quotes,
   published,
@@ -214,6 +207,9 @@ export function QuoteDesk({
   initialFilter,
   initialQuery,
 }: {
+  /** Kept by the dashboard, so another page does not lose a typed offer. */
+  unsent: UnsentOffers;
+  owner: string;
   convert: (quote: ReturnType<typeof staffView>)=>void;
   viewOrder: (number:string)=>void;
   quotes: ReturnType<typeof staffView>[];
@@ -324,6 +320,7 @@ export function QuoteDesk({
               <OfferForm
                 key={`${q.version}-${q.draft?.version??0}`}
                 quote={q}
+                unsent={unsent} id={`${owner}:${q.number}:${q.version}`}
                 busy={busy || !!uncertain[q.number]}
                 savedDraft={draft=>{savedDraft(q.number,draft);setMessage("اتحفظت المسودة للموظفين فقط.");}}
                 publish={async (total, message, draftVersion, terms, amounts, promise) => {

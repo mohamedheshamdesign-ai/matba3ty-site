@@ -27,7 +27,7 @@ const columns: { title: string; tone: string; statuses: OrderStatus[] }[] = [
   { title: "التصميم", tone: "violet", statuses: ["new", "design_review"] },
   { title: "جاهز للطباعة", tone: "blue", statuses: ["approved"] },
   { title: statusLabels.production, tone: "indigo", statuses: ["production"] },
-  { title: statusLabels.ready, tone: "orange", statuses: ["ready"] },
+  { title: `${statusLabels.ready} أو الاستلام`, tone: "orange", statuses: ["ready"] },
   { title: statusLabels.shipped, tone: "green", statuses: ["shipped"] },
 ];
 

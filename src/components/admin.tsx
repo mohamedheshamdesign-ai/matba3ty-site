@@ -46,6 +46,7 @@ import { SetupHome } from "./setup-home";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
 import { PrivateLinkButton } from "./private-link-button";
+import type { UnsentOffers } from "./quote-desk";
 import type { StaffStart } from "./staff-order";
 import { StagingPaymentResult } from "./staging-controls";
 import { PasswordChange, requestStaffSignOut } from "./password-change";
@@ -154,17 +155,18 @@ export function Admin({ demo }: { demo: boolean }) {
   const [pendingSale,setPendingSale] = useState(false);
   // The order or quote being written down. It stays open behind other pages
   // until it is saved or left on purpose.
-  const [written, setWritten] = useState<{ key: number; start: StaffStart; touched?: boolean; chosen?: boolean }>({ key: 0, start: { kind: "order" } });
+  const [written, setWritten] = useState<{ key: number; start: StaffStart; touched?: boolean; done?: boolean; chosen?: boolean }>({ key: 0, start: { kind: "order" } });
+  const leaveWritten = () => !written.touched || written.done || window.confirm("فيه طلب مفتوح لسه ما اتسجّلش. تسيبه وتبدأ غيره؟");
   const writeDown = (start: StaffStart) => {
-    if (pendingSale || repeated || (written.touched && !window.confirm("فيه طلب مفتوح لسه ما اتسجّلش. تسيبه وتبدأ ده؟"))) {
-      if (pendingSale || repeated) setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول.");
-      return;
-    }
+    if (pendingSale || repeated) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
+    if (!leaveWritten()) return;
     setWritten(({ key }) => ({ key: key + 1, start, touched: true, chosen: true }));
     open("pos");
   };
   const clearWritten = () => setWritten(({ key, chosen }) => ({ key: key + 1, start: { kind: "order" }, chosen }));
   const quickReady = !!data?.salesCatalog?.products.length && !!data.salesCatalog.shipping.length;
+  /** Offers typed but not published yet; they survive a look at another page. */
+  const [unsentOffers] = useState<UnsentOffers>(() => new Map());
   const [repeated,setRepeated] = useState<Data['orders'][number]>();
   const [boardView,setBoardView] = useState(true);
   const [rollView,setRollView] = useState(false);
@@ -959,20 +961,21 @@ export function Admin({ demo }: { demo: boolean }) {
         {tab === "leads" && can("leads") && <LeadList data={data} action={action} busy={busy} make={can("orders") ? writeDown : undefined}
           openOrder={(number) => open("orders", { search: number, id: data.orders.find((order) => order.number === number)?.id })} openQuote={(number) => open("quotations", { search: number })} />}
         {tab === "orders" && (can("orders") || can("finance")) && <Orders key={`${target?.id ?? ""}:${target?.search ?? ""}`} target={target} data={data} action={action} busy={busy} />}
-        {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
+        {tab === "quotations" && can("orders") && <QuoteDesk unsent={unsentOffers} owner={data.person.id} key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           convert={(quote) => writeDown({ kind: "order", quote })}
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
         {(tab === "pos" || pendingSale || repeated || written.touched) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
-            {quickReady && !pendingSale && !repeated && !written.touched && <div className="queue-links" role="group" aria-label="نوع الطلب">
-              <button type="button" aria-pressed={!written.chosen} onClick={() => setWritten({ ...written, chosen: false })}>بأسعار الكتالوج</button>
+            {quickReady && !pendingSale && !repeated && !written.start.quote && !written.start.lead && !written.start.repeat && <div className="queue-links" role="group" aria-label="نوع الطلب">
+              <button type="button" aria-pressed={!written.chosen} onClick={() => { if (written.chosen && leaveWritten()) setWritten({ key: written.key + 1, start: { kind: "order" }, chosen: false }); }}>بأسعار الكتالوج</button>
               <button type="button" aria-pressed={!!written.chosen} onClick={() => setWritten({ ...written, chosen: true })}>بسعر متفق عليه</button>
             </div>}
             {!pendingSale && !repeated && (written.chosen || !quickReady)
               ? <div onInput={() => { if (!written.touched) setWritten({ ...written, touched: true }); }}>
                   <StaffOrder key={`${data.person.id}:${written.key}`} start={written.start} refresh={requireRefresh} close={clearWritten}
+                    done={() => setWritten((now) => ({ ...now, done: true }))}
                     products={[...data.salesCatalog.products, ...data.salesCatalog.inquiries]}
                     openOrder={({ number, id }) => { clearWritten(); open("orders", { search: number, id }); }}
                     openQuote={(number) => { clearWritten(); open("quotations", { search: number }); }} />
@@ -982,9 +985,11 @@ export function Admin({ demo }: { demo: boolean }) {
         )}
         {tab === "customers" && can('orders') && <CustomerList orders={data.orders} quotes={data.quotations} open={open}
           repeat={data.salesCatalog ? (order) => {
-            if (pendingSale || written.touched) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
+            if (pendingSale) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
             // Typed prices and closed direct sales are repeated by hand.
             if (order.typedPrice || !quickReady) { writeDown({ kind: "order", repeat: order }); return; }
+            if (!leaveWritten()) return;
+            clearWritten();
             setRepeated(order);
             open("pos");
           } : undefined} />}

@@ -100,7 +100,7 @@ export async function saveTracking(actor: Staff, raw: unknown) {
   const next = trackingSchema.parse(sent);
   return mutate((state) => {
     const person = currentStaff(state.staff, actor, need, state.authChanges);
-    if (settingsVersion(state) !== input.version) throw new HttpError(409, "حد تاني غيّر الإعدادات دي. حدّث الصفحة وراجعها.");
+    if (settingsVersion(state) !== input.version) throw new HttpError(409, "حد تاني غيّر الإعدادات دي قبلك. جبنا آخر نسخة، فراجعها وعدّل تاني.");
     const before = readTracking(state.tracking), changed = changedParts(before, next);
     // A container runs whatever code is written inside it, and the way of
     // asking is a legal choice: both stay with the owner.

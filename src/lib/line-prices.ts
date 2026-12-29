@@ -60,6 +60,7 @@ export function priceOneLine(
       preliminary: priceIsPreliminary({
         pricesVerified: config.settings.pricesVerified,
         slug: product.slug,
+        seededPrice: product.seededPrice,
         quantity,
         price: price.toNumber(),
         base: anchorBase({ ...product, customerChoices: resolveCustomerChoices(config, product) }),

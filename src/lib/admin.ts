@@ -18,6 +18,7 @@ import { isStaging } from "./staging";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary } from "./price-approval";
+import { withCopyFixes } from "./copy-fixes";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
 import { monthBooks, orderMoney } from "./books";
@@ -398,6 +399,26 @@ export async function updateSection(
     });
     audit(state, person.name, `config.${section}.updated`, section);
     return { version: configVersion(after) };
+  });
+}
+/** Save approved name and text corrections in one step. Only the keys travel:
+ * the new words are worked out here, and nothing else in the record changes. */
+export async function applyCopyFixes(person: Staff, keys: string[], version: string) {
+  authorize(person, "catalog");
+  return mutate((state) => {
+    currentStaff(state.staff, person, "catalog", state.authChanges);
+    if (configVersion(state.config) !== version)
+      throw new HttpError(409, "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع التصحيحات.");
+    const { config, applied } = withCopyFixes(state.config, keys);
+    if (!applied.length) return { applied: 0, version };
+    const before = state.config;
+    state.config = config;
+    state.priceHistory.push({
+      id: randomUUID(), date: new Date().toISOString(), actor: person.name,
+      ...configChange(structuredClone(before), structuredClone(config)),
+    });
+    audit(state, person.name, "config.copy-fixes.applied", `${applied.length}`);
+    return { applied: applied.length, version: configVersion(config) };
   });
 }
 // Owner-only, add-missing-only import of the Print Calc paper/finishing

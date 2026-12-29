@@ -100,6 +100,19 @@ test.each([[true, false], [true, true], [false, false]])("quotation marker %s su
   }
 });
 
+test("a quote written under the old spelling still becomes an order", async () => {
+  const { actor, seller, number, input } = fixture(true, true);
+  const product = saved.state.config.products.find((item) => item.id === "business-cards")!;
+  product.name = "روشيتات";
+  saved.state.quotations![0].items[0].title = "روشيتات";
+  const fresh = { ...input, reviewId: undefined };
+  const reviewed = calculateOrder(saved.state, fresh, seller);
+  await createOrder({ ...fresh, reviewId: reviewId(saved.state, reviewed) }, seller, actor);
+  expect(saved.state.quotations![0].orderNumber).toBe(saved.state.orders[0].number);
+  expect(saved.state.orders[0].lines[0].productName).toBe("روشتات");
+  expect(saved.state.quotations![0].number).toBe(number);
+});
+
 test("public conversion rejects an unmarked private-preview quotation without saving anything", async () => {
   const { actor, seller, input } = fixture(false, true);
   const before = JSON.stringify(saved.state);

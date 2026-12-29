@@ -183,7 +183,7 @@ export function priceLine(
   const technicalOptions = technicalSummary(snapshotChoices);
   const quoteError = (options: string, quantity: number, technical = technicalOptions) =>
     new QuotePriceError("السعر يُأكد على واتساب بعد مراجعة الاختيارات.", {
-      productName: product.name,
+      productName: fixProductName(product.name),
       options,
       technicalOptions: technical,
       quantity,
@@ -211,7 +211,7 @@ export function priceLine(
     if (total === null) throw quoteError(options || product.name, quantity);
     const price = new Decimal(total);
     return {
-      productName: product.name,
+      productName: fixProductName(product.name),
       options,
       technicalOptions,
       quantity,
@@ -261,7 +261,7 @@ export function priceLine(
     const price = new Decimal(entry.price).plus(outsideDelta);
     const cost = entry.cost ? new Decimal(entry.cost).plus(outsideDelta) : price;
     return {
-      productName: product.name,
+      productName: fixProductName(product.name),
       options,
       technicalOptions,
       quantity,
@@ -309,7 +309,7 @@ export function priceLine(
     const price = new Decimal(pack.price).times(quantity).plus(choiceDelta);
     const cost = new Decimal(pack.cost).times(quantity);
     return {
-      productName: product.name,
+      productName: fixProductName(product.name),
       options,
       technicalOptions,
       quantity,
@@ -411,7 +411,7 @@ export function priceLine(
   if (!commercial.ok) throw new Error("راجع البيانات وحاول تاني.");
   const price = new Decimal(commercial.total).plus(choiceDelta);
   return {
-    productName: product.name,
+    productName: fixProductName(product.name),
     options,
     technicalOptions: technical,
     quantity,

@@ -7,10 +7,12 @@ import {
 import { api, egp, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
+import { isPriceApproved } from "@/lib/approved-prices";
 import { priceApprovalSummary } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
+import { CopyFixes } from "./copy-fixes";
 import { RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
@@ -214,13 +216,16 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     }
   }
 
-  async function save(change: Product | Product[], message: string) {
+  const save = (change: Product | Product[], message: string) => send(() =>
+    api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"), message);
+
+  async function send(request: () => Promise<unknown>, message: string) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;
     lock.current = true;
     setBusy(true);
     report(undefined);
     try {
-      await api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH");
+      await request();
     } catch (error) {
       lock.current = false;
       setBusy(false);
@@ -293,9 +298,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     if (missingIds.has(p.id) || !priceById.has(p.id)) return { label: "من غير سعر" };
     return {
       price: priceById.get(p.id),
-      label: p.seededPrice && !config.settings.pricesVerified
-        ? "سعر أساسي مبدئي"
-        : "سعر أساسي معتمد",
+      label: isPriceApproved(p, config.settings) ? "سعر أساسي معتمد" : "سعر أساسي مبدئي",
     };
   };
   const hasVideo = (p: Product) =>
@@ -356,6 +359,8 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 <button type="button" className="button secondary" onClick={launchOnly}>حوّل الباقي لمسودة</button>
               </div>
             )}
+            <CopyFixes config={config} apply={(keys) =>
+              void send(() => api("admin/copy-fixes", { keys, version }), "اتحفظت التصحيحات. الأسماء والنصوص بقت واحدة في اللوحة والمتجر.")} />
             <div className="pm-filters">
               <label className="field">بحث في المنتجات
                 <input type="search" placeholder="الاسم، الكود، الرابط أو التصنيف" value={filters.query}
@@ -835,7 +840,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
           </section>
 
           <section className="panel" id="pe-prices">
-            <h3>{parts.prices}{product.seededPrice && !config.settings.pricesVerified && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
+            <h3>{parts.prices}{!isPriceApproved(product, config.settings) && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
             {problem("prices")}
             <PricingModeEditor config={config} product={product} update={update} />
             {product.saleMode === "detailed" && product.pricingMode === "fixed" && <ProductPrices config={config} product={product} update={update} />}
@@ -955,7 +960,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <h3>العميل هيشوف</h3>
             <ProductPreview product={product} config={config} />
             {featured.includes(product.id) && <small>المنتج ده معروض في الصفحة الرئيسية.</small>}
-            {product.active && !config.settings.pricesVerified && <small>أسعار المتجر لسه محتاجة اعتمادك من «مراجعة الأسعار».</small>}
+            {product.active && !isPriceApproved(product, config.settings) && <small>سعر المنتج لسه محتاج اعتمادك من «مراجعة الأسعار».</small>}
           </section>
         </aside>
       </div>

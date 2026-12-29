@@ -413,6 +413,10 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 /* Launch set: one calm line above the product filters. */
 .pm-launch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-radius: 10px; background: var(--sky-soft, #eaf5fd); }
 .pm-launch p { margin: 0; font-size: 14px; }
+.pm-fixes { display: grid; gap: 12px; }
+.pm-fixes .pm-stack .button { align-self: start; }
+.fixes-table th:first-child, .fixes-table td:first-child { width: 72px; }
+.fixes-table input { width: 22px; height: 22px; accent-color: var(--navy, #172039); }
 
 /* ---------- Accounts ---------- */
 .sa-head { align-items: end; flex-wrap: wrap; gap: 12px; }

@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
 import { priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
-import { isApprovedSlug } from "@/lib/approved-prices";
+import { isPriceApproved } from "@/lib/approved-prices";
 
 type State = "missing" | "waiting" | "approved" | "quote";
 const stateNames: Record<State, string> = { missing: "من غير سعر", waiting: "مستني موافقتك", approved: "معتمد", quote: "بعرض سعر" };
@@ -32,7 +32,7 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
     ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, note: reason })),
     ...priced.map(({ product, price, automatic }) => ({
       product, price, note: automatic ? "بيتحسب لوحده من اختيارات العميل" : "",
-      state: (product.seededPrice && !verified && !isApprovedSlug(product.slug) ? "waiting" : "approved") as State,
+      state: (isPriceApproved(product, { pricesVerified: verified }) ? "approved" : "waiting") as State,
     })),
     ...quote.map((product) => ({ product, state: "quote" as State, price: undefined, note: "" })),
   ].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.product.name.localeCompare(b.product.name, "ar")),

@@ -33,6 +33,7 @@ import {
 } from "@/lib/schema";
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
+import { fixProductName } from "@/lib/display-text";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
 import { allowedMoves, ProductionBoard } from "./production-board";
@@ -942,7 +943,7 @@ export function Admin({ demo }: { demo: boolean }) {
         {tab === "leads" && can("leads") && <LeadList data={data} action={action} busy={busy} />}
         {tab === "orders" && (can("orders") || can("finance")) && <Orders key={`${target?.id ?? ""}:${target?.search ?? ""}`} target={target} data={data} action={action} busy={busy} />}
         {tab === "quotations" && can("orders") && <QuoteDesk key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
-          canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===item.title && p.quantities.includes(item.quantity)))}
+          canConvert={q=>!!q.offer && q.destination.trim().length>=10 && /^01[0125]\d{8}$/.test(q.phone) && !!data.salesCatalog?.shipping.length && q.items.every(item=>data.salesCatalog?.products.some(p=>p.id===item.product && !p.listed && p.name===fixProductName(item.title) && p.quantities.includes(item.quantity)))}
           convert={q=>{if(pendingSale || source || repeated){setError('راجع الطلب السريع المفتوح الأول.');return;} setSource(q);open('pos');}}
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
@@ -1351,6 +1352,7 @@ const auditActionLabels: Record<string, string> = {
   "quotation.created": "طلب عرض سعر جديد",
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
+  "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "books.payment.add": "تسجيل فلوس على طلب",
   "books.payment.void": "إلغاء دفعة",
   "books.expense.add": "تسجيل مصروف",

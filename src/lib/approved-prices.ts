@@ -70,6 +70,24 @@ export function anchorBases(
   };
 }
 
+/** The one answer to "is this price approved?", for the dashboard, the cart
+ * and the WhatsApp message alike. Approved means: every shop price was made
+ * final, or staff reviewed this product (its first-draft mark is cleared), or
+ * it is one of the owner's anchor prices. An anchor vouches for its base
+ * price; pass the line to ask about one exact quantity and total. */
+export function isPriceApproved(
+  product: { slug?: string | null; seededPrice?: boolean },
+  { pricesVerified, line }: {
+    pricesVerified: boolean;
+    line?: { quantity?: number | null; price?: number | null; base?: AnchorBase | null };
+  },
+): boolean {
+  if (pricesVerified || product.seededPrice === false) return true;
+  return line
+    ? isApprovedBaseLine(product.slug, line.quantity, line.price, line.base)
+    : isApprovedSlug(product.slug);
+}
+
 /** True only for the exact approved line: anchor product, base quantity,
  * exact base total (no add-ons folded in). Base comes from product data. */
 export function isApprovedBaseLine(
@@ -86,21 +104,22 @@ export function isApprovedBaseLine(
   );
 }
 
-/** Preliminary flag for a shown price: verified policy approves all;
- * otherwise only the exact approved base line is not preliminary. */
+/** Preliminary flag for one shown line: the opposite of isPriceApproved. */
 export function priceIsPreliminary({
   pricesVerified,
   slug,
+  seededPrice,
   quantity,
   price,
   base,
 }: {
   pricesVerified: boolean;
   slug?: string | null;
+  /** The product's first-draft mark; left out when it is not known. */
+  seededPrice?: boolean;
   quantity?: number | null;
   price?: number | null;
   base?: AnchorBase | null;
 }): boolean {
-  if (pricesVerified) return false;
-  return !isApprovedBaseLine(slug, quantity, price, base);
+  return !isPriceApproved({ slug, seededPrice }, { pricesVerified, line: { quantity, price, base } });
 }

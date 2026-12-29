@@ -5,6 +5,7 @@ import { z } from "zod";
 import Decimal from "decimal.js";
 import { egp } from "./client";
 import { audit, requireCustomerRequests, type State } from "./storage";
+import { fixProductName } from "./display-text";
 import { digest, HttpError, sameHash } from "./security";
 import { isPrelaunch } from "./prelaunch";
 import { selectedChoiceSchema } from "./schema";
@@ -166,7 +167,7 @@ export function requestQuote(state: State, raw: unknown, identity: string) {
         throw new HttpError(400, "راجع اختيارات المنتج وحاول تاني.");
       }
     }
-    return { ...item, title: product?.name || "طلب مخصص", choices };
+    return { ...item, title: product ? fixProductName(product.name) : "طلب مخصص", choices };
   });
   const ids = items.flatMap((item) => item.files);
   const uploads = state.uploads.filter(

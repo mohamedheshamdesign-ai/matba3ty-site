@@ -140,7 +140,9 @@ export function productImage(id: string, image: string) {
 export const wrongThirdPictures: readonly string[] = [
   // Pens, keychains, mugs, paper bags, T-shirts, plain boxes
   "mouse-pads", "keychains", "promotional-pens", "paper-cups", "coasters", "tumblers-bottles",
-  "tote-bags", "hoodies", "pizza-boxes", "wrapping-paper",
+  "tote-bags", "hoodies", "pizza-boxes", "wrapping-paper", "food-boxes", "mailer-boxes", "rigid-gift-boxes",
+  // Padded envelopes on the page of a thin plastic mailer
+  "poly-mailers",
   // Another card, certificate or menu
   "thank-you", "wedding-invitations", "event-invitations", "loyalty-cards", "gift-certificates",
   "table-tents", "event-wristbands", "bookmarks",

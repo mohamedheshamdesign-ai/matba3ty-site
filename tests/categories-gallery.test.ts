@@ -100,7 +100,7 @@ describe("gallery", () => {
 
   it("leaves pictures of another product out of the page, the data and the sitemap", () => {
     const config = cleanProductionState().config;
-    expect(wrongThirdPictures).toHaveLength(31);
+    expect(wrongThirdPictures).toHaveLength(35);
     const entries = sitemapEntries(config, "https://example.com");
     for (const id of wrongThirdPictures) {
       const product = config.products.find((item) => item.id === id)!;

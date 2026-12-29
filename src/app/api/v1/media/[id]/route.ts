@@ -1,6 +1,7 @@
 import { handle } from "@/lib/http";
 import { HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
+import { smallPicture } from "@/lib/small-picture";
 import { publishedMedia, readStoreMedia } from "@/lib/store-media";
 
 export async function GET(
@@ -26,7 +27,7 @@ export async function GET(
         throw error;
       }
     }
-    let bytes = Buffer.from(item.data, "base64");
+    const bytes = Buffer.from(item.data, "base64");
     if (item.kind === "video") {
       const headers = {
         "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",
@@ -55,14 +56,7 @@ export async function GET(
     // Responsive variant on demand (?w=400|800|1200), derived from the
     // stored original so uploads need no manual resizing step.
     const width = Number(new URL(request.url).searchParams.get("w"));
-    if ([400, 800, 1200].includes(width) && (item.width ?? 0) > width) {
-      const { default: sharp } = await import("sharp");
-      bytes = await sharp(bytes)
-        .resize(width, width, { fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 78 })
-        .toBuffer();
-    }
-    return new Response(new Uint8Array(bytes), {
+    return new Response(new Uint8Array(await smallPicture(item, bytes, width)), {
       headers: {
         "Content-Type": "image/webp",
         "Cache-Control": publishedMedia(state, item)

@@ -367,7 +367,7 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .gallery-under { position: absolute; inset: 0; }
 .gallery-main.gallery-zoomed .artwork img { transform: scale(1.8); }
 .gallery-arrow, .gallery-zoom {
-  position: absolute; width: 44px; height: 44px; display: grid; place-items: center;
+  position: absolute; width: 48px; height: 48px; display: grid; place-items: center;
   border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: var(--navy-800);
 }
 .gallery-arrow { top: 50%; translate: 0 -50%; }
@@ -383,7 +383,7 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .gallery-disclosure { padding-top: 8px; font-size: 14px; color: var(--slate-600); }
 .product-video { position: relative; margin: 0; }
 .product-video :is(video, img) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--mist); }
-:is(.product-video-play, .product-video-note) { position: absolute; inset-inline-end: 12px; top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 6px 14px; border: 0; border-radius: var(--radius-pill); background: #fff; color: var(--navy-800); font-size: 15px; font-weight: 800; }
+:is(.product-video-play, .product-video-note) { position: absolute; inset-inline-end: 12px; top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 6px 14px; border: 0; border-radius: var(--radius-pill); background: #fff; color: var(--navy-800); font-size: 15px; font-weight: 800; }
 .english-groups { display: grid; gap: 8px; }
 .english-groups ul { display: grid; gap: 4px 24px; margin: 0; padding: 0 0 12px; list-style: none; }
 .english-groups li a { display: inline-block; padding: 10px 0; }

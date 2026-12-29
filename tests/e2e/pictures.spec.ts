@@ -20,6 +20,45 @@ test("the clip is second in the gallery, plays there, and has its own pause", as
   await expect(main.locator("img").last()).toHaveJSProperty("complete", true);
 });
 
+test("the keyboard, a pause and the thumbnails keep their place", async ({ page }) => {
+  await page.goto("/products/flyers");
+  await page.getByRole("button", { name: "تكبير الصورة" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  const video = page.locator(".gallery-main video");
+  await expect(video).toHaveCount(1);
+  await expect(page.locator(".gallery-main")).toBeFocused();
+  // Paused is not stopped: it goes on from the same moment.
+  await expect.poll(() => video.evaluate((clip: HTMLVideoElement) => clip.currentTime)).toBeGreaterThan(0.6);
+  await page.getByRole("button", { name: /^وقّف الفيديو/ }).click();
+  const paused = await video.evaluate((clip: HTMLVideoElement) => clip.currentTime);
+  await page.waitForTimeout(300);
+  expect(await video.evaluate((clip: HTMLVideoElement) => clip.currentTime)).toBeCloseTo(paused, 1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".gallery-main")).toBeFocused();
+  // Every thumbnail is whole while its picture is on the stage.
+  const count = await page.locator(".gallery button").count(), top = await page.evaluate(() => window.scrollY);
+  for (let at = 3; at < count; at++) await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".gallery button").last()).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.locator(".gallery").evaluate((row) => {
+    const [a, b] = [row.getBoundingClientRect(), row.lastElementChild!.getBoundingClientRect()];
+    return b.left >= a.left - 1 && b.right <= a.right + 1;
+  })).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+});
+
+test("the home stage waits for the keyboard even after the mouse left", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a mouse is needed");
+  await page.goto("/");
+  const clip = page.locator(".hero-stage video"), tab = page.locator(".hero-stage-tabs button").first();
+  await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => !video.paused)).toBe(true);
+  await tab.focus();
+  await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+  await tab.hover();
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(400);
+  expect(await clip.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+});
+
 test.describe("less motion", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test("nothing moves or downloads a clip by itself", async ({ page }) => {
@@ -46,8 +85,12 @@ test("thumbnails and cards download small copies, kept for a year", async ({ pag
   const used = await page.locator(".gallery button img").evaluateAll((images: HTMLImageElement[]) =>
     Promise.all(images.map(async (image) => { await image.decode(); return image.currentSrc; })));
   expect(used.length).toBeGreaterThan(3);
-  for (const address of used) expect(address).toContain("/w320/");
-  const answer = await page.request.get(used[0]);
+  // A browser may show the copy it already has for the stage; that costs nothing.
+  const stage = await page.locator(".product-picture .artwork img").evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.currentSrc));
+  const own = used.filter((address) => !stage.includes(address));
+  expect(own.length).toBeGreaterThan(2);
+  for (const address of own) expect(address).toContain("/w320/");
+  const answer = await page.request.get(own[0]);
   expect(answer.headers()["cache-control"]).toContain("immutable");
   expect((await answer.body()).length).toBeLessThan(15_000);
   await page.goto("/products");
@@ -92,6 +135,11 @@ test("after the order button, the page says what happens next, with the code in 
   await expect(next).toContainText("ابعت الرسالة");
   expect(code).toBeTruthy();
   await expect(next).toContainText(code!);
+  await expect(next).toBeInViewport();
+  // The same order pressed again brings the page back to it.
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect(next).not.toBeInViewport();
+  await panel.getByRole("link", { name: "أكد على واتساب" }).dispatchEvent("click");
   await expect(next).toBeInViewport();
   // Another quantity is another order.
   await page.locator(".quantity-table button").nth(1).click();

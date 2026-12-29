@@ -144,12 +144,12 @@ function WhatNext({ code }: { code?: string }) {
 
 /** The message carries this code, so the page can show the same one. */
 export function useWhatNext() {
-  const [sent, setSent] = useState<{ code?: string } | null>(null);
+  const [sent, setSent] = useState<{ code?: string; press: number } | null>(null);
   /** Another choice is another order: the old code no longer fits it. */
   const closed = useCallback(() => setSent(null), []);
   return {
-    opened: (code?: string) => setSent({ code }),
+    opened: (code?: string) => setSent((before) => ({ code, press: (before?.press ?? 0) + 1 })),
     closed,
-    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.code} code={sent.code} />}</div>,
+    panel: <div role="status" className="what-next-live">{sent && <WhatNext key={sent.press} code={sent.code} />}</div>,
   };
 }

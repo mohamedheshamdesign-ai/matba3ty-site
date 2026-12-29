@@ -20,6 +20,9 @@ export function ProductVideo({ video, productName }: {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const moves = wanted ?? !calm;
+  /** Asked for once. It then stays, so a pause keeps its place. */
+  const [asked, setAsked] = useState(false);
+  if (visible && moves && !asked) setAsked(true);
 
   useEffect(() => {
     const el = ref.current;
@@ -56,7 +59,7 @@ export function ProductVideo({ video, productName }: {
     <figure className="product-video">
       <video
         ref={ref}
-        src={visible && moves ? versioned(video.src) : undefined}
+        src={asked ? versioned(video.src) : undefined}
         poster={video.poster ? versioned(video.poster) : undefined}
         muted
         loop

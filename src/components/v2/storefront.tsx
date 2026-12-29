@@ -649,10 +649,23 @@ export function ProductPhotos({ product }: { product: Listing }) {
   const [active, setActive] = useState(0);
   const [before, setBefore] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
-  const touchX = useRef<number | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  // The chosen thumbnail comes into its row; the page itself never moves.
+  useEffect(() => {
+    const row = thumbs.current, chosen = row?.children[active];
+    if (!row || !chosen) return;
+    const [a, b] = [row.getBoundingClientRect(), chosen.getBoundingClientRect()];
+    if (b.left < a.left) row.scrollBy({ left: b.left - a.left - 8 });
+    else if (b.right > a.right) row.scrollBy({ left: b.right - a.right + 8 });
+  }, [active]);
   const current = images[Math.min(active, images.length - 1)];
   const show = (index: number) => {
     if (index === active) return;
+    // Zoom and pause belong to one picture and leave with it, so the keyboard
+    // stays on the gallery instead of falling out of it.
+    if (stage.current?.contains(document.activeElement) && !document.activeElement?.closest(".gallery-arrow")) stage.current.focus({ preventScroll: true });
     setZoomed(false);
     setBefore(active);
     setActive(index);
@@ -664,6 +677,7 @@ export function ProductPhotos({ product }: { product: Listing }) {
   return (
     <div className="product-photos">
       <div
+        ref={stage}
         className={`gallery-main${zoomed ? " gallery-zoomed" : ""}`}
         role="group"
         aria-label={`صور ${product.name}`}
@@ -672,12 +686,13 @@ export function ProductPhotos({ product }: { product: Listing }) {
           if (event.key === "ArrowLeft") move(1);
           if (event.key === "ArrowRight") move(-1);
         }}
-        onTouchStart={(event) => { touchX.current = event.touches[0].clientX; }}
+        onTouchStart={(event) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
         onTouchEnd={(event) => {
-          if (touchX.current === null || images.length < 2) return;
-          const dx = event.changedTouches[0].clientX - touchX.current;
-          touchX.current = null;
-          if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+          if (!touch.current || images.length < 2) return;
+          const dx = event.changedTouches[0].clientX - touch.current.x, dy = event.changedTouches[0].clientY - touch.current.y;
+          touch.current = null;
+          // A finger scrolling the page is not asking for another picture.
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
         }}
       >
         {/* The picture before stays under the new one until that is there. */}
@@ -702,7 +717,7 @@ export function ProductPhotos({ product }: { product: Listing }) {
         </button>}
       </div>
       {images.length > 1 && (
-        <div className="gallery">
+        <div className="gallery" ref={thumbs}>
           {images.map((image, index) => (
             <button type="button" key={image.id} aria-pressed={index === active}
               aria-label={image.label}

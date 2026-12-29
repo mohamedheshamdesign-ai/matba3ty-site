@@ -47,13 +47,28 @@ describe("pictures weigh what their place needs", () => {
     for (const folder of ["w320", "w640"]) expect(readdirSync(`public/shop/${folder}`)).toEqual(expect.arrayContaining(originals));
     expect(read("public/shop/version.txt")).toMatch(/^[0-9a-f]{10}$/);
   });
-  test("only an address with a version is kept for a year", async () => {
+  test("only an address with this build's version is kept for a year", async () => {
+    const version = read("public/shop/version.txt").trim();
     const { default: config } = await import("../next.config");
     const rules = (await config.headers!()).filter(({ source }) => source === "/shop/:path*");
     expect(rules.map(({ has, headers }) => [has, headers[0].value])).toEqual([
       [undefined, "public, max-age=86400, stale-while-revalidate=604800"],
-      [[{ type: "query", key: "v" }], "public, max-age=31536000, immutable"],
+      [[{ type: "query", key: "v", value: version }], "public, max-age=31536000, immutable"],
     ]);
+  });
+});
+
+describe("a small copy of an uploaded picture", () => {
+  test("is made once, at the sizes the shop asks for, and never bigger than the original", async () => {
+    const { default: sharp } = await import("sharp");
+    const { smallPicture } = await import("../src/lib/small-picture");
+    const picture = Buffer.from(await sharp({ create: { width: 900, height: 600, channels: 3, background: "#172039" } }).webp().toBuffer());
+    const item = { id: "media-" + "a".repeat(64), width: 900 };
+    const small = await smallPicture(item, picture, 400);
+    expect((await sharp(small).metadata()).width).toBe(400);
+    expect(await smallPicture(item, picture, 400)).toBe(small);
+    expect(await smallPicture({ ...item, id: "media-" + "b".repeat(64) }, picture, 400)).not.toBe(small);
+    for (const width of [0, 401, 1200, Number.NaN]) expect(await smallPicture(item, picture, width)).toBe(picture);
   });
 });
 

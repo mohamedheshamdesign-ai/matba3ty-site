@@ -23,14 +23,16 @@ export function HeroShowcase({ pieces, onShow, fallback }: {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [picked, setPicked] = useState(false);
-  const [held, setHeld] = useState(false);
+  /** The mouse and the keyboard hold it separately: one leaving is not both. */
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const turns = useRef(0);
   const video = useRef<HTMLVideoElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const calm = useCalm();
   const current = pieces[Math.min(active, pieces.length - 1)];
   const still = paused || (calm && !picked);
-  const waits = still || (held && !picked);
+  const waits = still || ((hovered || focused) && !picked);
 
   useEffect(() => { turns.current = 0; }, [active]);
   useEffect(() => {
@@ -83,8 +85,8 @@ export function HeroShowcase({ pieces, onShow, fallback }: {
         </Link>
       </div>
       <div className="hero-stage-tabs"
-        onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
-        onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+        onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
         {pieces.map((item, index) => (
           <button key={item.slug} type="button" aria-pressed={index === active}
             onClick={() => {

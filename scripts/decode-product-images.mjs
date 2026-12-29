@@ -2,7 +2,7 @@
 // text-only repository tooling; the real .webp files are generated into
 // public/shop before dev/build. Edit the .b64 source, not the generated file.
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
@@ -45,22 +45,32 @@ await decodeDir(
 const newerThan = async (file, source) => {
   try { return (await stat(file)).mtimeMs >= (await stat(source)).mtimeMs; } catch { return false; }
 };
+const QUALITY = 78;
 async function smallCopies(folder, width) {
   const names = (await readdir(folder)).filter((name) => name.endsWith(".webp"));
   const small = path.join(folder, `w${width}`);
   await mkdir(small, { recursive: true });
   for (let at = 0; at < names.length; at += 12) await Promise.all(names.slice(at, at + 12).map(async (name) => {
     const source = path.join(folder, name), target = path.join(small, name);
-    if (!(await newerThan(target, source))) await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toFile(target);
+    if (await newerThan(target, source)) return;
+    // Written under another name first: a stopped run never leaves half a picture.
+    try {
+      await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: QUALITY }).toFile(`${target}.part`);
+      await rename(`${target}.part`, target);
+    } catch (cause) {
+      throw new Error(`This picture cannot be read: ${path.relative(root, source)}`, { cause });
+    }
   }));
 }
-for (const width of [320, 640]) await smallCopies(shop, width);
+const widths = [320, 640];
+for (const width of widths) await smallCopies(shop, width);
 // The still of a clip is also a thumbnail in the product gallery.
 await smallCopies(path.join(shop, "motion"), 320);
 
 // One number for all the pictures and clips. It joins their address, so a
-// browser may keep them for a year and still see a new one at once.
-const version = createHash("sha256");
+// browser may keep them for a year and still see a new one at once. It also
+// changes with the way the small copies are made.
+const version = createHash("sha256").update(`${widths} q${QUALITY}`);
 for (const folder of [shop, path.join(shop, "motion"), path.join(shop, "choices")])
   for (const name of (await readdir(folder)).filter((item) => /\.(webp|mp4)$/.test(item)).sort())
     version.update(name).update(await readFile(path.join(folder, name)));

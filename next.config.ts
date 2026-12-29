@@ -106,8 +106,9 @@ const config: NextConfig = {
       { source: `/((?!(?:${privatePages})(?:/|$)).*)`, headers: [policy(staging ? nothing : outside)] },
       { source: `/:place(${privatePages})/:path*`, headers: [policy(nothing)] },
       { source: "/shop/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
-      // The address carries the version, so this file never changes.
-      { source: "/shop/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // The address carries this build's version, so this file never changes.
+      // Any other version is an older or newer page and keeps the one-day rule.
+      ...(mediaVersion ? [{ source: "/shop/:path*", has: [{ type: "query" as const, key: "v", value: mediaVersion }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }] : []),
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },

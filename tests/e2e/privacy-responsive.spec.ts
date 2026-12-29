@@ -37,8 +37,8 @@ test("sensitive routes never load analytics; public storefront stays discoverabl
   await page.goto("/");
   await expect(page.locator("main h1")).toBeVisible();
   await expect(page.locator(".product-card").first()).toBeVisible();
-  await expect(page.locator("head script[src^='https://www.googletagmanager.com/']")).toHaveCount(1);
-  await expect(page.locator("head script[src^='https://connect.facebook.net/']")).toHaveCount(1);
+  await expect(page.locator("head script[src^='https://www.googletagmanager.com/']")).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.locator("head script[src^='https://connect.facebook.net/']")).toHaveCount(1, { timeout: 15_000 });
   expect(externalRequests).toContain("www.googletagmanager.com");
   expect(externalRequests).toContain("connect.facebook.net");
   await setTracking(employee);

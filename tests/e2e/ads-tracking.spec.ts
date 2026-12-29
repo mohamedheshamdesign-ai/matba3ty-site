@@ -26,6 +26,8 @@ const said = (page: Page) => page.evaluate(() => {
     tiktok: Array.from(w.ttq ?? []).map(list).filter(([kind]) => kind === "track" || kind === "page").map(([kind, name]) => kind === "page" ? "page" : name),
   };
 }) as Promise<Said>;
+/** The scripts wait for a quiet page and come one by one. */
+const scripts = (outside: string[], many = 3) => expect.poll(() => new Set(outside.filter((url) => /fbevents\.js|gtag\/js|pixel\/events\.js/.test(url))).size, { timeout: 15_000 }).toBe(many);
 const count = (list: string[], name: string) => list.filter((item) => item === name).length;
 const agree = (page: Page) => page.locator(".consent-bar").getByRole("button", { name: "موافق" }).click();
 const product = "/products/business-cards";
@@ -65,7 +67,7 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   expect(outside).toEqual([]);
   await again.click();
   await agree(page);
-  await expect.poll(() => outside.some((url) => url.includes("fbevents.js"))).toBe(true);
+  await scripts(outside);
   // Changing back to no opens a clean page without the scripts.
   await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
   await Promise.all([page.waitForEvent("load"), bar.getByRole("button", { name: "لأ شكرًا" }).click()]);
@@ -77,6 +79,8 @@ test("each page is counted once, each action once, and the server's copy carries
   await page.goto(`${product}?fbclid=IwAR-fictional-click`);
   await agree(page);
   await expect.poll(async () => (await said(page)).meta).toEqual(["PageView", "ViewContent"]);
+  // Said before any script was there, and kept for it.
+  await scripts(outside);
   expect(outside.filter((url) => url.includes("fbevents.js"))).toHaveLength(1);
   expect(outside.filter((url) => url.includes("googletagmanager"))).toHaveLength(1);
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event"));
@@ -103,10 +107,11 @@ test("each page is counted once, each action once, and the server's copy carries
 });
 
 test("the order opens in WhatsApp and is one lead, a question is a contact, with every tracker blocked", async ({ page, employee }, info) => {
-  await closeTheOutside(page, "blocked");
+  const outside = await closeTheOutside(page, "blocked");
   await page.goto(product);
   await agree(page);
   await expect.poll(async () => (await said(page)).meta).toContain("ViewContent");
+  await scripts(outside);
   const recorded = page.waitForRequest((request) => request.url().endsWith("/api/v1/whatsapp-leads"));
   const [chat] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: /أكد على واتساب/ }).locator("visible=true").first().click()]);
   expect(chat.url()).toMatch(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//);
@@ -129,7 +134,7 @@ test("following an order and the dashboard open without anything from outside", 
   const outside = await closeTheOutside(page);
   await page.goto("/");
   await agree(page);
-  await expect.poll(() => outside.length).toBeGreaterThan(0);
+  await scripts(outside);
   for (const [path, seen] of [["/track", "main h1"], ["/admin", "main.login"]]) {
     outside.length = 0;
     const answer = await page.goto(path);

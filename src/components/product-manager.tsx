@@ -159,12 +159,12 @@ function ProductVideoField({ product, update }: {
 function Photo({ product, image = productImage(product.id, product.image), large = false }: {
   product: Product; image?: string; large?: boolean;
 }) {
-  const uploaded = !isBundledImage(image);
+  const uploaded = !isBundledImage(image), { imageFocus } = product;
   return (
     <span className={large ? "pm-photo pm-large" : "pm-photo"} style={{ backgroundColor: product.color }}>
       {image ? <Image
         fill alt="" unoptimized={uploaded} sizes={large ? "(max-width: 700px) 90vw, 320px" : "64px"}
-        src={imagePath(image)}
+        src={imagePath(image)} style={imageFocus && { objectPosition: `${imageFocus.x}% ${imageFocus.y}%` }}
       /> : <small className="missing-photo">بدون صورة</small>}
     </span>
   );

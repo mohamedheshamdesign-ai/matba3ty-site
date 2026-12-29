@@ -93,6 +93,8 @@ test("a new product stays private as a draft, sells when published and disappear
   // keeps the part that was pressed.
   await expect(page.locator(".cover-focus")).toContainText("20٪");
   await page.locator(".cover-focus-pick").click({ position: { x: 5, y: 20 } });
+  // The preview of the shop card beside it shows the same part.
+  await expect(page.locator(".pm-large img")).toHaveCSS("object-position", /^[0-9.]% /);
   await save();
   // The new product may sit past the first page of the table.
   await page.getByLabel("بحث في المنتجات").fill(id);

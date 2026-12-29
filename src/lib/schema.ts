@@ -157,6 +157,8 @@ export type ProductDetails = z.infer<typeof productDetailsSchema>;
 export const productSchema = z.object({
   details: productDetailsSchema.optional(),
   gallery: z.array(id).max(5).optional(),
+  /** The part of the cover that stays when it is cut to the shop's 4:3. */
+  imageFocus: z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).optional(),
   /** The gallery picture that really shows measurements, marked by the owner. */
   sizeGuide: id.optional(),
   englishName: z.string().trim().max(120).optional(),

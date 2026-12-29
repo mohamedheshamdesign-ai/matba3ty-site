@@ -95,7 +95,7 @@ function Selection({ name, choices, ids, onChange }: {
           const label = selectedItem?.name;
           return (
             <li key={id} data-id={id}>
-              <div className="he-item">{product && selectedItem?.image && <Artwork thumbnail image={selectedItem.image}/>}<span>{index + 1}. {label ? <bdi>{label}</bdi> : <strong>غير متاح · <bdi>{id}</bdi></strong>}</span></div>
+              <div className="he-item">{product && selectedItem?.image && <Artwork size="thumb" image={selectedItem.image}/>}<span>{index + 1}. {label ? <bdi>{label}</bdi> : <strong>غير متاح · <bdi>{id}</bdi></strong>}</span></div>
               <RowActions label={label || id} index={index} length={ids.length}
                 onMove={(to) => onChange(move(ids, index, to))}
                 onRemove={() => onChange(ids.filter((item) => item !== id))} />

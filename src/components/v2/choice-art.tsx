@@ -3,6 +3,8 @@
 // renders (scripts/blender/choice_images.py): thickness and proportions are
 // true to scale. A choice with no matching picture simply shows its name.
 
+import { versioned } from "@/lib/product-image";
+
 const MEDIA = `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/choices`;
 const PAPERS = [60, 70, 80, 90, 100, 115, 120, 130, 150, 170, 200, 250];
 const CARDS = [300, 350];
@@ -43,5 +45,5 @@ export function ChoiceArt({ groupId, value, productSlug }: {
   const name = choicePicture(groupId, value, productSlug);
   // The label beside it already says what this is, so the picture is silent.
   // eslint-disable-next-line @next/next/no-img-element
-  return name ? <img className="choice-art" src={`${MEDIA}/${name}.webp`} alt="" width={480} height={320} loading="lazy" decoding="async" /> : null;
+  return name ? <img className="choice-art" src={versioned(`${MEDIA}/${name}.webp`)} alt="" width={480} height={320} loading="lazy" decoding="async" /> : null;
 }

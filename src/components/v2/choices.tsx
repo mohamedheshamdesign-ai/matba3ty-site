@@ -10,7 +10,9 @@ import {
   type CustomerChoiceValue,
   type SelectedChoice,
 } from "../options";
+import { readPrintSize } from "@/lib/size-guide";
 import { ChoiceArt } from "./choice-art";
+import { SizeGuide } from "./size-guide";
 
 // Customer-choice picker: plain-language groups of radio cards, each with a
 // small drawing where one helps. Selected = outline + check, never colour alone. Choice semantics
@@ -48,7 +50,8 @@ export function CustomerChoices({
   /** Groups whose price already sits in the combination table: their
    * stored addition is not added again, so it is not advertised either. */
   pricedGroupIds?: string[];
-  /** Lets a size picture show the right product (box or bag). */
+  /** On a product page: size pictures show the right product (box or bag),
+   * and the chosen size is drawn to scale. */
   productSlug?: string;
 }) {
   const uid = useId();
@@ -61,6 +64,9 @@ export function CustomerChoices({
     <div className="customer-choices stack">
       {visible.map((group) => {
         const current = picks.find((pick) => pick.groupId === group.groupId)!.valueId;
+        const chosen = group.values.find((value) => value.id === current);
+        // Only a size written as the choice itself. «مثال: 15×20 سم» is not one.
+        const size = productSlug ? readPrintSize(chosen?.label) : null;
         return (
           <fieldset className="choice-group" key={group.groupId} disabled={disabled}>
             <legend>{group.name}</legend>
@@ -97,6 +103,7 @@ export function CustomerChoices({
                 </label>
               ))}
             </div>
+            {size && <SizeGuide size={size} />}
             {!pricedGroupIds.includes(group.groupId) && group.values.some(deltaText) && (
               <p className="choice-delta-note">الفرق المكتوب تقريبي، وبيتحسب على إجمالي الطلب كله.</p>
             )}

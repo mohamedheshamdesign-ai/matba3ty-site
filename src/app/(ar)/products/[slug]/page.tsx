@@ -59,7 +59,7 @@ export default async function ProductPage({ params }: Props) {
     return (
       <StoreFrame catalog={catalog}>
         <div className="product-layout">
-          <Artwork image={archived.slug} alt={archived.name} />
+          <Artwork size="main" image={archived.slug} alt={archived.name} />
           <div className="stack">
             <h1 className="page-title">{archived.name}</h1>
             <p>المنتج ده مش متاح للطلب من الموقع حاليًا، لكن تقدر تسألنا عنه على واتساب.</p>

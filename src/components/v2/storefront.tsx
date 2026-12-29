@@ -2,14 +2,14 @@
 import { WhatsAppIcon } from "./icons";
 import { homeCopy, SLOGAN } from "@/lib/home-copy";
 import Link from "next/link";
+import Image from "next/image";
 import { otherSocialPage } from "@/lib/social";
 import { SocialLinks } from "./social-links";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   Building2, ChevronLeft, ChevronRight, Clock3, Gift, House, LayoutGrid, Megaphone,
-  Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
+  Menu, Palette, PenTool, Play, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
   UtensilsCrossed, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -21,7 +21,7 @@ import {
   type ListingQuantity, type ListingSort,
 } from "@/lib/listing";
 import { categoryPath, sectors } from "@/lib/categories";
-import { imagePath, isBundledImage, productGallery } from "@/lib/product-image";
+import { imageSources, isBundledImage, productGallery, versioned, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -31,10 +31,11 @@ import { readCart } from "./cart";
 import { track } from "@/lib/tracking/track";
 import { ConsentLink } from "../analytics";
 import { StagingMessage } from "../staging-message";
-import { resolveProductVideo, resolveRotation } from "@/lib/product-video";
+import { resolveProductVideo, resolveRotation, type ProductVideo as ProductVideoData } from "@/lib/product-video";
 import { ProductVideo } from "../product-video";
 import { lifePhotoOf } from "@/lib/life-photos";
 import { HeroShowcase } from "./hero-showcase";
+import { InTurn, useCalm } from "./motion";
 
 // Matba3ty storefront v2 (from scratch, 2026-12-20): same routes, same
 // WhatsApp recording at every entry point. One primary action per page,
@@ -78,28 +79,52 @@ function productPath(item: CardItem, query = "") {
   return `/products/${item.slug}${quantity ? `?qty=${quantity}` : ""}`;
 }
 
+/** How wide each picture is on screen, so the browser picks the smallest copy
+ * that is still sharp. Keep in step with shop.css. */
+const SIZES = {
+  card: "(max-width:719px) calc(50vw - 22px), (max-width:1099px) 31vw, 290px",
+  main: "(max-width:899px) calc(100vw - 32px), 620px",
+  cover: "(max-width:1199px) 22vw, 140px",
+  thumb: "96px",
+};
+
 export function Artwork({
   kind = "cards",
   image,
   color = "#eef1f8",
   hero = false,
-  thumbnail = false,
+  size = "card",
   eager = false,
   priority = false,
+  fade = false,
+  focus,
   alt = "",
 }: {
   kind?: string;
   image?: string;
   color?: string;
   hero?: boolean;
-  thumbnail?: boolean;
+  size?: keyof typeof SIZES;
   /** Load now instead of when scrolled near. */
   eager?: boolean;
   /** The one image the page is waiting for: fetched before the others. */
   priority?: boolean;
+  /** Appears softly once it is loaded, over what is already there. */
+  fade?: boolean;
+  /** The part of the picture that must stay when its edges are cut. */
+  focus?: ImageFocus;
   alt?: string;
 }) {
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const picture = useRef<HTMLImageElement>(null);
+  // A picture that failed or finished before React was ready is asked again.
+  useEffect(() => {
+    const element = picture.current;
+    if (!element?.complete || !element.currentSrc) return;
+    if (element.naturalWidth) setLoaded(true);
+    else setBroken(true);
+  }, []);
   if (!image || broken) return <div className="artwork missing-photo">الصورة غير متاحة</div>;
   return (
     <div
@@ -107,17 +132,20 @@ export function Artwork({
       style={{ backgroundColor: color }}
       aria-hidden={!alt}
     >
-      <Image
-        fill
-        src={imagePath(image)}
+      {/* A plain <img>: the paid image service stays off, and the small
+          copies are made at build time (product-image.ts, imageSources). */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={picture}
+        sizes={hero ? SIZES.main : SIZES[size]}
+        {...imageSources(image)}
         alt={alt}
+        decoding="async"
         fetchPriority={priority ? "high" : "auto"}
-        sizes={
-          thumbnail ? "(max-width:700px) 46vw, (max-width:1000px) 22vw, 288px" : hero
-            ? "(max-width:700px) 95vw, 560px"
-            : "(max-width:700px) 70vw, 460px"
-        }
         loading={eager || priority ? "eager" : "lazy"}
+        style={focus ? { objectPosition: `${focus.x}% ${focus.y}%` } : undefined}
+        data-fade={fade ? (loaded ? "in" : "wait") : undefined}
+        onLoad={() => setLoaded(true)}
         onError={() => setBroken(true)}
       />
     </div>
@@ -151,11 +179,16 @@ export function ProductCard({
   const searched = instantOf(product) ? searchedQuantity(query, product) : undefined;
   const turnaround = { text: product.turnaround };
   const quote = saleModeOf(product) === "quote";
+  const calm = useCalm();
+  // The second picture is downloaded only when a mouse rests on the card.
+  const [peek, setPeek] = useState(false);
   return (
-    <article className="product-card" data-sale-mode={saleModeOf(product)}>
+    <article className="product-card" data-sale-mode={saleModeOf(product)}
+      onPointerEnter={product.secondImage && !calm ? (event) => { if (event.pointerType === "mouse") setPeek(true); } : undefined}>
       <div className="product-picture">
-        <Artwork eager={eager} kind={product.artwork} color={product.color}
+        <Artwork eager={eager} kind={product.artwork} color={product.color} focus={product.imageFocus}
           image={product.image} alt={coverAlt(product)} />
+        {peek && !calm && <div className="product-peek"><Artwork eager fade image={product.secondImage} /></div>}
       </div>
       <div className="product-card-body">
         <h3>
@@ -602,23 +635,49 @@ export function RelatedProducts({ items }: { items: CardItem[] }) {
   );
 }
 
+/** One stop in the product gallery: a picture, or the product's clip. */
+type Slide = { id: string; label: string; alt: string; clip?: ProductVideoData };
+
 export function ProductPhotos({ product }: { product: Listing }) {
   const own = productGallery(product);
   // Our own illustration joins our own pictures, never the owner's uploads.
   const life = own.length > 0 && own.every((image) => isBundledImage(image.id)) ? lifePhotoOf(product.id) : undefined;
-  const images = [...own.map(({ id, label, alt }) => ({ id, label, alt })), ...(life ? [{ id: life.file, label: "في الاستخدام", alt: life.alt }] : [])];
+  const images: Slide[] = [...own.map(({ id, label, alt }) => ({ id, label, alt })), ...(life ? [{ id: life.file, label: "في الاستخدام", alt: life.alt }] : [])];
+  // The clip is the second thing to see, where a phone shows it at once.
+  const clip = resolveRotation(product) ?? resolveProductVideo(product);
+  if (clip && images.length) images.splice(1, 0, { id: clip.src, label: "فيديو", alt: clip.alt, clip });
   const [active, setActive] = useState(0);
+  const [before, setBefore] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
-  const touchX = useRef<number | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  // The chosen thumbnail comes into its row; the page itself never moves.
+  useEffect(() => {
+    const row = thumbs.current, chosen = row?.children[active];
+    if (!row || !chosen) return;
+    const [a, b] = [row.getBoundingClientRect(), chosen.getBoundingClientRect()];
+    if (b.left < a.left) row.scrollBy({ left: b.left - a.left - 8 });
+    else if (b.right > a.right) row.scrollBy({ left: b.right - a.right + 8 });
+  }, [active]);
   const current = images[Math.min(active, images.length - 1)];
-  const move = (step: number) => {
+  const show = (index: number) => {
+    if (index === active) return;
+    // Zoom and pause belong to one picture and leave with it, so the keyboard
+    // stays on the gallery instead of falling out of it.
+    if (stage.current?.contains(document.activeElement) && !document.activeElement?.closest(".gallery-arrow")) stage.current.focus({ preventScroll: true });
     setZoomed(false);
-    setActive((value) => (value + step + images.length) % images.length);
+    setBefore(active);
+    setActive(index);
   };
+  const move = (step: number) => show((active + step + images.length) % images.length);
+  const under = before === null ? undefined : images[before];
+  const focusOf = (slide: Slide) => slide === images[0] ? product.imageFocus : undefined;
   if (!current) return <Artwork kind={product.artwork} color={product.color} alt={product.name} />;
   return (
     <div className="product-photos">
       <div
+        ref={stage}
         className={`gallery-main${zoomed ? " gallery-zoomed" : ""}`}
         role="group"
         aria-label={`صور ${product.name}`}
@@ -627,15 +686,23 @@ export function ProductPhotos({ product }: { product: Listing }) {
           if (event.key === "ArrowLeft") move(1);
           if (event.key === "ArrowRight") move(-1);
         }}
-        onTouchStart={(event) => { touchX.current = event.touches[0].clientX; }}
+        onTouchStart={(event) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
         onTouchEnd={(event) => {
-          if (touchX.current === null || images.length < 2) return;
-          const dx = event.changedTouches[0].clientX - touchX.current;
-          touchX.current = null;
-          if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+          if (!touch.current || images.length < 2) return;
+          const dx = event.changedTouches[0].clientX - touch.current.x, dy = event.changedTouches[0].clientY - touch.current.y;
+          touch.current = null;
+          // A finger scrolling the page is not asking for another picture.
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
         }}
       >
-        <Artwork priority alt={current.alt} kind={product.artwork} color={product.color} image={current.id} />
+        {/* The picture before stays under the new one until that is there. */}
+        {under && !under.clip && !current.clip && (
+          <div className="gallery-under" aria-hidden="true"><Artwork size="main" eager image={under.id} focus={focusOf(under)} /></div>
+        )}
+        {current.clip
+          ? <ProductVideo key={current.id} video={current.clip} productName={product.name} />
+          : <Artwork key={current.id} size="main" priority fade={before !== null} alt={current.alt} kind={product.artwork}
+              color={under && !under.clip ? "transparent" : product.color} image={current.id} focus={focusOf(current)} />}
         {images.length > 1 && (
           <>
             <button type="button" className="gallery-arrow gallery-prev" aria-label="الصورة اللي قبلها" onClick={() => move(-1)}><ChevronRight aria-hidden="true" /></button>
@@ -643,42 +710,38 @@ export function ProductPhotos({ product }: { product: Listing }) {
             <span className="gallery-counter" aria-live="polite"><bdi>{active + 1} / {images.length}</bdi><span className="sr-only"> · {current.label}</span></span>
           </>
         )}
-        <button type="button" className="gallery-zoom" aria-pressed={zoomed}
+        {!current.clip && <button type="button" className="gallery-zoom" aria-pressed={zoomed}
           aria-label={zoomed ? "تصغير الصورة" : "تكبير الصورة"}
           onClick={() => setZoomed((value) => !value)}>
           {zoomed ? <ZoomOut size={20} aria-hidden="true" /> : <ZoomIn size={20} aria-hidden="true" />}
-        </button>
+        </button>}
       </div>
       {images.length > 1 && (
-        <div className="gallery">
+        <div className="gallery" ref={thumbs}>
           {images.map((image, index) => (
             <button type="button" key={image.id} aria-pressed={index === active}
               aria-label={image.label}
-              onClick={() => { setActive(index); setZoomed(false); }}>
-              <Artwork thumbnail image={image.id} kind={product.artwork} alt={image.label} />
+              onClick={() => show(index)}>
+              {image.clip ? <ClipThumb clip={image.clip} />
+                : <Artwork size="thumb" image={image.id} kind={product.artwork} alt={image.label} focus={focusOf(image)} />}
             </button>
           ))}
         </div>
       )}
-      <p className="gallery-disclosure">الصور للتوضيح، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
-      <ProductMotion product={product} />
+      <p className="gallery-disclosure">{clip ? "الصور والفيديو للتوضيح" : "الصور للتوضيح"}، والمنتج النهائي حسب اختياراتك وتصميمك.</p>
     </div>
   );
 }
 
-/** Illustrative motion under the gallery: short loop and Blender
- * rotation where one exists. Product pages only — cards stay
- * image/title/price/turnaround. (Interactive 3D viewer removed
- * 2026-12-23 at the owner's direction.) */
-export function ProductMotion({ product }: { product: Listing }) {
-  const video = resolveProductVideo(product);
-  const rotation = resolveRotation(product);
-  if (!video && !rotation) return null;
+/** The still of the clip with a play mark. Our own stills have a small copy. */
+function ClipThumb({ clip }: { clip: ProductVideoData }) {
+  const small = clip.poster.replace(/^\/shop\/motion\/(?=[^/]+$)/, "/shop/motion/w320/");
   return (
-    <section className="product-motion" aria-label={`فيديو ومعاينة ${product.name}`}>
-      <h2>شوفه من كل ناحية</h2>
-      <ProductVideo video={(rotation ?? video)!} productName={product.name} />
-    </section>
+    <span className="artwork clip-thumb">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {clip.poster && <img src={versioned(small)} alt="" loading="lazy" decoding="async" />}
+      <Play size={20} aria-hidden="true" />
+    </span>
   );
 }
 
@@ -734,6 +797,8 @@ function HomeSections({ catalog, content, slice }: {
       : href === "/#products" ? "/products" : href;
   const { headline, lead } = homeCopy(content?.headline || catalog.settings.headline, content?.description || catalog.settings.description);
   const { cards, flyers } = slice.anchors;
+  const [onStage, setOnStage] = useState(0);
+  const staged = content?.heroImage ? undefined : slice.stage[Math.min(onStage, slice.stage.length - 1)];
   const faq = visibleHomeFaq(content?.faq, slice.anchors);
   const designCategory = all.find((c) => c.id === "design-services");
   const sectorCards = sectors
@@ -767,7 +832,15 @@ function HomeSections({ catalog, content, slice }: {
                   </WhatsAppLeadLink>
                 )}
               </div>
-              {(cards || flyers) && (
+              {staged ? (
+                // One product turns beside this line, so it says that product's price.
+                <p className="hero-price-anchor">
+                  {staged.name}{" "}
+                  {staged.price
+                    ? <>من <strong>{staged.price.amount} جنيه</strong>{staged.price.basis && <> · <bdi>{staged.price.basis}</bdi></>}</>
+                    : "سعرها على واتساب"}
+                </p>
+              ) : (cards || flyers) && (
                 <p className="hero-price-anchor">
                   {cards && <>كروت شخصية من <strong>{cards.price} جنيه {forQuantity(cards.quantity)}</strong></>}
                   {cards && flyers && " · "}
@@ -777,15 +850,15 @@ function HomeSections({ catalog, content, slice }: {
             </div>
             {content?.heroImage
               ? <HeroVisual pieces={slice.heroPieces} image={content.heroImage} />
-              : <HeroShowcase slugs={slice.slugs} fallback={<HeroVisual pieces={slice.heroPieces} />} />}
+              : <HeroShowcase pieces={slice.stage} onShow={setOnStage} fallback={<HeroVisual pieces={slice.heroPieces} />} />}
           </section>
         </div>
         <div className="trust-strip">
-          <ol className="container trust-strip-list" aria-label="إزاي تطلب">
+          <InTurn className="container trust-strip-list" label="إزاي تطلب">
             <li><b aria-hidden="true">1</b> <span>اختار <small>المنتج والكمية</small></span></li>
             <li><b aria-hidden="true">2</b> <span>شوف السعر <small>قدامك قبل ما تطلب</small></span></li>
             <li><b aria-hidden="true">3</b> <span>أكّد على واتساب <small>ومن غير تصميم نساعدك</small></span></li>
-          </ol>
+          </InTurn>
         </div>
       </>
     ),
@@ -801,7 +874,7 @@ function HomeSections({ catalog, content, slice }: {
             const cover = slice.categoryCovers[category.id];
             return (
               <Link key={category.id} href={categoryPath(category.id)} className="category-card">
-                {cover && <Artwork thumbnail kind={cover.artwork} color={cover.color} image={cover.image} alt="" />}
+                {cover && <Artwork size="cover" kind={cover.artwork} color={cover.color} image={cover.image} focus={cover.imageFocus} alt="" />}
                 <strong>{category.name}</strong>
                 <span className="count">{productsCount(count)}</span>
               </Link>
@@ -862,11 +935,11 @@ function HomeSections({ catalog, content, slice }: {
     steps: () => content?.steps.length ? (
       <section className="home-section container" aria-label="خطوات الطلب">
         <div className="section-head"><h2>{content.stepsTitle || "إزاي تطلب؟"}</h2></div>
-        <ol className="steps">
+        <InTurn className="steps">
           {content.steps.map((step, index) => (
             <li key={index}><b aria-hidden="true">{index + 1}</b><p>{step}</p></li>
           ))}
-        </ol>
+        </InTurn>
       </section>
     ) : null,
     faq: () => (

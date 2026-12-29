@@ -51,7 +51,7 @@ describe("I-1/I-3: server-sliced listing payload budget", () => {
     expect(Object.keys(card).sort()).toEqual(
       [
         "artwork", "categoryId", "color", "id", "image", "imageAlt", "instant", "name",
-        "otherCategories", "price", "quantities", "saleMode", "slug",
+        "otherCategories", "price", "quantities", "saleMode", "secondImage", "slug",
         "turnaround", "turnaroundDays",
       ].filter((key) => key in card).sort(),
     );

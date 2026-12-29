@@ -15,6 +15,7 @@ import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
 import { RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
+import { CoverFocus } from "./cover-focus";
 import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
 import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
@@ -158,12 +159,12 @@ function ProductVideoField({ product, update }: {
 function Photo({ product, image = productImage(product.id, product.image), large = false }: {
   product: Product; image?: string; large?: boolean;
 }) {
-  const uploaded = !isBundledImage(image);
+  const uploaded = !isBundledImage(image), { imageFocus } = product;
   return (
     <span className={large ? "pm-photo pm-large" : "pm-photo"} style={{ backgroundColor: product.color }}>
       {image ? <Image
         fill alt="" unoptimized={uploaded} sizes={large ? "(max-width: 700px) 90vw, 320px" : "64px"}
-        src={imagePath(image)}
+        src={imagePath(image)} style={imageFocus && { objectPosition: `${imageFocus.x}% ${imageFocus.y}%` }}
       /> : <small className="missing-photo">بدون صورة</small>}
     </span>
   );
@@ -848,7 +849,9 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               seoSlug={product.slug} seoName={product.name}
               onUpload={({ alt, index }) => { if (index === 0 && alt && !product.imageAlt) update({ imageAlt: alt }); }}
               onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt: image === product.image ? product.imageAlt : "",
+                imageFocus: image === product.image ? product.imageFocus : undefined,
                 sizeGuide: product.sizeGuide && gallery.includes(product.sizeGuide) ? product.sizeGuide : undefined })} />
+            {images[0] && <CoverFocus image={images[0]} focus={product.imageFocus} onChange={(imageFocus) => update({ imageFocus })} />}
             {images.length > 1 && <label className="field">صورة فيها مقاسات مكتوبة؟
               <select name="sizeGuide" value={product.sizeGuide && images.indexOf(product.sizeGuide) > 0 ? product.sizeGuide : ""}
                 onChange={(e) => update({ sizeGuide: e.target.value || undefined })}>

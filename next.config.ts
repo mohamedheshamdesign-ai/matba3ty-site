@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import redirects from "./redirects.json";
 import { validHostedMode } from "./src/lib/deployment-policy";
@@ -35,7 +36,13 @@ const policy = (open: typeof outside) => ({
 });
 const privatePages = "admin|api|auth|setup|track|account|checkout|orders";
 
+// Written by scripts/decode-product-images.mjs just before dev and build.
+const mediaVersion = (() => {
+  try { return readFileSync("public/shop/version.txt", "utf8").trim(); } catch { return ""; }
+})();
+
 const config: NextConfig = {
+  env: { NEXT_PUBLIC_MEDIA_VERSION: mediaVersion },
   // Serve the already-small WebP originals directly in every mode:
   // Vercel image transformations hit 100% of the free-plan limit
   // (2026-12-22) and uncached sizes errored. Product photos ship at
@@ -98,6 +105,10 @@ const config: NextConfig = {
       },
       { source: `/((?!(?:${privatePages})(?:/|$)).*)`, headers: [policy(staging ? nothing : outside)] },
       { source: `/:place(${privatePages})/:path*`, headers: [policy(nothing)] },
+      { source: "/shop/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      // The address carries this build's version, so this file never changes.
+      // Any other version is an older or newer page and keeps the one-day rule.
+      ...(mediaVersion ? [{ source: "/shop/:path*", has: [{ type: "query" as const, key: "v", value: mediaVersion }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }] : []),
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },

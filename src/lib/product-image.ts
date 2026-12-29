@@ -127,6 +127,32 @@ export function imagePath(id: string): string {
   return `/api/v1/media/${id}.webp`;
 }
 
+/** Where the important part of a cover sits, in percent from the left and the
+ * top. The owner marks it when a picture is cut (product editor). */
+export interface ImageFocus { x: number; y: number }
+
+/** Changes when any bundled picture or clip changes (version.txt, made by
+ * scripts/decode-product-images.mjs), so a browser may keep them for a year. */
+const mediaVersion = process.env.NEXT_PUBLIC_MEDIA_VERSION ? `?v=${process.env.NEXT_PUBLIC_MEDIA_VERSION}` : "";
+export const versioned = (path: string) => /\/shop\/[^?]+$/.test(path) ? `${path}${mediaVersion}` : path;
+
+/** What an <img> needs: the picture and its smaller copies, so a 96 point
+ * thumbnail never downloads the 1200 pixel file. Pages, feeds and share tags
+ * keep the plain address from imagePath(). */
+export function imageSources(id: string): { src: string; srcSet?: string } {
+  const path = imagePath(id);
+  if (!path) return { src: "" };
+  if (!isBundledImage(id)) return {
+    src: path, srcSet: `${path}?w=400 400w, ${path}?w=800 800w, ${path}?w=1200 1200w`,
+  };
+  // Another media host is only known to hold the originals.
+  if (process.env.NEXT_PUBLIC_MEDIA_BASE_URL) return { src: versioned(path) };
+  return {
+    src: versioned(path),
+    srcSet: [...[320, 640].map((width) => `${versioned(`/shop/w${width}/${id}.webp`)} ${width}w`), `${versioned(path)} 1200w`].join(", "),
+  };
+}
+
 // Only these two original demo records have a matching bundled photograph
 // when the stored image is still empty.
 export function productImage(id: string, image: string) {

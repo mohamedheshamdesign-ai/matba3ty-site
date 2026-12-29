@@ -22,7 +22,8 @@ export function WhatsAppLeadLink({
   className?: string;
   /** Accessible name for icon-only links. */
   label?: string;
-  onClick?: () => void;
+  /** Told the code written in the message, when there is one. */
+  onClick?: (code?: string) => void;
   children: ReactNode;
 }) {
   return (
@@ -49,7 +50,7 @@ export function WhatsAppLeadLink({
           }
         } catch { /* the plain message still opens */ }
         recordWhatsAppClick({ ...clicked, code });
-        onClick?.();
+        onClick?.(code);
       }}
     >
       {children}

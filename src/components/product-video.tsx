@@ -1,28 +1,28 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import type { ProductVideo as ProductVideoData } from "@/lib/product-video";
+import { versioned } from "@/lib/product-image";
+import { useCalm } from "./v2/motion";
 
-/** Calm product loop: poster first, loads/plays only while visible,
- * muted + playsInline, paused off-screen, never autoplays for
- * prefers-reduced-motion (poster + explicit play button instead). */
+/** Short silent product clip: poster first, loads and plays only while
+ * visible, always with its own pause button, and never by itself for a visitor
+ * who asked for less motion or to save data. */
 export function ProductVideo({ video, productName }: {
   video: ProductVideoData;
   productName: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
-  const reduced = useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-      media.addEventListener("change", onChange);
-      return () => media.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-  const [manualPlay, setManualPlay] = useState(false);
+  const calm = useCalm();
+  /** What the visitor chose with the button; nothing chosen yet is null. */
+  const [wanted, setWanted] = useState<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  const moves = wanted ?? !calm;
+  /** Asked for once. It then stays, so a pause keeps its place. */
+  const [asked, setAsked] = useState(false);
+  if (visible && moves && !asked) setAsked(true);
 
   useEffect(() => {
     const el = ref.current;
@@ -38,23 +38,19 @@ export function ProductVideo({ video, productName }: {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (visible && (!reduced || manualPlay)) {
-      el.play().catch(() => {});
-    } else {
-      el.pause();
-    }
-  }, [visible, reduced, manualPlay]);
+    if (visible && moves) el.play().catch(() => {});
+    else el.pause();
+  }, [visible, moves]);
 
-  // Broken/missing source: never leave a dead player — owned poster +
-  // text fallback instead (launch audit D4).
+  // Broken/missing source: never leave a dead player (launch audit D4).
   if (failed) {
     return (
       <figure className="product-video">
         {video.poster
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={video.poster} alt={video.alt} loading="lazy" />
+          ? <img src={versioned(video.poster)} alt={video.alt} loading="lazy" />
           : null}
-        <figcaption>{video.alt} — الفيديو مش متاح دلوقتي، والمنتج النهائي حسب اختياراتك وتصميمك.</figcaption>
+        <figcaption className="product-video-note">الفيديو مش متاح دلوقتي</figcaption>
       </figure>
     );
   }
@@ -63,8 +59,8 @@ export function ProductVideo({ video, productName }: {
     <figure className="product-video">
       <video
         ref={ref}
-        src={visible || manualPlay ? video.src : undefined}
-        poster={video.poster || undefined}
+        src={asked ? versioned(video.src) : undefined}
+        poster={video.poster ? versioned(video.poster) : undefined}
         muted
         loop
         playsInline
@@ -74,23 +70,14 @@ export function ProductVideo({ video, productName }: {
         onPause={() => setPlaying(false)}
         onError={() => setFailed(true)}
       />
-      {/* Always offer an explicit play control while paused, so the
-          loop never reads as unplayable media (audit D4) — not only
-          for prefers-reduced-motion. */}
-      {!playing && (
-        <button
-          type="button"
-          className="product-video-play"
-          onClick={() => {
-            setManualPlay(true);
-            ref.current?.play().catch(() => {});
-          }}
-          aria-label={`شغّل الفيديو: ${productName}`}
-        >
-          <span aria-hidden="true">▶</span> شغّل الفيديو
-        </button>
-      )}
-      <figcaption>فيديو توضيحي، والمنتج النهائي حسب اختياراتك وتصميمك.</figcaption>
+      <button
+        type="button"
+        className="product-video-play"
+        onClick={() => setWanted(!playing)}
+        aria-label={`${playing ? "وقّف" : "شغّل"} الفيديو: ${productName}`}
+      >
+        {playing ? <Pause size={18} aria-hidden="true" /> : <><Play size={18} aria-hidden="true" /> شغّل الفيديو</>}
+      </button>
     </figure>
   );
 }

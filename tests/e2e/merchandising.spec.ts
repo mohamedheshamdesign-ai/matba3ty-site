@@ -89,12 +89,19 @@ test("a new product stays private as a draft, sells when published and disappear
   const upload = await uploading;
   expect(upload.ok()).toBe(true);
   const uploaded = String((await upload.json()).id);
+  // The cover is wider than the shop's 4:3, so the page says what is cut and
+  // keeps the part that was pressed.
+  await expect(page.locator(".cover-focus")).toContainText("20٪");
+  await page.locator(".cover-focus-pick").click({ position: { x: 5, y: 20 } });
+  // The preview of the shop card beside it shows the same part.
+  await expect(page.locator(".pm-large img")).toHaveCSS("object-position", /^[0-9.]% /);
   await save();
   // The new product may sit past the first page of the table.
   await page.getByLabel("بحث في المنتجات").fill(id);
   await expect(page.locator("tr[data-product-id]").filter({ hasText: id })).toContainText("مسودة");
   const draft: Product = (await state()).config.products.find((item: Product) => item.id === id);
   expect(draft).toMatchObject({ name, active: false });
+  expect(draft.imageFocus!.x).toBeLessThan(10);
 
   // Neither the page, the catalogue nor the photo is public yet.
   expect(await catalog()).not.toContain(id);
@@ -119,6 +126,7 @@ test("a new product stays private as a draft, sells when published and disappear
   expect((await buyer.request.get(`/api/v1/media/${uploaded}`)).status()).toBe(200);
   await buyer.goto(`/products/${id}`);
   await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(buyer.locator(".gallery-main img")).toHaveCSS("object-position", `${draft.imageFocus!.x}% ${draft.imageFocus!.y}%`);
   await expect(buyer.locator("main")).toContainText("واتساب");
   await buyer.screenshot({ path: info.outputPath("published.png") });
   await buyer.goto(`/en/products/${id}`);

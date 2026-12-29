@@ -41,12 +41,16 @@ test("schema accepts owner video and defaults enabled", () => {
 
 test("motion stays off cards and respects performance contract in code", () => {
   const storefront = read("src/components/v2/storefront.tsx");
-  const card = storefront.slice(storefront.indexOf("export function ProductCard"), storefront.indexOf("export function ProductPhotos"));
+  const card = storefront.slice(storefront.indexOf("export function ProductCard"), storefront.indexOf("function CatalogSearch"));
+  expect(card.length).toBeGreaterThan(500);
   expect(card).not.toContain("ProductVideo");
-  expect(card).not.toContain("ProductMotion");
   const player = read("src/components/product-video.tsx");
   expect(player).toContain('preload="none"');
-  expect(player).toContain("prefers-reduced-motion");
+  // Less motion or less data asked for: nothing starts by itself (motion.tsx).
+  expect(player).toContain("useCalm()");
+  const motion = read("src/components/v2/motion.tsx");
+  expect(motion).toContain("prefers-reduced-motion");
+  expect(motion).toContain("saveData");
   expect(player).toContain("IntersectionObserver");
   // Interactive 3D viewer removed 2026-12-23 at the owner's direction.
   expect(storefront).not.toContain("Product3D");
@@ -95,11 +99,11 @@ test("conversion events carry no fake IDs and all go through one function", () =
   expect(read("src/components/quote-request.tsx")).toContain('track("quote_request"');
 });
 
-test("video stays below gallery, thumbnails have no caption text (owner 2026-12-24)", () => {
+test("the clip is the second thing in the gallery, and thumbnails have no caption text", () => {
+  // Owner's program, 29 December 2026 (V6): it sat far below the choices on a phone.
   const storefront = read("src/components/v2/storefront.tsx");
-  const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home:"));
-  expect(photos).toContain("<ProductMotion product={product} />");
-  expect(photos).not.toContain("gallery-video-thumb");
-  expect(photos).not.toContain("inGallery");
+  const photos = storefront.slice(storefront.indexOf("export function ProductPhotos"), storefront.indexOf("/* ---------- Home"));
+  expect(photos).toContain("images.splice(1, 0, { id: clip.src");
+  expect(photos).toContain("<ProductVideo");
   expect(photos).not.toContain("<small>{image.label}</small>");
 });

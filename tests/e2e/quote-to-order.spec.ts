@@ -115,12 +115,14 @@ test("a custom quote becomes an order and ends with its money written down", asy
 test("typed work survives, and nothing saved is called unsaved", async ({ employee, page: buyer, baseURL }) => {
   const headers = { Origin: new URL(baseURL!).origin };
   const name = `Fictional draft ${randomUUID().slice(0, 8)}`;
+  // Customers are grouped by phone, so this run needs one of its own.
+  const phone = `010000${String(Date.now()).slice(-5)}`;
   const staff = await employee.newPage();
   const dialogs: string[] = [];
   staff.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
   try {
     const asked = await buyer.request.post("/api/v1/quotations", { headers, data: {
-      key: randomUUID(), name, phone: "01000000000", destination: "الجيزة",
+      key: randomUUID(), name, phone, destination: "الجيزة",
       items: [{ product: "", quantity: 3, files: [], notes: "بند تجريبي" }],
     } });
     const { number, token } = await asked.json();
@@ -154,7 +156,7 @@ test("typed work survives, and nothing saved is called unsaved", async ({ employ
     const form = staff.getByRole("form", { name: "طلب جديد" });
     await expect(form.getByLabel("المواصفات")).toHaveValue("ورق أصفر");
     await form.getByLabel("اسم العميل").fill(name);
-    await form.getByLabel("رقم الموبايل").fill("01000000000");
+    await form.getByLabel("رقم الموبايل").fill(phone);
     await form.getByLabel("السعر كله").fill("250");
     await form.getByLabel("العنوان بالتفصيل").fill("شارع تجريبي 12، الدور التالت");
     await form.getByText("مستنيينه من العميل").click();

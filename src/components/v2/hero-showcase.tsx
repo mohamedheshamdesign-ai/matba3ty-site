@@ -1,52 +1,42 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Pause, Play } from "lucide-react";
+import { versioned } from "@/lib/product-image";
 import { SHOW_BUNDLED_MOTION } from "@/lib/product-video";
+import type { HeroPiece } from "@/lib/hero-stage";
+import { useCalm } from "./motion";
 
-/** Products that turn on the home stage. Each needs a live product page. */
-const SHOW = [
-  { slug: "business-cards", clip: "business-cards-loop", label: "كروت" },
-  { slug: "printing-paper-bags", clip: "bags-loop", label: "شنط" },
-  { slug: "printing-boxes", clip: "box-rotation", label: "علب" },
-  { slug: "flyers", clip: "flyers-loop", label: "فلاير" },
-  { slug: "printed-mugs", clip: "mugs-loop", label: "مجات" },
-] as const;
 const MEDIA = `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/motion`;
 /** Each clip turns once in four seconds; two turns, then the next one. */
 const TURNS = 2;
 
-function useReducedMotion() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-      media.addEventListener("change", onChange);
-      return () => media.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-}
-
 /** Turning 3D products on the home page. The poster paints first, one clip
  * is loaded at a time, and nothing moves for visitors who asked for less
- * motion or pressed pause. */
-export function HeroShowcase({ slugs, fallback }: { slugs: string[]; fallback: ReactNode }) {
-  const show = SHOW.filter((item) => slugs.includes(item.slug));
+ * motion or pressed pause. The show also waits while someone is on its tabs. */
+export function HeroShowcase({ pieces, onShow, fallback }: {
+  pieces: HeroPiece[];
+  /** Tells the page which piece is on, so the price line can follow. */
+  onShow: (index: number) => void;
+  fallback: ReactNode;
+}) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [picked, setPicked] = useState(false);
+  const [held, setHeld] = useState(false);
   const turns = useRef(0);
   const video = useRef<HTMLVideoElement>(null);
-  const reduced = useReducedMotion();
-  const current = show[Math.min(active, show.length - 1)];
-  const still = paused || (reduced && !picked);
+  const line = useRef<HTMLSpanElement>(null);
+  const calm = useCalm();
+  const current = pieces[Math.min(active, pieces.length - 1)];
+  const still = paused || (calm && !picked);
+  const waits = still || (held && !picked);
 
+  useEffect(() => { turns.current = 0; }, [active]);
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    turns.current = 0;
-    if (still) {
+    if (waits) {
       element.pause();
       return;
     }
@@ -56,13 +46,17 @@ export function HeroShowcase({ slugs, fallback }: { slugs: string[]; fallback: R
     }, { threshold: 0.25 });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [active, still]);
+  }, [active, waits]);
 
   if (!SHOW_BUNDLED_MOTION || !current) return <>{fallback}</>;
 
+  function show(index: number) {
+    setActive(index);
+    onShow(index);
+  }
   function nextTurn() {
     turns.current += 1;
-    if (!picked && turns.current >= TURNS && show.length > 1) setActive((value) => (value + 1) % show.length);
+    if (!picked && turns.current >= TURNS && pieces.length > 1) show((active + 1) % pieces.length);
     else video.current?.play().catch(() => {});
   }
 
@@ -70,8 +64,12 @@ export function HeroShowcase({ slugs, fallback }: { slugs: string[]; fallback: R
     <div className="hero-stage" role="group" aria-label="نماذج متحركة للمطبوعات">
       <div className="hero-stage-frame">
         <video key={current.clip} ref={video} muted playsInline preload="none"
-          poster={`${MEDIA}/${current.clip}-poster.webp`} src={`${MEDIA}/${current.clip}.mp4`}
-          width={960} height={720} aria-hidden="true" tabIndex={-1} onEnded={nextTurn} />
+          poster={versioned(`${MEDIA}/${current.clip}-poster.webp`)} src={versioned(`${MEDIA}/${current.clip}.mp4`)}
+          width={960} height={720} aria-hidden="true" tabIndex={-1} onEnded={nextTurn}
+          onTimeUpdate={({ currentTarget: { currentTime, duration } }) => {
+            if (line.current && duration)
+              line.current.style.transform = `scaleX(${Math.min(1, (turns.current + currentTime / duration) / TURNS)})`;
+          }} />
         <button type="button" className="hero-stage-pause"
           aria-label={still ? "شغّل الحركة" : "وقّف الحركة"}
           onClick={() => {
@@ -84,15 +82,19 @@ export function HeroShowcase({ slugs, fallback }: { slugs: string[]; fallback: R
           اطبع {current.label} <ChevronLeft size={18} aria-hidden="true" />
         </Link>
       </div>
-      <div className="hero-stage-tabs">
-        {show.map((item, index) => (
+      <div className="hero-stage-tabs"
+        onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
+        onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+        {pieces.map((item, index) => (
           <button key={item.slug} type="button" aria-pressed={index === active}
             onClick={() => {
               setPicked(true);
               setPaused(false);
-              setActive(index);
+              show(index);
             }}>
             {item.label}
+            {/* How long until the next one; gone once the visitor chose. */}
+            {index === active && !picked && !still && <span ref={line} className="hero-stage-line" aria-hidden="true" />}
           </button>
         ))}
       </div>

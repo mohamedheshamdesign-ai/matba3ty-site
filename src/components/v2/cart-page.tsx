@@ -16,6 +16,7 @@ import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
 import { readCartState, updateCart, type CartItem } from "./cart";
 import { rememberOrder } from "./recent";
+import { useWhatNext } from "./motion";
 import { RecentOrders } from "./recent-orders";
 import { StoreFrame, WhatsAppIcon } from "./storefront";
 
@@ -178,6 +179,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   /** What the customer is asked to confirm: print, code and delivery. */
   const due = priceOf(summary?.total) ?? total;
 
+  const { closed: closeNext, ...whatNext } = useWhatNext();
   const begun = useRef(false);
   const setField = (field: keyof CustomerDraft) =>
     (event: { target: { value: string } }) => {
@@ -196,12 +198,13 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
 
   const edit = useCallback(async (change: (current: CartItem[]) => CartItem[]) => {
     setError("");
+    closeNext();
     try {
       setItems(await updateCart(change));
     } catch {
       setError("تعذّر تعديل السلة. اسمح بالتخزين في المتصفح أو حدّث الصفحة وجرّب تاني.");
     }
-  }, []);
+  }, [closeNext]);
 
   /** 100 to 200 cards moves to the real 200 tier; it never doubles the
    * price of 100. Older repeated lines can only be reduced. */
@@ -412,7 +415,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 </button>
               ) : (
                 <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
-                  onClick={() => rememberOrder(lines)}
+                  onClick={(code) => { rememberOrder(lines); whatNext.opened(code); }}
                   lead={() => ({
                     origin: "cart",
                     productName: lines.map((item) => item.name).join(" + "),
@@ -435,6 +438,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   {total > 0 && !preliminary && !hasQuote && <span aria-hidden="true">· {egp(due)}</span>}
                 </WhatsAppLeadLink>
               )}
+              {whatNext.panel}
               <small className="muted">
                 الرسالة هتتفتح في واتساب وانت اللي بتبعتها. السلة هتفضل محفوظة لحد ما تمسحها،
                 والطلب بيتأكد لما نرد عليك. مفيش دفع أونلاين أو دفع عند الاستلام.

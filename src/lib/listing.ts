@@ -1,5 +1,6 @@
 import type { PublicCatalog } from "./pricing";
 import {
+  shortBasis,
   matchesSaleMode,
   quantityOptions,
   searchCatalog,
@@ -11,6 +12,8 @@ import type { AnchorPair } from "./home-faq";
 import type { HomeContent } from "./home-content";
 import { sectors } from "./categories";
 import { turnaroundFor } from "./turnaround";
+import { ownPictures, type ImageFocus } from "./product-image";
+import { heroStage, type HeroPiece } from "./hero-stage";
 
 // Server-sliced listing payload (I-1, 2026-12-23): home and /products used
 // to serialize the whole lean 147-item catalog (~299KB JSON on the seeded
@@ -39,6 +42,9 @@ export interface CardItem {
   /** Direct-priced and checkout open: a searched quantity may ride along. */
   instant: boolean;
   imageAlt?: string;
+  imageFocus?: ImageFocus;
+  /** Another picture of the same product, shown under a resting mouse. */
+  secondImage?: string;
   /** Resolved turnaround line for the card (owner text wins, as before). */
   turnaround: string;
   /** Slowest end of the turnaround range in days, when it states one. */
@@ -69,6 +75,7 @@ export function cardItem(
   const category = catalog.categories.find((c) => c.id === item.categoryId);
   const turnaround = turnaroundFor(item, category).text;
   const info = startingPriceInfo(item);
+  const secondImage = ownPictures(item)[1];
   return {
     id: item.id,
     slug: item.slug,
@@ -81,6 +88,8 @@ export function cardItem(
     saleMode: item.saleMode,
     instant: !!item.instant,
     ...(item.imageAlt?.trim() ? { imageAlt: item.imageAlt.trim() } : {}),
+    ...(item.imageFocus ? { imageFocus: item.imageFocus } : {}),
+    ...(secondImage ? { secondImage } : {}),
     turnaround,
     ...(turnaroundDays(turnaround) ? { turnaroundDays: turnaroundDays(turnaround) } : {}),
     price: info
@@ -234,6 +243,8 @@ export interface HomeSlice {
   /** Base prices of cards and flyers, for the hero line and the FAQ. */
   anchors: AnchorPair;
   heroPieces: CardItem[];
+  /** The products that turn beside the headline, with their own prices. */
+  stage: HeroPiece[];
   categoryCovers: Record<string, CardItem | undefined>;
   categoryCounts: Record<string, number>;
   sectorCounts: Record<string, number>;
@@ -289,6 +300,12 @@ export function homeSlice(
     featured,
     anchors: anchorBases(all, catalog.categories),
     heroPieces,
+    stage: heroStage.flatMap((piece) => {
+      const item = all.find((product) => product.slug === piece.slug);
+      if (!item) return [];
+      const info = startingPriceInfo(item);
+      return [{ ...piece, name: item.name, ...(info ? { price: { amount: info.price, basis: shortBasis(info.basis) } } : {}) }];
+    }),
     categoryCovers,
     categoryCounts,
     sectorCounts,

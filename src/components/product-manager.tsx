@@ -15,6 +15,7 @@ import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
 import { RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
+import { CoverFocus } from "./cover-focus";
 import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
 import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
@@ -848,7 +849,9 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               seoSlug={product.slug} seoName={product.name}
               onUpload={({ alt, index }) => { if (index === 0 && alt && !product.imageAlt) update({ imageAlt: alt }); }}
               onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt: image === product.image ? product.imageAlt : "",
+                imageFocus: image === product.image ? product.imageFocus : undefined,
                 sizeGuide: product.sizeGuide && gallery.includes(product.sizeGuide) ? product.sizeGuide : undefined })} />
+            {images[0] && <CoverFocus image={images[0]} focus={product.imageFocus} onChange={(imageFocus) => update({ imageFocus })} />}
             {images.length > 1 && <label className="field">صورة فيها مقاسات مكتوبة؟
               <select name="sizeGuide" value={product.sizeGuide && images.indexOf(product.sizeGuide) > 0 ? product.sizeGuide : ""}
                 onChange={(e) => update({ sizeGuide: e.target.value || undefined })}>

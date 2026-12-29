@@ -27,6 +27,9 @@ import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } fr
 import { WhatsAppIcon } from "./storefront";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
 import { rememberOrder } from "./recent";
+import { CountingPrice, flyToCart, useWhatNext } from "./motion";
+import { SizeGuide } from "./size-guide";
+import { readPrintSize } from "@/lib/size-guide";
 
 // One configurator for every product. The combination table in the page
 // gives an instant price while the customer picks; the server then prices
@@ -44,7 +47,8 @@ const designText = (design: DesignStateId) =>
 /** Mobile order bar: the running total and the one next step, visible
  * whenever the price panel itself is not, so the customer sees the price
  * move while choosing. */
-function StickyOrderBar({ priceText, unitText, panelRef, children }: {
+function StickyOrderBar({ price, priceText, unitText, panelRef, children }: {
+  price: number | null;
   priceText: string;
   unitText: string;
   panelRef: React.RefObject<HTMLElement | null>;
@@ -65,7 +69,7 @@ function StickyOrderBar({ priceText, unitText, panelRef, children }: {
     <div className={`sticky-order-bar${visible ? " visible" : ""}`} role="region"
       aria-label="ملخص الطلب" inert={!visible}>
       <span className="sticky-price">
-        <strong><bdi>{priceText}</bdi></strong>
+        <strong><bdi><CountingPrice amount={price} text={priceText} /></bdi></strong>
         <small>{unitText}</small>
       </span>
       {children}
@@ -271,6 +275,7 @@ export function ProductConfigurator({ catalog, product }: {
   const [cartState, setCartState] = useState<"idle" | "busy" | "saved">("idle");
   const [error, setError] = useState("");
   const panelRef = useRef<HTMLElement | null>(null);
+  const whatNext = useWhatNext();
 
   const picks = normalizeSelections(groups, line.selectedChoices);
   const lineKey = JSON.stringify(line);
@@ -306,6 +311,7 @@ export function ProductConfigurator({ catalog, product }: {
   const optionsText = answer?.result?.options ||
     [product.pricedSize && `المقاس: ${product.pricedSize}`, ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
+  const pricedSize = readPrintSize(product.pricedSize);
   const hasQuantity = Boolean(quantityGroup) || technical || product.listed;
 
   const tracked = { id: product.id, name: product.name, category: product.categoryId, quantity: 1 };
@@ -316,6 +322,7 @@ export function ProductConfigurator({ catalog, product }: {
       track("customize", { items: [tracked] });
     }
     setLine(next);
+    whatNext.closed();
     setCartState("idle");
     setError("");
   }
@@ -447,7 +454,7 @@ export function ProductConfigurator({ catalog, product }: {
     priceState: price === null ? "quote" as const : "confirmed" as const,
   });
 
-  async function saveToCart() {
+  async function saveToCart(button: Element) {
     setCartState("busy");
     setError("");
     const item = cartItem();
@@ -469,6 +476,7 @@ export function ProductConfigurator({ catalog, product }: {
     }
     setCartState("saved");
     if (!editingKey) {
+      flyToCart(button);
       debugEvent("add_to_cart");
       const added = track("add_to_cart", { items: [tracked], value: price ?? undefined, preliminary: preliminary || undefined });
       tellServer("add_to_cart", added, { productId: product.id, lines: quoteMode ? undefined : [{ key: "line", line }] });
@@ -481,7 +489,7 @@ export function ProductConfigurator({ catalog, product }: {
     : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";
   const confirmLink = orderHref ? (
     <WhatsAppLeadLink className="button whatsapp" href={orderHref} lead={orderLead}
-      onClick={() => rememberOrder([{ ...cartItem(), key: "line" }])}>
+      onClick={(code) => { rememberOrder([{ ...cartItem(), key: "line" }]); whatNext.opened(code); }}>
       <WhatsAppIcon size={22} /> أكد على واتساب
     </WhatsAppLeadLink>
   ) : <Link className="button" href="/contact">تواصل مع مطبعتي</Link>;
@@ -493,7 +501,7 @@ export function ProductConfigurator({ catalog, product }: {
 
   return (
     <div className="configurator" id="order-form">
-      <StickyOrderBar panelRef={panelRef} priceText={priceText}
+      <StickyOrderBar panelRef={panelRef} price={price} priceText={priceText}
         unitText={price !== null && quantity > 1 && !product.listed
           ? `${egp(price / quantity)} للقطعة · ${quantity} قطعة`
           : hasQuantity ? quantityText : saleModeLabel(product)}>
@@ -506,6 +514,9 @@ export function ProductConfigurator({ catalog, product }: {
         <CustomerChoices productSlug={product.slug} groups={groups} selected={picks} onChange={pick}
           hideQuantityGroup={Boolean(quantityGroup) && !quoteMode}
           pricedGroupIds={quoteMode ? groups.map((group) => group.groupId) : product.priceMatrixGroupIds} />
+      )}
+      {pricedSize && (
+        <div className="choice-group"><p className="choice-title">المقاس: {product.pricedSize}</p><SizeGuide size={pricedSize} /></div>
       )}
       {quantityGroup && !quoteMode && (
         <QuantityTable group={quantityGroup}
@@ -541,7 +552,7 @@ export function ProductConfigurator({ catalog, product }: {
           )}
           <div className="price-row">
             <strong>{quoteMode ? "السعر" : `إجمالي ${quantityText}`}</strong>
-            <bdi className="price">{priceText}</bdi>
+            <bdi className="price"><CountingPrice amount={price} text={priceText} /></bdi>
           </div>
           {price !== null && (
             <>
@@ -578,8 +589,9 @@ export function ProductConfigurator({ catalog, product }: {
         )}
         {quoteForm}
         {!stale && confirmLink}
+        {whatNext.panel}
         {!quoteMode && catalog.cartOpen && (
-          <button type="button" className="button secondary" onClick={() => void saveToCart()}
+          <button type="button" className="button secondary" onClick={(event) => void saveToCart(event.currentTarget)}
             disabled={cartState !== "idle" || checking || stale || unreachable}>
             <ShoppingBag size={20} aria-hidden="true" />{" "}
             {editingKey

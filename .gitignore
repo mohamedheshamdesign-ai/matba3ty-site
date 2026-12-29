@@ -20,6 +20,11 @@ public/shop/*-egypt-*.webp
 public/shop/*-detail.webp
 public/shop/*-size.webp
 
+# Small copies and their version, made by scripts/decode-product-images.mjs
+public/shop/w320/
+public/shop/w640/
+public/shop/version.txt
+
 # Generated at build from assets/product-videos/*.b64
 public/shop/motion/
 

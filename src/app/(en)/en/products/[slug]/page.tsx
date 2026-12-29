@@ -40,7 +40,7 @@ export default async function EnglishProduct({params}:Props){
       <script type="application/ld+json" dangerouslySetInnerHTML={productData(product,product.englishDescription!,true,undefined,catalog.settings.pricesVerified)}/>
       <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/en">Print ordering</Link> / {product.englishName}</nav>
       <h1 className="page-title">{product.englishName}</h1>
-      {product.image && <Artwork priority image={product.image} alt={product.englishName}/>}
+      {product.image && <Artwork size="main" priority focus={product.imageFocus} image={product.image} alt={product.englishName}/>}
       <p className="whitespace">{product.englishDescription}</p>
       {(start?.quantity || quantities.length>1) && <ul>
         {start?.quantity && <li>From EGP {start.price} for {start.quantity} {start.quantity===1?'piece':'pieces'}, before shipping. The final price is confirmed on WhatsApp.</li>}

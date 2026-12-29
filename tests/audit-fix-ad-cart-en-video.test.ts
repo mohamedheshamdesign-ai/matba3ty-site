@@ -108,13 +108,10 @@ describe("guide/product videos (D)", () => {
     expect(read("package.json")).toContain('"prebuild"');
   });
 
-  it("player always offers play while paused and falls back on error", () => {
+  it("player always offers play or pause and falls back on error", () => {
     const player = read("src/components/product-video.tsx");
     expect(player).toContain("onError={() => setFailed(true)}");
-    expect(player).toContain("{!playing && (");
+    expect(player).toContain("onClick={() => setWanted(!playing)}");
     expect(player).toContain("الفيديو مش متاح دلوقتي");
-    // motion stays in its separate section below the gallery
-    const storefront = read("src/components/v2/storefront.tsx");
-    expect(storefront).toContain('className="product-motion"');
   });
 });

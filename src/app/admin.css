@@ -804,3 +804,14 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .ads-link > .stack { flex: 1 1 240px; min-width: 0; }
 .ads-link bdi { overflow-wrap: anywhere; font-size: 14px; }
 .ads-log td small { display: block; }
+
+/* The part of a cover the shop would cut (cover-focus.tsx) */
+.cover-focus { display: grid; gap: 10px; margin-top: 14px; }
+.cover-focus[hidden] { display: none; }
+.cover-focus-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.cover-focus-pick { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: none; cursor: crosshair; line-height: 0; }
+.cover-focus-pick img { display: block; max-width: min(260px, 60vw); max-height: 260px; }
+.cover-focus-mark { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--navy-800), inset 0 0 0 2px var(--navy-800); }
+.cover-focus figure { margin: 0; }
+.cover-focus-card { display: block; width: 180px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.cover-focus figcaption { margin-top: 6px; font-size: 14px; color: var(--slate-600); }

@@ -1,8 +1,12 @@
 // Product cover images are stored as base64 text so they can travel through
 // text-only repository tooling; the real .webp files are generated into
 // public/shop before dev/build. Edit the .b64 source, not the generated file.
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
+
+const root = process.cwd(), shop = path.join(root, "public", "shop");
 
 async function decodeDir(sourceDir, targetDir, suffixes) {
   await mkdir(targetDir, { recursive: true });
@@ -12,7 +16,9 @@ async function decodeDir(sourceDir, targetDir, suffixes) {
     if (!suffixes.some((suffix) => name.endsWith(suffix))) continue;
     const encoded = await readFile(path.join(sourceDir, name), "utf8");
     const target = path.join(targetDir, name.slice(0, -".b64".length));
-    await writeFile(target, Buffer.from(encoded.replace(/\s/g, ""), "base64"));
+    const bytes = Buffer.from(encoded.replace(/\s/g, ""), "base64");
+    // The same picture keeps its date, so its small copies are not made again.
+    if (!bytes.equals(await readFile(target).catch(() => Buffer.alloc(0)))) await writeFile(target, bytes);
   }
 }
 await decodeDir(
@@ -32,3 +38,30 @@ await decodeDir(
   path.join(process.cwd(), "public", "shop", "choices"),
   [".webp.b64"],
 );
+
+// A phone's card is about 180 points wide, so it gets a small copy instead of
+// the 1200 pixel original (src/lib/product-image.ts, imageSources). Made here
+// because the paid image service of the host stays off.
+const newerThan = async (file, source) => {
+  try { return (await stat(file)).mtimeMs >= (await stat(source)).mtimeMs; } catch { return false; }
+};
+async function smallCopies(folder, width) {
+  const names = (await readdir(folder)).filter((name) => name.endsWith(".webp"));
+  const small = path.join(folder, `w${width}`);
+  await mkdir(small, { recursive: true });
+  for (let at = 0; at < names.length; at += 12) await Promise.all(names.slice(at, at + 12).map(async (name) => {
+    const source = path.join(folder, name), target = path.join(small, name);
+    if (!(await newerThan(target, source))) await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toFile(target);
+  }));
+}
+for (const width of [320, 640]) await smallCopies(shop, width);
+// The still of a clip is also a thumbnail in the product gallery.
+await smallCopies(path.join(shop, "motion"), 320);
+
+// One number for all the pictures and clips. It joins their address, so a
+// browser may keep them for a year and still see a new one at once.
+const version = createHash("sha256");
+for (const folder of [shop, path.join(shop, "motion"), path.join(shop, "choices")])
+  for (const name of (await readdir(folder)).filter((item) => /\.(webp|mp4)$/.test(item)).sort())
+    version.update(name).update(await readFile(path.join(folder, name)));
+await writeFile(path.join(shop, "version.txt"), version.digest("hex").slice(0, 10));

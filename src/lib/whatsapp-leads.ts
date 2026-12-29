@@ -163,9 +163,12 @@ export function saveLead(state: State, input: LeadInput): WhatsAppLead {
     const { customerName, customerPhone, customerEmail, destination, notes } = lead;
     Object.assign(same, Object.fromEntries(
       Object.entries({ customerName, customerPhone, customerEmail, destination, notes }).filter(([, value]) => value)));
+    // Once staff closed it or made something of it, its amounts are what
+    // they worked from. A later press must not move them.
+    if (leadFinished(same.status) || same.orderNumber || same.quoteNumber) return same;
     // A code or a governorate added since the first press changed the total
     // in the message, so the record follows the message.
-    for (const key of ["shownPrice", "printPrice", "coupon", "shipping"] as const)
+    for (const key of ["shownPrice", "printPrice", "coupon", "shipping", "preliminaryPrice"] as const)
       if (lead[key]) Object.assign(same, { [key]: lead[key] });
       else delete same[key];
     return same;

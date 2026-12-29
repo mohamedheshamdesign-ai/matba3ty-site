@@ -48,6 +48,16 @@ describe("the request a cart leaves in the dashboard", () => {
     expect(again.shipping).toEqual({ name: "القاهرة", fee: "60" });
     expect(saveLead(state, { ...press(), code })).not.toHaveProperty("shipping");
   });
+  it("keeps its amounts once staff finished it or made something of it", () => {
+    for (const settled of [{ status: "converted" }, { orderNumber: "MT-FAKE" }, { quoteNumber: "Q-FAKE" }]) {
+      const state = shop();
+      const first = saveLead(state, { ...press({ governorate: "القاهرة", coupon: "SAVE10" }), code: "MK7Q2" });
+      const total = first.shownPrice;
+      Object.assign(first, settled);
+      const again = saveLead(state, { ...press(), code: "MK7Q2" });
+      expect(again).toMatchObject({ id: first.id, shownPrice: total, coupon: { code: "SAVE10" }, shipping: { fee: "60" } });
+    }
+  });
 });
 
 describe("the message", () => {

@@ -62,7 +62,9 @@ export function cartSummary(
   const subtotal = prices.reduce((sum, price) => sum.plus(price ?? 0), new Decimal(0));
   const coupon = input.coupon?.trim() ? applyCoupon(config, input.coupon, subtotal, now) : undefined;
   const print = subtotal.minus(coupon?.discount ?? 0);
-  const shipping = subtotal.gt(0) ? deliveryFor(config, input.governorate ?? "", print) : undefined;
+  // The free delivery amount is measured before the code: a discount must
+  // never make the whole order cost more.
+  const shipping = subtotal.gt(0) ? deliveryFor(config, input.governorate ?? "", subtotal) : undefined;
   return {
     subtotal: subtotal.toString(), ...(coupon && { coupon }), ...(shipping && { shipping }),
     total: print.plus(shipping?.fee ?? 0).toString(),

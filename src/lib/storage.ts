@@ -311,8 +311,26 @@ export async function readState(): Promise<State> {
  * than the last save, whichever instance made it. */
 export async function readFreshState(): Promise<State> {
   const identity = stateIdentity();
-  return identity ? loadShared(identity) : (await loadStateFresh()).value;
+  if (!identity) return (await loadStateFresh()).value;
+  // A load already running may have started before the last save, so nobody
+  // joins it. Everyone who arrives meanwhile shares the one after it: many
+  // pages at once cost two loads, not one each.
+  if (!freshRunning) return startFresh(identity);
+  freshNext ??= freshRunning.catch(() => undefined).then(() => {
+    freshNext = null;
+    return startFresh(identity);
+  });
+  return structuredClone(await freshNext);
 }
+function startFresh(identity: string): Promise<State> {
+  const mine: Promise<State> = loadShared(identity).finally(() => {
+    if (freshRunning === mine) freshRunning = null;
+  });
+  freshRunning = mine;
+  return mine;
+}
+let freshRunning: Promise<State> | null = null;
+let freshNext: Promise<State> | null = null;
 async function loadShared(identity: string): Promise<State> {
   let revision = 0;
   const promise = loadCurrent(identity).then((current) => { revision = current.revision; return current.value; });

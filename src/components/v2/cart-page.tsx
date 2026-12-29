@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { CartSummary } from "@/lib/cart-summary";
@@ -70,6 +70,15 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   const [answer, setAnswer] = useState<{ key: string; lines: string; prices?: Map<string, LinePrice>; summary?: CartSummary } | null>(null);
   const [coupon, setCoupon] = useState("");
   const [typed, setTyped] = useState("");
+  const [couponOpen, setCouponOpen] = useState(false);
+  // Applying or removing a code swaps the control that was in use, so the
+  // keyboard moves to the one that took its place.
+  const moveFocus = useRef(false);
+  const landFocus = useCallback((control: HTMLElement | null) => {
+    if (!control || !moveFocus.current) return;
+    moveFocus.current = false;
+    control.focus();
+  }, []);
   const [previous, setPrevious] = useState<Record<string, number>>({});
   const [attempt, setAttempt] = useState(0);
 
@@ -336,14 +345,15 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
               </label>
 
               {catalog.couponsOpen && total > 0 && (
-                <details className="cart-coupon" open={coupon ? true : undefined}>
+                <details className="cart-coupon" open={couponOpen || Boolean(coupon)} onToggle={(event) => setCouponOpen(event.currentTarget.open)}>
                   <summary>عندك كود خصم؟</summary>
                   {discount ? (
-                    <p role="status">كود <bdi dir="ltr">{discount.code}</bdi> شغّال، وخصمه في الإجمالي. <button type="button" className="text-link"
-                      onClick={() => { setCoupon(""); setTyped(""); saveCoupon(""); }}>شيل الكود</button></p>
+                    <p role="status">كود <bdi dir="ltr">{discount.code}</bdi> شغّال، وخصمه في الإجمالي. <button type="button" className="text-link" ref={landFocus}
+                      onClick={() => { moveFocus.current = true; setCoupon(""); setTyped(""); saveCoupon(""); }}>شيل الكود</button></p>
                   ) : (
                     <form className="cart-coupon-form" onSubmit={(event) => {
                       event.preventDefault();
+                      moveFocus.current = true;
                       const code = typed.trim().toUpperCase();
                       setCoupon(code);
                       saveCoupon(code);
@@ -351,7 +361,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                       if (code === coupon) { setAnswer((known) => known && { ...known, key: "" }); setAttempt((value) => value + 1); }
                     }}>
                       <label className="field">الكود
-                        <input dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={30} value={typed}
+                        <input ref={landFocus} dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={30} value={typed}
                           aria-invalid={Boolean(summary?.coupon?.problem) || undefined} aria-describedby="coupon-problem"
                           onChange={(event) => setTyped(event.target.value)} />
                       </label>

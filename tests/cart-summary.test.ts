@@ -32,12 +32,21 @@ describe("delivery", () => {
   it("adds no delivery to a cart nobody priced yet", () => {
     expect(cartSummary(shop(), [null], { governorate: "القاهرة" })).toEqual({ subtotal: "0", total: "0" });
   });
-  it("is free from the owner's amount, measured after the coupon", () => {
+  it("is free from the owner's amount, measured before the coupon", () => {
     const config = shop();
     config.settings.freeShippingFrom = "500";
     expect(deliveryFor(config, "القاهرة", new Decimal(499.99))).toEqual({ name: "القاهرة", fee: "60" });
     expect(cartSummary(config, ["500"], { governorate: "القاهرة" }).shipping).toEqual({ name: "القاهرة", fee: "0", free: true });
-    expect(cartSummary(config, ["500"], { governorate: "القاهرة", coupon: "SAVE10" }).total).toBe("510");
+    expect(cartSummary(config, ["500"], { governorate: "القاهرة", coupon: "SAVE10" }).total).toBe("450");
+  });
+  it("never costs more because of a code", () => {
+    const config = shop();
+    config.settings.freeShippingFrom = "500";
+    for (const print of ["300", "499", "500", "520", "555", "900"]) {
+      const plain = cartSummary(config, [print], { governorate: "القاهرة" });
+      const cheaper = cartSummary(config, [print], { governorate: "القاهرة", coupon: "SAVE10" });
+      expect(Number(cheaper.total)).toBeLessThan(Number(plain.total));
+    }
   });
 });
 

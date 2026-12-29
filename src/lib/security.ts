@@ -181,15 +181,16 @@ export async function guardOrigin(request: Request) {
 }
 const tooMany = "محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.";
 const buckets = new Map<string, { count: number; until: number }>();
+const limitKey = async (scope: string, identity?: string) => digest(
+  `${scope}:${identity || (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"}`,
+);
 export async function rateLimit(
   scope: string,
   limit = 60,
   seconds = 60,
   identity?: string,
 ) {
-  const key = digest(
-    `${scope}:${identity || (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"}`,
-  );
+  const key = await limitKey(scope, identity);
   if (!isDemo()) {
     const { data, error } = await supabase().rpc("take_rate_limit", {
       bucket_key: key,
@@ -211,4 +212,16 @@ export async function rateLimit(
   if (!bucket || bucket.until < now)
     buckets.set(key, { count: 1, until: now + seconds * 1000 });
   else if (++bucket.count > limit) throw new HttpError(429, tooMany);
+}
+/** Whether the limit is already used up, without using any of it. */
+export async function rateLimitSpent(scope: string, limit: number): Promise<boolean> {
+  const key = await limitKey(scope);
+  if (isDemo()) {
+    const bucket = buckets.get(key);
+    return Boolean(bucket && bucket.until >= Date.now() && bucket.count >= limit);
+  }
+  const { data, error } = await supabase()
+    .from("request_limits").select("hits,expires_at").eq("bucket_key", key).maybeSingle();
+  if (error) throw new HttpError(503, "حصلت مشكلة عندنا. جرّب تاني بعد شوية.");
+  return Boolean(data && Date.parse(data.expires_at) > Date.now() && data.hits >= limit);
 }

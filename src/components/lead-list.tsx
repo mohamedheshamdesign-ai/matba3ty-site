@@ -9,7 +9,7 @@ import { plainNumber } from "@/lib/number-input";
 import { WhatsAppIcon } from "./v2/icons";
 import type { Action, Data } from "./admin";
 import { RowMenu } from "./row-menu";
-import { leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
+import { leadAmountNote, leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
 import { readOrderCode } from "@/lib/order-code";
 
 const origins: Record<string, string> = {
@@ -91,7 +91,7 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
                       </details>
                     </td>
                     <td data-label="العميل"><span>{lead.customerName || "هيبان في واتساب"}{lead.customerPhone && <small className="lead-when" dir="ltr">{lead.customerPhone}</small>}</span></td>
-                    <td data-label="السعر">{lead.shownPrice ? <span><bdi>{egp(lead.shownPrice)}</bdi>{lead.preliminaryPrice && <small> مبدئي</small>}{(lead.shipping || lead.coupon) && <small className="lead-when">{[lead.shipping && (Number(lead.shipping.fee) > 0 ? `شامل شحن ${egp(lead.shipping.fee)}` : "شحن مجاني"), lead.coupon && `بعد خصم ${egp(lead.coupon.discount)} بكود ${lead.coupon.code}`].filter(Boolean).join("، و")}</small>}</span> : "على واتساب"}</td>
+                    <td data-label="السعر">{lead.shownPrice ? <span><bdi>{egp(lead.shownPrice)}</bdi>{lead.preliminaryPrice && <small> مبدئي</small>}{(lead.shipping || lead.coupon) && <small className="lead-when">{leadAmountNote(lead)}</small>}</span> : "على واتساب"}</td>
                     <td data-label="الحالة">
                       <select className="cell-select lead-stage" data-status={leadStage(lead.status)} aria-label={`حالة طلب ${name}`} value={leadStage(lead.status)} disabled={busy}
                         onChange={(event) => setStatus(lead.id, event.target.value)}>

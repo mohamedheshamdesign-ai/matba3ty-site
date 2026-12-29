@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { randomUUID } from "node:crypto";
 import {
   configSchema,
+  money,
   staffSchema,
   type ShopConfig,
   type Staff,
@@ -11,6 +12,7 @@ import {
 import { audit, canAcceptRequests, mutate, readState, type Order } from "./storage";
 import { authorize, currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
+import { egp } from "./client";
 import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
@@ -218,6 +220,8 @@ export async function updateSection(
   section: Section,
   input: unknown,
   version: string,
+  /** What the activity log says when it is more than an edit. */
+  logged?: { action: string; details: string },
 ) {
   authorize(person, section === "settings" ? "settings" : "catalog");
   return mutate((state) => {
@@ -370,6 +374,10 @@ export async function updateSection(
           product.seededPrice = false;
           const start = shownStart(after, product);
           product.approvedPrice = start ? String(start.price) : undefined;
+          // Stored after the shop data was checked, so it is checked here: a
+          // slipped zero must be refused, never saved.
+          if (product.approvedPrice && !money.safeParse(product.approvedPrice).success)
+            throw new HttpError(400, `سعر «${product.name}» طالع ${egp(start!.price)}، وده أكبر من المسموح. راجع الأرقام.`);
         };
         // A copy of a product keeps waiting for the approval its source waits for.
         if (!previous) {
@@ -417,7 +425,8 @@ export async function updateSection(
       actor: person.name,
       ...configChange(before, structuredClone(after)),
     });
-    audit(state, person.name, `config.${section}.updated`, section);
+    if (logged) audit(state, person.name, logged.action, logged.details);
+    else audit(state, person.name, `config.${section}.updated`, section);
     return { version: configVersion(after) };
   });
 }

@@ -1420,6 +1420,8 @@ const auditActionLabels: Record<string, string> = {
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
+  "config.prices.approved": "اعتماد أسعار",
+  "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
   "books.payment.add": "تسجيل فلوس على طلب",
   "books.payment.void": "إلغاء دفعة",
   "books.expense.add": "تسجيل مصروف",

@@ -1,3 +1,5 @@
+import { egp } from "./client";
+
 // Where the follow-up of a WhatsApp press stands. Four stages staff choose
 // from; the older five stay readable, so saved records need no change.
 export const leadStages = {
@@ -24,6 +26,11 @@ export function leadStageName(status: WhatsAppLeadStatus): string {
   const stage = leadStage(status);
   return stage === "done" ? "انتهت المتابعة" : leadStages[stage];
 }
+/** What a recorded total already holds, in words. */
+export const leadAmountNote = (lead: { shipping?: { fee: string }; coupon?: { code: string; discount: string } }) => [
+  lead.shipping && (Number(lead.shipping.fee) > 0 ? `شامل شحن ${egp(lead.shipping.fee)}` : "شحن مجاني"),
+  lead.coupon && `بعد خصم ${egp(lead.coupon.discount)} بكود ${lead.coupon.code}`,
+].filter(Boolean).join("، و");
 /** Nothing left to follow up. */
 export const leadFinished = (status: WhatsAppLeadStatus) =>
   status === "done" || status === "converted" || status === "lost";

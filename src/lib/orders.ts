@@ -110,7 +110,7 @@ export function calculateOrder(
     discount = new Decimal(coupon.discount);
   }
   // An accepted offer keeps the delivery it was accepted with.
-  const fee = !input.sourceQuote && freeDelivery(config, subtotal.minus(discount)) ? "0" : shipping.fee;
+  const fee = !input.sourceQuote && freeDelivery(config, subtotal) ? "0" : shipping.fee;
   const total = subtotal.minus(discount).plus(fee);
   if (total.lte(0)) throw new HttpError(400, "راجع الإجمالي قبل تأكيد الطلب.");
   return {

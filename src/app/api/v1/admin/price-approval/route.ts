@@ -21,7 +21,8 @@ export async function POST(request: Request) {
       products.map((product) => !named.has(product.id) ? product
         : approved
           ? { ...product, seededPrice: false, approvedPrice: "", combinationPrices: product.combinationPrices.map((entry) => ({ ...entry, seeded: false })) }
-          : { ...product, seededPrice: true }), version);
+          : { ...product, seededPrice: true }), version,
+      { action: approved ? "config.prices.approved" : "config.prices.withdrawn", details: ids.join(", ").slice(0, 1000) });
     revalidateShop();
     return json(saved);
   });

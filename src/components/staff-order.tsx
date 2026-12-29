@@ -9,6 +9,7 @@ import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import { shopDay } from "@/lib/books";
 import { GOVERNORATES } from "@/lib/governorates";
 import { plainNumber } from "@/lib/number-input";
+import { leadAmountNote } from "@/lib/lead-status";
 import { deliveryWays, designStates, type DeliveryWay, type DesignState } from "@/lib/order-status";
 import { privateLink } from "@/lib/private-link";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -81,7 +82,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
   const promised = Number(freight) > 0 ? freight : Number(lead?.shipping?.fee) > 0 ? lead!.shipping!.fee : "";
   const [delivery, setDelivery] = useState<DeliveryWay>(promised ? "paid" : "shop");
   const [shipping, setShipping] = useState(promised);
-  const [discount, setDiscount] = useState(asQuote ? "" : lead?.coupon?.discount ?? "");
+  const [discount, setDiscount] = useState(lead?.coupon?.discount ?? "");
   const [deposit, setDeposit] = useState(quote?.offer?.deposit ?? "");
   const [design, setDesign] = useState<DesignState | "">(quote?.items.some((item) => item.files.length) ? "received" : "");
   const [due, setDue] = useState("");
@@ -256,6 +257,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
         </div>
       </fieldset>
       {error && <p role="alert" className="error">{error}</p>}
+      {asQuote && total > 0 && <p className="staff-total">الإجمالي <strong><bdi>{egp(total / 100)}</bdi></strong>{lead && leadAmountNote(lead) && <small className="muted"> {leadAmountNote(lead)}</small>}</p>}
       <div className="job-actions">
         <button className="button" disabled={busy || gap !== 0 || deliveryTooBig || discountTooBig}>{busy ? "بنسجّل…" : asQuote ? "افتح العرض وسعّره" : `سجّل الطلب${total ? ` — ${egp(total / 100)}` : ""}`}</button>
       </div>

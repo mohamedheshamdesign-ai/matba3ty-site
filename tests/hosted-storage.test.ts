@@ -171,3 +171,32 @@ it("reads everything when the revision cannot be confirmed", async () => {
   await readFreshState();
   expect(reads).toEqual(["value,revision", "revision", "value,revision"]);
 });
+
+it("shares one load between many pages, without handing out an older one", async () => {
+  const value = state();
+  await hosted(value);
+  let row = { value: structuredClone(value), revision: 7 };
+  let reads = 0;
+  const query = {
+    select: () => query, eq: () => query,
+    single: async () => {
+      reads += 1;
+      const seen = structuredClone(row);
+      await new Promise((done) => setTimeout(done, 5));
+      return { data: seen, error: null };
+    },
+  };
+  vi.doMock("@supabase/supabase-js", () => ({ createClient: () => ({ from: () => query }) }));
+  vi.resetModules();
+  const { readFreshState } = await import("../src/lib/storage");
+  const first = readFreshState();
+  await new Promise((done) => setTimeout(done, 1));
+  row = { value: structuredClone(value), revision: 8 };
+  row.value.config.settings.shopName = "اسم جديد تجريبي";
+  const others = await Promise.all(Array.from({ length: 20 }, () => readFreshState()));
+  await first;
+  expect(new Set(others.map((item) => item.config.settings.shopName))).toEqual(new Set(["اسم جديد تجريبي"]));
+  expect(reads).toBeLessThanOrEqual(4);
+  others[0].config.settings.shopName = "x";
+  expect(others[1].config.settings.shopName).toBe("اسم جديد تجريبي");
+});

@@ -263,6 +263,7 @@ export function ProductConfigurator({ catalog, product }: {
   const [line, setLine] = useState<ChoiceLine>(() => firstLine(product));
   const [priced, setPriced] = useState<Priced | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [oldPage, setOldPage] = useState<{ product: ConfigProduct; line: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [design, setDesign] = useState<DesignStateId>("ready");
   const [customer, setCustomer] = useState<CustomerDraft>(emptyCustomer);
@@ -279,14 +280,20 @@ export function ProductConfigurator({ catalog, product }: {
   // The fee belongs to the governorate on screen, not to the last answer.
   const summary = answer?.place === governorate ? answer.summary : undefined;
   const shipping = summary?.shipping;
+  // A page kept from before a price change shows one price, never two: the
+  // table waits while the page brings its new numbers, for every quantity
+  // picked meanwhile.
+  const asked = answer?.result?.status === "priced" ? priceOf(answer.result.price) : null;
+  const differs = tablePrice !== null && asked !== null && asked !== tablePrice;
+  const known = oldPage?.product === product ? oldPage : null;
+  if (differs && !known) setOldPage({ product, line: lineKey });
+  else if (known && known.line === lineKey && asked !== null && !differs) setOldPage(null);
+  const outdated = differs || known !== null;
   const price = quoteMode ? null
     : answer?.result ? priceOf(answer.result.price)
-    : tablePrice;
+    : outdated ? null : tablePrice;
   const stale = answer?.result?.status === "changed" || answer?.result?.status === "unavailable";
   const checking = !quoteMode && !answer;
-  // A page kept from before a price change shows one price, never two: the
-  // table waits while the page brings its new numbers.
-  const outdated = answer?.result?.status === "priced" && tablePrice !== null && price !== null && price !== tablePrice;
   const unreachable = Boolean(answer?.failed) && price === null;
   const priceOnWhatsApp = quoteMode || (price === null && !checking && !unreachable && !stale);
   // Until the server confirms this exact line, nothing is called final.
@@ -366,7 +373,8 @@ export function ProductConfigurator({ catalog, product }: {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [lineKey, governorate, attempt, quoteMode]);
+    // New numbers on the page ask again: either side may be the older one.
+  }, [lineKey, governorate, attempt, quoteMode, product.combinationPrices]);
 
   const router = useRouter();
   const refreshes = useRef(0);
@@ -401,7 +409,8 @@ export function ProductConfigurator({ catalog, product }: {
     choices: optionsText,
     quantity: hasQuantity ? quantity : undefined,
     shownPrice: price !== null && summary ? summary.total : price,
-    governorate,
+    // Priced with the delivery only when the message says it too.
+    governorate: summary ? governorate : "",
     preliminaryPrice: price !== null && preliminary,
     lines: quoteMode ? undefined : [{ key: "line", line }],
     notes: `التصميم: ${designText(design)}`,

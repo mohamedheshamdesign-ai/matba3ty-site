@@ -4,7 +4,7 @@ import { type Ref, type RefObject, useCallback, useDeferredValue, useEffect, use
 import {
   ArrowRight, Calculator, Check, FilePenLine, MessageSquare, Plus, Star, X,
 } from "lucide-react";
-import { api, egp, UnconfirmedResponse } from "@/lib/client";
+import { api, egp, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
 import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
@@ -227,13 +227,19 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     const before = Array.isArray(change) ? undefined : config.products.find((item) => item.id === change.id);
     const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && change.saleMode !== "quote" && isShown(change) &&
       before && priceWords(before) !== priceWords(change);
+    // A file can change many prices at once, and each of them is approved too.
+    const moved = Array.isArray(change) && !config.settings.pricesVerified ? change.filter((item) => {
+      const old = config.products.find((entry) => entry.id === item.id);
+      return isShown(item) && item.saleMode !== "quote" && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
+    }).length : 0;
     return send(() =>
       api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"),
-      approves ? `${message} السعر ده بقى معتمد.` : message, approves ? change.id : undefined);
+      approves ? `${message} السعر ده بقى معتمد.`
+        : moved ? `${message} أسعار ${productsCount(moved)} اتغيّرت وبقت معتمدة. تقدر تتراجع من «مراجعة الأسعار».` : message, approves ? change.id : undefined);
   };
   const setApproval = (product: Product, approved: boolean) => void send(() =>
     api("admin/price-approval", { ids: [product.id], approved, version }),
-    approved ? `سعر «${product.name}» بقى معتمد.` : `رجع سعر «${product.name}» مبدئي لحد ما تعتمده.`, approved ? product.id : undefined);
+    approved ? `سعر «${product.name}» بقى معتمد.` : `رجع سعر «${product.name}» مبدئي لحد ما تعتمده. الرقم نفسه ما اتغيّرش.`, approved ? product.id : undefined);
 
   async function send(request: () => Promise<unknown>, message: string, approved?: string) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;

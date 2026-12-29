@@ -4,6 +4,7 @@ import { currentStaff, guardOrigin, HttpError, rateLimit, session, staff } from 
 import { canAcceptRequests, isDemo, readState } from "@/lib/storage";
 import { isStaging } from "@/lib/staging";
 import { isPrelaunch } from "@/lib/prelaunch";
+import { countRefusedCoupon, couponBlocked } from "@/lib/coupon-guard";
 
 export async function POST(request: Request) {
   return handle(async () => {
@@ -29,13 +30,22 @@ export async function POST(request: Request) {
       throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
     if (!isDemo() && !isStaging() && !isPrelaunch() && !state.config.settings.pricesVerified)
       throw new HttpError(503, "الطلبات متوقفة مؤقتًا. لا تحوّل أي مبلغ.");
-    const priced = calculateOrder(
-      state,
-      input,
-      identity,
-      input?.reviewBeforeTransfer === true,
-      !!actor,
-    );
+    const guessing = !actor && Boolean(input?.discountCode);
+    const blocked = guessing ? await couponBlocked() : undefined;
+    if (blocked) throw new HttpError(429, blocked);
+    let priced;
+    try {
+      priced = calculateOrder(
+        state,
+        input,
+        identity,
+        input?.reviewBeforeTransfer === true,
+        !!actor,
+      );
+    } catch (error) {
+      if (guessing) await countRefusedCoupon();
+      throw error;
+    }
     if (actor) conversionSource(state, priced);
     return json({
       reviewId: reviewId(state, priced),

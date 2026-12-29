@@ -81,3 +81,16 @@ describe("one approved price", () => {
     expect(product().approvedPrice).toBe("200");
   });
 });
+
+it("refuses a price too large to store instead of losing the product", async () => {
+  await expect(save((item) => ({ ...item, combinationPrices: item.combinationPrices.map((entry) => ({ ...entry, price: "99999999.9999" })) }))).resolves.toBeTruthy();
+  expect(normalizeStoredConfig(structuredClone(state().config)).products).toHaveLength(1);
+  const { autoCombinationPrices } = await import("../src/lib/auto-pricing");
+  const automatic = (item: Product, setupCost: string): Product => ({
+    ...item, pricingMode: "auto",
+    autoPricing: { ...structuredClone(demoConfig.products.find((entry) => entry.autoPricing)!.autoPricing!), setupCost } as never,
+  });
+  const small = automatic(product(), "10");
+  expect(autoCombinationPrices(state().config, small).entries.length).toBeGreaterThan(0);
+  await expect(save((item) => automatic(item, "80000000"))).rejects.toThrow("أكبر من المسموح");
+});

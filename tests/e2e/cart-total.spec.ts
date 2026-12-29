@@ -51,6 +51,15 @@ test("the fee and the code reach the cart, the message and the order staff write
     const off = Math.round(print / 10), due = print - off + 60;
     await expect(total).toContainText(`${due}`);
     await expect(total).toContainText("FAKE10");
+    // The keyboard stays where the work is, both ways.
+    const remove = page.getByRole("button", { name: "شيل الكود" });
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await expect(page.getByLabel("الكود")).toBeFocused();
+    await expect(total).toContainText(`${print + 60}`);
+    await page.getByLabel("الكود").fill("fake10");
+    await page.keyboard.press("Enter");
+    await expect(total).toContainText(`${due}`);
     expect(await message()).toContain(`كود الخصم FAKE10 (10٪): خصم ${off} جنيه`);
     expect(await message()).toContain(`شامل الشحن:* ${due} جنيه`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
@@ -89,7 +98,7 @@ test("the fee and the code reach the cart, the message and the order staff write
   await expect(page.getByText("عندك كود خصم؟")).toHaveCount(0);
 });
 
-test("a price edit says it approved the price, and «تراجع» takes it back", async ({ employee }, info) => {
+test("a price is approved from the price review, and «تراجع» takes it back", async ({ employee }, info) => {
   const headers = { Origin: "http://127.0.0.1:3100" };
   const read = async () => (await employee.request.get("/api/v1/admin")).json();
   const { config }: { config: { products: { id: string; name: string; slug: string; saleMode: string; pricingMode: string; inquiries: boolean; active: boolean; seededPrice: boolean; combinationPrices: { price: string }[] }[] } } = await read();
@@ -127,4 +136,53 @@ test("a price edit says it approved the price, and «تراجع» takes it back"
     if (changed.length) expect((await employee.request.post("/api/v1/admin/price-approval", { headers, data: { ids: changed, approved: false, version } })).status()).toBe(200);
     await page.close();
   }
+});
+
+test("editing a price in the product page says it is approved, and can be undone", async ({ employee }, info) => {
+  const headers = { Origin: "http://127.0.0.1:3100" };
+  const read = async () => (await employee.request.get("/api/v1/admin")).json();
+  const find = async () => (await read()).config.products.find((entry: { id: string }) => entry.id === "thank-you");
+  const original = await find();
+  const page = await employee.newPage();
+  page.on("dialog", (dialog) => void dialog.accept());
+  try {
+    await page.goto("/admin");
+    await openSection(page, "products");
+    await page.locator('tr[data-product-id="thank-you"]').first().getByRole("button", { name: /^إجراءات/ }).click();
+    await page.getByRole("menuitem", { name: "تعديل كامل" }).click();
+    const cell = page.locator('.pc-money input[aria-label^="سعر "]').first();
+    await cell.fill(String(Number(await cell.inputValue()) + 11));
+    await page.locator('[data-action="save"]').click();
+    await expect(page.getByText(/السعر ده بقى معتمد/)).toBeVisible();
+    expect(await find()).toMatchObject({ seededPrice: false, approvedPrice: expect.stringMatching(/^\d/) });
+    await page.screenshot({ path: info.outputPath("edited.png") });
+    await page.getByRole("button", { name: "تراجع", exact: true }).click();
+    await expect(page.getByText(/الرقم نفسه ما اتغيّرش/)).toBeVisible();
+    expect((await find()).seededPrice).toBe(true);
+  } finally {
+    const { version } = await read();
+    expect((await employee.request.patch("/api/v1/admin", { headers, data: { section: "products", item: original, version } })).status()).toBe(200);
+    await page.close();
+  }
+});
+
+test("a page older than the price never goes back to its old numbers", async ({ page }) => {
+  // The server answers 50 more than the numbers this page was built with.
+  await page.route("**/api/v1/line-prices", async (route) => {
+    const reply = await route.fetch();
+    const data = await reply.json();
+    for (const line of data.lines) line.price = String(Number(line.price) + 50);
+    await new Promise((done) => setTimeout(done, 300));
+    await route.fulfill({ response: reply, json: data });
+  });
+  await page.goto(product);
+  const table = page.locator(".quantity-table");
+  await expect(table).toContainText("بيتحدّث…");
+  const price = page.locator(".price-panel .price");
+  const first = await price.textContent();
+  await table.getByRole("button", { name: /^اختيار كمية/, pressed: false }).nth(1).click();
+  await expect(price).toHaveText("جاري الحساب…");
+  await expect(table).toContainText("بيتحدّث…");
+  await expect(price).toHaveText(/\d/);
+  expect(await price.textContent()).not.toBe(first);
 });

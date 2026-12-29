@@ -24,7 +24,7 @@ const ENGLISH_PROMISES: Record<string, RegExp | true> = {
 
 const ARABIC_WORD = `(?:${Object.keys(PROMISES).join("|")})`;
 const ARABIC = new RegExp(
-  `((?:اختاري|اختار|حددي|حدد)\\s+)(${ARABIC_WORD}(?:\\s*،?\\s*و?\\s*${ARABIC_WORD})*)(?![\\u0621-\\u064A])`, "g");
+  `((?:اختاري|اختار|حددي|حدد)\\s+)(${ARABIC_WORD}(?:(?:\\s*،\\s*(?:و\\s*)?|\\s+(?:و\\s*)?|و)${ARABIC_WORD})*)(?![\\u0621-\\u064A])`, "g");
 const ENGLISH_WORD = `(?:(?:a|an|the|your)\\s+)?(?:${Object.keys(ENGLISH_PROMISES).join("|")})`;
 const ENGLISH = new RegExp(
   `(\\b(?:Pick|Choose|Select)\\s+)(${ENGLISH_WORD}(?:\\s*(?:,\\s*and|,|and)\\s+${ENGLISH_WORD})*)\\b`, "gi");

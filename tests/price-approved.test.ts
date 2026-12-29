@@ -37,7 +37,7 @@ function cartLine(config: Config, id: string) {
   return priceLines(config, [{ key: id, packs: 1, line }])[0];
 }
 
-it("the dashboard, the cart and the FAQ never disagree about the same product", () => {
+it("the owner's anchors read approved everywhere, and an unreviewed line never does", () => {
   const { config } = cleanProductionState();
   config.settings.pricesVerified = false;
   const cards = config.products.find((item) => item.id === "business-cards")!;
@@ -51,10 +51,15 @@ it("the dashboard, the cart and the FAQ never disagree about the same product", 
   expect(isPriceApproved(cards, config.settings)).toBe(true);
   expect(anchorBase({ ...cards, customerChoices: resolveCustomerChoices(config, cards) })).not.toBeNull();
 
-  // Another product: preliminary in both places, then approved in both.
+  // Another product: preliminary in both places.
   expect(isPriceApproved(other, config.settings)).toBe(false);
   expect(cartLine(config, other.id)).toMatchObject({ preliminary: true });
+  // Staff reviewed it: the dashboard stops asking. One edited price clears the
+  // mark of the whole product, so the customer still reads «مبدئي» until the
+  // shop's prices are final.
   other.seededPrice = false;
-  expect(cartLine(config, other.id)).toMatchObject({ status: "priced", preliminary: false });
   expect(waiting()).toBe(before - 1);
+  expect(cartLine(config, other.id)).toMatchObject({ status: "priced", preliminary: true });
+  config.settings.pricesVerified = true;
+  expect(cartLine(config, other.id)).toMatchObject({ status: "priced", preliminary: false });
 });

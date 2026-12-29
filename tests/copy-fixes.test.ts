@@ -16,6 +16,13 @@ it("finds the choices a sentence promises and the product does not offer", () =>
     expect(withoutBrokenPromises(kept, [])).toBe(kept);
 });
 
+it("stays quick on a long run of spaces", () => {
+  const started = performance.now();
+  brokenPromises(`اختار الورق${" ".repeat(1400)}x`, []);
+  brokenPromises(`Pick paper${" ".repeat(1400)}x`, []);
+  expect(performance.now() - started).toBeLessThan(100);
+});
+
 it("does the same for the English pages", () => {
   expect(withoutBrokenPromises("Mouse pads. Pick protection and quantity to see the price.", ["الكمية"]))
     .toBe("Mouse pads. Pick a quantity to see the price.");

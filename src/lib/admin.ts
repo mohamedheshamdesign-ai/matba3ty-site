@@ -411,14 +411,18 @@ export async function applyCopyFixes(person: Staff, keys: string[], version: str
       throw new HttpError(409, "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع التصحيحات.");
     const { config, applied } = withCopyFixes(state.config, keys);
     if (!applied.length) return { applied: 0, version };
+    // A correction can be a few letters longer than the text it replaces.
+    const checked = configSchema.safeParse(config);
+    if (!checked.success)
+      throw new HttpError(400, explainConfigError(checked.error, config));
     const before = state.config;
-    state.config = config;
+    state.config = checked.data;
     state.priceHistory.push({
       id: randomUUID(), date: new Date().toISOString(), actor: person.name,
-      ...configChange(structuredClone(before), structuredClone(config)),
+      ...configChange(structuredClone(before), structuredClone(checked.data)),
     });
     audit(state, person.name, "config.copy-fixes.applied", `${applied.length}`);
-    return { applied: applied.length, version: configVersion(config) };
+    return { applied: applied.length, version: configVersion(checked.data) };
   });
 }
 // Owner-only, add-missing-only import of the Print Calc paper/finishing

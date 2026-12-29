@@ -70,11 +70,14 @@ export function anchorBases(
   };
 }
 
-/** The one answer to "is this price approved?", for the dashboard, the cart
- * and the WhatsApp message alike. Approved means: every shop price was made
- * final, or staff reviewed this product (its first-draft mark is cleared), or
- * it is one of the owner's anchor prices. An anchor vouches for its base
- * price; pass the line to ask about one exact quantity and total. */
+/** The one answer to "is this price approved?".
+ * For a product (dashboard): every shop price was made final, or staff
+ * reviewed the product (its first-draft mark is cleared), or it is one of the
+ * owner's anchors, whose base price is approved.
+ * For one line a customer sees, pass the line. That answer stays strict: only
+ * final shop prices or the exact anchor line. The draft mark covers a whole
+ * product and clears when any one of its prices is edited, so it cannot vouch
+ * for the other quantities. */
 export function isPriceApproved(
   product: { slug?: string | null; seededPrice?: boolean },
   { pricesVerified, line }: {
@@ -82,10 +85,10 @@ export function isPriceApproved(
     line?: { quantity?: number | null; price?: number | null; base?: AnchorBase | null };
   },
 ): boolean {
-  if (pricesVerified || product.seededPrice === false) return true;
+  if (pricesVerified) return true;
   return line
     ? isApprovedBaseLine(product.slug, line.quantity, line.price, line.base)
-    : isApprovedSlug(product.slug);
+    : product.seededPrice === false || isApprovedSlug(product.slug);
 }
 
 /** True only for the exact approved line: anchor product, base quantity,
@@ -108,18 +111,15 @@ export function isApprovedBaseLine(
 export function priceIsPreliminary({
   pricesVerified,
   slug,
-  seededPrice,
   quantity,
   price,
   base,
 }: {
   pricesVerified: boolean;
   slug?: string | null;
-  /** The product's first-draft mark; left out when it is not known. */
-  seededPrice?: boolean;
   quantity?: number | null;
   price?: number | null;
   base?: AnchorBase | null;
 }): boolean {
-  return !isPriceApproved({ slug, seededPrice }, { pricesVerified, line: { quantity, price, base } });
+  return !isPriceApproved({ slug }, { pricesVerified, line: { quantity, price, base } });
 }

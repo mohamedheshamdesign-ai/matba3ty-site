@@ -51,6 +51,19 @@ it("writes nothing for an unknown key, an old version, or staff without the cata
   expect(saved.state).toEqual(before);
 });
 
+it("never saves a correction that no longer fits its field", async () => {
+  const product = saved.state.config.products[0];
+  product.customerChoices = [];
+  product.paperIds = [];
+  product.sizeIds = [];
+  product.finishingIds = [];
+  const text = "حدد الشكل.";
+  product.shortDescription = "ا".repeat(250 - text.length) + text;
+  const before = structuredClone(saved.state);
+  await expect(save(owner, [`product:${product.id}:shortDescription`])).rejects.toMatchObject({ status: 400 });
+  expect(saved.state).toEqual(before);
+});
+
 it("a quote reads the same name as the shop, before and after the correction", async () => {
   const ask = () => requestQuote(saved.state, {
     key: randomUUID(), name: "عميل تجريبي", phone: "01000000000", destination: "القاهرة",

@@ -23,7 +23,7 @@ describe("dashboard action center round", () => {
   it("price approval is one by one with clear progress", () => {
     expect(price).toContain("اعتمدت {states.base.approved} من {total}");
     expect(price).toContain('role="progressbar"');
-    expect(price).toContain("approveBasePrice(");
+    expect(price).toContain("approvePrices([product.id], true)");
     expect(price).not.toContain("اعتمد الكل");
   });
   it("floating WhatsApp never covers the cart; cart button stays one line", () => {

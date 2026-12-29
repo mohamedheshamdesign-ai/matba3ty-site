@@ -21,6 +21,8 @@ const IDS = [
 /** «محافظة اسكندرية» and «الإسكندرية» are the same place. */
 const place = (name: string) =>
   foldSearchText(name).trim().replace(/^محافظه\s+/, "").replace(/^ال/, "").replace(/\s+/g, "");
+/** One governorate, however each side writes its name. */
+export const samePlace = (a: string, b: string) => place(a) !== "" && place(a) === place(b);
 const known = new Set(GOVERNORATES.map(place));
 export const isGovernorate = (name: string) => known.has(place(name));
 

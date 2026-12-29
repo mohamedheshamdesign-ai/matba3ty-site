@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { egp } from "../src/lib/client";
+import { egp, egpOff } from "../src/lib/client";
 import { buildWhatsAppOrderMessage } from "../src/lib/whatsapp-order";
 
 // Money is shown in Egyptian pounds only: Latin digits, no piastres,
@@ -25,4 +25,9 @@ test("whatsapp message drops trailing decimal zeros", () => {
   expect(message).toContain("148 جنيه");
   expect(message).toContain("الإجمالي: 198 جنيه");
   expect(message).not.toContain(".00");
+});
+
+test("an amount taken off keeps its minus in front of the digits", () => {
+  expect(egpOff("1250.50")).toBe(egp("1250.50").replace("1,250.5", "\u2066\u22121,250.5\u2069"));
+  expect(egpOff(20)).toContain("\u2066\u221220\u2069");
 });

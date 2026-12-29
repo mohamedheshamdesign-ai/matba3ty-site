@@ -594,6 +594,7 @@ export function QuickOrder({
         <button className="button" disabled={busy || !lines.length}>
           {currentReview ? `تأكيد الطلب ${egp(currentReview.total)}` : "راجع الإجمالي"}
         </button>
+        {!lines.length && <small>ضيف منتج للطلب الأول من فوق.</small>}
         </fieldset>
       </form>
     </div>

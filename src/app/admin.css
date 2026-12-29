@@ -315,7 +315,7 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .price-overview { gap: 10px; }
 .price-final { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .price-table .cell-action { white-space: nowrap; }
-.price-table .cell-action .button + .button { margin-inline-start: 8px; }
+.price-table .cell-action > * + * { margin-inline-start: 12px; }
 @media (max-width: 719px) {
   .admin-main .lead-table [data-status="new"] > td:first-child { box-shadow: none; }
   .admin-main .lead-table tr[data-status="new"] { box-shadow: inset -3px 0 0 var(--pink); }
@@ -767,3 +767,7 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .lead-stage[data-status="following"] { border-color: #0284c7 !important; }
 .lead-stage[data-status="converted"] { border-color: #0b6b4e !important; }
 .order-agreement > .chip-button, .brief .chip-button:has(> svg) { display: inline-flex; align-items: center; gap: 8px; }
+/* Approving several waiting prices at once, from the price review. */
+.price-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.price-name { display: flex; align-items: center; gap: 12px; }
+.price-name input { flex: none; }

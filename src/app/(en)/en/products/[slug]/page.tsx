@@ -1,7 +1,7 @@
 import {cache} from 'react';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {readState} from '@/lib/storage';
+import {readFreshState} from '@/lib/storage';
 import {publicCatalogForState} from '@/lib/pricing';
 import {whatsappUrl} from '@/lib/whatsapp-order';
 import {shellCatalog} from '@/lib/listing';
@@ -17,7 +17,7 @@ export const dynamicParams=true;
 export function generateStaticParams(){return [];}
 type Props={params:Promise<{slug:string}>};
 const load=cache(async(slug:string)=>{
-  const catalog=publicCatalogForState(await readState());
+  const catalog=publicCatalogForState(await readFreshState());
   const direct = catalog.products.find(p=>p.slug===slug);
   const product=direct || catalog.inquiries.find(p=>p.slug===slug);
   if(!product || !translated(product))notFound();

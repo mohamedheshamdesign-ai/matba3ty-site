@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
+import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
-import { egp } from "@/lib/client";
+import { egp, egpOff } from "@/lib/client";
 import { addMoney, priceOf } from "@/lib/money";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
@@ -40,6 +41,18 @@ const lineOf = (item: CartItem) => ({
   },
 });
 
+const COUPON_KEY = "matba3ty-coupon";
+/** The code lasts for this visit, so choosing another product keeps it. */
+function readCoupon() {
+  try { return window.sessionStorage.getItem(COUPON_KEY)?.slice(0, 30) ?? ""; } catch { return ""; }
+}
+function saveCoupon(code: string) {
+  try {
+    if (code) window.sessionStorage.setItem(COUPON_KEY, code);
+    else window.sessionStorage.removeItem(COUPON_KEY);
+  } catch { /* the code still works on this page */ }
+}
+
 const emptyMessages: Record<LinePrice["status"], string> = {
   priced: "",
   quote: "اطلب عرض سعر — السعر بيتأكد على واتساب",
@@ -53,7 +66,19 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   const [customer, setCustomer] = useState<CustomerDraft>(emptyCustomer);
   const [error, setError] = useState("");
   const [tiers, setTiers] = useState<Record<string, CartTierProduct>>({});
-  const [answer, setAnswer] = useState<{ key: string; prices?: Map<string, LinePrice> } | null>(null);
+  /** `lines` answers for the prices, `key` for the whole total. */
+  const [answer, setAnswer] = useState<{ key: string; lines: string; prices?: Map<string, LinePrice>; summary?: CartSummary } | null>(null);
+  const [coupon, setCoupon] = useState("");
+  const [typed, setTyped] = useState("");
+  const [couponOpen, setCouponOpen] = useState(false);
+  // Applying or removing a code swaps the control that was in use, so the
+  // keyboard moves to the one that took its place.
+  const moveFocus = useRef(false);
+  const landFocus = useCallback((control: HTMLElement | null) => {
+    if (!control || !moveFocus.current) return;
+    moveFocus.current = false;
+    control.focus();
+  }, []);
   const [previous, setPrevious] = useState<Record<string, number>>({});
   const [attempt, setAttempt] = useState(0);
 
@@ -63,7 +88,11 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       setItems(state.items);
       setDamaged((count) => Math.max(count, state.damaged));
     };
-    const timer = window.setTimeout(() => { load(); setCustomer(readCustomer()); }, 0);
+    const timer = window.setTimeout(() => {
+      load();
+      setCustomer(readCustomer());
+      if (catalog.couponsOpen) { setCoupon(readCoupon()); setTyped(readCoupon()); }
+    }, 0);
     window.addEventListener("cart-change", load);
     window.addEventListener("storage", load);
     return () => {
@@ -71,18 +100,20 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       window.removeEventListener("cart-change", load);
       window.removeEventListener("storage", load);
     };
-  }, []);
+  }, [catalog.couponsOpen]);
 
   const request = items?.length ? JSON.stringify(items.map(lineOf)) : "";
+  const { governorate } = customer;
+  const totalKey = JSON.stringify([request, governorate, coupon]);
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort("timeout"), 8000);
     let current = true;
-    fetchLinePrices(JSON.parse(request), controller.signal)
-      .then((prices) => {
+    fetchLinePrices(JSON.parse(request), { governorate, coupon }, controller.signal)
+      .then(({ prices, summary }) => {
         if (!current) return;
-        setAnswer({ key: request, prices });
+        setAnswer({ key: totalKey, lines: request, prices, summary });
         // Remember what a line used to cost so a change is said out loud,
         // then store the current figures for the header and next visit.
         const saved = readCartState().items;
@@ -105,14 +136,14 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
               : item;
           })).catch(() => undefined);
       })
-      .catch(() => { if (current) setAnswer({ key: request }); })
+      .catch(() => { if (current) setAnswer({ key: totalKey, lines: request }); })
       .finally(() => window.clearTimeout(timeout));
     return () => {
       current = false;
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [request, attempt]);
+  }, [request, governorate, coupon, totalKey, attempt]);
 
   const tierIds = [...new Set(items?.map((item) => item.productId))].join(",");
   useEffect(() => {
@@ -127,9 +158,14 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
     return () => controller.abort();
   }, [tierIds]);
 
-  const prices = answer?.key === request ? answer.prices : undefined;
-  const checking = Boolean(request) && answer?.key !== request;
+  const prices = answer?.lines === request ? answer.prices : undefined;
+  const checking = Boolean(request) && answer?.lines !== request;
   const unverified = !checking && Boolean(request) && !prices;
+  // Another governorate or code changes the total, not the lines.
+  const adding = Boolean(request) && answer?.key !== totalKey;
+  const summary = adding ? undefined : answer?.summary;
+  const discount = summary?.coupon && !summary.coupon.problem ? summary.coupon : undefined;
+  const shipping = summary?.shipping;
   const quoteOf = (item: CartItem) => prices?.get(item.key);
   // Only a server answer counts as a price. When the shop cannot be reached
   // the saved figure is shown as unconfirmed and stays out of the message.
@@ -139,6 +175,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   const total = addMoney(...lines.map((item) => linePrice(item) ?? 0)) ?? 0;
   const preliminary = lines.some((item) => linePrice(item) !== null && linePreliminary(item));
   const hasQuote = lines.some((item) => linePrice(item) === null);
+  /** What the customer is asked to confirm: print, code and delivery. */
+  const due = priceOf(summary?.total) ?? total;
 
   const setField = (field: keyof CustomerDraft) =>
     (event: { target: { value: string } }) => {
@@ -173,6 +211,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
   const orderUrl = whatsapp && lines.length ? whatsappCartUrl(whatsapp, {
     preliminary,
     customer,
+    summary,
     lines: lines.map((item) => ({
       productName: item.name,
       options: item.options,
@@ -305,25 +344,60 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <textarea rows={2} maxLength={300} value={customer.notes} onChange={setField("notes")} />
               </label>
 
+              {catalog.couponsOpen && total > 0 && (
+                <details className="cart-coupon" open={couponOpen || Boolean(coupon)} onToggle={(event) => setCouponOpen(event.currentTarget.open)}>
+                  <summary>عندك كود خصم؟</summary>
+                  {discount ? (
+                    <p role="status">كود <bdi dir="ltr">{discount.code}</bdi> شغّال، وخصمه في الإجمالي. <button type="button" className="text-link" ref={landFocus}
+                      onClick={() => { moveFocus.current = true; setCoupon(""); setTyped(""); saveCoupon(""); }}>شيل الكود</button></p>
+                  ) : (
+                    <form className="cart-coupon-form" onSubmit={(event) => {
+                      event.preventDefault();
+                      moveFocus.current = true;
+                      const code = typed.trim().toUpperCase();
+                      setCoupon(code);
+                      saveCoupon(code);
+                      // The same code again asks again.
+                      if (code === coupon) { setAnswer((known) => known && { ...known, key: "" }); setAttempt((value) => value + 1); }
+                    }}>
+                      <label className="field">الكود
+                        <input ref={landFocus} dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={30} value={typed}
+                          aria-invalid={Boolean(summary?.coupon?.problem) || undefined} aria-describedby="coupon-problem"
+                          onChange={(event) => setTyped(event.target.value)} />
+                      </label>
+                      <button type="submit" className="button secondary" disabled={!typed.trim() || adding}>{coupon && adding ? "بنراجعه…" : "طبّق الكود"}</button>
+                      <p id="coupon-problem" className="error" role="alert">{summary?.coupon?.problem ?? ""}</p>
+                    </form>
+                  )}
+                </details>
+              )}
+
               <div className="cart-total" aria-live="polite">
                 <span>{lines.length === 1 ? "بند واحد" : lines.length === 2 ? "بندين" : `${lines.length} ${lines.length <= 10 ? "بنود" : "بند"}`}</span>
+                {(discount || shipping) && total > 0 && (
+                  <dl className="cart-parts">
+                    <div><dt>المطبوعات</dt><dd><bdi>{egp(total)}</bdi></dd></div>
+                    {discount && <div><dt>خصم كود <bdi dir="ltr">{discount.code}</bdi></dt><dd><bdi>{egpOff(discount.discount)}</bdi></dd></div>}
+                    {shipping && <div><dt>شحن {shipping.name}</dt><dd>{Number(shipping.fee) > 0 ? <bdi>{egp(shipping.fee)}</bdi> : "مجاني"}</dd></div>}
+                  </dl>
+                )}
                 <strong>
-                  {checking ? "بنراجع الإجمالي…" : total > 0
-                    ? <>{preliminary ? "إجمالي مبدئي" : "إجمالي الطباعة"}: <bdi>{egp(total)}</bdi></>
+                  {checking || adding ? "بنراجع الإجمالي…" : total > 0
+                    ? <>{preliminary ? "إجمالي مبدئي" : shipping ? "الإجمالي شامل الشحن" : "إجمالي الطباعة"}: <bdi>{egp(due)}</bdi></>
                     : "الإجمالي بيتأكد على واتساب"}
                 </strong>
                 {!checking && hasQuote && total > 0 && (
                   <small className="muted">من غير البنود اللي سعرها بيتأكد على واتساب.</small>
                 )}
                 {!checking && total > 0 && (
-                  <small className="muted">إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب.</small>
+                  <small className="muted">{shipping ? "التأكيد النهائي على واتساب." : "إجمالي الطباعة قبل الشحن — التأكيد النهائي على واتساب."}</small>
                 )}
-                <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>
+                {!shipping && <small className="muted">الشحن يتم تأكيده حسب المحافظة والعنوان على واتساب.</small>}
               </div>
 
               {!orderUrl ? (
                 <Link className="button" href="/contact">تواصل مع مطبعتي</Link>
-              ) : checking ? (
+              ) : checking || adding ? (
                 <button type="button" className="button whatsapp cart-order" disabled>
                   <WhatsAppIcon size={22} /> أكد على واتساب
                 </button>
@@ -331,14 +405,16 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                 <WhatsAppLeadLink className="button whatsapp cart-order" href={orderUrl}
                   onClick={() => {
                     rememberOrder(lines);
-                    trackConversion("cart_send", { items: lines.length, value: total > 0 ? total : undefined });
+                    trackConversion("cart_send", { items: lines.length, value: total > 0 ? total - Number(discount?.discount ?? 0) : undefined });
                   }}
                   lead={() => ({
                     origin: "cart",
                     productName: lines.map((item) => item.name).join(" + "),
                     choices: lines.map((item) => `${item.name} — ${item.options} — الكمية ${item.quantity}`).join(" | "),
                     quantity: lines.length === 1 ? lines[0].quantity : undefined,
-                    shownPrice: total > 0 ? total : null,
+                    shownPrice: total > 0 ? due : null,
+                    governorate,
+                    coupon: discount?.code,
                     preliminaryPrice: preliminary,
                     lines: lines.map(lineOf),
                     customerName: customer.name,
@@ -350,7 +426,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   <WhatsAppIcon size={22} /> أكد على واتساب
                   {/* A preliminary or partial total never sits on the
                       confirm button; the labelled total is above it. */}
-                  {total > 0 && !preliminary && !hasQuote && <span aria-hidden="true">· {egp(total)}</span>}
+                  {total > 0 && !preliminary && !hasQuote && <span aria-hidden="true">· {egp(due)}</span>}
                 </WhatsAppLeadLink>
               )}
               <small className="muted">

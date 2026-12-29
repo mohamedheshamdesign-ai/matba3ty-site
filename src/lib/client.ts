@@ -74,6 +74,9 @@ export const egp = (amount: string | number) =>
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(amount));
+/** The same amount taken off, with the minus kept in front of the digits inside Arabic text. */
+export const egpOff = (amount: string | number) =>
+  egp(amount).replace(/\d[\d,.]*\d|\d/, (digits) => `\u2066\u2212${digits}\u2069`);
 
 export async function uploadFile(
   file: File,

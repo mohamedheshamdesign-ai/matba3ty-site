@@ -214,6 +214,9 @@ export const productSchema = z.object({
   // True while the displayed price is a seeded launch price awaiting the
   // owner's review (dashboard badge: أسعار مبدئية للمراجعة).
   seededPrice: z.boolean().default(false),
+  /** The starting price someone knowingly approved. Written by the server
+   * only. While it equals the shown price, that price may be published. */
+  approvedPrice: z.union([z.literal(""), money]).optional(),
   // Owner-set turnaround text shown near the order CTA. Empty = seeded
   // preliminary category value («وقت تنفيذ مبدئي يُأكد على واتساب»).
   turnaroundText: z.string().trim().max(120).default(""),
@@ -312,6 +315,8 @@ export const settingsSchema = z.object({
   quoteRequestsEnabled: z.boolean().default(false),
   minimumOrder: money,
   minJobPrice: money,
+  /** Print total that ships free. 0 = no free shipping. */
+  freeShippingFrom: money.default("0"),
   roundingStep: z.union([
     z.literal(1),
     z.literal(5),

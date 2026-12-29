@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
-import { api, egp, uploadFile } from "@/lib/client";
+import { api, egp, uploadFile, productsCount } from "@/lib/client";
 import dynamic from "next/dynamic";
 // Heavy editors load on first use of their tab instead of with the whole
 // admin bundle, so opening the dashboard stays light.
@@ -734,17 +734,11 @@ export function Admin({ demo }: { demo: boolean }) {
   const can = (permission: string) => data.permissions.includes(permission);
   const config = data.config as ShopConfig | undefined;
   const dataVersion = data.version;
-  function approveBasePrice(productId: string) {
-    const product = config?.products.find((item) => item.id === productId);
-    if (!product) return;
-    void action(
-      () => api("admin", {
-        section: "products",
-        item: { ...product, seededPrice: false, combinationPrices: product.combinationPrices.map((entry) => ({ ...entry, seeded: false })) },
-        version: dataVersion,
-      }, "PATCH"),
-      `اتعتمد سعر «${product.name}».`,
-    );
+  function approvePrices(ids: string[], approved: boolean) {
+    const name = config?.products.find((item) => item.id === ids[0])?.name;
+    void action(() => api("admin/price-approval", { ids, approved, version: dataVersion }),
+      ids.length > 1 ? `اتعتمدت أسعار ${productsCount(ids.length)}.`
+        : approved ? `سعر «${name}» بقى معتمد.` : `رجع سعر «${name}» مبدئي لحد ما تعتمده.`);
   }
   const nav: [Tab, string][] = [["overview", "الرئيسية"]];
   if (can("leads")) nav.push(["leads", "واتساب"]);
@@ -927,7 +921,7 @@ export function Admin({ demo }: { demo: boolean }) {
           <div className="stack">
             <PriceCenter config={config} busy={busy} openProduct={(id) => open("products", id ? { id } : undefined)}
               openSettings={() => open(can("settings") ? "settings" : "products")}
-              approveBasePrice={approveBasePrice} />
+              approvePrices={approvePrices} />
             <SalesReadiness config={config} open={open} />
           </div>
         )}
@@ -937,6 +931,8 @@ export function Admin({ demo }: { demo: boolean }) {
             key={`${tab}-${data.version}`}
             section={tab as ResourceSection}
             openContact={() => open("storefront")}
+            openPrices={() => open("prices")}
+            openSettings={can("settings") ? () => open("settings") : undefined}
             config={config}
             version={data.version}
             busy={busy}
@@ -1347,7 +1343,7 @@ function OrderAgreement({ order, files, action, busy, canEdit }: {
           <select className="cell-select" aria-label="حالة التصميم" value={order.design} disabled={busy || closed}
             onChange={(event) => void action(() => api("admin/orders", { id: order.id, design: event.target.value }, "PATCH"), "اتغيّرت حالة التصميم.")}>
             {(Object.entries(designStates) as [DesignState, string][]).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-          </select></dd></>}
+          </select>{closed && <small> الطلب «{statusName(order)}»، فالتصميم اتقفل على كده.</small>}</dd></>}
       </dl>
       {files.map((file, index) => <a key={file} className="text-link" href={`/api/v1/admin/files/${file}`}>تحميل ملف العميل {index + 1} من عرض السعر</a>)}
       {canEdit && !isStaging() && <PrivateLinkButton kind="order" number={order.number} phone={order.customer?.phone}
@@ -1424,6 +1420,8 @@ const auditActionLabels: Record<string, string> = {
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
+  "config.prices.approved": "اعتماد أسعار",
+  "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
   "books.payment.add": "تسجيل فلوس على طلب",
   "books.payment.void": "إلغاء دفعة",
   "books.expense.add": "تسجيل مصروف",

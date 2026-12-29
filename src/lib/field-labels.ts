@@ -70,6 +70,7 @@ export const fieldLabels: Record<string, string> = {
   transferInstructions: "تعليمات التحويل",
   transferEnabled: "تفعيل التحويل اليدوي",
   minimumOrder: "أقل طلب بالجنيه (صفر = مفيش حد أدنى)",
+  freeShippingFrom: "الشحن مجاني للطلبات من كام جنيه (صفر = مفيش شحن مجاني)",
   minJobPrice: "أقل سعر طباعة للصنف (صفر = مفيش حد أدنى)",
   roundingStep: "تقريب السعر لأقرب (صفر أو واحد = من غير تقريب)",
   pricesVerified: "اعتماد الأسعار بعد المراجعة",

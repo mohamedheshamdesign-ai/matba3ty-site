@@ -116,6 +116,7 @@ function RateForm({ rate, action, busy, done, cancel }: {
       </div>
       <div className="job-actions">
         <button className="button" disabled={busy || !value.name.trim() || !(value.rollWidth >= 10)}>حفظ الخامة</button>
+        {(!value.name.trim() || !(value.rollWidth >= 10)) && <small>{value.name.trim() ? "اكتب عرض الرول، 10 سم أو أكتر." : "اكتب اسم الخامة الأول."}</small>}
         {cancel && <button type="button" className="button secondary" onClick={cancel}>إلغاء</button>}
       </div>
     </form>

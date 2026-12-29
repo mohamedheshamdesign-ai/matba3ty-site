@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { randomUUID } from "node:crypto";
 import {
   configSchema,
+  money,
   staffSchema,
   type ShopConfig,
   type Staff,
@@ -11,6 +12,7 @@ import {
 import { audit, canAcceptRequests, mutate, readState, type Order } from "./storage";
 import { authorize, currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
+import { egp } from "./client";
 import { staffView } from "./quotations";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
@@ -18,7 +20,7 @@ import { isStaging } from "./staging";
 import { publicAudit } from "./audit-view";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
-import { priceApprovalSummary } from "./price-approval";
+import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
@@ -218,6 +220,8 @@ export async function updateSection(
   section: Section,
   input: unknown,
   version: string,
+  /** What the activity log says when it is more than an edit. */
+  logged?: { action: string; details: string },
 ) {
   authorize(person, section === "settings" ? "settings" : "catalog");
   return mutate((state) => {
@@ -364,16 +368,33 @@ export async function updateSection(
       const beforeById = new Map(before.products.map(product => [product.id, product]));
       for (const product of after.products) {
         const previous = beforeById.get(product.id);
-        if (!previous) { product.seededPrice = false; continue; }
+        // The approved figure is the shop's own, never the browser's. It is
+        // written with an approval and leaves with it.
+        const approve = () => {
+          product.seededPrice = false;
+          const start = shownStart(after, product);
+          product.approvedPrice = start ? String(start.price) : undefined;
+          // Stored after the shop data was checked, so it is checked here: a
+          // slipped zero must be refused, never saved.
+          if (product.approvedPrice && !money.safeParse(product.approvedPrice).success)
+            throw new HttpError(400, `سعر «${product.name}» طالع ${egp(start!.price)}، وده أكبر من المسموح. راجع الأرقام.`);
+        };
+        // A copy of a product keeps waiting for the approval its source waits for.
+        if (!previous) {
+          if (product.seededPrice) product.approvedPrice = undefined; else approve();
+          continue;
+        }
         const priceOf = (item: typeof product) => JSON.stringify([
           item.combinationPrices.map(entry => [entry.selections, entry.price]),
           item.startingPrice, item.pricingMode,
           item.pricingMode === "auto" ? item.autoPricing : null,
         ]);
         if (priceOf(product) !== priceOf(previous)) {
-          product.seededPrice = false;
+          approve();
           for (const entry of product.combinationPrices) entry.seeded = false;
-        }
+        } else if (product.seededPrice) product.approvedPrice = undefined;
+        else if (previous.seededPrice || product.approvedPrice === "") approve();
+        else product.approvedPrice = previous.approvedPrice;
       }
     }
     // Price approval lock (same rule as the dashboard price center):
@@ -404,7 +425,8 @@ export async function updateSection(
       actor: person.name,
       ...configChange(before, structuredClone(after)),
     });
-    audit(state, person.name, `config.${section}.updated`, section);
+    if (logged) audit(state, person.name, logged.action, logged.details);
+    else audit(state, person.name, `config.${section}.updated`, section);
     return { version: configVersion(after) };
   });
 }

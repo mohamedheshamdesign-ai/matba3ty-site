@@ -1,7 +1,7 @@
 import { isShown } from "./product-visibility";
 import type { Metadata } from 'next';
 import { isStaging } from './staging';
-import type { Listing } from './discovery';
+import { startingPriceInfo, type Listing } from './discovery';
 import type { ShopConfig } from './schema';
 import { imagePath, ownPictures, productGallery } from './product-image';
 import { categoryPath, visibleCategories } from './categories';
@@ -119,6 +119,11 @@ export function productData(product:Listing,copy:string,english=false,category?:
           // engines never read it as a per-piece or any-quantity price.
           return {offers:{'@type':'Offer',priceCurrency:'EGP',price:base.price,url,
             eligibleQuantity:{'@type':'QuantitativeValue',minValue:base.quantity,maxValue:base.quantity,unitText:'قطعة'}}};
+        // One product at a time: a starting price someone approved in the
+        // dashboard, with its quantity, while it is still the shown price.
+        const start=!pricesVerified && product.priceApproved ? startingPriceInfo(product) : null;
+        if(start) return {offers:{'@type':'Offer',priceCurrency:'EGP',price:start.price,url,
+          ...(start.quantity?{eligibleQuantity:{'@type':'QuantitativeValue',minValue:start.quantity,maxValue:start.quantity,unitText:'قطعة'}}:{})}};
         if(!pricesVerified) return {};
         const combos=(product.combinationPrices??[]).map(e=>Number(e.price)).filter(v=>v>0);
         const price=Number(product.startingPrice)>0?Number(product.startingPrice):(combos.length?Math.min(...combos):0);

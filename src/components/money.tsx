@@ -5,7 +5,7 @@
 // payment from anyone.
 import { useState, type ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
-import { api, egp, ordersCount } from "@/lib/client";
+import { api, egp, egpOff, ordersCount } from "@/lib/client";
 import {
   expenseCategories, live, monthOf, paymentMethods, shopDay,
   type BookEntry, type ExpenseCategory, type Payment, type PaymentMethod,
@@ -142,6 +142,7 @@ export function OrderMoney({ order, action, busy, canRecord }: {
           <DayAndNote day={day} setDay={setDay} note={note} setNote={setNote} hint="مثلًا: عربون" />
           <div className="job-actions">
             <button className="button" disabled={busy || !(Number(amount) > 0)}>{returning ? "سجّل المرتجع" : "سجّل المبلغ"}</button>
+            {!(Number(amount) > 0) && <small>اكتب المبلغ الأول.</small>}
             {state !== "owed" && <button type="button" className="text-link" onClick={() => { setRefund(false); setWriting(false); setAmount(""); }}>إلغاء</button>}
           </div>
         </form>
@@ -159,7 +160,7 @@ function PaymentRows({ rows, order, action, busy, canRecord }: {
     <ul className="money-rows" aria-label="الدفعات">
       {rows.map((row) => (
         <li key={row.id}>
-          <strong data-kind={row.kind}><bdi>{row.kind === "refund" ? "−" : ""}{egp(row.amount)}</bdi></strong>
+          <strong data-kind={row.kind}><bdi>{row.kind === "refund" ? egpOff(row.amount) : egp(row.amount)}</bdi></strong>
           <span>{row.kind === "refund" ? "مرتجع، " : ""}{paymentMethods[row.method]}{row.note && ` · ${row.note}`}</span>
           <small>{showDay(row.day)} · {row.by}</small>
           {canRecord && !row.verified && <RowMenu label={`إجراءات دفعة ${egp(row.amount)}`} items={[{
@@ -242,7 +243,8 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
             <p><strong>التكلفة ناقصة</strong>، فمش هنقول رقم مش مظبوط. المبيعات <bdi>{egp(current.sales)}</bdi> من {ordersCount(current.delivered)}، ومنهم {current.missing.length} من غير تكلفة:</p>
             <p className="job-actions">{current.missing.slice(0, 8).map((number) => {
               const order = data.orders.find((item) => item.number === number);
-              return <button key={number} type="button" className="chip-button" disabled={!order} onClick={() => order && openOrder(order.id)}><bdi dir="ltr">{number}</bdi></button>;
+              return order ? <button key={number} type="button" className="chip-button" onClick={() => openOrder(order.id)}><bdi dir="ltr">{number}</bdi></button>
+                : <bdi key={number} dir="ltr">{number}</bdi>;
             })}</p>
             <small>اكتب تكلفة كل سعر في صفحة المنتج، والطلبات الجديدة هتتحسب لوحدها.</small>
           </>
@@ -274,6 +276,7 @@ function ExpenseForm({ action, busy }: { action: Action; busy: boolean }) {
       <Picks legend="على إيه؟" name="expense-category" options={expenseCategories} value={category} onChange={setCategory} />
       <DayAndNote day={day} setDay={setDay} note={note} setNote={setNote} hint="مثلًا: فاتورة نوفمبر" />
       <button className="button" disabled={busy || !(Number(amount) > 0) || !category}>سجّل المصروف</button>
+      {(!(Number(amount) > 0) || !category) && <small>{Number(amount) > 0 ? "اختار المصروف على إيه." : "اكتب المبلغ الأول."}</small>}
     </form>
   );
 }

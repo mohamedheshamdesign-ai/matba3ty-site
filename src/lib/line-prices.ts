@@ -5,6 +5,7 @@ import { z } from "zod";
 import { lineSchema, type LineInput, type ShopConfig } from "./schema";
 import { publicQuote } from "./pricing";
 import { anchorBase, priceIsPreliminary } from "./approved-prices";
+import { approvedStart } from "./price-approval";
 import { resolveCustomerChoices } from "./customer-choices";
 import { fixProductName } from "./display-text";
 
@@ -21,6 +22,10 @@ export const linePricesLine = z.object({
 });
 export const linePricesInput = z.object({
   lines: z.array(linePricesLine).min(1).max(20),
+  /** Where the job goes and the code typed in the cart. Neither changes the
+   * price of a line; they only complete the total. */
+  governorate: z.string().trim().max(60).default(""),
+  coupon: z.string().trim().max(30).default(""),
 });
 
 export interface LinePrice {
@@ -51,13 +56,14 @@ export function priceOneLine(
     if (quote.price === null)
       return { ...identity, status: "quote", options: quote.options, quantity, price: null, preliminary: false };
     const price = new Decimal(quote.price).times(packs);
+    const start = approvedStart(config, product);
     return {
       ...identity,
       status: "priced",
       options: quote.options,
       quantity,
       price: price.toString(),
-      preliminary: priceIsPreliminary({
+      preliminary: !(start && start.quantity === quantity && price.eq(start.price)) && priceIsPreliminary({
         pricesVerified: config.settings.pricesVerified,
         slug: product.slug,
         quantity,

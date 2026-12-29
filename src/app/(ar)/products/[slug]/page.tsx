@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
-import { readState } from "@/lib/storage";
+import { readFreshState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { productPage, shellCatalog } from "@/lib/listing";
 import { ProductPhotos, StoreFrame, Artwork, RelatedProducts } from "@/components/v2/storefront";
@@ -17,7 +17,7 @@ import { categoryPath } from "@/lib/categories";
 import { anchorBase } from "@/lib/approved-prices";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 
-const getCatalog = cache(async () => publicCatalogForState(await readState()));
+const getCatalog = cache(async () => publicCatalogForState(await readFreshState()));
 // On-demand ISR: no slugs are prerendered at build time, so the build never
 // needs production database secrets. The first visit generates the page and
 // dashboard saves refresh it at once; the configurator still prices every

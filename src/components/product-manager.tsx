@@ -4,10 +4,10 @@ import { type Ref, type RefObject, useCallback, useDeferredValue, useEffect, use
 import {
   ArrowRight, Calculator, Check, FilePenLine, MessageSquare, Plus, Star, X,
 } from "lucide-react";
-import { api, egp, UnconfirmedResponse } from "@/lib/client";
+import { api, egp, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
-import { isPriceApproved } from "@/lib/approved-prices";
+import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
 import { priceApprovalSummary } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
@@ -35,7 +35,13 @@ type ManagerProps = {
 /** One product, or (for an Excel import) the full list. */
 type Save = (change: Product | Product[], message: string) => Promise<void>;
 type Session = { initial: Product; original?: Product; version: string };
-type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown" };
+type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown"; approved?: string };
+
+/** Everything that sets a product's price, to tell a price edit from others. */
+const priceWords = (product: Product) => JSON.stringify([
+  product.combinationPrices.map((entry) => [entry.selections, entry.price]), product.startingPrice, product.pricingMode,
+  product.pricingMode === "auto" ? product.autoPricing : null,
+]);
 
 const modes = {
   draft: { label: "مسودة", hint: "مخفي من المتجر. تقدر تعدّله وتنشره بعدين.", icon: FilePenLine },
@@ -196,7 +202,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     if (feedback) notice.current?.focus();
   }, [feedback]);
 
-  async function reload(outcome: "saved" | "unknown", message: string) {
+  async function reload(outcome: "saved" | "unknown", message: string, approved?: string) {
     confirmed.current = outcome === "saved";
     try {
       await refresh();
@@ -204,7 +210,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
         report({ text: "اتحدّثت البيانات. تعديلاتك لسه هنا. راجع نسخة المتجر قبل الحفظ مرة تانية." });
       } else {
         setSession(undefined);
-        report({ text: message });
+        report({ text: message, approved });
       }
     } catch {
       report({ error: true, retry: outcome, text: outcome === "saved"
@@ -216,10 +222,26 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     }
   }
 
-  const save = (change: Product | Product[], message: string) => send(() =>
-    api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"), message);
+  const save = (change: Product | Product[], message: string) => {
+    // Editing a price approves it. That is said where it can be undone.
+    const before = Array.isArray(change) ? undefined : config.products.find((item) => item.id === change.id);
+    const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && change.saleMode !== "quote" && isShown(change) &&
+      before && priceWords(before) !== priceWords(change);
+    // A file can change many prices at once, and each of them is approved too.
+    const moved = Array.isArray(change) && !config.settings.pricesVerified ? change.filter((item) => {
+      const old = config.products.find((entry) => entry.id === item.id);
+      return isShown(item) && item.saleMode !== "quote" && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
+    }).length : 0;
+    return send(() =>
+      api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"),
+      approves ? `${message} السعر ده بقى معتمد.`
+        : moved ? `${message} أسعار ${productsCount(moved)} اتغيّرت وبقت معتمدة. تقدر تتراجع من «مراجعة الأسعار».` : message, approves ? change.id : undefined);
+  };
+  const setApproval = (product: Product, approved: boolean) => void send(() =>
+    api("admin/price-approval", { ids: [product.id], approved, version }),
+    approved ? `سعر «${product.name}» بقى معتمد.` : `رجع سعر «${product.name}» مبدئي لحد ما تعتمده. الرقم نفسه ما اتغيّرش.`, approved ? product.id : undefined);
 
-  async function send(request: () => Promise<unknown>, message: string) {
+  async function send(request: () => Promise<unknown>, message: string, approved?: string) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;
     lock.current = true;
     setBusy(true);
@@ -236,7 +258,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       }
       return;
     }
-    await reload("saved", message);
+    await reload("saved", message, approved);
   }
 
   function open(original?: Product) {
@@ -330,6 +352,10 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
         <div className={feedback.error ? "error pm-row" : "notice pm-row"} tabIndex={-1}
           role={feedback.error ? "alert" : "status"} ref={notice}>
           {feedback.text}
+          {feedback.approved && <button type="button" className="text-link" disabled={busy} onClick={() => {
+            const product = config.products.find((item) => item.id === feedback.approved);
+            if (product) setApproval(product, false);
+          }}>تراجع</button>}
           {feedback.retry && <button type="button" className="button secondary" disabled={busy}
             onClick={() => {
               if (lock.current || !feedback.retry) return;
@@ -344,7 +370,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
         {session ? (
           <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
             editorGuard={editorGuard} confirmed={confirmed}
-            save={save} cancel={cancel} busy={busy} />
+            save={save} approve={(product) => setApproval(product, true)} cancel={cancel} busy={busy} />
         ) : (
           <div ref={list} className="pm-stack">
             <div className="pm-row pm-between">
@@ -698,10 +724,10 @@ function ProductPreview({ product, config }: { product: Product; config: ShopCon
 
 /** One page for one product: the everyday parts open, the rare ones folded,
  * and the save button in sight the whole time. */
-function ProductEditor({ session, config, stale, featured, editorGuard, confirmed, cancel, save, busy }: {
+function ProductEditor({ session, config, stale, featured, editorGuard, confirmed, cancel, save, approve, busy }: {
   session: Session; config: ShopConfig; stale: boolean; featured: string[];
   editorGuard: Ref<EditorGuard>; confirmed: RefObject<boolean>;
-  cancel: () => void; save: Save; busy: boolean;
+  cancel: () => void; save: Save; approve: (product: Product) => void; busy: boolean;
 }) {
   const { original, initial } = session;
   const [product, setProduct] = useState(initial);
@@ -841,6 +867,10 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
 
           <section className="panel" id="pe-prices">
             <h3>{parts.prices}{!isPriceApproved(product, config.settings) && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
+            {original && isShown(original) && original.saleMode !== "quote" && !isPriceApproved(original, config.settings) && <div className="pm-row">
+              <button type="button" className="button secondary" disabled={busy || dirty || stale} onClick={() => approve(original)}>اعتمد السعر ده</button>
+              <small>{dirty ? "احفظ تعديلاتك الأول. لو غيّرت السعر هيتعتمد مع الحفظ." : "لو الأسعار دي مظبوطة زي ما هي."}</small>
+            </div>}
             {problem("prices")}
             <PricingModeEditor config={config} product={product} update={update} />
             {product.saleMode === "detailed" && product.pricingMode === "fixed" && <ProductPrices config={config} product={product} update={update} />}

@@ -1,3 +1,4 @@
+import type { CartSummary } from "./cart-summary";
 import { addMoney } from "./money";
 
 // Builds the customer WhatsApp confirmation message for a saved order.
@@ -103,6 +104,22 @@ export interface WhatsAppProductOrder {
   customer?: WhatsAppCustomer;
   /** The customer's answer to «التصميم جاهز؟». */
   design?: string;
+  /** The server's total with the code and the delivery, when known. */
+  summary?: CartSummary;
+}
+
+/** The closing amounts: only the print when nothing else is known, or every
+ * part that makes up the total. */
+function amounts(print: number, preliminary: boolean | undefined, summary: CartSummary | undefined, note = ""): string[] {
+  const coupon = summary?.coupon && !summary.coupon.problem ? summary.coupon : undefined;
+  const shipping = summary?.shipping;
+  const known = coupon || shipping ? summary : undefined;
+  return [
+    ...(known ? [`المطبوعات: ${egp(known.subtotal)}`] : []),
+    ...(coupon ? [`كود الخصم ${coupon.code}${coupon.percent ? ` (${coupon.percent}٪)` : ""}: خصم ${egp(coupon.discount)}`] : []),
+    ...(shipping ? [`الشحن (${shipping.name}): ${Number(shipping.fee) > 0 ? egp(shipping.fee) : "مجاني"}`] : []),
+    `*${preliminary ? "الإجمالي المبدئي" : "الإجمالي"} ${shipping ? "شامل الشحن" : "قبل الشحن"}:* ${egp(known ? known.total : String(print))}${note}`,
+  ];
 }
 
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
@@ -131,7 +148,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
   }
   parts.push("");
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
-    parts.push(`*${order.preliminary ? "الإجمالي المبدئي قبل الشحن" : "الإجمالي قبل الشحن"}:* ${egp(String(order.price))}`);
+    parts.push(...amounts(order.price, order.preliminary, order.summary));
   else parts.push("*السعر:* محتاج تأكيد على واتساب");
   parts.push(order.design?.trim() ? `التصميم: ${order.design.trim()}.` : DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
@@ -160,6 +177,8 @@ export interface WhatsAppCartOrder {
   preliminary?: boolean;
   customer?: WhatsAppCustomer;
   sourceRef?: string;
+  /** The server's total with the code and the delivery, when known. */
+  summary?: CartSummary;
 }
 
 /** One WhatsApp message for a whole cart: every item with its choices,
@@ -189,7 +208,7 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
     ? order.lines.some((line) => line.preliminary && line.price !== null && line.price > 0)
     : order.preliminary;
   if (total > 0)
-    parts.push(`*${anyPreliminary ? "الإجمالي المبدئي قبل الشحن" : "الإجمالي قبل الشحن"}:* ${egp(String(total))}${hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""}`);
+    parts.push(...amounts(total, anyPreliminary, order.summary, hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""));
   else parts.push("*الإجمالي:* محتاج تأكيد على واتساب");
   parts.push(...customerLines(order.customer));
   parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");

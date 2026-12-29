@@ -9,6 +9,7 @@ import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
 import { shopDay } from "@/lib/books";
 import { GOVERNORATES } from "@/lib/governorates";
 import { plainNumber } from "@/lib/number-input";
+import { leadAmountNote } from "@/lib/lead-status";
 import { deliveryWays, designStates, type DeliveryWay, type DesignState } from "@/lib/order-status";
 import { privateLink } from "@/lib/private-link";
 import { whatsappUrl } from "@/lib/whatsapp-order";
@@ -50,7 +51,7 @@ function firstLines({ quote, lead, repeat }: StaffStart): Line[] {
   }));
   return lead.productName ? [newLine({
     product: lead.productId ?? "", title: lead.productName, options: withoutQuantity(lead.choices ?? ""),
-    quantity: String(lead.quantity ?? ""), price: lead.shownPrice ?? "",
+    quantity: String(lead.quantity ?? ""), price: lead.printPrice ?? lead.shownPrice ?? "",
   })] : [];
 }
 
@@ -76,8 +77,12 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
   const [address, setAddress] = useState(repeat?.customer?.address ?? (place === known ? "" : place));
   const [lines, setLines] = useState<Line[]>(() => firstLines(start));
   const freight = quote?.offerAmounts?.[quote.items.length] ?? "";
-  const [delivery, setDelivery] = useState<DeliveryWay>(Number(freight) > 0 ? "paid" : "shop");
-  const [shipping, setShipping] = useState(Number(freight) > 0 ? freight : "");
+  // The delivery and the code the customer saw in the cart come along; staff
+  // can still change both.
+  const promised = Number(freight) > 0 ? freight : Number(lead?.shipping?.fee) > 0 ? lead!.shipping!.fee : "";
+  const [delivery, setDelivery] = useState<DeliveryWay>(promised ? "paid" : "shop");
+  const [shipping, setShipping] = useState(promised);
+  const [discount, setDiscount] = useState(lead?.coupon?.discount ?? "");
   const [deposit, setDeposit] = useState(quote?.offer?.deposit ?? "");
   const [design, setDesign] = useState<DesignState | "">(quote?.items.some((item) => item.files.length) ? "received" : "");
   const [due, setDue] = useState("");
@@ -90,7 +95,8 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
   // One accepted item takes whatever the offer leaves after delivery.
   const single = quote && !quote.offerAmounts && lines.length === 1;
   const prices = single ? [String((cents(quote.offer!.total) - paidDelivery) / 100)] : lines.map((line) => line.price);
-  const total = prices.reduce((sum, price) => sum + cents(price), paidDelivery);
+  const total = prices.reduce((sum, price) => sum + cents(price), paidDelivery) - cents(discount);
+  const discountTooBig = cents(discount) > 0 && total - paidDelivery <= 0;
   const deliveryTooBig = Boolean(single && paidDelivery >= cents(quote.offer!.total));
   const gap = quote?.offer ? cents(quote.offer.total) - total : 0;
   const change = (id: string, next: Partial<Line>) => setLines((list) => list.map((line) => (line.id === id ? { ...line, ...next } : line)));
@@ -128,7 +134,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
       const body: StaffOrderInput = {
         key, leadId: lead?.id, quote: quote && { number: quote.number, version: quote.version },
         customer: { name, phone, address: delivery === "pickup" ? "" : address }, governorate,
-        delivery, shipping: delivery === "paid" ? shipping || "0" : "0", deposit, due, design: design as DesignState, notes, lines: items,
+        delivery, shipping: delivery === "paid" ? shipping || "0" : "0", discount: discount || "0", deposit, due, design: design as DesignState, notes, lines: items,
       };
       const result = await api<Saved>("admin/orders/staff", body);
       done();
@@ -223,10 +229,12 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
               {Object.entries(deliveryWays).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
           {delivery === "paid" && <label className="field">مبلغ التوصيل<MoneyInput required readOnly={Number(freight) > 0} value={shipping} onChange={setShipping} /></label>}
+          {lead?.coupon && <label className="field">خصم كود {lead.coupon.code}<MoneyInput value={discount} onChange={setDiscount} /></label>}
           <label className="field">العربون المتفق عليه<MoneyInput placeholder="سيبه فاضي لو مفيش" value={deposit} onChange={setDeposit} /></label>
         </div>
         <p className="staff-total">الإجمالي <strong><bdi>{egp(total / 100)}</bdi></strong>
           {Number(deposit) > 0 && total >= cents(deposit) && <small>الباقي بعد العربون <bdi>{egp((total - cents(deposit)) / 100)}</bdi></small>}</p>
+        {discountTooBig && <p className="error" role="status">الخصم لازم يكون أقل من سعر المطبوعات.</p>}
         {deliveryTooBig && <p className="error" role="status">مبلغ التوصيل لازم يكون أقل من إجمالي العرض.</p>}
         {gap !== 0 && <p className="error" role="status">العميل وافق على {egp(quote!.offer!.total)}. المبالغ هنا {gap > 0 ? "أقل" : "أكتر"} بـ {egp(Math.abs(gap) / 100)}.</p>}
       </fieldset>}
@@ -249,8 +257,9 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
         </div>
       </fieldset>
       {error && <p role="alert" className="error">{error}</p>}
+      {asQuote && total > 0 && <p className="staff-total">الإجمالي <strong><bdi>{egp(total / 100)}</bdi></strong>{lead && leadAmountNote(lead) && <small className="muted"> {leadAmountNote(lead)}</small>}</p>}
       <div className="job-actions">
-        <button className="button" disabled={busy || gap !== 0 || deliveryTooBig}>{busy ? "بنسجّل…" : asQuote ? "افتح العرض وسعّره" : `سجّل الطلب${total ? ` — ${egp(total / 100)}` : ""}`}</button>
+        <button className="button" disabled={busy || gap !== 0 || deliveryTooBig || discountTooBig}>{busy ? "بنسجّل…" : asQuote ? "افتح العرض وسعّره" : `سجّل الطلب${total ? ` — ${egp(total / 100)}` : ""}`}</button>
       </div>
     </form>
   );

@@ -208,7 +208,7 @@ describe("dashboard launch fixes", () => {
     const center = read("src/components/price-center.tsx");
     expect(center).toContain('approved: "معتمد"');
     // «اعتمد» shows only while the price waits, «حط سعر» only when it is missing.
-    expect(center).toContain('state === "waiting" && approveBasePrice');
+    expect(center).toContain('state === "waiting" && approvePrices');
     expect(center).toContain('state === "missing" ? "button" : "button secondary"');
   });
 

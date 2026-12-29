@@ -86,7 +86,7 @@ test("thumbnails and cards download small copies, kept for a year", async ({ pag
     Promise.all(images.map(async (image) => { await image.decode(); return image.currentSrc; })));
   expect(used.length).toBeGreaterThan(3);
   // A browser may show the copy it already has for the stage; that costs nothing.
-  const stage = await page.locator(".product-picture .artwork img").evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.currentSrc));
+  const stage = await page.locator(".gallery-main img").evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.currentSrc));
   const own = used.filter((address) => !stage.includes(address));
   expect(own.length).toBeGreaterThan(2);
   for (const address of own) expect(address).toContain("/w320/");

@@ -184,3 +184,29 @@ test("a request sent from outside stays for review until the team records it", a
   await expect(saveBookEntry(saved.state.staff[0], { action: "payment.add", id: randomUUID(), orderId: order.id, kind: "in", amount: "5", method: "cash", day: shopDay(), note: "" }))
     .rejects.toMatchObject({ status: 403 });
 });
+
+test("the converted order keeps the choices of the accepted quotation and refuses different ones", async () => {
+  const { actor, seller, input } = fixture(true, true);
+  const state = saved.state;
+  state.config.choiceGroups = [{
+    id: "test-size", name: "المقاس", description: "", active: true, defaultValueId: "small",
+    values: [["small", "صغير"], ["medium", "وسط"]].map(([id, label]) => ({
+      id, label, hint: "", priceDelta: "0", paperId: "", finishingIds: [],
+    })),
+  }];
+  state.config.products.find((item) => item.id === "business-cards")!.customerChoices =
+    [{ groupId: "test-size" }] as typeof state.config.products[number]["customerChoices"];
+  state.quotations![0].items[0].choices = [{
+    groupId: "test-size", groupName: "المقاس", valueId: "medium", valueLabel: "وسط",
+    priceDelta: "0", paperId: "", paperName: "", finishing: [],
+  }];
+  const attempt = (valueId: string) => {
+    const next = { ...input, idempotencyKey: randomUUID(), lines: input.lines.map((line) => ({ ...line, selectedChoices: [{ groupId: "test-size", valueId }] })) };
+    const priced = calculateOrder(saved.state, next, seller);
+    return createOrder({ ...next, expectedTotal: priced.total, reviewId: reviewId(saved.state, priced) }, seller, actor);
+  };
+  await expect(attempt("small")).rejects.toMatchObject({ status: 409 });
+  expect(saved.state.orders).toHaveLength(0);
+  await attempt("medium");
+  expect(orderView(saved.state.orders[0], false, true).lines[0].options).toContain("المقاس: وسط");
+});

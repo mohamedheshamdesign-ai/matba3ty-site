@@ -11,6 +11,14 @@ export const quoteLabels = {
   declined: "تم رفض العرض",
 };
 
+/** The form may start the notes with the same choices; say them once. */
+function ownNotes(item: Quote["items"][number]) {
+  const { notes, choicesSummary } = item;
+  return choicesSummary && notes.startsWith(choicesSummary)
+    ? notes.slice(choicesSummary.length).replace(/^[\s·—-]+/, "")
+    : notes;
+}
+
 export function QuoteSummary({ quote }: { quote: Quote }) {
   return (
     <>
@@ -18,7 +26,9 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
         <strong dir="ltr">{quote.number}</strong>
         <span className={`badge badge-${quote.status}`}>{quoteLabels[quote.status]}</span>
       </div>
-      {quote.items.map((item, index) => (
+      {quote.items.map((item, index) => {
+        const notes = ownNotes(item);
+        return (
         <div className="brief-line" key={index}>
           <strong>
             {item.title} × {item.quantity}
@@ -34,9 +44,11 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
             </span>
           )}
           {!!item.fileCount && <span> · عدد الملفات {item.fileCount}</span>}
-          {item.notes && <p className="whitespace">{item.notes}</p>}
+          {item.choicesSummary && <p className="brief-choices">{item.choicesSummary}</p>}
+          {notes && <p className="whitespace">{notes}</p>}
         </div>
-      ))}
+        );
+      })}
       {quote.destination && <p>التسليم المطلوب — {quote.destination}</p>}
       {quote.offer && (
         <div className="offer">
@@ -53,7 +65,7 @@ export function quoteMessage(quote: Quote, phone: string) {
     `عرض سعر ${quote.number}`,
     ...quote.items.map(
       (i) =>
-        `${i.title} × ${i.quantity}${i.width ? ` — ${i.width / 10} × ${(i.height ?? 0) / 10} سم` : ""}`,
+        `${i.title} × ${i.quantity}${i.width ? ` — ${i.width / 10} × ${(i.height ?? 0) / 10} سم` : ""}${i.choicesSummary ? ` — ${i.choicesSummary}` : ""}`,
     ),
     quote.offer
       ? `الإجمالي المؤكد شامل التسليم: ${egp(quote.offer.total)}`

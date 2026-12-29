@@ -337,12 +337,6 @@ export function QuoteRequest({
             <h1 className="page-title">استلمنا طلب التسعير</h1>
             {isPrelaunch() && <p className="notice">الطلب محفوظ لمراجعة صاحب المطبعة. تأكيد الطلب بيتم مع خدمة العملاء على واتساب، ومفيش دفع أونلاين.</p>}
             <QuoteSummary quote={result} />
-            {result.items.map((item, index) => {
-              const summary = (item as { choicesSummary?: string }).choicesSummary;
-              return summary ? (
-                <p key={index}><span className="muted">اختياراتك: </span>{summary}</p>
-              ) : null;
-            })}
             <p>
               هنراجع إمكانية التنفيذ والتكلفة. تابع الرد في عروض الأسعار.{" "}
               {result.token ? "احتفظ بالرقم والرمز الخاص لفتح العرض من جهاز تاني." : "احتفظ برقم الطلب وتابع العرض من نفس المتصفح."}

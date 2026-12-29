@@ -330,6 +330,9 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 :is(.footer, .hero-copy, .hero-stage, .announcement) :focus-visible { outline-color: #fff; }
 
 /* ---------- Listing ---------- */
+.crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.crumb-row .breadcrumb { min-width: 0; padding-block: 0; }
+.crumb-row > .text-link { flex: none; min-height: 48px; display: inline-flex; align-items: center; font-size: 14px; }
 .breadcrumb { padding-block: 10px 0; font-size: 14px; }
 @media (max-width: 719px) { .breadcrumb { gap: 6px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; } .breadcrumb [aria-current] { overflow: hidden; text-overflow: ellipsis; } }
 .listing-head { display: flex; flex-direction: column; gap: 4px; padding-block: 12px 0; }

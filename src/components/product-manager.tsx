@@ -13,7 +13,7 @@ import type { EditorGuard } from "./admin";
 import { Editor } from "./admin-editor";
 import { RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
-import { imagePath, isBundledImage, productImage } from "@/lib/product-image";
+import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
 import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
 import { SearchAdd } from "./search-add";
@@ -711,7 +711,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
     section: "products", version: session.version, changed: () => !confirmed.current && (changed() || uploading()),
   }), [session.version, confirmed, changed, uploading]);
   const errors = tried ? reviewProduct(product, config, original) : new Map<Part, string>();
-  const images = [product.image, ...(product.gallery || [])].filter(Boolean);
+  const images = ownPictures(product);
   const current = mode(product);
   const dirty = changed();
 
@@ -816,7 +816,16 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <MediaPicker scope="catalog" values={images}
               seoSlug={product.slug} seoName={product.name}
               onUpload={({ alt, index }) => { if (index === 0 && alt && !product.imageAlt) update({ imageAlt: alt }); }}
-              onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt: image === product.image ? product.imageAlt : "" })} />
+              onChange={([image = "", ...gallery]) => update({ image, gallery, imageAlt: image === product.image ? product.imageAlt : "",
+                sizeGuide: product.sizeGuide && gallery.includes(product.sizeGuide) ? product.sizeGuide : undefined })} />
+            {images.length > 1 && <label className="field">صورة فيها مقاسات مكتوبة؟
+              <select name="sizeGuide" value={product.sizeGuide && images.indexOf(product.sizeGuide) > 0 ? product.sizeGuide : ""}
+                onChange={(e) => update({ sizeGuide: e.target.value || undefined })}>
+                <option value="">لأ، مفيش</option>
+                {images.slice(1).map((image, index) => <option key={image} value={image}>الصورة رقم {index + 2}</option>)}
+              </select>
+              <small>اللي تختارها بس بتظهر للعميل باسم «دليل المقاس».</small>
+            </label>}
           </section>
 
           <section className="panel" id="pe-choices">

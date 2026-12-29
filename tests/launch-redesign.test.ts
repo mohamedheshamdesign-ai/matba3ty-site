@@ -156,7 +156,7 @@ describe("anyone can follow the shop", () => {
   const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
   it("every product clip named in the code is in the repo with its poster", () => {
-    const clips = new Set([...source("lib/product-video.ts").matchAll(/motion\("([^"]+)"/g)].map((match) => match[1]));
+    const clips = new Set([...source("lib/product-video.ts").matchAll(/clip: "([^"]+)"/g)].map((match) => match[1]));
     expect(clips.size).toBeGreaterThan(20);
     for (const clip of clips) for (const file of [`${clip}.mp4.b64`, `${clip}-poster.webp.b64`])
       expect(existsSync(new URL(`../assets/product-videos/${file}`, import.meta.url)), file).toBe(true);

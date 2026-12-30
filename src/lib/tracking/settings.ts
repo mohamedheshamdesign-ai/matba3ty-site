@@ -16,6 +16,12 @@ export const eventNames = [
 ] as const;
 export type TrackEvent = (typeof eventNames)[number];
 
+/** The two kinds a visitor can say yes to apart: counting visits, and ads. A
+ * tag manager can hold anything, so it goes with the ads. */
+export const kinds = ["visits", "ads"] as const;
+export type Kind = (typeof kinds)[number];
+export const kindOf = (id: PlatformId): Kind => id === "ga4" || id === "clarity" ? "visits" : "ads";
+
 /** The shape each platform writes its number in. Anything else is refused on
  * the server, so nothing unchecked can reach a script address. */
 export const idPatterns: Record<PlatformId, RegExp> = {
@@ -73,7 +79,10 @@ export const saleMoments = ["confirmed", "production", "delivered"] as const;
 export type SaleMoment = (typeof saleMoments)[number];
 export const consentModes = ["ask", "always", "off"] as const;
 export type ConsentMode = (typeof consentModes)[number];
-export const defaultConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";
+export const defaultConsentText = "وافق على الكوكيز عشان نحسّن الموقع ونخلّي طلبك أسهل كل مرة، ونعرف إعلاناتنا بتوصل ولا لأ. اسمك وعنوانك وملفاتك مش جزء منها.";
+/** The first wording. A stored copy of it shows the new one; anything the owner
+ * wrote stays. */
+const firstConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";
 
 export const trackingSchema = z.object({
   platforms: platformsSchema,
@@ -92,7 +101,7 @@ export const trackingSchema = z.object({
   verify: each(verifySites, () => token).prefault({}),
   consent: z.object({
     mode: z.enum(consentModes).default("ask"),
-    text: z.string().trim().min(10).max(200).default(defaultConsentText),
+    text: z.string().trim().min(10).max(200).default(defaultConsentText).transform((text) => text === firstConsentText ? defaultConsentText : text),
     /** Days a click number from an ad is kept. */
     keepDays: z.number().int().min(7).max(365).default(90),
   }).prefault({}),
@@ -125,6 +134,12 @@ export function publicTracking(settings: TrackingSettings): PublicTracking {
     sendPreliminaryValue: settings.sendPreliminaryValue,
   };
 }
+
+/** The same settings with only the kinds this visitor agreed to. */
+export const settingsFor = (settings: TrackingSettings, agreed: readonly Kind[]): TrackingSettings => ({
+  ...settings,
+  platforms: Object.fromEntries(platformIds.map((id) => [id, agreed.includes(kindOf(id)) ? settings.platforms[id] : { ...settings.platforms[id], enabled: false }])) as TrackingSettings["platforms"],
+});
 
 const customerNames: Record<PlatformId, string> = {
   meta: "Meta (فيسبوك وإنستجرام)", ga4: "Google Analytics", google_ads: "Google Ads", tiktok: "TikTok", snapchat: "Snapchat",

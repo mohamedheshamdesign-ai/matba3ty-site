@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Clicks } from "./clicks";
 import { compact, itemIds, shownValue, type SentEvent } from "./events";
 import { platforms } from "./platforms";
-import type { ServerPlatform } from "./settings";
+import type { Kind, ServerPlatform } from "./settings";
 
 // The server's own copy of an event, in each platform's format. Used for the
 // moments that matter to a sale, because a phone can block or lose the
@@ -21,6 +21,8 @@ export interface Visitor {
   scid?: string;
   ga?: { client?: string; session?: string };
   clicks?: Clicks;
+  /** The one kind they agreed to. Left out when they agreed to everything. */
+  only?: Kind;
 }
 export interface Outgoing {
   event: SentEvent;
@@ -102,7 +104,7 @@ export function buildRequest(platform: ServerPlatform, account: string, token: s
       return {
         url: `https://www.google-analytics.com/mp/collect?measurement_id=${account}&api_secret=${encodeURIComponent(token)}`,
         body: compact({
-          client_id: visitor.ga.client, timestamp_micros: at * 1_000_000, consent: { ad_user_data: "GRANTED", ad_personalization: "GRANTED" },
+          client_id: visitor.ga.client, timestamp_micros: at * 1_000_000, consent: visitor.only === "visits" ? { ad_user_data: "DENIED", ad_personalization: "DENIED" } : { ad_user_data: "GRANTED", ad_personalization: "GRANTED" },
           events: [{ name: mapped.name, params: { ...mapped.data, ...(visitor.ga.session && { session_id: visitor.ga.session }), engagement_time_msec: 1 } }],
         }),
       };

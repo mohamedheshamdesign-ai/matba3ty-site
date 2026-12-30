@@ -29,7 +29,15 @@ const said = (page: Page) => page.evaluate(() => {
 /** The scripts wait for a quiet page and come one by one. */
 const scripts = (outside: string[], many = 3) => expect.poll(() => new Set(outside.filter((url) => /fbevents\.js|gtag\/js|pixel\/events\.js/.test(url))).size, { timeout: 15_000 }).toBe(many);
 const count = (list: string[], name: string) => list.filter((item) => item === name).length;
-const agree = (page: Page) => page.locator(".consent-bar").getByRole("button", { name: "موافق" }).click();
+const agree = (page: Page) => page.locator(".consent-bar").getByRole("button", { name: "قبول الكل" }).click();
+/** The settings, opened from the footer, with these kinds switched on. */
+async function choose(page: Page, wanted: string[]) {
+  await page.locator(".footer").getByRole("button", { name: "إعدادات الكوكيز" }).click();
+  const panel = page.getByRole("dialog", { name: "إعدادات الكوكيز" });
+  for (const name of ["تحسين الموقع", "الإعلانات"]) await panel.getByRole("switch", { name }).setChecked(wanted.includes(name));
+  await panel.getByRole("button", { name: "حفظ اختياراتي" }).click();
+  await expect(panel).toHaveCount(0);
+}
 const product = "/products/business-cards";
 const settingsRead = (page: Page) => page.waitForResponse((reply) => reply.url().endsWith("/api/v1/tracking-settings"));
 const logOf = async (employee: BrowserContext) => (await (await employee.request.get("/api/v1/admin/tracking")).json()).log as { event_id: string; event: string; platform: string; channel: string; status: string }[];
@@ -43,8 +51,9 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   const bar = page.locator(".consent-bar");
   await expect(bar).toBeVisible();
   await page.screenshot({ path: info.outputPath("consent.png") });
-  const [yes, no] = await bar.getByRole("button").evaluateAll((all) => all.map((button) => ({ width: button.clientWidth, height: button.clientHeight, colour: getComputedStyle(button).backgroundColor })));
-  expect(yes).toEqual(no);
+  // Yes is the navy one, and every way to answer is easy to press.
+  expect(await bar.getByRole("button", { name: "قبول الكل" }).evaluate((button) => getComputedStyle(button).backgroundColor)).toBe("rgb(23, 32, 57)");
+  expect(await bar.getByRole("button").evaluateAll((all) => all.every((button) => button.clientHeight >= 44))).toBe(true);
   // The bar never lies over the price or the order button.
   const covered = await page.evaluate(() => {
     const box = document.querySelector(".consent-bar")!.getBoundingClientRect();
@@ -56,26 +65,60 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   expect(covered).toBe(false);
   expect(outside).toEqual([]);
   expect((await page.context().cookies()).filter((cookie) => /^_|consent/.test(cookie.name))).toEqual([]);
-  await bar.getByRole("button", { name: "لأ شكرًا" }).click();
+  // Looking at the settings and leaving them is not an answer.
+  await bar.getByRole("button", { name: "إعدادات الكوكيز" }).click();
+  const panel = page.getByRole("dialog", { name: "إعدادات الكوكيز" });
+  await expect(panel.getByRole("switch")).toHaveCount(2);
+  for (const item of await panel.getByRole("switch").all()) await expect(item).not.toBeChecked();
+  await page.screenshot({ path: info.outputPath("choices.png") });
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "إعدادات الكوكيز" })).toBeFocused();
+  // Closing the bar keeps the necessary ones only.
+  await bar.getByRole("button", { name: /الاكتفاء بالكوكيز الضرورية/ }).click();
   await expect(bar).toBeHidden();
   const read = settingsRead(page);
   await page.reload();
   await read;
-  const again = page.locator(".footer").getByRole("button", { name: "اختيارات القياس" });
+  const again = page.locator(".footer").getByRole("button", { name: "إعدادات الكوكيز" });
   await expect(again).toBeVisible();
   await expect(bar).toBeHidden();
   expect(outside).toEqual([]);
   await again.click();
-  await agree(page);
+  await panel.getByRole("button", { name: "قبول الكل" }).click();
   await scripts(outside);
   // Changing back to no opens a clean page without the scripts, and without
   // the numbers they wrote.
   await page.evaluate(() => { document.cookie = "_fbp=fb.1.1700000000000.1234; Path=/"; });
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
-  await expect(bar.getByRole("button", { name: "موافق" })).toBeFocused();
-  await Promise.all([page.waitForEvent("load"), bar.getByRole("button", { name: "لأ شكرًا" }).click()]);
+  await Promise.all([page.waitForEvent("load"), choose(page, [])]);
   await expect(page.locator("head script[src^='https:']")).toHaveCount(0);
   expect((await page.context().cookies()).filter((cookie) => cookie.name === "_fbp")).toEqual([]);
+});
+
+test("each kind opens its own platforms and no other, and the choice is kept", async ({ page }) => {
+  const outside = await closeTheOutside(page);
+  await page.goto(`${product}?fbclid=IwAR-fictional-click`);
+  await expect(page.locator(".consent-bar")).toBeVisible();
+  await choose(page, ["تحسين الموقع"]);
+  await expect(page.locator(".consent-bar")).toHaveCount(0);
+  await scripts(outside, 1);
+  await page.waitForTimeout(1500);
+  expect(outside.filter((url) => !url.includes("googletagmanager"))).toEqual([]);
+  // Google hears that ads were not agreed to, and the ad's number is not kept.
+  const google = () => page.evaluate(() => JSON.stringify(((window as unknown as { dataLayer: ArrayLike<unknown>[] }).dataLayer).map((item) => Array.from(item)).filter(([kind, what]) => kind === "consent" && what === "update")));
+  expect(await google()).toContain('"ad_storage":"denied"');
+  expect(await google()).toContain('"analytics_storage":"granted"');
+  expect(await page.evaluate(() => localStorage.getItem("mt_clicks"))).toBeNull();
+  // Ads alone: Google Analytics goes, the two ad platforms come.
+  outside.length = 0;
+  await Promise.all([page.waitForEvent("load"), choose(page, ["الإعلانات"])]);
+  await scripts(outside, 2);
+  await page.waitForTimeout(1500);
+  expect(outside.filter((url) => url.includes("googletagmanager"))).toEqual([]);
+  await page.locator(".footer").getByRole("button", { name: "إعدادات الكوكيز" }).click();
+  const panel = page.getByRole("dialog", { name: "إعدادات الكوكيز" });
+  await expect(panel.getByRole("switch", { name: "الإعلانات" })).toBeChecked();
+  await expect(panel.getByRole("switch", { name: "تحسين الموقع" })).not.toBeChecked();
 });
 
 test("without the question, a no still closes what is already open", async ({ page, employee }) => {
@@ -83,8 +126,7 @@ test("without the question, a no still closes what is already open", async ({ pa
   const outside = await closeTheOutside(page);
   await page.goto("/contact");
   await scripts(outside);
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
-  await Promise.all([page.waitForEvent("load"), page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click()]);
+  await Promise.all([page.waitForEvent("load"), choose(page, [])]);
   const read = settingsRead(page);
   await page.reload();
   await read;
@@ -219,8 +261,7 @@ test("a no after adding to the cart asks the server to forget that press", async
   await page.getByRole("button", { name: "أضف إلى السلة" }).first().click();
   const { eventId } = (await sent).postDataJSON();
   const forgotten = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event") && request.method() === "DELETE");
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
-  await page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click();
+  await choose(page, []);
   expect((await forgotten).postDataJSON().eventIds).toContain(eventId);
 });
 

@@ -192,7 +192,6 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .cell-action { text-align: end !important; }
 .cell-action .button { min-height: 40px; padding: 4px 18px; font-size: 14px; }
 .list-table [data-off] td:not(:nth-last-child(-n + 2)) { opacity: 0.55; }
-.admin-shell .cell-date { width: 160px !important; max-width: 160px; }
 .save-bar { position: sticky; bottom: 12px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--navy-800); color: #fff; box-shadow: var(--shadow-float); }
 .save-bar > strong { flex: 1; font-size: 15px; }
 .save-bar > .button { background: #fff; border-color: #fff; color: var(--navy-800); }
@@ -213,6 +212,7 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .admin-table-wrap > p { padding: 20px 16px; }
 .admin-table td:last-child:has(.row-menu) { width: 60px; text-align: end; }
 .admin-shell .cell-input { width: 118px !important; max-width: 118px; height: 40px !important; min-height: 40px !important; padding: 4px 10px !important; }
+.admin-shell .cell-input.cell-date { width: 150px !important; max-width: 150px; }
 .admin-shell .cell-select { width: auto; max-width: 200px; height: 40px !important; min-height: 40px !important; padding: 4px 10px !important; font-size: 14px !important; }
 .admin-shell .price-table-grid { min-width: 640px; }
 .price-table-grid .cell-input { width: 100px !important; }

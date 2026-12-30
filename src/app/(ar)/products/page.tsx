@@ -1,13 +1,14 @@
-import { listingPage, shellCatalog } from "@/lib/listing";
+import { listingPage, shellCatalog, starterList } from "@/lib/listing";
 import { Home } from "@/components/v2/storefront";
-import { LandingAdvice } from "@/components/landing-advice";
+import { LandingAdvice, LandingTips } from "@/components/landing-advice";
 import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { cache } from "react";
 import type { Metadata } from "next";
-import { faqData, indexedSector, pageInfo, previewOnly, site, snippet, structured } from "@/lib/discoverability";
-import { approvedRange, landingFor, sectorPath } from "@/lib/landing-pages";
+import { faqData, indexedSector, indexedStarter, pageInfo, previewOnly, site, snippet, structured } from "@/lib/discoverability";
+import { approvedRange, landingFor, sectorPath, starterLanding } from "@/lib/landing-pages";
 import { sectors } from "@/lib/categories";
+import { starterPath } from "@/lib/starters";
 
 const getCatalog = cache(async () => publicCatalogForState(await readState()));
 type Query = Record<string, string | string[] | undefined>;
@@ -18,10 +19,22 @@ type Props = { searchParams: Promise<Query> };
 const FILTERS = ["q", "category", "mode", "sort", "days", "quantity"];
 const sectorOf = (query: Query) => sectors.find((item) => item.id === query.sector);
 const plain = (query: Query) => !FILTERS.some((name) => query[name]);
+/** «إنت بتبدأ إيه؟», when the address asks for one of its lists only. */
+const starterOf = (catalog: Awaited<ReturnType<typeof getCatalog>>, query: Query) =>
+  plain(query) && !query.sector && typeof query.start === "string" ? starterList(catalog, query.start) : undefined;
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const [catalog, query] = await Promise.all([getCatalog(), searchParams]);
   const sector = sectorOf(query), products = [...catalog.products, ...catalog.inquiries];
+  const starter = starterOf(catalog, query);
+  if (starter) {
+    const names = [...starter.first, ...starter.later].slice(0, 4).map((item) => item.name).join("، ");
+    return {
+      ...pageInfo(starterPath(starter.id), `${starter.name}: تطبع إيه الأول؟`,
+        snippet(`${starter.note} ${names} وغيرهم بالترتيب، واللي ممكن يستنى.`)),
+      robots: previewOnly || !indexedStarter(starter.id, catalog.starters) ? { index: false } : undefined,
+    };
+  }
   if (sector && plain(query) && indexedSector(sector.id, products)) {
     const names = products.filter((item) => sector.productIds.includes(item.id)).slice(0, 3).map((item) => item.name).join("، ");
     return {
@@ -30,6 +43,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       robots: previewOnly ? { index: false } : undefined,
     };
   }
+  // The same products as a category page, which keeps the search result.
+  if (sector && plain(query)) return {
+    ...pageInfo(sectorPath(sector.id), SECTOR_TITLES[sector.id] ?? `مطبوعات ${sector.name}`,
+      snippet(`${sector.description} اختار المنتج، واعرف تفاصيله، واطلب على واتساب.`)),
+    robots: { index: false },
+  };
   const base = pageInfo(
     "/products",
     "كل المطبوعات في مصر — اطلب على واتساب",
@@ -45,6 +64,8 @@ const SECTOR_TITLES: Record<string, string> = {
   restaurants: "مطبوعات المطاعم والكافيهات في مصر",
   medical: "مطبوعات العيادات والدكاترة في مصر",
   exhibitions: "مطبوعات المعارض والدعاية في مصر",
+  "promotional-sector": "هدايا ومنتجات باسم شركتك في مصر",
+  "design-sector": "تصميم لوجو وهوية وسوشيال ميديا في مصر",
 };
 
 // Dynamic: reads searchParams (search / sector / category filters).
@@ -55,7 +76,10 @@ export default async function ProductsPage({ searchParams }: Props) {
   const found = sectorOf(query), sector = found?.id;
   const category = catalog.categories.find((item) => item.id === query.category)?.id;
   const q = typeof query.q === "string" ? query.q.slice(0, 80) : "";
-  const landing = plain(query) ? landingFor(undefined, sector) : undefined;
+  const starter = starterOf(catalog, query);
+  const landing = starter ? starterLanding(starter.id) : plain(query) ? landingFor(undefined, sector) : undefined;
+  // Somebody opening a place reads how to choose before the products.
+  const tipsAbove = !!landing && (!!starter || sector === "restaurants");
   const products = found ? [...catalog.products, ...catalog.inquiries].filter((item) => found.productIds.includes(item.id)) : [];
   return (
     <>
@@ -71,14 +95,17 @@ export default async function ProductsPage({ searchParams }: Props) {
         ],
       })} />}
       <Home
-        key={`${category}:${sector}:${q}`}
+        key={`${category}:${sector}:${q}:${starter?.id}`}
         catalog={shellCatalog(catalog)}
         category={category}
         sector={sector}
         query={q}
         allProducts
-        initial={listingPage(catalog, { q: q || undefined, category, sector })}
-        advice={landing && <LandingAdvice landing={landing} range={approvedRange(products)} />}
+        initial={starter ? undefined : listingPage(catalog, { q: q || undefined, category, sector })}
+        starters={catalog.starters}
+        starter={starter}
+        tips={tipsAbove && landing && <LandingTips landing={landing} intro={!starter} />}
+        advice={landing && <LandingAdvice landing={landing} range={approvedRange(products)} tipsAbove={tipsAbove} />}
       />
     </>
   );

@@ -8,8 +8,8 @@ import { SocialLinks } from "./social-links";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  Building2, ChevronLeft, ChevronRight, Clock3, Gift, House, LayoutGrid, Megaphone,
-  Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
+  Building2, CakeSlice, ChevronLeft, ChevronRight, Clock3, Coffee, Gift, House, LayoutGrid, Megaphone,
+  Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope, Store,
   UtensilsCrossed, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
@@ -18,9 +18,10 @@ import { isQuotePath, printIndex, saleModeLabel, shortBasis, type Listing } from
 import {
   homeSlice, listingQueryParams,
   type CardItem, type HomeSlice, type ListingMode, type ListingPage,
-  type ListingQuantity, type ListingSort,
+  type ListingQuantity, type ListingSort, type StarterList,
 } from "@/lib/listing";
 import { categoryPath, homeSectors, sectors } from "@/lib/categories";
+import { starterPath } from "@/lib/starters";
 import { imageSources, isBundledImage, productGallery, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
@@ -1000,8 +1001,77 @@ export function HomePreview({ catalog, content }: { catalog: PublicCatalog; cont
 }
 
 /* ---------- Listing: category / search / sector / all products ---------- */
+const STARTER_ICONS: Record<string, typeof Store> = { sweets: CakeSlice, cafe: Coffee, shop: Store };
+type StarterLink = PublicCatalog["starters"][number];
+
+/** Three ways in for somebody who does not know what to ask for yet. */
+function StarterLinks({ starters }: { starters: StarterLink[] }) {
+  if (!starters.length) return null;
+  return (
+    <nav className="starters" aria-labelledby="starters-title">
+      <h2 id="starters-title">إنت بتبدأ إيه؟</h2>
+      <ul>
+        {starters.map((item) => {
+          const Icon = Object.hasOwn(STARTER_ICONS, item.id) ? STARTER_ICONS[item.id] : Store;
+          return (
+            <li key={item.id}>
+              <Link href={starterPath(item.id)}><Icon size={24} aria-hidden="true" /><strong>{item.name}</strong><small>{item.note}</small></Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** One of those ways opened: a short list in the order it is needed. */
+function StarterView({ starter, tips, advice, whatsapp }: { starter: StarterList; tips?: ReactNode; advice?: ReactNode; whatsapp: string }) {
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current) return;
+    told.current = true;
+    track("view_list", {
+      listName: `start-${starter.id}`,
+      items: [...starter.first, ...starter.later].map((item) => ({ id: item.id, name: item.name, category: item.categoryId })),
+    });
+  }, [starter]);
+  return (
+    <>
+      <div className="container listing-head">
+        <nav className="breadcrumb" aria-label="مسار التنقل" style={{ paddingTop: 0 }}>
+          <Link href="/">الرئيسية</Link> <span aria-hidden="true">/</span>{" "}
+          <Link href="/products">المطبوعات</Link> <span aria-hidden="true">/</span> <span aria-current="page">{starter.name}</span>
+        </nav>
+        <h1 className="page-title">{starter.name}</h1>
+        <p className="lead">{starter.note}</p>
+      </div>
+      <div className="container">
+        {tips}
+        {([["محتاجه الأول", starter.first], ["ممكن يستنى", starter.later]] as const).map(([title, items], group) => items.length > 0 && (
+          <section key={title} className="starter-group">
+            <h2>{title}</h2>
+            <div className="product-grid">
+              {items.map((product, index) => <ProductCard key={product.id} product={product} eager={!group && index < 2} />)}
+            </div>
+          </section>
+        ))}
+        <p className="starter-more">
+          <Link href="/products" className="button secondary">شوف كل المطبوعات</Link>
+          {whatsapp && (
+            <WhatsAppLeadLink className="button whatsapp" href={whatsappUrl(whatsapp, `أهلًا مطبعتي، ببدأ ${starter.name} ومحتاج أعرف أطبع إيه الأول.`)}
+              lead={{ origin: "home", notes: `إنت بتبدأ إيه؟ ${starter.name}` }}>
+              <WhatsAppIcon size={20} /> اسألنا على واتساب
+            </WhatsAppLeadLink>
+          )}
+        </p>
+        {advice}
+      </div>
+    </>
+  );
+}
+
 function Listing({
-  catalog, category, query, sector, initial, advice,
+  catalog, category, query, sector, initial, tips, advice, starters = [],
 }: {
   catalog: PublicCatalog;
   category?: string;
@@ -1009,8 +1079,10 @@ function Listing({
   sector?: string;
   /** First card page, sliced on the server (I-1). */
   initial: ListingPage;
-  /** How to choose, rendered on the server under the products. */
+  /** How to choose, rendered on the server above or under the products. */
+  tips?: ReactNode;
   advice?: ReactNode;
+  starters?: StarterLink[];
 }) {
   const [mode, setMode] = useState<ListingMode>("all");
   const [sort, setSort] = useState<ListingSort>("default");
@@ -1145,6 +1217,8 @@ function Listing({
         </div>
       </div>
       <div className="container">
+        {!query && !category && !sectorId && <StarterLinks starters={starters} />}
+        {!query && sectorId === (sector ?? "") && tips}
         {bundle && !query && <SectorBundle key={bundle.name} bundle={bundle} />}
         <div className="listing-tools">
           <p className="result-count" role="status">
@@ -1283,7 +1357,7 @@ function Listing({
 }
 
 export function Home({
-  catalog, category, query, sector, allProducts = false, slice, initial, advice,
+  catalog, category, query, sector, allProducts = false, slice, initial, tips, advice, starters, starter,
 }: {
   /** Shell catalog on home/listing pages (see lib/listing shellCatalog). */
   catalog: PublicCatalog;
@@ -1293,7 +1367,12 @@ export function Home({
   allProducts?: boolean;
   slice?: HomeSlice;
   initial?: ListingPage;
+  tips?: ReactNode;
   advice?: ReactNode;
+  /** The ways in, shown above the whole catalogue. */
+  starters?: StarterLink[];
+  /** The one that is open. */
+  starter?: StarterList;
 }) {
   const listing = Boolean(category || query || sector || allProducts);
   return (
@@ -1302,14 +1381,16 @@ export function Home({
       <main id="main">
         {listing ? (
           <div style={{ paddingBottom: 72 }}>
-            <Listing
+            {starter ? <StarterView starter={starter} tips={tips} advice={advice} whatsapp={catalog.settings.whatsapp} /> : <Listing
               catalog={catalog}
               category={category}
               query={query}
               sector={sector}
               initial={initial ?? { items: [], total: 0, timed: 0 }}
+              tips={tips}
               advice={advice}
-            />
+              starters={starters}
+            />}
           </div>
         ) : (
           <HomeSections

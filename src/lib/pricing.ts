@@ -17,6 +17,7 @@ import { sizeOption } from "./size-text";
 import { choiceOfSize } from "./size-guide";
 import { visibleCategories } from "./categories";
 import { publicReviews, publicWork } from "./proof";
+import { publicStarters } from "./starters";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
 import {
   resolveCustomerChoices,
@@ -656,6 +657,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     shipping: config.shipping.filter((item) => item.enabled),
     work: publicWork(config),
     reviews: publicReviews(config),
+    starters: publicStarters(config, new Set(config.products.filter(isShown).map((product) => product.id))),
     settings: {
       home,
       shopName:config.settings.shopName,

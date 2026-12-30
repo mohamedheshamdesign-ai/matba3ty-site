@@ -5,7 +5,7 @@
 const names = {
   overview: "", leads: "leads", orders: "orders", quotations: "quotes", production: "production", pos: "new",
   customers: "customers", products: "products", prices: "prices", simulator: "calculator",
-  choiceGroups: "choices", categories: "categories", storefront: "home", work: "work", reviews: "reviews",
+  choiceGroups: "choices", categories: "categories", storefront: "home", work: "work", reviews: "reviews", starters: "starters",
   money: "money", stock: "stock", reports: "sales", setup: "settings", settings: "shop",
   shipping: "shipping", discounts: "coupons", ads: "ads", alerts: "alerts", staff: "team", papers: "papers",
   finishing: "finishing", sizes: "sizes", machines: "machines", priceTables: "price-tables",

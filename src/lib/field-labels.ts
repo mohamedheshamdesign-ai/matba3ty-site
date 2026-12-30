@@ -99,4 +99,5 @@ export const sectionLabels: Record<string, string> = {
   priceTables: "أسعار ملف الإكسل",
   work: "من شغلنا",
   reviews: "آراء العملاء",
+  starters: "إنت بتبدأ إيه؟",
 };

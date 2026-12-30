@@ -35,6 +35,44 @@ const queries: [query: string, wanted: string, top: number, most: number][] = [
   ["طباعة صور", "photo-prints", 1, 8], ["علبه بيتزا", "pizza-boxes", 1, 2], ["بوكسات بيتزا", "pizza-boxes", 1, 2],
 ];
 
+const FOOD_BOX = "food-boxes", SEAL = "sealing-stickers", THANKS = "thank-you";
+describe("words for what goes in the box, and for the season", () => {
+  it.each(["كحك", "كيك", "تورتة", "بسكوت", "حلويات", "الحلويات", "علب كحك", "علبة كيك", "بوكس حلويات", "علب للكحك"])(
+    "«%s» leads to food boxes, then sealing stickers, then thank-you cards", (query) => {
+      const { ids, total } = search(query);
+      expect(ids[0]).toBe(FOOD_BOX);
+      expect(ids.indexOf(SEAL)).toBeGreaterThan(0);
+      expect(ids.indexOf(idOf(THANKS))).toBeGreaterThan(ids.indexOf(SEAL));
+      expect(total).toBeLessThanOrEqual(8);
+      expect(ids).not.toContain("custom-boxes-design");
+    });
+
+  it.each(["رمضان", "عيد", "العيد", "كروت رمضان", "عيد الفطر"])("«%s» leads to greeting cards, stickers, boxes, bags and gift tags", (query) => {
+    const { ids } = search(query);
+    const wanted = ["greeting-cards", SEAL, "printing-boxes", "printing-paper-bags", "gift-tags"].map((id) => ids.indexOf(id));
+    expect(wanted[0]).toBe(0);
+    if (!query.includes("كروت")) expect([...wanted].sort((a, b) => a - b)).toEqual(wanted);
+    expect(wanted).not.toContain(-1);
+  });
+
+  it("puts what was named with the word first, and leaves a birthday alone", () => {
+    expect(search("استيكر كحك").ids[0]).toBe(SEAL);
+    expect(search("شنط رمضان").ids[0]).toBe("printing-paper-bags");
+    expect(search("تيشيرت رمضان").ids[0]).toBe("printed-tshirts");
+    expect(search("دعوة عيد ميلاد").ids[0]).toBe("event-invitations");
+  });
+
+  it.each(["علب", "علبة", "بوكس", "بوكسات", "كرتونة", "box"])("«%s» shows real boxes before their design and the stickers on them", (query) => {
+    const { ids } = search(query);
+    const boxes = catalog.inquiries.concat(catalog.products as never).filter((item) => /^(علب|علبة|كرتونة) /.test(item.name)).map((item) => item.id);
+    const last = Math.max(...boxes.map((id) => ids.indexOf(id)));
+    expect(boxes.length).toBeGreaterThanOrEqual(6);
+    for (const id of boxes) expect(ids).toContain(id);
+    for (const id of ["custom-boxes-design", SEAL, "light-box"]) if (ids.includes(id)) expect(ids.indexOf(id), id).toBeGreaterThan(last);
+    expect(search("تصميم علب").ids[0]).toBe("custom-boxes-design");
+  });
+});
+
 describe("search words people use", () => {
   it.each(queries)("«%s» finds %s in the first %i, at most %i results", (query, wanted, top, most) => {
     const { ids, total } = search(query);

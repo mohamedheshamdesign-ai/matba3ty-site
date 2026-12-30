@@ -213,6 +213,25 @@ const PHRASES: [RegExp, string][] = [
   [/(^|\s)نوت بوك(?=\s|$)/g, "$1نوتبوك"],
   [/(^|\s)t shirts?(?=\s|$)/g, "$1tshirt"],
 ];
+// Words for what goes in the box or for the season, never for a product: the
+// products that serve them, in the order a first customer needs them.
+const NEEDS: { words: RegExp; ids: string[] }[] = [
+  {
+    words: needWords("كحك", "كعك", "كيك", "كيكة", "كيكات", "كب كيك", "تورتة", "تورته", "تورت", "بسكوت", "بسكويت", "حلويات", "حلوى", "cake", "cakes", "cookies", "sweets"),
+    ids: ["food-boxes", "printing-boxes", "pillow-gift-boxes", "sealing-stickers", "printing-stickers", "thank-you", "thank-you-cards"],
+  },
+  {
+    // «عيد ميلاد» is a birthday, and has invitations of its own.
+    words: needWords("رمضان", "رمضانية", "رمضاني", "عيد(?! ميلاد)", "العيد(?! ميلاد)", "اعياد(?! ميلاد)", "عيدية", "ramadan", "eid"),
+    ids: ["greeting-cards", "sealing-stickers", "printing-stickers", "printing-boxes", "pillow-gift-boxes", "printing-paper-bags", "takeaway-bags", "gift-tags"],
+  },
+];
+function needWords(...words: string[]) {
+  return new RegExp(`(^| )و?(?:بال|لل|ال|ب|ل)?(?:${words.map((word) => word.includes("(?!") ? word : foldSearchText(word)).join("|")})(?= |$)`, "g");
+}
+/** A search for a box wants boxes, before what is designed for or stuck on one. */
+const BOX_WORDS = new Set(["علب", "علبة", "بوكس", "بوكسات", "كرتونة", "كراتين", "box", "boxes"].map(foldSearchText));
+
 // Words that say "I want to print" and not what to print.
 const FILLER = new Set(
   ["طباعة", "طبع", "اطبع", "نطبع", "مطبوع", "مطبوعة", "عايز", "عايزة", "عاوز", "محتاج", "عمل", "اعمل",
@@ -281,6 +300,19 @@ export function searchCatalog<T extends SearchProduct>(items: readonly T[], quer
   const words = meaningful.length ? meaningful : typed;
   if (!words.length) return entries.map((entry) => entry.item);
 
+  const need = NEEDS.find((item) => phrase.search(item.words) >= 0);
+  if (need) {
+    const named = (entry: SearchEntry<T>) => entry.name.search(need.words) >= 0;
+    const place = (entry: SearchEntry<T>) => named(entry) ? -1 : need.ids.indexOf(entry.item.id);
+    const listed = entries.filter((entry) => named(entry) || need.ids.includes(entry.item.id)).sort((a, b) => place(a) - place(b));
+    // The rest of what was typed: «استيكر كحك» wants the stickers first.
+    const rest = phrase.replace(need.words, " ").split(" ").filter((word) => word && !FILLER.has(word));
+    const tests = rest.map((word) => wordTest(word, synonyms.get(word) ?? []));
+    const asked = (entry: SearchEntry<T>) => tests.length > 0 && tests.every((test) => test.name(entry));
+    const others = listed.some(asked) ? [] : entries.filter((entry) => asked(entry) && !listed.includes(entry));
+    if (listed.length) return [...listed.filter(asked), ...others, ...listed.filter((entry) => !asked(entry))].map((entry) => entry.item);
+  }
+
   let vocabulary: Set<string> | undefined;
   const known = () => {
     vocabulary ??= new Set([...synonyms.keys(), ...entries.flatMap((entry) => entry.names.split(" "))]);
@@ -313,7 +345,10 @@ export function searchCatalog<T extends SearchProduct>(items: readonly T[], quer
   // Names that open with the phrase («علب» finds boxes before box design),
   // then the phrase in the name, the words in the name, the meaning in the
   // name, then the rest. Stable within each band.
+  const wantsBox = BOX_WORDS.has(words[0]);
+  const isBox = (name: string) => BOX_WORDS.has(name.trim().split(" ")[0]);
   const rank = ({ name, names, ...entry }: SearchEntry<T>) => {
+    if (wantsBox && isBox(name) && tests.every((test) => test.name({ name, names, ...entry }))) return 0;
     if (name.startsWith(` ${written}`)) return 0;
     if (name.includes(written)) return 1;
     if (words.every((word) => name.includes(word))) return 2;

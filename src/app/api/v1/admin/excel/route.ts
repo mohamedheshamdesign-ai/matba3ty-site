@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       throw new HttpError(413, "حجم الملف أكبر من المسموح.");
     const form = await request.formData();
     const file = form.get("file");
-    const section = z.enum(sections).exclude(["work", "reviews"]).parse(form.get("section"));
+    const section = z.enum(sections).exclude(["work", "reviews", "starters"]).parse(form.get("section"));
     if (!(file instanceof File) || file.size > 2 * 1024 * 1024)
       throw new HttpError(400, "اختار ملف XLSX أقل من 2 ميجا.");
     if (section === "settings") await staff("settings");

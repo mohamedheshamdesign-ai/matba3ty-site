@@ -113,6 +113,7 @@ const sectionNames = {
   priceTables: "أسعار ملف الإكسل",
   work: "من شغلنا",
   reviews: "آراء العملاء",
+  starters: "إنت بتبدأ إيه؟",
 };
 type Section = keyof typeof sectionNames;
 type Tab = AdminTab;
@@ -123,7 +124,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "الرئيسية", icon: House, keys: ["overview"] },
   { label: "الطلبات", icon: MessageCircle, keys: ["leads", "orders", "quotations", "production", "pos"] },
   { label: "العملاء", icon: Users, keys: ["customers"] },
-  { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
+  { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories", "starters"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
   { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit", "security"] },
@@ -843,6 +844,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
       ["prices", "مراجعة الأسعار"],
       ["choiceGroups", sectionNames.choiceGroups],
       ["categories", sectionNames.categories],
+      ["starters", sectionNames.starters],
       ["papers", sectionNames.papers],
       ["finishing", sectionNames.finishing],
       ["sizes", sectionNames.sizes],

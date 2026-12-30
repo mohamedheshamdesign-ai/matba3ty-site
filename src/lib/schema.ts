@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { homeSchema } from "./home-content";
+import { defaultStarters } from "./starters";
 
 export const DEFAULT_WHATSAPP = "201515775759";
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
@@ -326,6 +327,15 @@ export const reviewSchema = z.object({
   permission: z.boolean().default(false),
   visible: z.boolean().default(true),
 });
+/** One answer to «إنت بتبدأ إيه؟» and the products it opens, in order. */
+export const starterSchema = z.object({
+  id,
+  name: z.string().trim().max(60).default(""),
+  note: z.string().trim().max(200).default(""),
+  visible: z.boolean().default(true),
+  first: z.array(z.string().max(100)).max(8).default([]),
+  later: z.array(z.string().max(100)).max(8).default([]),
+});
 export const settingsSchema = z.object({
   home: homeSchema.optional(),
   about: z.string().max(4000).default(""),
@@ -425,6 +435,7 @@ export const configSchema = z
     // Real work and reviews: empty until the owner adds them, never seeded.
     work: z.array(workSchema).max(60).default([]),
     reviews: z.array(reviewSchema).max(60).default([]),
+    starters: z.array(starterSchema).max(6).default(() => structuredClone(defaultStarters)),
     settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
@@ -439,6 +450,7 @@ export const configSchema = z
       config.shipping,
       config.work,
       config.reviews,
+      config.starters,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
         ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });

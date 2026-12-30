@@ -575,6 +575,11 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .sadd-search { position: relative; display: block; }
 .sadd-search > svg { position: absolute; top: 13px; inset-inline-start: 12px; color: var(--slate-600); pointer-events: none; }
 .admin-shell .sadd-search > input { width: 100%; padding-inline-start: 40px !important; }
+.starter-edit h3 { margin: 0; font-size: 17px; }
+.starter-edit ol { display: grid; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 11px; background: #fff; list-style: none; counter-reset: starter; }
+.starter-edit li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 14px; border-bottom: 1px solid var(--line); counter-increment: starter; }
+.starter-edit li:last-child { border-bottom: 0; }
+.starter-edit li > span::before { content: counter(starter) ". "; color: var(--slate-600); }
 .sadd-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .sadd-list > button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 14px 4px 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: #fff; color: var(--navy-800); font-size: 14.5px; font-weight: 700; }
 .sadd-list > button:hover { border-color: var(--navy-800); background: var(--accent-soft); }

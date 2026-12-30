@@ -43,6 +43,7 @@ export const sections = [
   "settings",
   "work",
   "reviews",
+  "starters",
 ] as const;
 /** What the shop looks like and says belongs to the settings permission. */
 const sectionPermission = (section: (typeof sections)[number]): Permission =>

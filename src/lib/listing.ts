@@ -177,6 +177,11 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
     const kept = new Set(items.map((item) => item.id));
     items = searchCatalog(all, query.q).filter((item) => kept.has(item.id));
   }
+  else if (sector?.leadIds) {
+    const place = (id: string) => sector.leadIds!.indexOf(id) + 1 || Infinity;
+    // Equal places keep the catalogue's own order.
+    items.sort((a, b) => place(a.id) === place(b.id) ? 0 : place(a.id) - place(b.id));
+  }
   const cards = items.map((item) => cardItem(item, catalog));
   const visible = query.maxDays
     ? cards.filter((card) => card.turnaroundDays !== undefined && card.turnaroundDays <= query.maxDays!)
@@ -207,6 +212,19 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
       suggestions: homeSlice(catalog, { featured: [], count: 6 }).featured,
     }),
   };
+}
+
+export interface StarterList { id: string; name: string; note: string; first: CardItem[]; later: CardItem[] }
+/** One «إنت بتبدأ إيه؟» list with its cards, in the owner's order. */
+export function starterList(catalog: PublicCatalog, id: string | undefined): StarterList | undefined {
+  const starter = catalog.starters.find((item) => item.id === id);
+  if (!starter) return undefined;
+  const all = [
+    ...catalog.products.map((item) => ({ ...item, instant: catalog.checkoutOpen })),
+    ...catalog.inquiries.map((item) => ({ ...item, instant: false })),
+  ];
+  const cards = (ids: string[]) => ids.flatMap((wanted) => all.find((item) => item.id === wanted) ?? []).map((item) => cardItem(item, catalog));
+  return { ...starter, first: cards(starter.first), later: cards(starter.later) };
 }
 
 /** Parse and clamp listing params from a URL (shared by page + API route).
@@ -342,6 +360,8 @@ export function shellCatalog(catalog: PublicCatalog): PublicCatalog {
     // Only the product and about pages show these, through proofFor.
     work: [],
     reviews: [],
+    // Only the products page opens with these.
+    starters: [],
     categories: catalog.categories.filter((c) =>
       all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
     ),

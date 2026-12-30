@@ -187,6 +187,8 @@ export interface Sector {
   name: string;
   description: string;
   productIds: string[];
+  /** Shown before the others, in this order. */
+  leadIds?: string[];
 }
 
 /** The kinds of business the home page shows on its own: enough products to
@@ -214,6 +216,11 @@ export const sectors: Sector[] = [
     productIds: [
       "printing-menus", "pizza-boxes", "printing-paper-bags",
       "printing-boxes", "flyers", "printing-stickers", "thank-you",
+    ],
+    // The menu, then what leaves with the order, then what brings people in.
+    leadIds: [
+      "printing-menus", "sealing-stickers", "printing-stickers", "takeaway-bags", "printing-paper-bags",
+      "food-boxes", "pizza-boxes", "printing-boxes", "thank-you", "flyers",
     ],
   },
   {

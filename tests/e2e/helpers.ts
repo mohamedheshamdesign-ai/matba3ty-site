@@ -38,7 +38,7 @@ export async function openMenu(page: Page) {
 const places: Record<string, string[]> = {
   "الطلبات": ["leads", "orders", "quotations", "production", "pos"],
   "العملاء": ["customers"],
-  "المنتجات": ["products", "prices", "choiceGroups", "categories"],
+  "المنتجات": ["products", "prices", "choiceGroups", "categories", "starters"],
   "شكل المتجر": ["storefront", "work", "reviews"],
   "الفلوس": ["money", "stock", "reports"],
 };

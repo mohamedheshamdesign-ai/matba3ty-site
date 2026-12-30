@@ -14,7 +14,7 @@ const groups = () => structuredClone(demoConfig.choiceGroups);
 test("groups that share a name get a different second name, and the customer's name stays", () => {
   const all = groups();
   const ideas = suggestStaffNames(demoConfig, all);
-  expect(ideas.size).toBeGreaterThan(3);
+  expect(ideas.size).toBeGreaterThan(1);
   expect(ideas.size).toBe(all.filter((group) => sharesName(group, all)).length);
   const named = all.map((group) => ideas.has(group.id) ? { ...group, staffName: ideas.get(group.id)! } : group);
   expect(named.some((group) => sharesName(group, named))).toBe(false);

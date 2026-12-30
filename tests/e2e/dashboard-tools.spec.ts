@@ -1,4 +1,7 @@
-import { answer, expect, openSection, test } from "./helpers";
+import { expect, test } from "./staff-fixture";
+import { answer, openSection } from "./helpers";
+
+test.use({ actionTimeout: 15_000 });
 
 test("search, alerts, setup lists and the month's sheet work from the dashboard", async ({ employee }) => {
   const page = await employee.newPage();

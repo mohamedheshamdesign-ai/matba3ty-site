@@ -1,5 +1,5 @@
 import { compact, shownValue, type SentEvent } from "../events";
-import type { LabelEvent, TrackEvent } from "../settings";
+import type { Kind, LabelEvent, TrackEvent } from "../settings";
 import { addScript, page, shareScript } from "./script";
 import type { Platform } from "./types";
 
@@ -7,21 +7,24 @@ const tagHost = "https://www.googletagmanager.com";
 
 /** Google's own order: every permission is denied first, then the visitor's
  * yes is recorded, and only then a Google script may load. */
-function consentFirst() {
+function consentFirst(agreed: readonly Kind[]) {
   const w = page() as ReturnType<typeof page> & { dataLayer?: unknown[] };
   if (w.gtag) return;
   const layer = (w.dataLayer as unknown as unknown[] | undefined) ?? [];
   (w as Record<string, unknown>).dataLayer = layer;
   // The Google tag reads the arguments object itself, not an array.
   w.gtag = function () { layer.push(arguments); }; // eslint-disable-line prefer-rest-params
-  const all = (state: string) => ({ ad_storage: state, ad_user_data: state, ad_personalization: state, analytics_storage: state });
-  w.gtag("consent", "default", all("denied"));
-  w.gtag("consent", "update", all("granted"));
+  const say = (yes: readonly Kind[]) => {
+    const ads = yes.includes("ads") ? "granted" : "denied";
+    return { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: yes.includes("visits") ? "granted" : "denied" };
+  };
+  w.gtag("consent", "default", say([]));
+  w.gtag("consent", "update", say(agreed));
   w.gtag("js", new Date());
 }
 /** One Google tag serves Analytics and Ads together. */
-function loadTag(ids: string[]) {
-  consentFirst();
+function loadTag(ids: string[], agreed: readonly Kind[]) {
+  consentFirst(agreed);
   if (!shareScript(`${tagHost}/gtag/js`)) addScript(`${tagHost}/gtag/js?id=${ids[0]}`);
   for (const id of ids) page().gtag("config", id);
 }
@@ -97,8 +100,8 @@ export const gtm: Platform = {
       price_status: event.data.preliminary ? "preliminary" : undefined,
     }) };
   },
-  load(ids) {
-    consentFirst();
+  load(ids, agreed) {
+    consentFirst(agreed);
     (page() as unknown as { dataLayer: unknown[] }).dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
     addScript(`${tagHost}/gtm.js?id=${ids[0]}`);
   },

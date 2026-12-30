@@ -11,13 +11,13 @@ export const clarity: Platform = {
   hosts: { script: ["https://*.clarity.ms"], connect: ["https://*.clarity.ms", "https://c.bing.com"], img: ["https://*.clarity.ms", "https://c.bing.com"] },
   ownPageViews: true,
   mapEvent: ({ name }) => name === "lead" || name === "quote_request" || name === "add_to_cart" ? { name, data: {} } : null,
-  load(ids) {
+  load(ids, agreed) {
     const w = page();
     if (w.clarity) return;
     type Queue = ((...args: unknown[]) => void) & { q?: unknown[] };
     const clarityQueue = ((...args: unknown[]) => { (clarityQueue.q ??= []).push(args); }) as Queue;
     w.clarity = clarityQueue;
-    w.clarity("consentv2", { ad_Storage: "granted", analytics_Storage: "granted" });
+    w.clarity("consentv2", { ad_Storage: agreed.includes("ads") ? "granted" : "denied", analytics_Storage: "granted" });
     addScript(`https://www.clarity.ms/tag/${ids[0]}`);
   },
   send: (_, mapped) => page().clarity?.("event", mapped.name),

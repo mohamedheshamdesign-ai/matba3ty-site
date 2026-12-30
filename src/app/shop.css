@@ -495,7 +495,7 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 /* The header, the order bar and the measuring question stay on screen. What the
    keyboard reaches is scrolled clear of them, never left underneath. */
 :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-block: 150px 110px; }
-body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 270px; }
+body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 290px; }
 /* A page enlarged to 200%, or a phone on its side: the header scrolls away. */
 @media (max-height: 520px) { .site-header { position: static; } }
 /* ---------- Measuring question ---------- */
@@ -503,13 +503,43 @@ body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea
   position: fixed; inset-inline: 0; bottom: 0; z-index: 58; display: flex; align-items: center; justify-content: center; gap: 20px 48px;
   padding: 22px 32px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -8px 24px rgb(16 24 48 / 0.12);
 }
-.consent-words { display: grid; gap: 4px; max-width: 640px; }
+.consent-words { display: flex; align-items: center; gap: 28px; max-width: 860px; }
+.consent-words img, .consent-panel img { flex: none; height: auto; }
+.consent-words > div { display: grid; gap: 4px; }
 .consent-words strong { font-size: 18px; color: var(--navy-800); }
 .consent-words p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--slate-600); }
 .consent-words .text-link { display: inline; min-height: 0; }
-/* Both answers have the same size and sit side by side. */
-.consent-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.consent-answers .button { min-width: 150px; min-height: 50px; }
+.consent-answers { display: flex; flex: none; align-items: center; gap: 20px; }
+.consent-answers .button { min-width: 170px; min-height: 52px; }
+.consent-answers .text-link { min-height: 44px; white-space: nowrap; }
+.consent-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--slate-600); cursor: pointer; }
+.consent-close:hover { background: var(--mist); color: var(--navy-800); }
+/* The settings: a card on a computer, a sheet from the bottom on a phone. */
+.consent-panel { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 20px; background: #fff; color: var(--navy-800); box-shadow: 0 24px 60px rgb(23 32 57 / 24%); }
+.consent-panel::backdrop { background: rgb(23 32 57 / 55%); }
+.consent-panel header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+.consent-panel h2 { flex: 1; margin: 0; font-size: 19px; }
+.consent-panel p { margin: 0; padding: 16px 24px 4px; font-size: 15px; line-height: 1.7; color: var(--slate-600); }
+.consent-panel ul { margin: 0; padding: 0 24px; list-style: none; }
+.consent-panel li { border-bottom: 1px solid var(--line); }
+.consent-panel li:last-child { border-bottom: 0; }
+.consent-panel li:first-child, .consent-panel label { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; }
+.consent-panel label { cursor: pointer; }
+.consent-panel li :is(strong, small) { display: block; }
+.consent-panel li strong { font-size: 16px; }
+.consent-panel li small { margin-top: 2px; font-size: 14.5px; line-height: 1.6; color: var(--slate-600); }
+.consent-panel em { flex: none; font-size: 14.5px; font-style: normal; font-weight: 600; }
+.consent-panel input { flex: none; appearance: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 15px; background: #7b869c; cursor: pointer; transition: background-color 160ms ease; }
+.consent-panel input::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: inset-inline-start 160ms var(--ease-calm); }
+.consent-panel input:checked { background: var(--navy-800); }
+.consent-panel input:checked::after { inset-inline-start: 24px; }
+.consent-panel input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.consent-panel footer { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+.consent-panel footer .button { min-height: 52px; padding-inline: 12px; }
+@media (max-width: 640px) {
+  .consent-panel { width: 100%; max-width: none; margin-block-end: 0; border-radius: 20px 20px 0 0; }
+  .consent-panel :is(header, p, ul, footer) { padding-inline: 16px; }
+}
 body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
 .footer .footer-choice { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
 .footer .footer-choice:hover { text-decoration: underline; }
@@ -519,9 +549,13 @@ body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
   body:has(.phone-tabs) .consent-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
   body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(90px + env(safe-area-inset-bottom)); }
   .consent-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }
-  .consent-words strong { font-size: 16px; }
+  /* The header already shows the logo here. */
+  .consent-words img { display: none; }
+  .consent-words strong { padding-inline-end: 40px; font-size: 16px; }
   .consent-words p { font-size: 14px; }
-  .consent-answers .button { min-width: 0; }
+  .consent-answers { justify-content: space-between; gap: 14px; }
+  .consent-answers .button { flex: 1; min-width: 0; }
+  .consent-close { position: absolute; top: 4px; inset-inline-end: 6px; }
 }
 @media (max-width: 1023px) {
   .sticky-order-bar {

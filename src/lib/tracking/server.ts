@@ -10,13 +10,13 @@ import { readState, type Order, type State } from "@/lib/storage";
 import type { LineInput, ShopConfig } from "@/lib/schema";
 import { isStaging } from "@/lib/staging";
 import { clicksSchema } from "./clicks";
-import { cookieValue, mayTrack } from "./consent";
+import { agreedKinds, answerFrom, cookieValue } from "./consent";
 import type { SentEvent, TrackData } from "./events";
 import { KEPT_EVENTS } from "./memory";
 import { platforms } from "./platforms";
 import { buildRequest, hashedPhone, maxAgeHours, sendOut, type Outgoing, type Visitor } from "./senders";
 import { unlock } from "./secrets";
-import { hasServer, publicTracking, readTracking, type PlatformId, type SaleMoment, type TrackEvent, type TrackingSettings } from "./settings";
+import { hasServer, kinds, publicTracking, readTracking, settingsFor, type PlatformId, type SaleMoment, type TrackEvent, type TrackingSettings } from "./settings";
 import { TablesMissing, trackingStore, type EventRow, type NewEvent } from "./store";
 
 /** What a browser adds to a request so the server can make its own copy. */
@@ -49,13 +49,18 @@ export function visitorOf(headers: Headers, hint: Pick<Hint, "clicks" | "page">,
   let page: string | undefined;
   // Only the path is taken from the browser, and only a public page's.
   try { const { pathname } = new URL(hint.page ?? ""); if (isPublicAnalyticsPathname(pathname)) page = site.origin + pathname; } catch { /* left out */ }
+  const answer = answerFrom(cookies), only = kinds.find((kind) => kind === answer);
+  const ads = only !== "visits";
   return JSON.parse(JSON.stringify({
-    ip: text(address, /^[0-9a-f.:]{3,45}$/i), agent: headers.get("user-agent")?.slice(0, 500), page, clicks: hint.clicks,
-    fbp: text(cookieValue(cookies, "_fbp"), /^fb\.\d\.\d{10,16}\.\d{1,20}$/),
-    fbc: text(cookieValue(cookies, "_fbc"), /^fb\.\d\.\d{10,16}\.[A-Za-z0-9_\-.]{8,500}$/),
-    ttp: text(cookieValue(cookies, "_ttp"), /^[A-Za-z0-9_\-.]{8,100}$/),
-    scid: text(cookieValue(cookies, "_scid"), /^[A-Za-z0-9_-]{8,100}$/),
-    ga: { client: /^GA\d\.\d\.(\d+\.\d+)$/.exec(cookieValue(cookies, "_ga") ?? "")?.[1], session },
+    only, ip: text(address, /^[0-9a-f.:]{3,45}$/i), agent: headers.get("user-agent")?.slice(0, 500), page,
+    ...(ads && {
+      clicks: hint.clicks,
+      fbp: text(cookieValue(cookies, "_fbp"), /^fb\.\d\.\d{10,16}\.\d{1,20}$/),
+      fbc: text(cookieValue(cookies, "_fbc"), /^fb\.\d\.\d{10,16}\.[A-Za-z0-9_\-.]{8,500}$/),
+      ttp: text(cookieValue(cookies, "_ttp"), /^[A-Za-z0-9_\-.]{8,100}$/),
+      scid: text(cookieValue(cookies, "_scid"), /^[A-Za-z0-9_-]{8,100}$/),
+    }),
+    ga: only === "ads" ? undefined : { client: /^GA\d\.\d\.(\d+\.\d+)$/.exec(cookieValue(cookies, "_ga") ?? "")?.[1], session },
   })) as Visitor;
 }
 
@@ -189,10 +194,11 @@ export function dataFor(config: ShopConfig, input: { productId?: string; lines?:
   return product ? { items: [{ id: product.id, name: product.name, quantity: 1 }] } : {};
 }
 
-/** Only the public shop measures, and only visitors who agreed. */
+/** Only the public shop measures, only visitors who agreed, and only for what
+ * they agreed to. */
 export function measured(state: Pick<State, "tracking">, headers: Headers): TrackingSettings | null {
-  const settings = readTracking(state.tracking);
-  return !isStaging() && Object.keys(publicTracking(settings).platforms).length && mayTrack(settings.consent.mode, headers.get("cookie")) ? settings : null;
+  const saved = readTracking(state.tracking), settings = settingsFor(saved, agreedKinds(saved.consent.mode, headers.get("cookie")));
+  return !isStaging() && Object.keys(publicTracking(settings).platforms).length ? settings : null;
 }
 
 export async function reportEvent(headers: Headers, raw: z.infer<typeof eventInput>) {
@@ -282,6 +288,6 @@ export async function reportSale(find: { id?: string; number?: string }) {
       return;
     }
     const { visitor } = kept.details as Attribution;
-    await deliver(settings, { event: { name, id, data }, at: Math.floor(Date.now() / 1000), visitor, phone: phoneHashes(order.customer.phone), sendPreliminary: true }, { serverOnly: true });
+    await deliver(settingsFor(settings, visitor.only ? [visitor.only] : kinds), { event: { name, id, data }, at: Math.floor(Date.now() / 1000), visitor, phone: phoneHashes(order.customer.phone), sendPreliminary: true }, { serverOnly: true });
   });
 }

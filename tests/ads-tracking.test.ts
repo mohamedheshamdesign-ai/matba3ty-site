@@ -22,7 +22,7 @@ import { isOrderPress } from "../src/lib/record-whatsapp";
 import { stagingFixtures } from "../src/lib/staging-fixtures";
 import { campaignLink, campaignProblem, cleanCampaign, sourceOf } from "../src/lib/tracking/campaigns";
 import { clicksFrom } from "../src/lib/tracking/clicks";
-import { answerFrom, mayTrack } from "../src/lib/tracking/consent";
+import { agreedKinds, answerFrom, mayTrack } from "../src/lib/tracking/consent";
 import { safeTerm, shownValue, type SentEvent } from "../src/lib/tracking/events";
 import { platforms } from "../src/lib/tracking/platforms";
 import { lock, secretsKey, unlock } from "../src/lib/tracking/secrets";
@@ -114,6 +114,13 @@ describe("consent and personal details", () => {
     expect(mayTrack("off", "mt_consent=yes")).toBe(false);
     expect(mayTrack("always", "mt_notrack=1; mt_consent=yes")).toBe(false);
     expect(answerFrom("xmt_consent=yes")).toBeUndefined();
+  });
+  test("one kind can be agreed to without the other", () => {
+    expect(agreedKinds("ask", "mt_consent=visits")).toEqual(["visits"]);
+    expect(agreedKinds("always", "mt_consent=ads")).toEqual(["ads"]);
+    expect(agreedKinds("ask", "mt_consent=yes")).toEqual(["visits", "ads"]);
+    expect(agreedKinds("always", "")).toEqual(["visits", "ads"]);
+    for (const cookies of ["", "mt_consent=no", "mt_consent=anything", "mt_consent=ads; mt_notrack=1"]) expect(agreedKinds("ask", cookies)).toEqual([]);
   });
   test("a search for a phone, an email or an order code is not passed on", () => {
     for (const text of ["01012345678", "٠١٠١٢٣٤٥٦٧٨", "010 1234 5678", "me@example.com", "MT-ABC123", ""]) expect(safeTerm(text), text).toBeUndefined();
@@ -300,6 +307,14 @@ describe("the server's copy", () => {
     const meta = JSON.parse(calls.find((call) => call.url.includes("facebook"))!.body);
     expect(meta.data[0].user_data.ph).toEqual([hashedPhone("01012345678")]);
   });
+  test("someone who agreed to counting visits only is told to no ad platform, and leaves no ad number", async () => {
+    await reportLead(new Headers({ cookie: agreed().get("cookie")!.replace("mt_consent=yes", "mt_consent=visits") }), hint({ seen: { meta: "ready", ga4: "ready" } }), lead(), order());
+    expect(calls).toEqual([]);
+    expect(await log()).toEqual(["lead ga4 browser sent"]);
+    const visitor = (await trackingStore().attribution("W-ABC123"))?.details as { visitor: object };
+    expect(visitor.visitor).toMatchObject({ only: "visits", ga: { client: "111.222" } });
+    for (const name of ["clicks", "fbp", "fbc", "ttp", "scid"]) expect(visitor.visitor).not.toHaveProperty(name);
+  });
   test("a question is a contact without a phone, and its ad is kept for the order the team may write from it", async () => {
     await reportLead(agreed(), hint(), { ...lead(), id: "W-QUESTION", origin: "floating" }, null);
     expect(new Set((await log()).map((line) => line.split(" ")[0]))).toEqual(new Set(["contact"]));
@@ -391,11 +406,11 @@ describe("the server's copy", () => {
 describe("a sale", () => {
   beforeEach(keepTokens);
   const theOrder = () => fixture.state.orders[0];
-  const prepare = async (status: State["orders"][number]["status"]) => {
+  const prepare = async (status: State["orders"][number]["status"], cookie = agreed().get("cookie")!) => {
     const made = theOrder();
     Object.assign(made, { status, history: [], salesAgent: undefined, leadId: "W-ABC123" });
     fixture.state.whatsappLeads = [{ id: "W-ABC123", orderNumber: made.number, origin: "cart", createdAt: new Date().toISOString() } as never];
-    await reportLead(agreed(), hint(), lead(), order());
+    await reportLead(new Headers({ cookie }), hint(), lead(), order());
     calls = [];
   };
   const names = () => calls.map((call) => call.url.includes("facebook") ? JSON.parse(call.body).data[0].event_name : call.url.includes("google") ? JSON.parse(call.body).events[0].name : JSON.parse(call.body).data[0].event).sort();
@@ -414,6 +429,12 @@ describe("a sale", () => {
     theOrder().status = "production"; await Promise.all([reportSale({ id: theOrder().id }), reportSale({ number: theOrder().number })]);
     theOrder().status = "delivered"; await reportSale({ id: theOrder().id });
     expect(calls).toHaveLength(3);
+  });
+  test("reaches only the kind of platform the visitor agreed to, weeks later too", async () => {
+    await prepare("production", agreed().get("cookie")!.replace("mt_consent=yes", "mt_consent=visits"));
+    await reportSale({ id: theOrder().id });
+    expect(names()).toEqual(["purchase"]);
+    expect(JSON.parse(calls[0].body).consent).toEqual({ ad_user_data: "DENIED", ad_personalization: "DENIED" });
   });
   test("follows the later moment when the owner picked delivery", async () => {
     fixture.state.tracking = on((s) => { s.saleMoment = "delivered"; });

@@ -1,11 +1,11 @@
 import { isPublicAnalyticsPathname } from "@/lib/attribution";
 import { clicksFrom, forgetClicks, keepClicks, storedClicks, type Clicks } from "./clicks";
-import { answerFrom, forgetPlatformCookies, mayTrack, ownVisits, saveAnswer, type Answer } from "./consent";
+import { agreedKinds, answerFrom, forgetPlatformCookies, ownVisits, saveAnswer, type Answer } from "./consent";
 import { safeTerm, type SentEvent, type TrackData } from "./events";
 import { keptEvents, toldOnce } from "./memory";
 import { platforms } from "./platforms";
 import { loadAs, scriptState } from "./platforms/script";
-import type { PlatformId, PublicTracking, TrackEvent } from "./settings";
+import { kindOf, kinds, type Kind, type PlatformId, type PublicTracking, type TrackEvent } from "./settings";
 
 // The one way anything in the shop is measured. A component says what
 // happened; this file decides whether it may be sent, and to whom. Nothing
@@ -36,8 +36,11 @@ const cleanReferrer = () => {
 const openPage = () => isPublicAnalyticsPathname(location.pathname) && cleanSearch(location.search) && cleanReferrer();
 /** What still says something true when it is told from a later page. */
 const lasting: readonly TrackEvent[] = ["add_to_cart", "begin_checkout", "lead", "contact", "quote_request"];
-const allowed = () => settings !== null && mayTrack(settings.consent.mode, document.cookie);
-const active = () => Object.entries(settings?.platforms ?? {}) as [PlatformId, string[]][];
+const agreed = (): readonly Kind[] => settings ? agreedKinds(settings.consent.mode, document.cookie) : [];
+const allowed = () => agreed().length > 0;
+/** Every platform the shop uses, and the ones this visitor agreed to. */
+const linked = () => Object.entries(settings?.platforms ?? {}) as [PlatformId, string[]][];
+const active = () => { const may = agreed(); return linked().filter(([id]) => may.includes(kindOf(id))); };
 
 /** The settings arrived. Everything said before now is sent or forgotten. */
 export function startTracking(next: PublicTracking) {
@@ -55,7 +58,7 @@ function begin() {
     if (settings.consent.mode !== "ask" || answerFrom(document.cookie) || ownVisits(document.cookie)) waiting = [];
     return;
   }
-  if (landing) keepClicks(landing);
+  if (landing && agreed().includes("ads")) keepClicks(landing);
   open();
   const ready = waiting;
   waiting = [];
@@ -64,9 +67,10 @@ function begin() {
 /** Puts the platforms' scripts on the page, on the first page that may have
  * them: a visit can begin on one that may not. */
 function open() {
-  if (started || !openPage()) return;
+  const wanted = active(), may = agreed();
+  if (started || !wanted.length || !openPage()) return;
   started = true;
-  for (const [id, ids] of active()) quietly(() => loadAs(id, () => platforms[id].load(ids)));
+  for (const [id, ids] of wanted) quietly(() => loadAs(id, () => platforms[id].load(ids, may)));
 }
 function quietly(work: () => void) {
   try { work(); } catch { /* a blocked or broken tracker is not the shop's problem */ }
@@ -108,7 +112,7 @@ function deliver(event: SentEvent) {
 
 function hint(eventId: string | undefined) {
   if (!eventId || !settings || !allowed()) return;
-  return { eventId, clicks: storedClicks(settings.consent.keepDays) ?? undefined, page: location.origin + location.pathname,
+  return { eventId, clicks: (agreed().includes("ads") && storedClicks(settings.consent.keepDays)) || undefined, page: location.origin + location.pathname,
     seen: Object.fromEntries(active().map(([id]) => [id, scriptState(id)])) };
 }
 /** What the server needs to make its own copy of an event, or nothing when
@@ -131,8 +135,12 @@ export function tellServer(name: TrackEvent, eventId: string | undefined, detail
 }
 
 export function answerConsent(answer: Answer) {
+  const before = agreed();
   saveAnswer(answer);
-  if (answer === "no") {
+  const now = agreed();
+  if (!now.includes("ads")) landing = null;
+  // A yes taken back, whole or in part: what it left behind goes first.
+  if (answer === "no" || before.some((kind) => !now.includes(kind))) {
     const eventIds = keptEvents.read();
     if (eventIds.length) void fetch("/api/v1/tracking-event", {
       method: "DELETE", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ eventIds }),
@@ -142,25 +150,28 @@ export function answerConsent(answer: Answer) {
     toldOnce.forget();
     forgetPlatformCookies();
     waiting = [];
-    landing = null;
-    // Scripts already on the page cannot be taken off it, so it opens clean.
-    if (started) return location.reload();
   }
+  // Scripts already on the page cannot be taken off it or told of a new
+  // answer, so it opens clean.
+  if (started && before.join() !== now.join()) return location.reload();
   begin();
   for (const listener of listeners) listener();
 }
-let asked = false;
-/** Opens the question again, from the footer. */
-export function askAgain() { asked = true; for (const listener of listeners) listener(); }
-export function closeQuestion() { asked = false; for (const listener of listeners) listener(); }
+let choosing = false;
+/** Opens the cookie settings, from the bar or from the footer. */
+export function openChoices() { choosing = true; for (const listener of listeners) listener(); }
+export function closeChoices() { choosing = false; for (const listener of listeners) listener(); }
+export const choicesOpen = () => choosing;
+/** What there is to choose from here, and what this visitor chose so far. */
+export const offeredKinds = () => kinds.filter((kind) => linked().some(([id]) => kindOf(id) === kind));
+export const chosenKinds = () => offeredKinds().filter((kind) => agreed().includes(kind));
 
 /** The text to ask with, while there is something to ask about. */
 export function question(): string | null {
-  if (!settings || settings.consent.mode === "off" || !active().length || ownVisits(document.cookie)) return null;
-  if (asked) return settings.consent.text;
+  if (!settings || settings.consent.mode === "off" || !linked().length || ownVisits(document.cookie)) return null;
   return settings.consent.mode === "ask" && !answerFrom(document.cookie) ? settings.consent.text : null;
 }
-export const canAskAgain = () => Boolean(settings && settings.consent.mode !== "off" && active().length);
+export const canAskAgain = () => Boolean(settings && settings.consent.mode !== "off" && linked().length);
 export function onTracking(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

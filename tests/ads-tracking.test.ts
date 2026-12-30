@@ -239,6 +239,7 @@ describe("tokens", () => {
     const save = (change: (settings: TrackingSettings) => void) => saveTracking(helper, { settings: on(change), version: settingsVersion(fixture.state) });
     await expect(save((s) => { s.route = "gtm"; })).rejects.toMatchObject({ status: 403 });
     await expect(save((s) => { s.platforms.gtm = { enabled: true, ids: ["GTM-ABC1234"] }; })).rejects.toMatchObject({ status: 403 });
+    await expect(save((s) => { s.platforms.clarity = { enabled: true, ids: ["abcd123456"] }; })).rejects.toMatchObject({ status: 403 });
     await expect(save((s) => { s.consent.mode = "always"; })).rejects.toMatchObject({ status: 403 });
     expect(readTracking(fixture.state.tracking)).toEqual(on());
     expect((await save((s) => { s.saleMoment = "delivered"; })).settings.saleMoment).toBe("delivered");
@@ -341,6 +342,18 @@ describe("the server's copy", () => {
       if (row.event_id === mine.eventId) expect({ payload, status }).toEqual({ payload: null, status: "skipped" });
       else expect(payload).not.toBeNull();
     }
+  });
+  test("taking the yes back while an event is on its way does not let it wait again", async () => {
+    let release = () => {};
+    const held = new Promise<void>((done) => { release = done; });
+    answer = async () => { await held; return Response.json({}, { status: 503 }); };
+    const mine = hint(), store = trackingStore();
+    const sending = reportLead(agreed(), mine, lead(), order());
+    await vi.waitFor(async () => expect((await store.recent(5)).some((row) => row.status === "sending")).toBe(true));
+    await forgetVisitor([mine.eventId]);
+    release();
+    await sending;
+    for (const row of await store.recent(5)) expect(await store.one(row.id)).toMatchObject({ status: "skipped", payload: null });
   });
   test("personal details of an unsent event last a week, and events a month", async () => {
     answer = () => Response.json({ error: { code: 190 } }, { status: 401 });

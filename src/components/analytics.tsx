@@ -5,7 +5,7 @@ import { countPage } from "@/lib/count-visit";
 import { captureAttribution, clearLegacyAttribution, isPublicAnalyticsPathname } from "@/lib/attribution";
 import type { PublicTracking } from "@/lib/tracking/settings";
 import {
-  answerConsent, askAgain, canAskAgain, closeQuestion, noticeLanding, onTracking, question, startTracking, track,
+  answerConsent, askAgain, canAskAgain, cleanSearch, closeQuestion, noticeLanding, onTracking, question, startTracking, track,
 } from "@/lib/tracking/track";
 
 // The one place that opens measuring. The numbers come from the dashboard
@@ -30,12 +30,15 @@ function openSettings() {
 
 /** The strict pages (an order's page, the dashboard) and the measured ones each
  * keep their own page policy, and moving inside the app keeps the old one. So
- * a link from one kind to the other opens as a new page, whoever wrote it. */
+ * a link from one kind to the other opens as a new page, whoever wrote it. A
+ * search for a phone number counts as a strict page: Google's own script reads
+ * the address again when the visitor goes back to it. */
+const measured = (place: Pick<Location, "pathname" | "search">) => isPublicAnalyticsPathname(place.pathname) && cleanSearch(place.search);
 function crossOver(event: MouseEvent) {
   if (event.defaultPrevented || event.button || !(event.target instanceof Element)) return;
   const link = event.target.closest<HTMLAnchorElement>("a[href]");
   if (!link || link.target || link.origin !== location.origin || location.pathname.startsWith("/admin")) return;
-  if (isPublicAnalyticsPathname(link.pathname) !== isPublicAnalyticsPathname(location.pathname)) event.stopPropagation();
+  if (measured(link) !== measured(location)) event.stopPropagation();
 }
 
 const nothing = () => null;

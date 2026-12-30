@@ -210,3 +210,31 @@ test("the owner links a platform in the dashboard, and a wrong number says so", 
   }
   await page.close();
 });
+
+test("a no after adding to the cart asks the server to forget that press", async ({ page }) => {
+  await closeTheOutside(page);
+  await page.goto(product);
+  await agree(page);
+  const sent = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event") && request.method() === "POST");
+  await page.getByRole("button", { name: "أضف إلى السلة" }).first().click();
+  const { eventId } = (await sent).postDataJSON();
+  const forgotten = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event") && request.method() === "DELETE");
+  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click();
+  expect((await forgotten).postDataJSON().eventIds).toContain(eventId);
+});
+
+test("a search for a phone number never shares a page with the platforms' scripts", async ({ page, employee }) => {
+  await setTracking(employee, { platforms: fakePlatforms, consent: { mode: "always" } });
+  const outside = await closeTheOutside(page);
+  const search = `/products?q=${encodeURIComponent("كروت 01000000000")}`;
+  await page.goto(search);
+  // Leaving opens a new page, so going back cannot bring the old address to
+  // a script that is already there.
+  await Promise.all([page.waitForEvent("load"), page.locator('.footer a[href="/contact"], a[href="/contact"]').last().click()]);
+  await expect(page).toHaveURL(/\/contact/);
+  await page.evaluate(() => { history.back(); });
+  await expect(page).toHaveURL(/q=/);
+  expect(await page.evaluate(() => "gtag" in window)).toBe(false);
+  expect(outside).toEqual([]);
+});

@@ -15,6 +15,7 @@ const list = (storage: () => Storage, key: string, most: number) => ({
 });
 /** Moments that count once in a visit, however often they are pressed. */
 export const toldOnce = list(() => sessionStorage, "mt_told", 40);
-/** The numbers of requests the server keeps an ad number for, so it can be
- * asked to forget them. */
-export const keptEvents = list(() => localStorage, "mt_events", 10);
+/** The numbers of everything told to the server, so it can be asked to forget
+ * them. */
+export const KEPT_EVENTS = 40;
+export const keptEvents = list(() => localStorage, "mt_events", KEPT_EVENTS);

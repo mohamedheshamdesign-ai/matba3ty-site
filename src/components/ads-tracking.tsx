@@ -240,7 +240,7 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
     // The first number typed means «use it»; removing the last one stops it.
     set({ ids, enabled: ids.length ? item.enabled || !item.ids.length : false });
   };
-  const locked = id === "gtm" && !data.owner;
+  const locked = (id === "gtm" || id === "clarity") && !data.owner;
   const slots = item.ids.length && !(many && more) ? item.ids : [...item.ids, ""];
   const show = open || item.enabled;
   return (
@@ -251,7 +251,8 @@ function Platform({ id, data, settings, change, reload }: { id: PlatformId } & P
           ? <input type="checkbox" role="switch" aria-label={`تشغيل ${about.name}`} disabled={locked} checked={item.enabled} onChange={(event) => { setOpen(true); set({ enabled: event.target.checked }); }} />
           : <button type="button" className="button secondary" disabled={locked} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "إخفاء" : "اربط"}</button>}
       </header>
-      {locked && <p className="muted">GTM بيغيّره صاحب المطبعة بس، لأن أي كود بيتكتب جواه بيشتغل في المتجر.</p>}
+      {locked && <p className="muted">{id === "gtm" ? "GTM بيغيّره صاحب المطبعة بس، لأن أي كود بيتكتب جواه بيشتغل في المتجر."
+        : "Clarity بيغيّره صاحب المطبعة بس، لأنه بيسجّل شكل الشاشة عند الزائر."}</p>}
       {!locked && (show || (item.ids.length > 0 && open)) && <div className="ads-fields">
         {slots.map((value, at) => <div className="ads-number" key={at}>
           <Field label={at ? `${about.number} (${at + 1})` : about.number} value={value} example={about.example} check={check(at)} save={save(at)}

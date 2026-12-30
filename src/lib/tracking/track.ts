@@ -21,7 +21,8 @@ const listeners = new Set<() => void>();
 /** Older phones, and pages without https, have no ready-made one. */
 const newId = () => crypto.randomUUID?.() ?? "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (digit) =>
   (Number(digit) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(digit) / 4)))).toString(16));
-const cleanSearch = (search: string) => {
+/** Whether an address says nothing about a person: no phone number in it. */
+export const cleanSearch = (search: string) => {
   const searched = new URLSearchParams(search).get("q");
   return !searched || Boolean(safeTerm(searched));
 };
@@ -122,6 +123,7 @@ export function serverHint(eventId: string | undefined) {
 export function tellServer(name: TrackEvent, eventId: string | undefined, detail: { productId?: string; lines?: unknown[]; coupon?: string } = {}) {
   const found = hint(eventId);
   if (!found || !active().length || settings?.off.includes(name)) return;
+  keptEvents.add(found.eventId);
   void fetch("/api/v1/tracking-event", {
     method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
     body: JSON.stringify({ name, ...found, ...detail }),

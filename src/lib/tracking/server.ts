@@ -12,6 +12,7 @@ import { isStaging } from "@/lib/staging";
 import { clicksSchema } from "./clicks";
 import { cookieValue, mayTrack } from "./consent";
 import type { SentEvent, TrackData } from "./events";
+import { KEPT_EVENTS } from "./memory";
 import { platforms } from "./platforms";
 import { buildRequest, hashedPhone, maxAgeHours, sendOut, type Outgoing, type Visitor } from "./senders";
 import { unlock } from "./secrets";
@@ -36,7 +37,7 @@ export const eventInput = hintSchema.extend({
 
 /** The visitor took the yes back. The numbers are random and known only to
  * their own browser. */
-export const forgetInput = z.strictObject({ eventIds: z.array(z.uuid()).min(1).max(10) });
+export const forgetInput = z.strictObject({ eventIds: z.array(z.uuid()).min(1).max(KEPT_EVENTS) });
 
 const text = (value: string | null | undefined, shape: RegExp) => value && shape.test(value) ? value : undefined;
 /** Reads the visitor from the request itself. Nothing here is asked for, and

@@ -2,8 +2,9 @@ import { isShown } from "./product-visibility";
 import "server-only";
 import { publicWork } from "./proof";
 import type { Staff } from "./schema";
-import { currentStaff, digest, HttpError } from "./security";
-import { maxRegistryBytes, maxVideoBytes, maxWebpBytes, mediaId, mediaIsIntact } from "./media-id";
+import { currentStaff, HttpError } from "./security";
+import { fetchMediaFile, putMediaFile } from "./media-files";
+import { maxRegistryBytes, maxVideoBytes, maxWebpBytes, mediaHash, mediaIsIntact } from "./media-id";
 import { audit, mutate, type State } from "./storage";
 import { isBundledImage } from "./product-image";
 import { arabicImageAlt, seoMediaId, type ImageKind } from "./image-seo";
@@ -11,7 +12,11 @@ import { arabicImageAlt, seoMediaId, type ImageKind } from "./image-seo";
 export type StoreMedia = {
   id: string;
   scope: "settings" | "catalog";
-  data: string;
+  /** Where the file is: inside the shop's data (older uploads), or in private
+   * storage under its content hash (see media-files.ts). */
+  data?: string;
+  hash?: string;
+  size?: number;
   /** Absent = image (legacy records). Videos are short product loops. */
   kind?: "image" | "video";
   mime?: string;
@@ -83,7 +88,7 @@ async function encodeImage(bytes: Buffer, mime: string) {
       if (webp.length <= maxWebpBytes) {
         const meta = await sharp(webp).metadata();
         return {
-          data: webp.toString("base64"),
+          bytes: webp,
           width: meta.width ?? width,
           height: meta.height ?? height,
         };
@@ -102,6 +107,15 @@ export interface MediaSeoHint {
   kind?: ImageKind;
 }
 
+const hashOf = (item: StoreMedia) => item.data === undefined ? item.hash : mediaHash(item.scope, item.data);
+
+/** Put the file away first, then say how its record keeps it. A record that is
+ * refused afterwards leaves only a file nobody can open by any address. */
+async function putAway(scope: StoreMedia["scope"], bytes: Buffer, mime: string) {
+  const data = bytes.toString("base64"), hash = mediaHash(scope, data);
+  return { hash, kept: await putMediaFile(scope, hash, bytes, mime) ? { hash, size: bytes.length } : { data } };
+}
+
 export async function saveStoreMedia(
   actor: Staff,
   scope: StoreMedia["scope"],
@@ -109,12 +123,13 @@ export async function saveStoreMedia(
   mime: string,
   seo: MediaSeoHint = {},
 ) {
-  const { data, width, height } = await encodeImage(bytes, mime);
+  const { bytes: webp, width, height } = await encodeImage(bytes, mime);
+  const { hash, kept } = await putAway(scope, webp, "image/webp");
   // Automatic image SEO: descriptive filename + Arabic alt, no manual step.
   const kind = seo.kind ?? "main";
   const id = seo.slug
-    ? seoMediaId(seo.slug, kind, digest(`${scope}:${data}`))
-    : mediaId(scope, data);
+    ? seoMediaId(seo.slug, kind, hash)
+    : `media-${hash}`;
   const alt = seo.name ? arabicImageAlt(seo.name, kind) : undefined;
   return mutate((state) => {
     // Permissions and remaining space can change during encoding or a revision retry.
@@ -123,11 +138,11 @@ export async function saveStoreMedia(
     const registry = state.media ?? [];
     const existing = registry.find((item) => item.id === id);
     if (existing) {
-      if (existing.scope !== scope || existing.data !== data)
+      if (existing.scope !== scope || hashOf(existing) !== hash)
         throw new HttpError(409, "راجع سجل صور المتجر.");
       return { id, created: false, alt: existing.alt ?? alt, filename: `${id}.webp` };
     }
-    const next = [...registry, { id, scope, data, alt, width, height }];
+    const next = [...registry, { id, scope, ...kept, alt, width, height }];
     if (Buffer.byteLength(JSON.stringify(next)) > maxRegistryBytes)
       throw new HttpError(409, "مساحة صور المتجر ممتلئة.");
     state.media = next;
@@ -152,20 +167,20 @@ export async function saveStoreVideo(
     throw new HttpError(415, "اختار فيديو MP4 أو WebM.");
   if (bytes.length > maxVideoBytes)
     throw new HttpError(413, "الفيديو أكبر من 1 ميجابايت. اختار Loop قصير مضغوط.");
-  const data = bytes.toString("base64");
+  const { hash, kept } = await putAway("catalog", bytes, mime);
   const id = seo.slug
-    ? `${seo.slug.slice(0, 40)}-printing-egypt-video-${digest(`catalog:${data}`).slice(0, 8)}`
-    : mediaId("catalog", data);
+    ? `${seo.slug.slice(0, 40)}-printing-egypt-video-${hash.slice(0, 8)}`
+    : `media-${hash}`;
   const alt = seo.name ? `فيديو توضيحي ل${seo.name} من مطبعتي` : undefined;
   return mutate((state) => {
     const current = currentStaff(state.staff, actor, "catalog", state.authChanges);
     const registry = state.media ?? [];
     const existing = registry.find((item) => item.id === id);
     if (existing) {
-      if (existing.data !== data) throw new HttpError(409, "راجع سجل وسائط المتجر.");
+      if (hashOf(existing) !== hash) throw new HttpError(409, "راجع سجل وسائط المتجر.");
       return { id, created: false, alt: existing.alt ?? alt, filename: `${id}.${isWebm ? "webm" : "mp4"}` };
     }
-    const next = [...registry, { id, scope: "catalog" as const, data, kind: "video" as const, mime, alt }];
+    const next = [...registry, { id, scope: "catalog" as const, ...kept, kind: "video" as const, mime, alt }];
     if (Buffer.byteLength(JSON.stringify(next)) > maxRegistryBytes)
       throw new HttpError(409, "مساحة وسائط المتجر ممتلئة.");
     state.media = next;
@@ -195,4 +210,37 @@ export function readStoreMedia(state: State, id: string) {
   const item = state.media?.find((record) => record.id === id);
   if (!item || !mediaIsIntact(item)) return;
   return item;
+}
+
+/** How many files are still inside the shop's data. */
+export const mediaToMove = (state: Pick<State, "media">) => (state.media ?? []).filter((item) => item.data !== undefined).length;
+
+/** Move a few older files from the shop's data to storage. Each one is written,
+ * read back and compared before its record lets go of the copy it has, so a
+ * stop halfway loses nothing. Addresses and permissions stay as they are. */
+export async function moveStoreMedia(actor: Staff, state: State, atOnce = 8) {
+  const ready = new Map<string, { data: string; hash: string; size: number }>();
+  for (const item of (state.media ?? []).filter((record) => record.data !== undefined && mediaIsIntact(record)).slice(0, atOnce)) {
+    const data = item.data!, bytes = Buffer.from(data, "base64"), hash = mediaHash(item.scope, data);
+    if (!await putMediaFile(item.scope, hash, bytes, item.kind === "video" ? item.mime ?? "video/mp4" : "image/webp"))
+      throw new HttpError(409, "مخزن الصور لسه ما اتعملش. شغّل ملف قاعدة البيانات بتاعه الأول.");
+    if (!await fetchMediaFile({ id: item.id, scope: item.scope, hash }))
+      throw new HttpError(503, "الصور ما اتأكدش حفظها، فسبناها مكانها. جرّب تاني.");
+    ready.set(item.id, { data, hash, size: bytes.length });
+  }
+  return mutate((current) => {
+    const person = currentStaff(current.staff, actor, "settings", current.authChanges);
+    if (person.role !== "owner") throw new HttpError(403, "الخطوة دي لصاحب المطبعة بس.");
+    let moved = 0;
+    current.media = (current.media ?? []).map((item) => {
+      const file = ready.get(item.id);
+      if (!file || item.data !== file.data) return item;
+      moved++;
+      const { data: _data, ...rest } = item;
+      void _data;
+      return { ...rest, hash: file.hash, size: file.size };
+    });
+    if (moved) audit(current, person.name, "media.moved", String(moved));
+    return { moved, left: mediaToMove(current) };
+  });
 }

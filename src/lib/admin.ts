@@ -16,7 +16,7 @@ import { egp } from "./client";
 import { staffView } from "./quotations";
 import { notificationChannels } from "./notifications";
 import { homeEditor } from "./home-publishing";
-import { checkImages } from "./store-media";
+import { checkImages, mediaToMove } from "./store-media";
 import { isStaging } from "./staging";
 import { publicAudit } from "./audit-view";
 import { sourceOfLead, sourceOfOrder } from "./customer-source";
@@ -189,6 +189,8 @@ export async function adminState(actor: Staff) {
     whatsappLeads: allowed(person, "leads")
       ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200).map((lead) => ({ ...lead, cameFrom: sourceOfLead(lead) }))
       : [],
+    /** Uploaded files still inside the shop's data, for the owner to move. */
+    mediaToMove: person.role === "owner" ? mediaToMove(state) : 0,
     demo:
       process.env.NODE_ENV !== "production" &&
       process.env.MATBA3TY_DEMO === "true",

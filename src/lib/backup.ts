@@ -4,7 +4,7 @@ import { configSchema, lineSchema, staffSchema } from "./schema";
 import { sourceIds } from "./customer-source";
 import { homeSchema } from "./home-content";
 import { authChangeSchema } from "./auth-policy";
-import { maxRegistryBytes, mediaIsIntact } from "./media-id";
+import { maxRegistryBytes, mediaHash, mediaIsIntact } from "./media-id";
 import { isBundledImage } from "./product-image";
 import { storedExpenses, storedMaterials, storedPayments, storedRollRates } from "./books";
 import type { State } from "./storage";
@@ -16,7 +16,9 @@ function checksum(state: unknown) {
   return createHash("sha256").update(JSON.stringify(state)).digest("hex");
 }
 
-export function shopBackup(full: State) {
+/** `pictures` holds the files kept in storage, by their record's id, so a
+ * downloaded backup is still whole on its own. */
+export function shopBackup(full: State, pictures?: Record<string, string>) {
   // Who signed in from which device is not part of the shop, and the person
   // taking a backup may not be the owner.
   const { logins: _logins, ...state } = full;
@@ -26,6 +28,7 @@ export function shopBackup(full: State) {
     exportedAt: new Date().toISOString(),
     state,
     stateSha256: checksum(state),
+    ...(pictures && { pictures }),
   };
 }
 
@@ -35,7 +38,7 @@ const snapshot = z.object({
     .refine(changes => new Set(changes.map(change => change.userId)).size === changes.length).optional(),
   homeDraft: homeSchema.optional(),
   previousHome: homeSchema.optional(),
-  media: z.array(z.object({id:z.string().regex(/^[a-z0-9-]{1,200}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1),kind:z.enum(["image","video"]).optional()})).default([]),
+  media: z.array(z.object({id:z.string().regex(/^[a-z0-9-]{1,200}$/),scope:z.enum(["settings","catalog"]),data:z.string().min(1).optional(),hash:z.string().optional(),size:z.number().optional(),kind:z.enum(["image","video"]).optional()})).default([]),
   expenses: storedExpenses.optional(),
   materials: storedMaterials.optional(),
   rollRates: storedRollRates.optional(),
@@ -113,6 +116,7 @@ export function checkBackup(raw: unknown) {
       exportedAt: z.iso.datetime(),
       stateSha256: z.string().optional(),
       state: z.record(z.string(), z.unknown()),
+      pictures: z.record(z.string(), z.string()).optional(),
     })
     .parse(raw);
   if (
@@ -127,6 +131,9 @@ export function checkBackup(raw: unknown) {
   const assets = new Map(media.map(item=>[item.id,item.scope]));
   if (assets.size!==media.length || Buffer.byteLength(JSON.stringify(media))>maxRegistryBytes || !media.every(mediaIsIntact))
     throw new Error("Invalid storefront image registry");
+  const { pictures } = backup;
+  if (pictures && media.some(item=>item.data===undefined && mediaHash(item.scope,pictures[item.id]??"")!==item.hash))
+    throw new Error("Missing storefront picture file");
   // Uploaded pictures carry a content hash in their name; the rest ship with the site.
   const uploaded=(key:string)=>/^media-[a-f0-9]{64}$|-printing-egypt-[a-z-]+-[a-f0-9]{8}$/.test(key)&&!isBundledImage(key);
   for(const product of config.products) for(const key of [product.image,...(product.gallery||[])])

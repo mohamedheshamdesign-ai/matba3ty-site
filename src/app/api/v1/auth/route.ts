@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { User } from "@supabase/supabase-js";
 import { body, handle, json } from "@/lib/http";
 import { hasAuthChange, passwordChangeRequired, sameCredentialVersion, verifiedStaffTokenMatches } from "@/lib/auth-policy";
-import { missingSecondStep, passCode, recordLogin, recover, verifiedFactors, type SignedIn } from "@/lib/account-security";
+import { missingSecondStep, passCode, phoneCode, recordLogin, recover, verifiedFactors, type SignedIn } from "@/lib/account-security";
 import { authenticatedStaff, digest, guardOrigin, HttpError, rateLimit, setLoginCookies, staffLoginCookie } from "@/lib/security";
 import { isDemo, readState, supabase } from "@/lib/storage";
 
@@ -82,8 +82,9 @@ export async function POST(request: Request) {
       entered.user = user;
       if (missingSecondStep(user, entered.token)) {
         if (!input.code) return json({ ok: false, codeRequired: true });
-        entered = /^\d{6}$/.test(input.code)
-          ? await passCode(entered, verifiedFactors(user)[0].id, input.code)
+        const fromPhone = phoneCode(input.code);
+        entered = fromPhone
+          ? await passCode(entered, verifiedFactors(user)[0].id, fromPhone)
           : await recover(entered, state, input.code);
       }
       setLoginCookies(jar, entered.token, entered.user, entered.seconds);

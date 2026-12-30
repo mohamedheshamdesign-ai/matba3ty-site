@@ -15,7 +15,8 @@ export async function POST(request: Request) {
     const identity = await session();
     await rateLimit("checkout", 10, 3600, identity);
     const order = await createOrder(await body(request), identity);
-    after(() => notifyOwner("order.created", order.number));
+    // The same order sent twice is one order, and one message.
+    if (!order.existing) after(() => notifyOwner("order.created", order.number));
     return json(order, 201);
   });
 }

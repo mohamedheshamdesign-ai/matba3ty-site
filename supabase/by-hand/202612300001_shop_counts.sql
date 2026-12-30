@@ -32,7 +32,7 @@ begin
     where day = today and kind = moment_kind and product = coalesce(moment_product, '');
   if found then return; end if;
   -- Made-up product names may not fill the table.
-  if (select count(*) from public.shop_counts where day = today) >= 400 then return; end if;
+  if moment_kind = 'product' and (select count(*) from public.shop_counts where day = today) >= 400 then return; end if;
   insert into public.shop_counts as existing (day, kind, product, hits)
     values (today, moment_kind, coalesce(moment_product, ''), 1)
     on conflict (day, kind, product) do update set hits = existing.hits + 1;

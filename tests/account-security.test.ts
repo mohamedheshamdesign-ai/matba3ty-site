@@ -7,7 +7,7 @@ type Factor = { id: string; status: string; factor_type: string; created_at: str
 type User = { id: string; email: string; app_metadata: object; factors: Factor[] };
 const fake = vi.hoisted(() => ({
   jar: new Map<string, string>(), state: {} as State, users: [] as User[], password: "fictional-password", phoneCode: "123456",
-  ended: [] as string[], limits: [] as string[], failDelete: false, failSave: false,
+  ended: [] as string[], limits: [] as string[], failDelete: false, failSave: false, failSignOut: false,
 }));
 function token(user: User, aal: string, session: string = randomUUID()) {
   return `header.${Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 600, app_metadata: user.app_metadata, aal, session_id: session })).toString("base64url")}.signature`;
@@ -49,7 +49,7 @@ vi.mock("../src/lib/storage", () => ({
         },
         admin: {
           getUserById: async (id: string) => ({ data: { user: structuredClone(find(id)) }, error: null }),
-          signOut: async (value: string, scope: string) => { fake.ended.push(`${scope}:${claims(value).session_id}`); return { error: null }; },
+          signOut: async (value: string, scope: string) => { if (fake.failSignOut) return { error: { message: "down" } }; fake.ended.push(`${scope}:${claims(value).session_id}`); return { error: null }; },
           mfa: { deleteFactor: async ({ id, userId }: { id: string; userId: string }) => {
             if (fake.failDelete) return { error: { message: "down" } };
             const user = find(userId); user.factors = user.factors.filter((item) => item.id !== id); return { error: null };
@@ -72,7 +72,7 @@ const act = (body: object) => security(post("/api/v1/auth/security", { password:
 const owner = () => fake.users[0];
 beforeEach(() => {
   vi.stubEnv("SITE_URL", origin); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", randomBytes(32).toString("hex"));
-  Object.assign(fake, { ended: [], limits: [], failDelete: false, failSave: false }); fake.jar.clear();
+  Object.assign(fake, { ended: [], limits: [], failDelete: false, failSave: false, failSignOut: false }); fake.jar.clear();
   fake.users = ["owner", "sales"].map((name) => ({ id: randomUUID(), email: `${name}@example.invalid`, app_metadata: {}, factors: [] }));
   fake.state = { config: demoConfig, orders: [], uploads: [], audit: [], priceHistory: [], staff: [
     { id: fake.users[0].id, username: "owner", name: "مالك تجريبي", role: "owner", permissions: [], active: true },
@@ -143,6 +143,27 @@ test("recovery comes first: a saved code opens the account without the phone, on
   // The rest of the old codes are dead when the second step comes back.
   await act({ action: "start" }); await act({ action: "confirm", code: "123456" });
   expect((await enter("owner", codes[4])).status).toBe(401);
+});
+
+test("the phone's code is read the way apps show it, and guessing it leaves recovery open", async () => {
+  const codes = await switchOn(); await act({ action: "confirm", code: "123456" });
+  for (const code of ["123 456", "١٢٣٤٥٦", "١٢٣ ٤٥٦"]) { fake.jar.clear(); expect((await enter("owner", code)).status).toBe(200); }
+  // The keys are hashed, so the two ways in are told apart by their buckets:
+  // the last limit a wrong code used is not the one recovery uses.
+  fake.jar.clear();
+  await enter("owner", "999999"); const guess = fake.limits.at(-1);
+  await enter("owner", "888888"); expect(fake.limits.at(-1)).toBe(guess);
+  fake.limits = [];
+  expect((await enter("owner", codes[0])).status).toBe(200);
+  expect(fake.limits.length).toBeGreaterThan(1);
+  expect(fake.limits).not.toContain(guess);
+});
+
+test("ending the other devices says so when the provider did not answer", async () => {
+  await enter("owner");
+  expect((await act({ action: "end-others", password: undefined })).status).toBe(200);
+  fake.failSignOut = true;
+  expect((await act({ action: "end-others", password: undefined })).status).toBe(503);
 });
 
 test("a code of one account never opens another", async () => {

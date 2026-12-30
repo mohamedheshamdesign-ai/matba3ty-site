@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, expect, test, vi } from "vitest";
 const db = vi.hoisted(() => ({ demo: false, code: "", rows: [] as object[], calls: [] as unknown[], jar: new Map<string, string>(), limited: 0 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ has: (name: string) => db.jar.has(name) }), headers: async () => new Headers() }));
 vi.mock("../src/lib/security", async (original) => ({ ...await original<object>(), guardOrigin: async () => undefined, rateLimit: async () => { db.limited++; } }));
-vi.mock("../src/lib/storage", async (original) => ({ ...await original<object>(), isDemo: () => db.demo, supabase: () => {
+vi.mock("../src/lib/storage", async (original) => ({ ...await original<object>(), isDemo: () => db.demo, readState: async () => ({ config: (await import("../src/lib/seed")).demoConfig }), supabase: () => {
   const page = { data: db.code ? null : db.rows, error: db.code ? { code: db.code } : null };
   const query = { select: () => query, gte: () => query, order: () => query, range: async () => page };
   return { rpc: async (...call: unknown[]) => { db.calls.push(call); return { error: db.code ? { code: db.code } : null }; }, from: () => query };
@@ -28,6 +29,10 @@ test("a visit and a product page add one, with nothing about who came", async ()
   expect((await send({ kind: "product", product: "../x" })).status).toBe(400);
   expect((await send({ kind: "visit", phone: "01000000000" })).status).toBe(400);
   expect(db.calls).toHaveLength(2);
+});
+test("a name that is not one of the shop's products writes nothing", async () => {
+  expect((await send({ kind: "product", product: "made-up-name" })).status).toBe(204);
+  expect(db.calls).toEqual([]);
 });
 test("the team and machines are not counted", async () => {
   for (const agent of ["Googlebot/2.1", "WhatsApp/2.23", "facebookexternalhit/1.1", "HeadlessChrome/140"]) await send({ kind: "visit" }, agent);
@@ -63,3 +68,22 @@ test("the database file adds only its own table and keeps it closed to the publi
   expect(sql).toMatch(/revoke all on function public\.count_shop_moment\(text, text\) from public, anon, authenticated/);
   expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/\b(drop|truncate|delete from|alter table public\.(?!shop_counts))/i);
 });
+test("the database file runs twice, adds up, and keeps the public out", async () => {
+  const sql = readFileSync("supabase/by-hand/202612300001_shop_counts.sql", "utf8"), base = new PGlite();
+  try {
+    await base.exec("create role anon; create role authenticated; create role service_role bypassrls;");
+    await base.exec(sql); await base.exec(sql);
+    await base.exec("set role service_role");
+    for (const args of ["'visit'", "'visit', ''", "'product', 'cards'", "'other', 'x'"]) await base.exec(`select count_shop_moment(${args})`);
+    expect((await base.query("select kind, product, hits from shop_counts order by kind")).rows).toEqual([{ kind: "product", product: "cards", hits: 1 }, { kind: "visit", product: "", hits: 2 }]);
+    // A full day takes no new names, and visits still count.
+    await base.exec("reset role; delete from shop_counts; insert into shop_counts select (now() at time zone 'Africa/Cairo')::date, 'product', 'p' || n, 1 from generate_series(1, 400) n; set role service_role");
+    await base.exec("select count_shop_moment('product', 'one-more'); select count_shop_moment('visit')");
+    expect((await base.query("select product, hits from shop_counts where product in ('one-more', '')")).rows).toEqual([{ product: "", hits: 1 }]);
+    for (const role of ["anon", "authenticated"]) {
+      await base.exec(`reset role; set role ${role}`);
+      await expect(base.query("select * from shop_counts")).rejects.toThrow(/permission denied/);
+      await expect(base.query("select count_shop_moment('visit')")).rejects.toThrow(/permission denied/);
+    }
+  } finally { await base.close(); }
+}, 30_000);

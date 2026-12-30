@@ -203,9 +203,10 @@ export async function adminState(actor: Staff) {
         ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
-    /** Accounts with the second step on, so the owner can switch it off for
-     * somebody who lost their phone. */
-    secondStep: person.role === "owner" ? (state.recoveryCodes ?? []).filter((item) => item.on).map((item) => item.userId) : [],
+    /** Accounts that set up the second step, so the owner can switch it off for
+     * somebody who lost their phone. One left half way is listed too: lifting
+     * it does no harm, and missing it would lock a person out. */
+    secondStep: person.role === "owner" ? (state.recoveryCodes ?? []).map((item) => item.userId) : [],
     report: finance ? report({ orders: real, quotations: state.quotations }) : undefined,
     books: finance ? {
       months: monthBooks(real, state.expenses ?? []),

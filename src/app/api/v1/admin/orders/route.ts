@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const order = await createOrder(await body(request), await session(), person);
     afterReply(() => reportSale({ number: order.number }));
     // The owner needs no message about an order the owner wrote down.
-    if (person.role !== "owner") after(() => notifyOwner("order.created", order.number));
+    if (person.role !== "owner" && !order.existing) after(() => notifyOwner("order.created", order.number));
     return json(order, 201);
   });
 }

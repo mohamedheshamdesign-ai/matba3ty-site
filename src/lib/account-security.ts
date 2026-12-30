@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { User } from "@supabase/supabase-js";
 import { parseVerifiedStaffClaims, sameCredentialVersion, verifiedStaffTokenMatches } from "./auth-policy";
+import { plainNumber } from "./number-input";
 import { digest, HttpError, rateLimit } from "./security";
 import { audit, mutate, supabase, type State } from "./storage";
 
@@ -17,6 +18,11 @@ const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** Eighty random bits each, in a shape that is easy to copy by hand. */
 export const newRecoveryCodes = () => Array.from({ length: 8 }, () =>
   [...randomBytes(16)].map((byte) => alphabet[byte % 32]).join("").match(/.{4}/g)!.join("-"));
+/** "123 456" and "١٢٣٤٥٦" are both the phone's code. */
+export const phoneCode = (value: string) => {
+  const digits = plainNumber(value).replace(/[\s-]/g, "");
+  return /^\d{6}$/.test(digits) ? digits : undefined;
+};
 const tidyCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const hashCode = (userId: string, code: string) => digest(`matba3ty.recovery.v1:${userId}:${tidyCode(code)}`);
 
@@ -105,7 +111,9 @@ export async function removeFactors(userId: string, factors: { id: string }[]) {
  * off, and the password then opens the account as before. */
 export async function recover(signedIn: SignedIn, state: Pick<State, "recoveryCodes">, code: string): Promise<SignedIn> {
   const { user } = signedIn;
-  await rateLimit("login-code", 10, 900, user.id);
+  // Counted apart from the phone codes, so somebody guessing those cannot
+  // also close the way back in.
+  await rateLimit("login-recovery", 10, 900, user.id);
   const hash = hashCode(user.id, code);
   if (!state.recoveryCodes?.some((item) => item.userId === user.id && item.hashes.includes(hash))) throw new HttpError(401, "كود الاستعادة مش صح أو اتستخدم قبل كده.");
   // The factor goes first. If the answer is lost, the same code still works.

@@ -45,8 +45,12 @@ export async function POST(request: Request) {
         state.logins = state.logins?.map((item) => item.userId === user.id && item.id !== current && (sent.action === "end-others" || item.id === sent.id)
           ? { ...item, ended: true as const } : item);
       });
-      // The list above already closes them here; this also ends them at the provider.
-      if (sent.action === "end-others") await supabase().auth.admin.signOut(token, "others").catch(() => undefined);
+      // The list above already closes them here. A sign-in that never reached
+      // the list ends only at the provider, so its answer matters.
+      if (sent.action === "end-others") {
+        const { error } = await supabase().auth.admin.signOut(token, "others");
+        if (error) throw new HttpError(503, "خرّجنا الأجهزة اللي في القايمة، بس ماقدرناش نتأكد من غيرها. جرّب تاني بعد شوية.");
+      }
       return json({ ok: true });
     }
 

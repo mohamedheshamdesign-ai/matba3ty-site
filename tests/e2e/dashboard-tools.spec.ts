@@ -89,7 +89,8 @@ test("the sign-in page asks for the phone's code only when the account needs it"
   expect(sent.map((item) => item.code)).toEqual([undefined, "000000"]);
 });
 
-test("another product opens over this one, unsaved work is asked about, and saving stays on the product", async ({ page, employee }) => {
+test("another product opens over this one, unsaved work is asked about, and saving stays on the product", async ({ employee }) => {
+  const page = await employee.newPage();
   await page.goto("/admin/products/business-cards");
   const editor = page.getByTestId("product-editor"), title = editor.locator(".pe-title h2");
   const open = async (words: string) => {
@@ -132,7 +133,8 @@ test("another product opens over this one, unsaved work is asked about, and savi
   await expect(page.getByText("المنتج not-here مش موجود")).toBeVisible();
 });
 
-test("taking home edits back can be undone, and then nothing is unsaved", async ({ page }) => {
+test("taking home edits back can be undone, and then nothing is unsaved", async ({ employee }) => {
+  const page = await employee.newPage();
   await page.goto("/admin/home");
   const field = page.locator('.home-editor [name="headline"]'), before = await field.inputValue();
   await field.fill("عنوان تجريبي");

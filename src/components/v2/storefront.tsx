@@ -6,7 +6,7 @@ import Image from "next/image";
 import { otherSocialPage } from "@/lib/social";
 import { SocialLinks } from "./social-links";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Building2, ChevronLeft, ChevronRight, Clock3, Gift, House, LayoutGrid, Megaphone,
   Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
@@ -999,7 +999,7 @@ export function HomePreview({ catalog, content }: { catalog: PublicCatalog; cont
 
 /* ---------- Listing: category / search / sector / all products ---------- */
 function Listing({
-  catalog, category, query, sector, initial,
+  catalog, category, query, sector, initial, advice,
 }: {
   catalog: PublicCatalog;
   category?: string;
@@ -1007,6 +1007,8 @@ function Listing({
   sector?: string;
   /** First card page, sliced on the server (I-1). */
   initial: ListingPage;
+  /** How to choose, rendered on the server under the products. */
+  advice?: ReactNode;
 }) {
   const [mode, setMode] = useState<ListingMode>("all");
   const [sort, setSort] = useState<ListingSort>("default");
@@ -1263,22 +1265,15 @@ function Listing({
           )}
           </>
         ) : null}
-        {activeCategory?.description && (
-          <section className="reading" style={{ paddingTop: 48 }} aria-label={`عن ${activeCategory.name}`}>
-            <h2 style={{ fontSize: 22, marginBottom: 12 }}>طباعة {activeCategory.name} في مصر</h2>
-            <p className="muted">
-              اختار المنتج واختياراتك بلغة بسيطة، شوف السعر الظاهر، واطلب على
-              واتساب — بنأكد معاك السعر النهائي والتنفيذ قبل ما نبدأ.
-            </p>
-          </section>
-        )}
+        {/* Written for this exact list, so another filter takes it away. */}
+        {!query && sectorId === (sector ?? "") && advice}
       </div>
     </>
   );
 }
 
 export function Home({
-  catalog, category, query, sector, allProducts = false, slice, initial,
+  catalog, category, query, sector, allProducts = false, slice, initial, advice,
 }: {
   /** Shell catalog on home/listing pages (see lib/listing shellCatalog). */
   catalog: PublicCatalog;
@@ -1288,6 +1283,7 @@ export function Home({
   allProducts?: boolean;
   slice?: HomeSlice;
   initial?: ListingPage;
+  advice?: ReactNode;
 }) {
   const listing = Boolean(category || query || sector || allProducts);
   return (
@@ -1302,6 +1298,7 @@ export function Home({
               query={query}
               sector={sector}
               initial={initial ?? { items: [], total: 0 }}
+              advice={advice}
             />
           </div>
         ) : (

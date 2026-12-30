@@ -4,10 +4,10 @@ import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { shellCatalog } from "@/lib/listing";
 export const dynamic = "force-dynamic";
-import {pageData,pageInfo,translated} from '@/lib/discoverability';
+import {homeLanguages,pageData,pageInfo,translated} from '@/lib/discoverability';
 import {categoryNamesEn} from '@/lib/categories';
 const about='Business cards, flyers, stickers, packaging and banners printed in Egypt. Browse Matba3ty in English, then confirm price and production on WhatsApp.';
-export const metadata = {...pageInfo('/en','Online printing in Egypt',about,true),alternates:{canonical:'/en',languages:{'ar-EG':'/','en-EG':'/en','x-default':'/'}}};
+export const metadata = {...pageInfo('/en','Online printing in Egypt',about,true),alternates:{canonical:'/en',languages:homeLanguages}};
 export default async function EnglishGuide() {
   const catalog = publicCatalogForState(await readState());
   const products = [...catalog.products, ...catalog.inquiries].filter(translated);

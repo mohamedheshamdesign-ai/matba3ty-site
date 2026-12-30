@@ -5,7 +5,7 @@ import { readState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { cache } from "react";
 import type { Metadata } from "next";
-import {pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
+import {homeLanguages,pageInfo,previewOnly,site,structured} from '@/lib/discoverability';
 import {imagePath} from '@/lib/product-image';
 import {homeFaqSchema} from '@/lib/home-faq';
 import {anchorBases} from '@/lib/approved-prices';
@@ -27,7 +27,7 @@ export async function generateMetadata({
     ...base,
     verification: siteVerification((await getState()).tracking),
     title: category ? title : { absolute: 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد' },
-    alternates: category ? base.alternates : { canonical: '/', languages: { 'ar-EG': '/', 'en-EG': '/en', 'x-default': '/' } },
+    alternates: category ? base.alternates : { canonical: '/', languages: homeLanguages },
     openGraph: { ...base.openGraph, title: category ? `${title} | مطبعتي` : 'مطبعتي | مطبعة أونلاين في مصر — مطبوعات شغلك من مكان واحد', images: hero ? [imagePath(hero)] : base.openGraph?.images },
     robots: previewOnly || catalog.demo || 'q' in query || ('category' in query && !category) ? { index: false } : undefined,
   };

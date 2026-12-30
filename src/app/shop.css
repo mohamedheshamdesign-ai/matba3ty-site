@@ -489,6 +489,12 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .customer-details > summary { min-height: 48px; font-size: 15px; }
 
 .sticky-order-bar { display: none; }
+/* The header, the order bar and the measuring question stay on screen. What the
+   keyboard reaches is scrolled clear of them, never left underneath. */
+:is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-block: 150px 110px; }
+body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 230px; }
+/* A page enlarged to 200%, or a phone on its side: the header scrolls away. */
+@media (max-height: 520px) { .site-header { position: static; } }
 /* ---------- Measuring question ---------- */
 .consent-bar {
   position: fixed; inset-inline-start: 24px; bottom: 24px; z-index: 58; display: grid; gap: 10px; width: min(380px, calc(100vw - 24px));
@@ -534,7 +540,9 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .related-products h2 { margin-bottom: 18px; font-size: clamp(21px, 3vw, 28px); }
 
 /* ---------- Cart ---------- */
-.cart-page { display: flex; flex-direction: column; gap: 14px; padding-block: 20px 40px; }
+/* As tall as the screen from the first paint, so the footer does not jump when
+   the saved lines are read. */
+.cart-page { display: flex; flex-direction: column; gap: 14px; min-height: 100vh; padding-block: 20px 40px; }
 .cart-page h1 { font-size: clamp(26px, 4vw, 34px); }
 .cart-page small { font-size: 14px; }
 .cart-empty { align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
@@ -557,6 +565,7 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .cart-line-note { color: var(--slate-600); font-size: 14.5px; line-height: 1.7; }
 .cart-line-actions { display: flex; align-items: center; gap: 4px 20px; flex-wrap: wrap; }
 .cart-remove { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; border: 0; background: none; color: var(--slate-600); font-weight: 700; }
+.cart-edit-place { visibility: hidden; }
 .cart-remove:hover { color: var(--danger); }
 .packs-control { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); }
 .packs-control button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--mist); }
@@ -667,3 +676,36 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 .sector-bundle small { font-size: 14px; color: var(--slate-600); }
 .sector-bundle-total bdi { font-size: 22px; font-weight: 800; }
 @media (min-width: 720px) { .sector-bundle { max-width: 620px; } }
+
+/* What a category or a kind of business says under its products. */
+.landing-advice { display: grid; gap: 14px; max-width: 980px; margin-inline: auto; padding-top: 56px; line-height: 1.85; }
+.landing-advice h2 { font-size: clamp(20px, 2.6vw, 25px); }
+.landing-advice h2:not(:first-child), .landing-advice nav { margin-top: 18px; }
+.landing-advice > p, .landing-advice dd { color: var(--slate-600); }
+.landing-advice dl { display: grid; gap: 18px; margin: 4px 0 0; }
+.landing-advice dt { font-weight: 700; }
+.landing-advice dd { margin: 4px 0 0; }
+.landing-advice .landing-price { color: inherit; }
+.landing-advice ul { display: grid; padding: 0; margin: 4px 0 0; list-style: none; }
+.landing-advice li a { min-height: 44px; }
+@media (min-width: 900px) { .landing-advice dl { grid-template-columns: repeat(3, 1fr); gap: 32px; } }
+
+/* One picture that answers the guide's question. */
+.guide-picture { margin: 6px 0; padding: 14px; border-radius: 16px; background: var(--mist); }
+.guide-picture figcaption { margin-top: 10px; font-size: 14px; line-height: 1.7; color: var(--slate-600); text-align: center; }
+.guide-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 10px; }
+.guide-shots img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.guide-shots span { display: block; margin-top: 6px; font-weight: 700; text-align: center; }
+.guide-picture svg { display: block; width: 100%; max-width: 520px; height: auto; margin-inline: auto; }
+.guide-picture text { font-size: 15px; fill: var(--navy-800); }
+.guide-picture .g-big { font-size: 17px; font-weight: 700; }
+.guide-picture .g-light { fill: #fff; }
+.g-paper { fill: #fff; } .g-main { fill: var(--navy-800); } .g-on { fill: rgb(255 255 255 / 0.85); }
+.g-sheet { fill: #fff; stroke: var(--navy-800); stroke-width: 1.5; }
+.g-bleed { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+.g-cut { fill: none; stroke: var(--navy-800); stroke-width: 2; stroke-dasharray: 7 5; }
+.g-safe { fill: none; stroke: var(--slate-600); stroke-width: 1; }
+.g-edge { fill: none; stroke: var(--line); }
+.g-line { fill: none; stroke: var(--slate-600); stroke-width: 1.5; }
+.g-curve { fill: none; stroke: var(--navy-800); stroke-width: 4; stroke-linecap: round; }
+.g-curve.g-alt { stroke-dasharray: 12 10; }

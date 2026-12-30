@@ -4,7 +4,8 @@ import { isStaging } from './staging';
 import { startingPriceInfo, type Listing } from './discovery';
 import type { ShopConfig } from './schema';
 import { imagePath, ownPictures, productGallery } from './product-image';
-import { categoryPath, visibleCategories } from './categories';
+import { categoryPath, sectors, visibleCategories } from './categories';
+import { sectorLandings, sectorPath } from './landing-pages';
 import { resolveProductVideo } from './product-video';
 import { anchorBase } from './approved-prices';
 import { guidePath, guides } from './guides';
@@ -19,8 +20,9 @@ export const site = new URL(vercelPreviewHost || process.env.SITE_URL || 'http:/
 export const previewOnly = isStaging() || site.protocol !== 'https:' || process.env.MATBA3TY_DEMO === 'true';
 /** Last storefront content revision; bump when page content/structure
  * changes so sitemap lastmod stays honest instead of claiming daily edits. */
-export const CONTENT_LAST_MODIFIED = new Date('2026-12-29T00:00:00Z');
-export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide'};
+export const CONTENT_LAST_MODIFIED = new Date('2026-12-30T00:00:00Z');
+export const guideLanguages = {'ar-EG':'/guide','en-EG':'/en/guide','x-default':'/guide'};
+export const homeLanguages = {'ar-EG':'/','en-EG':'/en','x-default':'/'};
 
 /** Search results show about 155 characters. End on a whole sentence, or on
  * a clause with «…», instead of letting the search engine cut mid-word. */
@@ -57,16 +59,26 @@ export function translated(product:{englishName?:string;englishDescription?:stri
   return !!product.englishName?.trim() && !!product.englishDescription?.trim();
 }
 
+/** A kind of business gets its own search result only when the page says
+ * something of its own and has enough to choose from. */
+export function indexedSector(id:string,products:{id:string}[]) {
+  const own=sectors.find(sector=>sector.id===id);
+  return !!own && Object.hasOwn(sectorLandings,id) && products.filter(product=>own.productIds.includes(product.id)).length>=3;
+}
+
 export function publicPaths(config:ShopConfig) {
   const products=config.products.filter(isShown);
   const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   return ['/', '/products', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
     ...guides.map(guide=>guidePath(guide.slug)),
     ...categories.map(c=>categoryPath(c.id)),
+    ...sectors.filter(sector=>indexedSector(sector.id,products)).map(sector=>sectorPath(sector.id)),
     ...products.map(p=>`/products/${p.slug}`),
     ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
   ];
 }
+
+const productLanguages=(slug:string)=>({'ar-EG':`/products/${slug}`,'en-EG':`/en/products/${slug}`,'x-default':`/products/${slug}`});
 
 export function productInfo(product:Listing,copy:string,english=false):Metadata {
   const ar=`/products/${product.slug}`;
@@ -80,7 +92,7 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
   const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
   const summary=snippet((english?product.seoDescriptionEn:product.seoDescription) || copy);
   const base=pageInfo(canonical,title,summary,english);
-  return {...base,alternates:{canonical,languages:translated(product)?{'ar-EG':ar,'en-EG':en,'x-default':ar}:undefined},
+  return {...base,alternates:{canonical,languages:translated(product)?productLanguages(product.slug):undefined},
     openGraph:{...base.openGraph,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
       images:product.image?[{url:productPhoto(product.image),alt:english ? product.englishName : product.imageAlt || product.name}]:undefined},
     twitter:{...base.twitter,title:(!english && product.socialTitle)||title,description:(!english && product.socialDescription)||summary,
@@ -129,10 +141,14 @@ export function productData(product:Listing,copy:string,english=false,category?:
         const price=Number(product.startingPrice)>0?Number(product.startingPrice):(combos.length?Math.min(...combos):0);
         return price>0?{offers:{'@type':'Offer',priceCurrency:'EGP',price,url}}:{};})()},
     {'@type':'BreadcrumbList',itemListElement:crumbs},
-    ...(faqs?.length?[{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}]:[]),
+    ...faqData(faqs),
     ...(video?[{'@type':'VideoObject',name:video.alt,description:video.alt,contentUrl:new URL(video.src,site).href,...(video.poster?{thumbnailUrl:new URL(video.poster,site).href}:{})}]:[]),
   ]});
 }
+
+/** Questions the visitor can read on the same page, and nothing else. */
+export const faqData=(faqs:{question:string;answer:string}[]|undefined)=>faqs?.length
+  ? [{'@type':'FAQPage',mainEntity:faqs.map(f=>({'@type':'Question',name:f.question,acceptedAnswer:{'@type':'Answer',text:f.answer}}))}] : [];
 
 /** A plain page's place in the site: what it is and where it sits. */
 export function pageData(type:'AboutPage'|'ContactPage'|'CollectionPage'|'WebPage',path:string,name:string,copy:string,english=false,items?:{name:string;path:string}[]) {
@@ -161,8 +177,16 @@ export function sitemapEntries(config:ShopConfig, base:string|URL) {
     imagesByRoute.set(`/products/${product.slug}`, images);
     if (translated(product)) imagesByRoute.set(`/en/products/${product.slug}`, images);
   }
+  // Both languages point at each other here as they do in the page's head.
+  const pairs=new Map<string,Record<string,string>>();
+  for (const languages of [homeLanguages,guideLanguages,...products.filter(translated).map(product=>productLanguages(product.slug))]) {
+    const full=Object.fromEntries(Object.entries(languages).map(([language,path])=>[language,new URL(path,base).href]));
+    pairs.set(languages['ar-EG'],full);
+    pairs.set(languages['en-EG'],full);
+  }
   return publicPaths(config).map(route=>{
-    const images=imagesByRoute.get(route);
-    return {url:new URL(route,base).href, lastModified: CONTENT_LAST_MODIFIED, ...(images ? {images} : {})};
+    const images=imagesByRoute.get(route), languages=pairs.get(route);
+    return {url:new URL(route,base).href, lastModified: CONTENT_LAST_MODIFIED,
+      ...(languages ? {alternates:{languages}} : {}), ...(images ? {images} : {})};
   });
 }

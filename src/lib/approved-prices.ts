@@ -127,11 +127,12 @@ export function priceIsPreliminary({
 /** Whether the shop page already knows a line is approved: every price is
  * final, or it is the approved starting line at its own quantity and price. */
 export function approvedLine(
-  product: AnchorProduct & { priceApproved?: boolean }, pricesVerified: boolean | undefined,
+  product: AnchorProduct & { priceApproved?: boolean; anchorApproved?: boolean }, pricesVerified: boolean | undefined,
   price: number | null, quantity: number | undefined,
 ): boolean {
   if (price === null) return false;
   if (pricesVerified) return true;
-  const start = product.priceApproved ? startingPriceInfo(product) : anchorBase(product);
+  // The server compared the shown price with the approved one already.
+  const start = product.priceApproved || product.anchorApproved ? startingPriceInfo(product) : null;
   return !!start && start.price === price && start.quantity === quantity;
 }

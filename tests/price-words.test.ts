@@ -42,6 +42,23 @@ it("the page and the server use the same word for every opening price", () => {
   }
 });
 
+it("an automatic price that differs from the approved one is preliminary from the first moment", () => {
+  const live = structuredClone(cleanProductionState().config);
+  const flyers = live.products.find((item) => item.id === "flyers")!;
+  const words = () => {
+    const catalog = publicCatalog(live), shown = [...catalog.products, ...catalog.inquiries].find((item) => item.id === "flyers")!;
+    const server = priceOneLine(live, firstLine(shown));
+    expect(server.status).toBe("priced");
+    return { page: !approvedLine(shown, false, Number(server.price), server.quantity), server: server.preliminary };
+  };
+  flyers.inquiries = true;
+  expect(words()).toEqual({ page: false, server: false });
+  // The live flyer: its price is worked out, and nobody approved that number.
+  flyers.pricingMode = "auto";
+  Object.assign(flyers.autoPricing, { itemW: 148, itemH: 210, paperSheetPrice: "12", clickCost: "1.1", finishingPerSheet: "0" });
+  expect(words()).toEqual({ page: true, server: true });
+});
+
 it("the card and the product page say the same thing about the time", () => {
   for (const product of all) {
     const category = catalog.categories.find((item) => item.id === product.categoryId);

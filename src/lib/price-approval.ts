@@ -25,7 +25,7 @@ import type { ShopConfig } from "./schema";
 import { autoCombinationPrices, autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
 import { startingPriceInfo } from "./discovery";
-import { isPriceApproved } from "./approved-prices";
+import { anchorBase, isPriceApproved } from "./approved-prices";
 import { isPrelaunch } from "./prelaunch";
 
 type Product = ShopConfig["products"][number];
@@ -102,6 +102,13 @@ export function approvedStart(config: ShopConfig, product: Product) {
   if (product.seededPrice || !product.approvedPrice) return null;
   const start = shownStart(config, product);
   return start && start.price === Number(product.approvedPrice) ? start : null;
+}
+
+/** The owner's approved cards and flyers price is the stored one. Automatic
+ * pricing can show another number, and that number is nobody's approval. */
+export function anchorApproved(config: ShopConfig, product: Product): boolean {
+  const base = anchorBase({ ...product, customerChoices: resolveCustomerChoices(config, product) }), start = base && shownStart(config, product);
+  return !!base && !!start && start.price === base.price && start.quantity === base.quantity;
 }
 
 export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {

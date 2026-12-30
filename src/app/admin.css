@@ -73,10 +73,10 @@
 .admin-main .admin-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; text-decoration: none; color: var(--slate-600); }
 /* Sections of one place, side by side. */
 .admin-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-.admin-tabs a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--slate-600); font-size: 15px; font-weight: 700; }
+.admin-tabs :is(a, button) { flex: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--slate-600); font-size: 15px; font-weight: 700; }
 .admin-tabs .nav-count { margin-inline-start: 6px; }
-.admin-tabs a:hover { color: var(--navy-800); }
-.admin-tabs a[aria-current] { border-color: var(--navy-800); color: var(--navy-800); }
+.admin-tabs :is(a, button):hover { color: var(--navy-800); }
+.admin-tabs :is(a, button)[aria-current] { border-color: var(--navy-800); color: var(--navy-800); }
 .setup-home { display: flex; flex-direction: column; gap: 26px; }
 .setup-home > section { display: flex; flex-direction: column; gap: 8px; }
 .setup-rows { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; }

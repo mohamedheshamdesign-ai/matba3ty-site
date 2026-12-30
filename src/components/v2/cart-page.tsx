@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Minus, Pencil, Plus, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
@@ -478,6 +478,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   {total > 0 && !preliminary && !hasQuote && <span aria-hidden="true">· {egp(due)}</span>}
                 </WhatsAppLeadLink>
               )}
+              <p className="order-promise"><ShieldCheck size={20} aria-hidden="true" /> <span>بنراجع ملفك، ومش بنطبع غير لما تعتمد.</span></p>
               {whatNext.panel}
               <small className="muted">
                 الرسالة هتتفتح في واتساب وانت اللي بتبعتها. السلة هتفضل محفوظة لحد ما تمسحها،

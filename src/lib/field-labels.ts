@@ -17,7 +17,7 @@ export const fieldLabels: Record<string, string> = {
   sortOrder: "ترتيب الظهور (الأصغر الأول)",
   seoTitle: "عنوان التصنيف في البحث",
   seoDescription: "وصف التصنيف في البحث",
-  turnaroundText: "وقت التنفيذ (فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب)",
+  turnaroundText: "وقت التنفيذ (لو فاضي، العميل يشوف «الميعاد بنأكده معاك»)",
   listed: "تسعير بالباقة بدل حساب الورق",
   packs: "الباقات",
   cost: "تكلفة الباقة",

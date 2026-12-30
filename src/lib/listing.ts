@@ -62,7 +62,7 @@ export interface CardItem {
 
 type CatalogItem = PublicCatalog["products"][number] | Listing;
 
-/** "24–48 ساعة" -> 2, "2–3 أيام عمل" -> 3, "يُؤكد على واتساب" -> undefined. */
+/** "24–48 ساعة" -> 2, "2–3 أيام عمل" -> 3, «الميعاد بنأكده معاك» -> undefined. */
 export function turnaroundDays(text: string): number | undefined {
   const normalized = text.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15));
   const numbers = [...normalized.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
@@ -134,6 +134,8 @@ export interface ListingQuery {
 export interface ListingPage {
   items: CardItem[];
   total: number;
+  /** Products in this list with a written time; the time filter needs some. */
+  timed: number;
   /** Known products to offer when a search finds nothing. */
   suggestions?: CardItem[];
   /** The ready set of the opened sector, when every price in it is approved. */
@@ -199,6 +201,7 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
   return {
     items: visible.slice(offset, offset + limit),
     total: visible.length,
+    timed: cards.filter((card) => card.turnaroundDays !== undefined).length,
     ...(sector && !offset && { bundle: bundleFor(catalog, sector.id) }),
     ...(query.q && !visible.length && {
       suggestions: homeSlice(catalog, { featured: [], count: 6 }).featured,
@@ -397,7 +400,6 @@ export function quoteFormCatalog(catalog: PublicCatalog): PublicCatalog {
       saleMode: item.saleMode,
       customerChoices: item.customerChoices,
       combinationPrices: opening ? [opening] : [],
-      startingPriceUnit: item.startingPriceUnit,
     } as unknown as T;
   };
   return {

@@ -642,6 +642,8 @@ body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea
 .lead-time { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--slate-600); }
 .lead-time svg { flex: none; color: var(--navy-800); }
 .lead-time strong { color: var(--navy-800); }
+.order-promise { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; line-height: 1.6; color: var(--navy-800); }
+.order-promise svg { flex: none; margin-top: 2px; }
 .pay-deliver { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; scroll-margin-top: 90px; }
 .pay-deliver h2 { margin: 0; font-size: 18px; line-height: 1.45; }
 .pay-deliver dl { display: grid; gap: 14px; margin: 0; }

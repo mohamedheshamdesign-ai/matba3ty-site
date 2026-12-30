@@ -794,6 +794,7 @@ function HomeSections({ catalog, content, slice }: {
   const { cards, flyers } = slice.anchors;
   const [onStage, setOnStage] = useState(0);
   const staged = content?.heroImage ? undefined : slice.stage[Math.min(onStage, slice.stage.length - 1)];
+  const showsPrices = !!cards || !!flyers || slice.featured.some((product) => product.price);
   const faq = visibleHomeFaq(content?.faq, slice.anchors, catalog.settings.paymentNote);
   const designCategory = all.find((c) => c.id === "design-services");
   const sectorCards = (content?.sectors ?? homeSectors(slice.sectorCounts)).flatMap((id) => {
@@ -851,9 +852,9 @@ function HomeSections({ catalog, content, slice }: {
         </div>
         <div className="trust-strip">
           <InTurn className="container trust-strip-list" label="إزاي تطلب">
-            <li><b aria-hidden="true">1</b> <span>اختار <small>المنتج والكمية</small></span></li>
-            <li><b aria-hidden="true">2</b> <span>شوف السعر <small>قدامك قبل ما تطلب</small></span></li>
-            <li><b aria-hidden="true">3</b> <span>أكّد على واتساب <small>ومن غير تصميم نساعدك</small></span></li>
+            <li><b aria-hidden="true">1</b> <span>اختار <small>اختيارات مفهومة من غير قاموس مطابع</small></span></li>
+            <li><b aria-hidden="true">2</b> <span>{showsPrices ? <>شوف السعر <small>باين قبل ما تكلّمنا</small></> : <>اطلب السعر <small>بنبعتهولك قبل التنفيذ</small></>}</span></li>
+            <li><b aria-hidden="true">3</b> <span>أكّد على واتساب <small>بنراجع ملفك، ومش بنطبع غير لما تعتمد</small></span></li>
           </InTurn>
         </div>
       </>
@@ -1018,6 +1019,7 @@ function Listing({
   const [quantity, setQuantity] = useState<ListingQuantity>("all");
   const [items, setItems] = useState<CardItem[]>(initial.items);
   const [total, setTotal] = useState(initial.total);
+  const [timed, setTimed] = useState(initial.timed);
   const [suggestions, setSuggestions] = useState(initial.suggestions ?? []);
   const [bundle, setBundle] = useState(initial.bundle);
   const [busy, setBusy] = useState(false);
@@ -1048,6 +1050,7 @@ function Listing({
       const page = (await response.json()) as ListingPage;
       if (requestSeq.current !== seq) return;
       setTotal(page.total);
+      setTimed(page.timed);
       setSuggestions(page.suggestions ?? []);
       if (!append) setBundle(page.bundle);
       setItems((previous) => (append ? [...previous, ...page.items] : page.items));
@@ -1172,7 +1175,8 @@ function Listing({
                 <option value="quote">سعر بعد مراجعة التفاصيل</option>
               </select>
             </label>
-            <label>
+            {/* Two or three written times are not worth a filter. */}
+            {(timed > 3 || days !== "") && <label>
               وقت التنفيذ
               <select aria-label="تصفية حسب وقت التنفيذ" value={days}
                 onChange={(e) => setDays(e.target.value)}>
@@ -1181,7 +1185,7 @@ function Listing({
                 <option value="3">3 أيام أو أقل</option>
                 <option value="7">أسبوع أو أقل</option>
               </select>
-            </label>
+            </label>}
             <label>
               الكمية
               <select aria-label="تصفية حسب الكمية" value={quantity}
@@ -1303,7 +1307,7 @@ export function Home({
               category={category}
               query={query}
               sector={sector}
-              initial={initial ?? { items: [], total: 0 }}
+              initial={initial ?? { items: [], total: 0, timed: 0 }}
               advice={advice}
             />
           </div>

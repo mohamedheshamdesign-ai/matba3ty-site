@@ -123,3 +123,15 @@ export function priceIsPreliminary({
 }): boolean {
   return !isPriceApproved({ slug }, { pricesVerified, line: { quantity, price, base } });
 }
+
+/** Whether the shop page already knows a line is approved: every price is
+ * final, or it is the approved starting line at its own quantity and price. */
+export function approvedLine(
+  product: AnchorProduct & { priceApproved?: boolean }, pricesVerified: boolean | undefined,
+  price: number | null, quantity: number | undefined,
+): boolean {
+  if (price === null) return false;
+  if (pricesVerified) return true;
+  const start = product.priceApproved ? startingPriceInfo(product) : anchorBase(product);
+  return !!start && start.price === price && start.quantity === quantity;
+}

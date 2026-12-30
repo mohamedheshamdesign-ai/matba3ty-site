@@ -1,4 +1,3 @@
-import { readPrintSize } from "@/lib/size-guide";
 import type { LineInput } from "@/lib/schema";
 import type { PublicCatalog } from "@/lib/pricing";
 import { cheapestCombination } from "@/lib/combination-price";
@@ -32,7 +31,6 @@ type FullProduct = PublicCatalog["products"][number];
 type Product = { id: string; packs?: { id: string }[] } & Partial<Pick<FullProduct,
   "listed" | "sizeIds" | "paperIds" | "sides" | "quantities" | "colors">> & {
   combinationPrices?: { selections?: SelectedChoice[]; price: string }[];
-  startingPriceUnit?: string;
 };
 
 // Defensive shape check: dashboard products carry raw assignments
@@ -146,25 +144,19 @@ export function choiceLabels(
   });
 }
 
-/** The choice whose size the shown price names: «للوحدة 80×200 سم». */
-function pricedChoice(group: CustomerChoiceGroup, unit?: string): SelectedChoice | undefined {
-  const size = readPrintSize(unit);
-  const value = size && group.values.find((item) => {
-    const own = readPrintSize(item.label);
-    return own && Math.abs(own.width - size.width) < 0.1 && Math.abs(own.height - size.height) < 0.1;
-  });
-  return value ? { groupId: group.groupId, valueId: value.id } : undefined;
-}
-
 /** What a product opens with, wherever it is ordered or asked about: the
- * choice its shown price was made for. That is the cheapest priced
- * combination, or the size a typed starting price names. */
-export function openingSelections(
-  product: Pick<Product, "combinationPrices" | "startingPriceUnit"> | undefined, groups: CustomerChoiceGroup[],
-): SelectedChoice[] {
-  const cheapest = cheapestCombination(product?.combinationPrices)?.selections;
-  return normalizeSelections(groups, cheapest?.length ? cheapest
-    : groups.flatMap((group) => pricedChoice(group, product?.startingPriceUnit) ?? []));
+ * cheapest priced combination, so the first price shown matches the card
+ * «ابتداءً من» price instead of a pricier default. */
+export function openingSelections(product: Pick<Product, "combinationPrices"> | undefined, groups: CustomerChoiceGroup[]): SelectedChoice[] {
+  const cheapest = cheapestCombination(product?.combinationPrices);
+  return cheapest?.selections?.length
+    ? normalizeSelections(groups, [
+        ...defaultSelections(groups).filter(
+          (pick) => !cheapest.selections!.some((sel) => sel.groupId === pick.groupId),
+        ),
+        ...cheapest.selections,
+      ])
+    : defaultSelections(groups);
 }
 
 export function firstLine(product: Product, includeCustomerChoices = true): ChoiceLine {

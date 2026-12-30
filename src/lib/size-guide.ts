@@ -31,6 +31,15 @@ export function readPrintSize(text?: string): PrintSize | null {
   };
 }
 
+/** The choice whose size a price names: «للوحدة 80×200 سم». */
+export function choiceOfSize(values: readonly { id: string; label: string }[], unit?: string): string | undefined {
+  const size = readPrintSize(unit);
+  return size ? values.find((value) => {
+    const own = readPrintSize(value.label);
+    return own && Math.abs(own.width - size.width) < 0.1 && Math.abs(own.height - size.height) < 0.1;
+  })?.id : undefined;
+}
+
 /** Both shapes at one scale inside a box, standing on the same floor. */
 export function drawPrintSize(size: PrintSize, box = { width: 300, height: 150, gap: 28 }) {
   const other = size.beside === "person" ? { width: PERSON_CM * 0.28, height: PERSON_CM } : CARD_CM;

@@ -221,8 +221,8 @@ export const productSchema = z.object({
   /** The starting price someone knowingly approved. Written by the server
    * only. While it equals the shown price, that price may be published. */
   approvedPrice: z.union([z.literal(""), money]).optional(),
-  // Owner-set turnaround text shown near the order CTA. Empty = seeded
-  // preliminary category value («وقت تنفيذ مبدئي يُأكد على واتساب»).
+  // Owner-set turnaround text shown near the order CTA. Empty = the
+  // category's, then «الميعاد بنأكده معاك».
   turnaroundText: z.string().trim().max(120).default(""),
   /** The finished size the written prices are for, in the owner's words. */
   statedSize: z.string().trim().max(80).optional(),
@@ -296,7 +296,7 @@ export const categorySchema = z.object({
   sortOrder: z.number().int().min(0).max(100000).default(0),
   seoTitle: z.string().trim().max(120).default(""),
   seoDescription: z.string().trim().max(300).default(""),
-  // Owner-set turnaround for the whole category; empty = seeded value.
+  // Owner-set turnaround for the whole category; empty = «الميعاد بنأكده معاك».
   turnaroundText: z.string().trim().max(120).default(""),
 });
 export const shippingSchema = z.object({ id, name: title, fee: money, enabled: z.boolean() });

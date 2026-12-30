@@ -219,7 +219,7 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
     categories: [
       ["التصنيف", name],
       ["الوصف", (row: Row) => <small>{String(row.description || "—")}</small>],
-      ["وقت التنفيذ", (row: Row) => <small>{String(row.turnaroundText || "الوقت المبدئي")}</small>],
+      ["وقت التنفيذ", (row: Row) => <small>{String(row.turnaroundText || "مش مكتوب")}</small>],
     ],
     shipping: [
       ["المحافظة", (row: Row, i: number) => isGovernorate(String(row.name)) ? <strong>{String(row.name)}</strong> : text(row, i, "name", "اسم المكان")],

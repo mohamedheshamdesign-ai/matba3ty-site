@@ -14,6 +14,7 @@ import { selectionKey } from "./combination-price";
 import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
 import { publicSize } from "./product-size";
 import { sizeOption } from "./size-text";
+import { choiceOfSize } from "./size-guide";
 import { visibleCategories } from "./categories";
 import { publicReviews, publicWork } from "./proof";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
@@ -513,9 +514,10 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   // the default selection only. Technical mapping IDs (paper/finishing) and
   // unassigned library groups never leave the server.
   const publicChoices = (product: ShopConfig["products"][number]) => {
-    // The page opens on the cheapest priced choices, and on the default of
-    // every other group, so only those may say "suggested". Otherwise the
-    // page selects one paper and suggests another.
+    // The page opens on the choice its shown price was made for: the cheapest
+    // priced combination, or the size a typed starting price names. Every
+    // other group opens on its default. Only those may say "suggested",
+    // otherwise the page selects one paper and suggests another.
     const opening = displayCombinations(product).filter((entry) => Number(entry.price) > 0)
       .sort((a, b) => Number(a.price) - Number(b.price))[0]?.selections;
     const hintOf = (group: { id: string; defaultValueId: string }, value: { id: string; hint: string }) => {
@@ -525,7 +527,9 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       const open = opening?.find((entry) => entry.groupId === group.id)?.valueId ?? group.defaultValueId;
       return hint === "اختيار مقترح" && open !== value.id ? "" : hint;
     };
-    return resolveCustomerChoices(config, product).map((group) => ({
+    return resolveCustomerChoices(config, product).map((group) => opening?.length ? group : {
+      ...group, defaultValueId: choiceOfSize(group.values, product.startingPriceUnit) ?? group.defaultValueId,
+    }).map((group) => ({
       id: group.id,
       name: fixSalesClaim(group.name),
       description: fixSalesClaim(group.description),

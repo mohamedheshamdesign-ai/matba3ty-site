@@ -124,6 +124,11 @@ function amounts(print: number, preliminary: boolean | undefined, summary: CartS
   ];
 }
 
+/** What is still open. A price whose every part is approved is not asked about
+ * again. */
+const closing = (priceSettled: boolean) =>
+  `برجاء تأكيد ${priceSettled ? "" : "السعر النهائي و"}طريقة الدفع وموعد التسليم.`;
+
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
  * product, chosen options, quantity and the shown price. */
 export const DESIGN_PLACEHOLDER = "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).";
@@ -154,7 +159,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
   else parts.push(`*السعر:* ${order.priceFrom ? `${order.priceFrom}، و` : ""}محتاج تأكيد على واتساب`);
   parts.push(order.design?.trim() ? `التصميم: ${order.design.trim()}.` : DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
-  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  parts.push("", closing(typeof order.price === "number" && Number.isFinite(order.price) && !order.preliminary));
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
 }
@@ -213,7 +218,7 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
     parts.push(...amounts(total, anyPreliminary, order.summary, hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""));
   else parts.push("*الإجمالي:* محتاج تأكيد على واتساب");
   parts.push(...customerLines(order.customer));
-  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  parts.push("", closing(total > 0 && !hasQuote && !anyPreliminary));
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
 }

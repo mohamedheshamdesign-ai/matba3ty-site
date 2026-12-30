@@ -1073,7 +1073,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             </label>
             <label className="field">وقت التنفيذ
               <input name="turnaroundText" maxLength={120} placeholder="مثلًا: 2–3 أيام عمل" value={product.turnaroundText || ""} onChange={(e) => update({ turnaroundText: e.target.value })} />
-              <small>لو فاضي، العميل يشوف وقت التصنيف المبدئي ومكتوب إنه يُأكد على واتساب.</small>
+              <small>لو فاضي، العميل يشوف وقت التصنيف. ولو التصنيف كمان فاضي يشوف «الميعاد بنأكده معاك».</small>
             </label>
           </section>
           <section className="panel">

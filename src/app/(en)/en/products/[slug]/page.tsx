@@ -6,6 +6,7 @@ import {publicCatalogForState} from '@/lib/pricing';
 import {whatsappUrl} from '@/lib/whatsapp-order';
 import {shellCatalog} from '@/lib/listing';
 import {quantityOptions,startingPriceInfo} from '@/lib/discovery';
+import {englishSize} from '@/lib/size-text';
 import {productData,productInfo,translated} from '@/lib/discoverability';
 import {Artwork,StoreFrame} from '@/components/v2/storefront';
 import {WhatsAppLeadLink} from '@/components/whatsapp-lead-link';
@@ -42,10 +43,11 @@ export default async function EnglishProduct({params}:Props){
       <h1 className="page-title">{product.englishName}</h1>
       {product.image && <Artwork size="main" priority focus={product.imageFocus} image={product.image} alt={product.englishName}/>}
       <p className="whitespace">{product.englishDescription}</p>
-      {(start?.quantity || quantities.length>1) && <ul>
+      {(start?.quantity || quantities.length>1 || product.pricedSize) && <ul>
         {start?.quantity && <li>From EGP {start.price} for {start.quantity} {start.quantity===1?'piece':'pieces'}, before shipping. The final price is confirmed on WhatsApp.</li>}
         {quantities.length>1 && <li>Quantities: {quantities.join(', ')} pieces.</li>}
-        {product.pricedSize && <li>Size: {product.pricedSize.replace(' سم',' cm')}.</li>}
+        {product.pricedSize && <li>Size: {englishSize(product.pricedSize)}.</li>}
+        {product.sizeUnconfirmed && <li>Size: we confirm it with you before printing.</li>}
       </ul>}
       {direct && !direct.listed && <p>Available quantities: {direct.quantities.join(', ')} pieces. Sides: {direct.sides.map(side => side === 2 ? 'double-sided' : 'single-sided').join(' or ')}.</p>}
       {catalog.requestsOpen && <p>{priced?'Check the current price in Egyptian pounds for your selection. Review shipping before confirming.':'Tell us the quantity and intended use for a written quote. You can send the brief without artwork.'} Ordering is completed in Arabic and confirmed on WhatsApp — there is no online payment and no cash on delivery.</p>}

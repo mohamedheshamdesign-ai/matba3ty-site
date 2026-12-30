@@ -1,8 +1,8 @@
 # Matba3ty — product truth
 
 Owner: Mohamed Hesham. Online print shop for Egypt, Arabic-first RTL,
-positioning «أسرع طباعة بدون تعقيد». Feel: MOO calm simplicity, Mohamed's
-navy/magenta/gold identity and logo unmodified.
+positioning «الطباعة من غير تعقيد». Feel: MOO calm simplicity, Mohamed's
+navy-and-white identity (never gold) and logo unmodified.
 
 ## Model (Mohamed's decisions, never overridden by skills or other AIs)
 - Ordering is WhatsApp-only. No cash on delivery, no payment flow.
@@ -30,9 +30,10 @@ navy/magenta/gold identity and logo unmodified.
 ## Dashboard (Operate mode)
 Mohamed runs the shop from it daily, often on mobile. Big comfortable
 Arabic text everywhere including edits and scroll areas. One primary action
-per screen. Home is an action centre: «إيه اللي محتاجك دلوقتي؟» Heavy
-detail opens as a popup (visible X, Esc, outside click, unsaved-changes
-prompt, focus trap, full-screen on mobile), never tabs-in-tabs.
+per screen. Home is an action centre: «إيه اللي محتاجك دلوقتي؟» Lists are
+tables with inline edits and a 3-dot menu; a full edit opens on its own
+page, never a popup (visible back action, unsaved-changes
+prompt), never tabs-in-tabs.
 Choice groups deactivate, never hard-delete. Price approval is one product
 at a time with revision history. Empty states speak plain Arabic and say
 the next step. No analytics-first home, no payment admin.

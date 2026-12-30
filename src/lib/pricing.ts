@@ -11,9 +11,13 @@ import { productImage } from "./product-image";
 import { couponsOpen } from "./cart-summary";
 import { approvedStart } from "./price-approval";
 import { selectionKey } from "./combination-price";
-import { autoCombinationPrices, autoPriceForSelection, pricedSize } from "./auto-pricing";
+import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
+import { publicSize } from "./product-size";
+import { sizeOption } from "./size-text";
+import { choiceOfSize } from "./size-guide";
 import { visibleCategories } from "./categories";
 import { publicReviews, publicWork } from "./proof";
+import { publicStarters } from "./starters";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
 import {
   resolveCustomerChoices,
@@ -139,7 +143,11 @@ export function priceLine(
     line.selectedChoices,
   );
   const snapshotChoices = snapshotSelectedChoices(config, selected);
-  const summary = selectionSummary(selected);
+  // The size the price stands on travels with the choices, so the page, the
+  // cart, the WhatsApp message and the record all name it, or all say that it
+  // still needs confirming. Staff who work from technical specs name their own.
+  const sizeText = technicalOnly && product.pricingMode !== "auto" ? "" : sizeOption(publicSize(config, product));
+  const summary = [sizeText, selectionSummary(selected)].filter(Boolean).join(" · ");
   const mappedPaperIds = [
     ...new Set(selected.map(({ value }) => value.paperId).filter(Boolean)),
   ];
@@ -216,10 +224,7 @@ export function priceLine(
       config, product, selected,
       { quantity: line.quantity, sides: line.sides as 1 | 2 },
     );
-    // The size the price stands on travels with the choices, so the page,
-    // the cart, the WhatsApp message and the record all name it.
-    const size = pricedSize(config, product);
-    const options = [size && `المقاس: ${size}`, summary, ...extras].filter(Boolean).join(" · ");
+    const options = [summary, ...extras].filter(Boolean).join(" · ");
     if (total === null) throw quoteError(options || product.name, quantity);
     const price = new Decimal(total);
     return {
@@ -364,7 +369,7 @@ export function priceLine(
   const baseOptions = `${size.name} · ${paper.name} · ${sides === 2 ? "وش وضهر" : "وش واحد"}${finishingNames
     .map((name) => ` · ${name}`)
     .join("")}`;
-  const options = summary
+  const options = selected.length
     ? [summary, ...extras].join(" · ")
     : [baseOptions, ...extras].join(" · ");
   const technical = selected.length
@@ -510,9 +515,10 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
   // the default selection only. Technical mapping IDs (paper/finishing) and
   // unassigned library groups never leave the server.
   const publicChoices = (product: ShopConfig["products"][number]) => {
-    // The page opens on the cheapest priced choices, and on the default of
-    // every other group, so only those may say "suggested". Otherwise the
-    // page selects one paper and suggests another.
+    // The page opens on the choice its shown price was made for: the cheapest
+    // priced combination, or the size a typed starting price names. Every
+    // other group opens on its default. Only those may say "suggested",
+    // otherwise the page selects one paper and suggests another.
     const opening = displayCombinations(product).filter((entry) => Number(entry.price) > 0)
       .sort((a, b) => Number(a.price) - Number(b.price))[0]?.selections;
     const hintOf = (group: { id: string; defaultValueId: string }, value: { id: string; hint: string }) => {
@@ -522,7 +528,9 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       const open = opening?.find((entry) => entry.groupId === group.id)?.valueId ?? group.defaultValueId;
       return hint === "اختيار مقترح" && open !== value.id ? "" : hint;
     };
-    return resolveCustomerChoices(config, product).map((group) => ({
+    return resolveCustomerChoices(config, product).map((group) => opening?.length ? group : {
+      ...group, defaultValueId: choiceOfSize(group.values, product.startingPriceUnit) ?? group.defaultValueId,
+    }).map((group) => ({
       id: group.id,
       name: fixSalesClaim(group.name),
       description: fixSalesClaim(group.description),
@@ -573,7 +581,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricedSize: pricedSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: Boolean(approvedStart(config, product)) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -602,7 +610,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           saleMode,
         } = product;
         return {
-          details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name: fixProductName(name),
@@ -629,13 +637,14 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           quantities,
           saleMode,
           customerChoices: publicChoices(product),
-          pricedSize: pricedSize(config, product),
+          ...publicSize(config, product),
           pricingMode: product.pricingMode,
           startingPrice: product.startingPrice,
           startingPriceUnit: product.startingPriceUnit,
           priceMatrixGroupIds: displayMatrixIds(product),
           combinationPrices: displayCombinations(product),
-          priceApproved: Boolean(approvedStart(config, product)),
+          // «يبدأ من» on a quote product is never a price somebody can order at.
+          priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)),
         };
       }),
     // Only master rows referenced by visible (direct-priced) products are
@@ -649,6 +658,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     shipping: config.shipping.filter((item) => item.enabled),
     work: publicWork(config),
     reviews: publicReviews(config),
+    starters: publicStarters(config, new Set(config.products.filter(isShown).map((product) => product.id))),
     settings: {
       home,
       shopName:config.settings.shopName,

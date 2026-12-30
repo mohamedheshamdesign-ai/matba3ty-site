@@ -40,7 +40,7 @@ export const AdTemplate: React.FC<AdProps> = ({productName, priceLine, turnaroun
     <div dir="rtl" style={{display: 'flex', flexDirection: 'column', alignItems: wide ? 'flex-start' : 'center', textAlign: wide ? 'right' : 'center', gap: 30 * u}}>
       <div style={{fontWeight: 700, fontSize: (wide ? 118 : 132) * u, lineHeight: 1.15, color: PAPER, opacity: fade(14), transform: `translateY(${(1 - enter(14)) * 46 * u}px)`}}>{productName}</div>
       <div style={{background: MAGENTA, color: '#fff', fontWeight: 700, fontSize: 62 * u, padding: `${20 * u}px ${52 * u}px`, borderRadius: 99, opacity: fade(24), transform: `scale(${0.85 + enter(24) * 0.15})`, boxShadow: '0 18px 44px rgba(174,0,125,0.45)'}}>{priceLine}</div>
-      <div style={{fontSize: 52 * u, color: 'rgba(250,251,254,0.88)', opacity: fade(34), transform: `translateY(${(1 - enter(34)) * 30 * u}px)`}}>{turnaroundLine}</div>
+      {turnaroundLine && <div style={{fontSize: 52 * u, color: 'rgba(250,251,254,0.88)', opacity: fade(34), transform: `translateY(${(1 - enter(34)) * 30 * u}px)`}}>{turnaroundLine}</div>}
       <div style={{background: GREEN, color: '#fff', fontWeight: 700, fontSize: 58 * u, padding: `${24 * u}px ${64 * u}px`, borderRadius: 99, opacity: fade(44), transform: `scale(${0.85 + enter(44) * 0.15})`, display: 'flex', alignItems: 'center', gap: 18 * u, boxShadow: '0 18px 44px rgba(14,122,62,0.45)'}}>
         <span style={{width: 20 * u, height: 20 * u, borderRadius: '50%', background: GOLD, display: 'inline-block'}} />
         {ctaLine}

@@ -7,16 +7,31 @@ const pounds = (value: number) => `${value.toLocaleString("en-EG")} جنيه`;
 /** A price always says what it buys. */
 const Start = ({ of }: { of: StartPrice }) => <>{of.name} <strong>{pounds(of.price)}</strong> ({of.amount})</>;
 
-/** The advice under a list of products: plain text, so it costs the page
- * nothing and search engines read exactly what the visitor reads. */
-export function LandingAdvice({ landing, range }: { landing: Landing; range?: PriceRange }) {
+/** How to choose, above the products where it helps before the first press. */
+export function LandingTips({ landing, intro = true }: { landing: Landing; intro?: boolean }) {
   return (
-    <section className="landing-advice" aria-labelledby="advice-title">
-      <h2 id="advice-title">{landing.heading}</h2>
-      <p>{landing.intro}</p>
+    <section className="landing-tips" aria-labelledby="tips-title">
+      <h2 id="tips-title">{landing.heading}</h2>
+      {intro && <p>{landing.intro}</p>}
       <dl>
         {landing.choose.map((point) => <div key={point.title}><dt>{point.title}</dt><dd>{point.text}</dd></div>)}
       </dl>
+    </section>
+  );
+}
+
+/** The advice under a list of products: plain text, so it costs the page
+ * nothing and search engines read exactly what the visitor reads. */
+export function LandingAdvice({ landing, range, tipsAbove = false }: { landing: Landing; range?: PriceRange; tipsAbove?: boolean }) {
+  return (
+    <section className="landing-advice" aria-labelledby={tipsAbove ? "advice-questions" : "advice-title"}>
+      {!tipsAbove && <>
+        <h2 id="advice-title">{landing.heading}</h2>
+        <p>{landing.intro}</p>
+        <dl>
+          {landing.choose.map((point) => <div key={point.title}><dt>{point.title}</dt><dd>{point.text}</dd></div>)}
+        </dl>
+      </>}
       {range && (
         <p className="landing-price">
           {range.high ? "أسعار بداية مؤكدة: " : "سعر بداية مؤكد: "}
@@ -24,7 +39,7 @@ export function LandingAdvice({ landing, range }: { landing: Landing; range?: Pr
           {" "}السعر بيتغيّر حسب الكمية والاختيارات.
         </p>
       )}
-      <h2>أسئلة بتتسأل</h2>
+      <h2 id="advice-questions">أسئلة بتتسأل</h2>
       <div className="faq-list">
         {landing.faqs.map((item) => <details key={item.question}><summary>{item.question}</summary><p className="muted">{item.answer}</p></details>)}
       </div>

@@ -5,7 +5,8 @@ import { startingPriceInfo, type Listing } from './discovery';
 import type { ShopConfig } from './schema';
 import { imagePath, ownPictures, productGallery } from './product-image';
 import { categoryPath, sectors, visibleCategories } from './categories';
-import { sectorLandings, sectorPath } from './landing-pages';
+import { sectorLandings, sectorPath, starterLandings } from './landing-pages';
+import { publicStarters, starterPath } from './starters';
 import { resolveProductVideo } from './product-video';
 import { anchorBase } from './approved-prices';
 import { guidePath, guides } from './guides';
@@ -66,6 +67,11 @@ export function indexedSector(id:string,products:{id:string}[]) {
   return !!own && Object.hasOwn(sectorLandings,id) && products.filter(product=>own.productIds.includes(product.id)).length>=3;
 }
 
+/** A list with advice of its own; the others share a page that already has it. */
+export function indexedStarter(id:string,starters:{id:string}[]) {
+  return Object.hasOwn(starterLandings,id) && starters.some(starter=>starter.id===id);
+}
+
 export function publicPaths(config:ShopConfig) {
   const products=config.products.filter(isShown);
   const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
@@ -73,6 +79,7 @@ export function publicPaths(config:ShopConfig) {
     ...guides.map(guide=>guidePath(guide.slug)),
     ...categories.map(c=>categoryPath(c.id)),
     ...sectors.filter(sector=>indexedSector(sector.id,products)).map(sector=>sectorPath(sector.id)),
+    ...publicStarters(config,new Set(products.map(p=>p.id))).filter(starter=>indexedStarter(starter.id,config.starters)).map(starter=>starterPath(starter.id)),
     ...products.map(p=>`/products/${p.slug}`),
     ...products.filter(translated).map(p=>`/en/products/${p.slug}`),
   ];

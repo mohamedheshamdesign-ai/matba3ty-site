@@ -1,5 +1,6 @@
 "use client";
 
+import { askedCounts } from "@/lib/product-size";
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,6 +52,7 @@ import { allowedMoves, ProductionBoard } from "./production-board";
 import { RowMenu, EditPage } from "./row-menu";
 import type { ResourceSection } from "./resource-editor";
 import { LeadList } from "./lead-list";
+import { OrderFacts } from "./order-run";
 import { SetupHome, setupHints } from "./setup-home";
 import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
@@ -112,6 +114,7 @@ const sectionNames = {
   priceTables: "أسعار ملف الإكسل",
   work: "من شغلنا",
   reviews: "آراء العملاء",
+  starters: "إنت بتبدأ إيه؟",
 };
 type Section = keyof typeof sectionNames;
 type Tab = AdminTab;
@@ -122,7 +125,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "الرئيسية", icon: House, keys: ["overview"] },
   { label: "الطلبات", icon: MessageCircle, keys: ["leads", "orders", "quotations", "production", "pos"] },
   { label: "العملاء", icon: Users, keys: ["customers"] },
-  { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
+  { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories", "starters"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
   { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit", "security"] },
@@ -842,6 +845,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
       ["prices", "مراجعة الأسعار"],
       ["choiceGroups", sectionNames.choiceGroups],
       ["categories", sectionNames.categories],
+      ["starters", sectionNames.starters],
       ["papers", sectionNames.papers],
       ["finishing", sectionNames.finishing],
       ["sizes", sectionNames.sizes],
@@ -865,6 +869,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   nav.push(["security", "حسابي وأمانه"]);
   const here = nav.find(([key]) => key === tab);
   // What is waiting for an answer, on the side list and on each tab.
+  const asked = askedCounts(data.orders, data.whatsappLeads ?? []);
   const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
   const newQuotes = data.quotations.filter((quote) => quote.status === "pending").length;
   const waitingIn: Partial<Record<Tab, [number, string]>> = { leads: [newLeads, "طلبات جديدة"], quotations: [newQuotes, "عروض مستنية تسعير"] };
@@ -992,7 +997,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             </div>}
             {section==='production' && boardView
               ? <ProductionBoard data={data} open={open} action={action} busy={busy} />
-              : <WorkQueue data={data} open={open} production={section==='production'} config={can("catalog") ? config : undefined} />}
+              : <WorkQueue data={data} open={open} action={action} busy={busy} production={section==='production'} config={can("catalog") ? config : undefined} />}
           </div>)}
         {tab==='orders' && queueReturn && <button className="text-link" onClick={()=>{
           open(queueReturn.tab);
@@ -1006,7 +1011,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
         {tab === "setup" && here && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} asked={asked} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "prices" && can("catalog") && config && (
           <div className="stack">
             <PriceCenter config={config} busy={busy} openProduct={(id) => open("products", id ? { id } : undefined)}
@@ -1062,6 +1067,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
               ? <div onInput={() => { if (!written.touched) setWritten({ ...written, touched: true }); }}>
                   <StaffOrder key={`${data.person.id}:${written.key}`} start={written.start} refresh={requireRefresh} close={clearWritten}
                     done={() => setWritten((now) => ({ ...now, done: true }))}
+                    phones={data.orders.flatMap((order) => order.customer && !order.reviewOnly && order.status !== "cancelled" ? order.customer.phone : [])}
                     products={[...data.salesCatalog.products, ...data.salesCatalog.inquiries]}
                     openOrder={({ number, id }) => { clearWritten(); open("orders", { search: number, id }); }}
                     openQuote={(number) => { clearWritten(); open("quotations", { search: number }); }} />
@@ -1069,7 +1075,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
               : <div onInput={(event) => { if ((event.target as HTMLInputElement).type !== "search") setQuickTouched(true); }}><QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) { setRepeated(undefined); setQuickTouched(false); } }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} /></div>}
           </div>
         )}
-        {tab === "customers" && can('orders') && <CustomerList key={arrivals} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
+        {tab === "customers" && can('orders') && <CustomerList key={arrivals} action={action} busy={busy} noMessages={data.noMessages} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
           repeat={data.salesCatalog ? async (order) => {
             if (pendingSale) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
             // Typed prices and closed direct sales are repeated by hand.
@@ -1314,6 +1320,7 @@ function Orders({
           </p>}
           {(order.typedPrice || order.delivery || order.design) && <OrderAgreement order={order} action={action} busy={busy}
             files={data.quotations.find((quote) => quote.number === order.sourceQuote?.number)?.items.flatMap((item) => item.files) ?? []} canEdit={data.permissions.includes("orders")} />}
+          {data.permissions.includes("orders") && !order.reviewOnly && <OrderFacts key={`${order.id}:${order.trouble?.at}`} order={order} action={action} busy={busy} />}
           {order.lines.map((line, index) => (
             <div key={index} className="job-line">
               <strong>
@@ -1506,6 +1513,12 @@ const auditActionLabels: Record<string, string> = {
   "order.recorded": "تسجيل طلب بسعر متفق عليه",
   "order.status.changed": "تغيير حالة طلب",
   "order.design.changed": "تغيير حالة التصميم",
+  "order.source.changed": "كتابة مصدر الطلب",
+  "order.trouble.changed": "كتابة سبب تأخير أو طباعة تاني",
+  "order.followed": "متابعة عميل بعد التسليم",
+  "customer.messages.off": "عميل مش عايز رسايل",
+  "customer.messages.on": "عميل رجع يستقبل رسايل",
+  "whatsapp.lead.source": "كتابة مصدر طلب واتساب",
   "order.job.saved": "تعديل بيانات تنفيذ طلب",
   "proof.sent": "إرسال معاينة للعميل",
   "proof.approve": "العميل وافق على المعاينة",
@@ -1522,6 +1535,8 @@ const auditActionLabels: Record<string, string> = {
   "backup.exported": "تحميل نسخة احتياطية",
   "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
+  "config.paper-fixes.applied": "اعتماد ورق المنتجات",
+  "config.sizes.saved": "كتابة مقاسات المنتجات",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
   "tracking.settings.updated": "تعديل الإعلانات والتتبّع",

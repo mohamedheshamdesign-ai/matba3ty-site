@@ -203,8 +203,29 @@ export const sectorLandings: Record<string, Landing> = {
   },
 };
 
+/** Advice for a list of «إنت بتبدأ إيه؟» that has its own. A new café reads
+ * the same advice as the restaurants page. */
+export const starterLandings: Record<string, Landing> = {
+  sweets: {
+    heading: "بتبيع حلويات من البيت؟ ابدأ كده",
+    intro: "مش محتاج علبة مطبوعة من أول يوم. ابدأ باللي يخلّي اسمك يوصل مع كل طلب، وزوّد لما شغلك يكبر.",
+    choose: [
+      { title: "البداية الموفّرة", text: "علبة سادة من أي محل تغليف، وعليها استيكر باسمك ورقمك. نفس الاستيكر ينفع على الكيس كمان." },
+      { title: "مع كل طلب", text: "كارت شكر صغير عليه حسابك وطريقة الطلب، واستيكر بتاريخ الإنتاج للأصناف اللي بتتخزّن." },
+      { title: "لما الطلبات تثبت", text: "اطبع العلبة نفسها، وابدأ بالمقاس اللي بتبيع بيه أكتر مش بكل المقاسات." },
+    ],
+    faqs: [
+      { question: "الاستيكر يتلزق فين؟", answer: "على قفلة العلبة من برّه، عشان العميل يشوف إنها ما اتفتحتش قبله. خلّيه بعيد عن الأكل نفسه." },
+      { question: "العلبة هتلمس الحلويات، أقول إيه؟", answer: "قول الصنف: ناشف زي الكحك والبسكوت، ولا فيه كريمة أو سمنة. على أساسه نتكلم على الخامة قبل الطباعة." },
+      { question: "أجهّز لرمضان والعيد إزاي؟", answer: "سيب الاستيكر باسمك بس عشان ينفع طول السنة، وحط كلام الموسم على كارت معايدة أو تاج صغير." },
+    ],
+    guides: ["paper-or-vinyl-stickers", "print-ready-file"],
+  },
+};
+
 const own = <T,>(all: Record<string, T>, id: string | undefined) => id && Object.hasOwn(all, id) ? all[id] : undefined;
 export const landingFor = (category?: string, sector?: string) => own(categoryLandings, category) ?? own(sectorLandings, sector);
+export const starterLanding = (id: string | undefined) => id === "cafe" ? sectorLandings.restaurants : own(starterLandings, id);
 export const sectorPath = (id: string) => `/products?sector=${id}`;
 
 export interface StartPrice { name: string; price: number; amount: string }

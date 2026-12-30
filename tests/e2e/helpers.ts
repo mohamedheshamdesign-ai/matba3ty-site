@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 type Group = { id: string; defaultValueId: string; values: { id: string }[] };
 
@@ -28,6 +28,12 @@ export const fakePlatforms = {
   tiktok: { enabled: true, ids: ["FAKEFAKEFAKEFAKE1234"] },
 };
 
+/** Waits until the page answers to typing. Text typed before that is thrown
+ * away when the page wakes up. */
+export async function awake(field: Locator) {
+  await expect.poll(() => field.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps")))).toBe(true);
+}
+
 /** Shows the dashboard side list, which a phone keeps behind a button. */
 export async function openMenu(page: Page) {
   await expect(page.locator(".admin-main")).toBeVisible();
@@ -38,7 +44,7 @@ export async function openMenu(page: Page) {
 const places: Record<string, string[]> = {
   "الطلبات": ["leads", "orders", "quotations", "production", "pos"],
   "العملاء": ["customers"],
-  "المنتجات": ["products", "prices", "choiceGroups", "categories"],
+  "المنتجات": ["products", "prices", "choiceGroups", "categories", "starters"],
   "شكل المتجر": ["storefront", "work", "reviews"],
   "الفلوس": ["money", "stock", "reports"],
 };

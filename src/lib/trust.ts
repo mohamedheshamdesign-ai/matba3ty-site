@@ -22,8 +22,7 @@ export function trustAnswers(settings: TrustSettings, zones = 0) {
   };
 }
 
-/** The printing time beside a price: only one the owner wrote or approved.
- * The first estimates by category stay on the cards and never come here. */
+/** The printing time beside a price: only one the owner wrote or approved. */
 export function approvedTime(
   product: Parameters<typeof turnaroundFor>[0],
   category?: { turnaroundText?: string },

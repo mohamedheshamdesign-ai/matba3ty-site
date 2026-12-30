@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Clock3, PackageCheck, RotateCcw, Wallet } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import { approvedTime, trustAnswers } from "@/lib/trust";
+import { TIME_LATER } from "@/lib/turnaround";
 import { isolateRanges } from "@/lib/display-text";
 import { imagePath } from "@/lib/product-image";
 
@@ -26,15 +27,17 @@ export function PayAndDeliver({ catalog, page }: {
   );
 }
 
-/** The approved printing time of one product, or nothing. */
+/** The printing time of one product, in the same words as its card. */
 export function LeadTime({ product, categories }: {
   product: Parameters<typeof approvedTime>[0];
   categories: PublicCatalog["categories"];
 }) {
   const time = approvedTime(product, categories.find((item) => item.id === product.categoryId));
-  return time ? (
-    <p className="lead-time"><Clock3 size={18} aria-hidden="true" /> <span>التنفيذ: <strong>{isolateRanges(time)}</strong> من اعتماد التصميم</span></p>
-  ) : null;
+  return (
+    <p className="lead-time"><Clock3 size={18} aria-hidden="true" /> {time
+      ? <span>التنفيذ: <strong>{isolateRanges(time)}</strong> من اعتماد التصميم</span>
+      : <span>{TIME_LATER}</span>}</p>
+  );
 }
 
 /** Real jobs and what customers said, in one small block. It is not on the

@@ -11,6 +11,7 @@ import type { Action, Data } from "./admin";
 import { DesignFileLinks } from "./design-file-links";
 import { RowMenu } from "./row-menu";
 import { AdminLink } from "./admin-link";
+import { SourceSelect } from "./order-run";
 import { RecordMissing } from "./record-missing";
 import { ArrowRight } from "lucide-react";
 import { leadAmountNote, leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
@@ -94,6 +95,7 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote, code:
                           {lead.customerEmail && <><dt>البريد</dt><dd dir="ltr">{lead.customerEmail}</dd></>}
                           {lead.orderRef && <><dt>رقم الطلب</dt><dd dir="ltr">{lead.orderRef}</dd></>}
                           <dt>داس من</dt><dd>{origins[lead.origin] ?? lead.origin}{lead.page && <> <bdi dir="ltr">{lead.page}</bdi></>}</dd>
+                          <dt>عرفنا منين</dt><dd><SourceSelect value={lead.cameFrom} label={`عرفنا منين: طلب ${name}`} disabled={busy} onPick={(cameFrom) => void action(() => api("admin/whatsapp-leads", { id: lead.id, cameFrom }, "PATCH"), "اتكتب المصدر.")} /></dd>
                           {(lead.source || lead.referrer) && <><dt>جه من</dt><dd dir="ltr">{[lead.source, lead.referrer].filter(Boolean).join(" · ")}</dd></>}
                         </dl>
                       </details>

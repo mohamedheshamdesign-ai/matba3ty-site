@@ -195,7 +195,7 @@ describe("I-2/I-6/I-24: head, quote picker, alt and sitemap", () => {
 
   it("alt text has no templated quality claim and cover fallback is Arabic", () => {
     expect(fixImageAlt("علب مطبوعة بجودة عالية من مطبعتي في مصر"))
-      .toBe("علب مطبوعة من مطبعتي في مصر");
+      .toBe("علب من مطبعتي");
     const storefront = read("src/components/v2/storefront.tsx");
     expect(storefront).toContain("`صورة ${product.name} من مطبعتي`");
     for (const file of ["src/lib/vistaprint-catalog.ts", "src/lib/product-image.ts"])

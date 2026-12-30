@@ -98,7 +98,8 @@ test("WhatsApp leads record complete details; owner always sees them, staff need
 
   // Owner sees everything always, even with no explicit permissions stored.
   const owner = await adminState(fixture.actor);
-  expect(owner.whatsappLeads).toEqual([lead]);
+  // The link said it was an advert, so nobody has to write it.
+  expect(owner.whatsappLeads).toEqual([{ ...lead, cameFrom: "ad" }]);
   expect(owner.permissions).toContain("leads");
 
   // Sales without the leads grant sees no lead records.
@@ -112,6 +113,6 @@ test("WhatsApp leads record complete details; owner always sees them, staff need
   fixture.actor = { ...fixture.actor, permissions: ["orders", "leads"] };
   fixture.state.staff = [fixture.actor];
   const authorized = await adminState(fixture.actor);
-  expect(authorized.whatsappLeads).toEqual([lead]);
+  expect(authorized.whatsappLeads).toEqual([{ ...lead, cameFrom: "ad" }]);
   expect(authorized.permissions).toContain("leads");
 });

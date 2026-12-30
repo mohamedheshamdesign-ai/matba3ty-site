@@ -52,7 +52,7 @@ test("sales desk signs in from localhost, resumes a file and prints only its sel
   await openOrder(page, number);
   await page.locator(".production-details > summary").click();
   for (const kind of ["job", "invoice", "quote"]) {
-    await page.locator('.invoice select[aria-label]').selectOption(kind);
+    await page.locator('.invoice').getByLabel("المستند", { exact: true }).selectOption(kind);
     await page.emulateMedia({ media: "print" });
     await expect(page.locator(".print-sheet")).toBeVisible();
     await expect(page.locator(".admin-sidebar")).toBeHidden();

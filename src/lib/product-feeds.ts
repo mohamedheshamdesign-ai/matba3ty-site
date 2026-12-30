@@ -30,6 +30,8 @@ export const feedReasons: Record<FeedReason, string> = {
 
 const mainPicture = (product: Product) => ownPictures(product)[0] ?? "";
 function approvedPrice(config: ShopConfig, product: Product) {
+  // «يبدأ من» is not a price somebody can order at, approved or not.
+  if (product.saleMode === "quote") return null;
   return config.settings.pricesVerified || isApprovedSlug(product.slug) ? shownStart(config, product) : approvedStart(config, product);
 }
 /** «كروت شخصية – 100 كارت»: the price is for a pack, so the title says which. */

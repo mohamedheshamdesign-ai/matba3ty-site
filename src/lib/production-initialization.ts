@@ -2,7 +2,7 @@ import { z } from "zod";
 import { importedConfig } from "./catalog-import";
 import {
   categorySchema, choiceGroupSchema, configSchema, discountSchema, finishingSchema, machineSchema,
-  paperSchema, productSchema, reviewSchema, settingsSchema, shippingSchema, sizeSchema, workSchema,
+  paperSchema, productSchema, reviewSchema, settingsSchema, shippingSchema, sizeSchema, starterSchema, workSchema,
   type ShopConfig,
 } from "./schema";
 import { defaultChoiceGroups, type CustomerChoiceGroup } from "./customer-choices";
@@ -16,6 +16,7 @@ import {
   seededQuantities, seededStartingPrices,
 } from "./launch-prices";
 import { defaultAutoPricing } from "./schema";
+import { defaultStarters } from "./starters";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
 import { applyChoiceFit20261229 } from "./choice-fit";
@@ -1703,6 +1704,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     work: Array.isArray(stored.work) ? stored.work : [],
     reviews: Array.isArray(stored.reviews) ? stored.reviews : [],
+    ...(Array.isArray(stored.starters) && { starters: stored.starters }),
     settings: { ...defaults.settings, ...storedSettings },
   };
   const parsed = configSchema.safeParse(candidate);
@@ -1763,6 +1765,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     discounts,
     work: dedupeBy(validItems(stored.work, workSchema), item => item.id),
     reviews: dedupeBy(validItems(stored.reviews, reviewSchema), item => item.id),
+    starters: Array.isArray(stored.starters) ? dedupeBy(validItems(stored.starters, starterSchema), item => item.id) : structuredClone(defaultStarters),
     settings: { ...defaults.settings },
   };
   for (const [key, schema] of Object.entries(settingsSchema.shape)) {

@@ -29,7 +29,7 @@ import { lock, secretsKey, unlock } from "../src/lib/tracking/secrets";
 import { buildRequest, egyptianPhone, hashedPhone, sendOut, type Outgoing } from "../src/lib/tracking/senders";
 import { forgetVisitor, reportEvent, reportLead, reportSale, rowsFor, saleId, saleReached, sendWaiting, visitorOf } from "../src/lib/tracking/server";
 import { campaignTable, removeSecret, retryEvent, saveSecret, saveTracking, settingsVersion, testPlatform, trackingAdmin } from "../src/lib/tracking/admin";
-import { defaultTracking, publicTracking, readTracking, trackingSchema, verificationToken, type TrackingSettings } from "../src/lib/tracking/settings";
+import { cleanId, defaultTracking, publicTracking, readTracking, trackingSchema, verificationToken, type TrackingSettings } from "../src/lib/tracking/settings";
 import { TablesMissing, trackingStore } from "../src/lib/tracking/store";
 import { siteVerification } from "../src/components/root-document";
 import { shopBackup } from "../src/lib/backup";
@@ -510,3 +510,10 @@ test("the database file runs twice and keeps the public out", async () => {
     }
   } finally { await base.close(); }
 }, 30_000);
+
+test("a pasted number loses the hidden marks of an Arabic page", () => {
+  expect(cleanId("meta", "\u200e1217795560799087\u200f")).toBe("1217795560799087");
+  expect(cleanId("meta", "\u2068 1217 7955 6079 9087 \u2069\ufeff")).toBe("1217795560799087");
+  expect(cleanId("meta", "١٢١٧٧٩٥٥٦٠٧٩٩٠٨٧")).toBe("1217795560799087");
+  expect(cleanId("ga4", "\u200fg-abc1234567")).toBe("G-ABC1234567");
+});

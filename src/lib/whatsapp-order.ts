@@ -98,6 +98,8 @@ export interface WhatsAppProductOrder {
   quantity?: number;
   quantityLabel?: string;
   price?: number | null;
+  /** «يبدأ من 1200 جنيه للوحدة 80×200 سم», when only a starting price is shown. */
+  priceFrom?: string;
   /** True while owner prices are unverified: say so honestly. */
   preliminary?: boolean;
   sourceRef?: string;
@@ -122,6 +124,11 @@ function amounts(print: number, preliminary: boolean | undefined, summary: CartS
   ];
 }
 
+/** What is still open. A price whose every part is approved is not asked about
+ * again. */
+const closing = (priceSettled: boolean) =>
+  `برجاء تأكيد ${priceSettled ? "" : "السعر النهائي و"}طريقة الدفع وموعد التسليم.`;
+
 /** Ready WhatsApp order message for a detailed-price product (UX-01):
  * product, chosen options, quantity and the shown price. */
 export const DESIGN_PLACEHOLDER = "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).";
@@ -131,28 +138,46 @@ function tidyOption(text: string): string {
   return text.replace(/وش\s*\/\s*وش وضهر\s*:/g, "الطباعة:").trim();
 }
 
+/** Two names for the same choice, so an old description beside the customer's
+ * own pick is recognised as a second answer to it. */
+const sameChoice: [string, RegExp][] = [
+  ["paper", /^(نوع الورق|ورق الكروت|خامة الطباعة)/], ["size", /^(المقاس|مقاس الوجه)/], ["quantity", /^الكمية/],
+  ["sides", /^(الطباعة|شكل الطباعة)/], ["cover", /^(الحماية|طبقة الحماية)/],
+  ["sticker", /^(خامة الاستيكر|نوع الإستكر|نوع الفينيل)/], ["pages", /^عدد الصفح/],
+];
+const choiceOf = (option: string) => sameChoice.find(([, name]) => name.test(option))?.[0] ??
+  (option.includes(":") ? option.split(":")[0].trim() : option);
+/** One value for each choice: what the customer picked leads the list, and a
+ * second value for it is never printed. */
+function oneValueEach(options: string[]): string[] {
+  const seen = new Set<string>();
+  return options.filter((option) => { const choice = choiceOf(option); return !seen.has(choice) && !!seen.add(choice); });
+}
+
 export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string {
   const parts = ["أهلًا مطبعتي 👋", "", `محتاج أطلب *${order.productName}*.`];
-  const quantityText = order.quantityLabel || (order.quantity ? `${order.quantity} قطعة` : "");
+  // A description with no number in it is not a quantity.
+  const label = /[0-9٠-٩]/.test(order.quantityLabel ?? "") ? order.quantityLabel : "";
+  const quantityText = label || (order.quantity ? `${order.quantity} قطعة` : "");
   const quantityDigits = quantityText.replace(/[^0-9٠-٩]/g, "");
-  const options = (order.options ?? "")
+  const options = oneValueEach((order.options ?? "")
     .split(" · ")
     .map(tidyOption)
-    .filter(Boolean)
+    .filter(Boolean))
     // the quantity gets its own line, so drop a duplicate quantity option
     .filter((opt) => !(quantityDigits && opt.replace(/[^0-9٠-٩]/g, "") === quantityDigits && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
   if (options.length || quantityText) {
     parts.push("", "*مواصفات الطلب:*");
     for (const opt of options) parts.push(`• ${opt}`);
-    if (quantityText) parts.push(`• الكمية: ${quantityText}`);
+    if (quantityText && !options.some((opt) => choiceOf(opt) === "quantity")) parts.push(`• الكمية: ${quantityText}`);
   }
   parts.push("");
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
     parts.push(...amounts(order.price, order.preliminary, order.summary));
-  else parts.push("*السعر:* محتاج تأكيد على واتساب");
+  else parts.push(`*السعر:* ${order.priceFrom ? `${order.priceFrom}، و` : ""}محتاج تأكيد على واتساب`);
   parts.push(order.design?.trim() ? `التصميم: ${order.design.trim()}.` : DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
-  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  parts.push("", closing(typeof order.price === "number" && Number.isFinite(order.price) && !order.preliminary));
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
 }
@@ -189,10 +214,10 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
   let hasQuote = false;
   order.lines.forEach((line, index) => {
     parts.push("", `*${index + 1}. ${line.productName}*`);
-    const options = (line.options ?? "").split(" · ").map(tidyOption).filter(Boolean)
+    const options = oneValueEach((line.options ?? "").split(" · ").map(tidyOption).filter(Boolean))
       .filter((opt) => !(opt.replace(/[^0-9٠-٩]/g, "") === String(line.quantity) && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
     for (const opt of options) parts.push(`• ${opt}`);
-    parts.push(`• الكمية: ${line.quantity} قطعة`);
+    if (!options.some((opt) => choiceOf(opt) === "quantity")) parts.push(`• الكمية: ${line.quantity} قطعة`);
     if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);
     if (line.price !== null && Number.isFinite(line.price) && line.price > 0) {
       total = addMoney(total, line.price) ?? total;
@@ -211,7 +236,7 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
     parts.push(...amounts(total, anyPreliminary, order.summary, hasQuote ? " (من غير البنود اللي سعرها بيتأكد)" : ""));
   else parts.push("*الإجمالي:* محتاج تأكيد على واتساب");
   parts.push(...customerLines(order.customer));
-  parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");
+  parts.push("", closing(total > 0 && !hasQuote && !anyPreliminary));
   if (order.sourceRef) parts.push("", `المصدر: ${order.sourceRef}`);
   return parts.join("\n");
 }

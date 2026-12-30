@@ -3,10 +3,10 @@
 // One line for each customer, and one page behind it: how to reach them,
 // what they still owe, and what they ordered before.
 import { useState } from "react";
-import { egp } from "@/lib/client";
+import { api, egp, normalizePhone } from "@/lib/client";
 import { statusName } from "@/lib/order-status";
 import { AdminLink } from "./admin-link";
-import type { Data } from "./admin";
+import type { Action, Data } from "./admin";
 import { Figure } from "./money";
 import { waLink } from "./lead-list";
 import { EditPage, RowMenu } from "./row-menu";
@@ -33,7 +33,8 @@ function customersOf(orders: Order[], quotes: Quote[]) {
   return [...map.values()].sort((a, b) => b.last.localeCompare(a.last));
 }
 
-export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
+export function CustomerList({ orders, quotes, open, repeat, openPhone, noMessages, action, busy }: {
+  noMessages: string[]; action: Action; busy: boolean;
   orders: Order[]; quotes: Quote[]; openPhone?: string;
   open: (section: "orders" | "quotations", target: QueueTarget) => void;
   repeat?: (order: Order) => void;
@@ -44,7 +45,7 @@ export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
   const [owing, setOwing] = useState(false);
   const customers = customersOf(orders, quotes);
   const current = customers.find((customer) => customer.phone === phone);
-  if (current) return <CustomerPage customer={current} open={open} repeat={repeat} back={() => setPhone(undefined)} />;
+  if (current) return <CustomerPage customer={current} quiet={noMessages.includes(normalizePhone(current.phone))} action={action} busy={busy} open={open} repeat={repeat} back={() => setPhone(undefined)} />;
   const restOf = (customer: Customer) => sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
   const debtors = customers.filter((customer) => restOf(customer) > 0);
   const visible = (owing ? [...debtors].sort((a, b) => restOf(b) - restOf(a)) : customers).filter((customer) =>
@@ -85,7 +86,8 @@ export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
   );
 }
 
-function CustomerPage({ customer, open, repeat, back }: {
+function CustomerPage({ customer, open, repeat, back, quiet, action, busy }: {
+  quiet: boolean; action: Action; busy: boolean;
   customer: Customer; back: () => void;
   open: (section: "orders" | "quotations", target: QueueTarget) => void; repeat?: (order: Order) => void;
 }) {
@@ -99,6 +101,8 @@ function CustomerPage({ customer, open, repeat, back }: {
         <p><bdi dir="ltr">{customer.phone}</bdi>{address && <><br />{address}</>}{customer.names.length > 1 && <><br /><small>أسماء تانية بنفس الرقم: {customer.names.slice(0, -1).join("، ")}</small></>}</p>
         {chat && <a className="lead-reply" href={chat} target="_blank" rel="noreferrer"><WhatsAppIcon size={18} />كلّمه على واتساب</a>}
       </div>
+      <label className="check-line"><input type="checkbox" checked={quiet} disabled={busy}
+        onChange={() => void action(() => api("admin/customers", { phone: customer.phone, noMessages: !quiet }, "PATCH"), quiet ? "رجع يظهر في المتابعة." : "تمام، مش هيظهر في «محتاجين متابعة».")} />مش عايز رسايل</label>
       <div className="figures">
         <Figure label="طلبات" value={real.length} />
         <Figure label="إجمالي شغله" value={<bdi>{egp(sum(real, (order) => order.total))}</bdi>} />

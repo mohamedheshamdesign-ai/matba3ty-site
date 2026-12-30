@@ -9,7 +9,7 @@ import { homeFaqSchema, visibleHomeFaq } from "../src/lib/home-faq";
 import { publicPaths, sitemapEntries } from "../src/lib/discoverability";
 import type { PublicCatalog } from "../src/lib/pricing";
 import { cartTiersFor, canStepCartTier, stepCartTier } from "../src/lib/cart-tiers";
-import { turnaroundFor, turnaroundLabel } from "../src/lib/turnaround";
+import { turnaroundFor } from "../src/lib/turnaround";
 import {
   buildWhatsAppCartMessage,
   buildWhatsAppProductMessage,
@@ -79,7 +79,7 @@ describe("home FAQ schema comes from the visible FAQ array", () => {
     });
     expect(JSON.stringify(anchored)).toContain("200 جنيه للمية");
     expect(JSON.stringify(anchored)).toContain("310 جنيه للمية");
-    expect(JSON.stringify(schema)).toContain("مكتوب على كارت كل منتج");
+    expect(JSON.stringify(schema)).toContain("لو مش مكتوب، بنأكده معاك على واتساب");
   });
 
   it("owner FAQ replaces the default in both places", () => {
@@ -173,11 +173,7 @@ describe("cart quantity steps through real tiers", () => {
 
 describe("flyer turnaround wording", () => {
   it("confirms on WhatsApp without repeating the phrase", () => {
-    const label = turnaroundLabel(
-      turnaroundFor({ categoryId: "flyers-brochures", slug: "flyers" }),
-    );
-    expect(label).toContain("يُؤكد على واتساب حسب الشغل");
-    expect(label.match(/يُؤكد على واتساب/g)).toHaveLength(1);
+    expect(turnaroundFor({ categoryId: "flyers-brochures", slug: "flyers" }).text).toBe("الميعاد بنأكده معاك");
     // Mohamed 2026-12-25: turnaround only on the card, not in policies.
     const policies = read("src/app/(ar)/policies/page.tsx");
     expect(policies).not.toContain("وقت التنفيذ");

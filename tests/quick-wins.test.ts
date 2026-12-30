@@ -39,9 +39,14 @@ describe("quick wins 2026-12-20", () => {
     expect(fixProductName("فيليكس ( بانر مضئ )")).toBe("فليكس (بانر مضيء)");
     expect(fixProductName("اكلاشيهات (أختام)")).toBe("أكلاشيهات (أختام)");
     expect(fixImageAlt("علب مطبوعة مطبوعة بجودة عالية من مطبعتي في مصر"))
-      .toBe("علب مطبوعة من مطبعتي في مصر");
+      .toBe("علب من مطبعتي");
+    // The owner's own wording: no adjective whose gender can be wrong.
+    expect(fixImageAlt("علب مطبوعة مطبوعة من مطبعتي", "علب مطبوعة")).toBe("علب مطبوعة من مطبعتي");
+    expect(fixImageAlt("استيكر مطبوعة من مطبعتي في مصر", "استيكر")).toBe("استيكر من مطبعتي");
+    expect(fixImageAlt("منيو مطبوعة من مطبعتي في مصر", "منيو")).toBe("منيو من مطبعتي");
+    expect(fixImageAlt("كروت سودا على ترابيزة خشب", "كروت")).toBe("كروت سودا على ترابيزة خشب");
     expect(arabicImageAlt("تصميم لوجو")).not.toContain("مطبوعة");
-    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة من مطبعتي في مصر");
+    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة من مطبعتي");
   });
 
   it("WhatsApp product message asks about the artwork", () => {
@@ -72,7 +77,7 @@ describe("quick wins 2026-12-20", () => {
     expect(store).toContain("{catalog.cartOpen && (");
     expect(store).not.toContain('className="mobile-track"');
     expect(store).toContain("trust-strip-list");
-    expect(read("src/lib/home-copy.ts")).toContain("أسرع طباعة بدون تعقيد");
+    expect(read("src/lib/home-copy.ts")).toContain("الطباعة من غير تعقيد");
     expect(store).not.toContain("موصى به");
   });
 
@@ -108,26 +113,22 @@ describe("quick wins 2026-12-20", () => {
   });
 });
 
-import { turnaroundFor, turnaroundLabel, SEEDED_TURNAROUND } from "../src/lib/turnaround";
+import { turnaroundFor } from "../src/lib/turnaround";
 describe("audit round 2", () => {
-  it("seeded turnaround is preliminary and owner text wins", () => {
-    expect(SEEDED_TURNAROUND.cards).toBe("24–48 ساعة");
-    expect(SEEDED_TURNAROUND.packaging).toBe("5–7 أيام عمل");
-    const seeded = turnaroundFor({ categoryId: "cards" });
-    expect(seeded.preliminary).toBe(true);
-    // Mohamed 2026-12-25: no preliminary wording; card shows the time only.
-    expect(turnaroundLabel(seeded)).toBe("24–48 ساعة");
-    expect(turnaroundLabel(seeded)).not.toContain("مبدئي");
+  it("an unapproved time is never shown as a promise, and owner text wins", () => {
+    // Review of 2026-12-30: the card says what the page says.
+    for (const categoryId of ["cards", "packaging", "large-format"])
+      expect(turnaroundFor({ categoryId })).toEqual({ text: "الميعاد بنأكده معاك", preliminary: true });
     const own = turnaroundFor({ categoryId: "cards", turnaroundText: "يومين" });
     expect(own).toEqual({ text: "يومين", preliminary: false });
     const categoryOwn = turnaroundFor({ categoryId: "cards" }, { turnaroundText: "أسبوع" });
     expect(categoryOwn.preliminary).toBe(false);
-    expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toContain("يُؤكد على واتساب");
+    expect(turnaroundFor({ categoryId: "unknown", saleMode: "quote" }).text).toBe("الميعاد بنأكده معاك");
     // Owner-approved 2026-12-22: cards 24-48h is a promise, flyers confirm.
     expect(turnaroundFor({ categoryId: "cards", slug: "business-cards" }))
       .toEqual({ text: "24–48 ساعة", preliminary: false });
     expect(turnaroundFor({ categoryId: "flyers-brochures", slug: "flyers" }).text)
-      .toContain("يُؤكد على واتساب");
+      .toBe("الميعاد بنأكده معاك");
   });
   it("add-on delta states its unit and offline bar never mentions payment", () => {
     expect(read("src/components/v2/choices.tsx")).toContain("تقريبي، وبيتحسب على إجمالي الطلب كله");

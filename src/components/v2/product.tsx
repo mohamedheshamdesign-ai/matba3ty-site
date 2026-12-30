@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, ShoppingBag } from "lucide-react";
+import { ClipboardList, ShieldCheck, ShoppingBag } from "lucide-react";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
 import { saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
+import { sizeOption } from "@/lib/size-text";
+import { approvedLine } from "@/lib/approved-prices";
 import { egp } from "@/lib/client";
 import { combinationPriceFor } from "@/lib/combination-price";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
@@ -308,15 +310,18 @@ export function ProductConfigurator({ catalog, product }: {
   const checking = !quoteMode && !answer;
   const unreachable = Boolean(answer?.failed) && price === null;
   const priceOnWhatsApp = quoteMode || (price === null && !checking && !unreachable && !stale);
-  // Until the server confirms this exact line, nothing is called final.
-  const preliminary = answer?.result?.status === "priced" ? answer.result.preliminary : true;
+  // The server says whether this exact line is approved. Before it answers, only
+  // the approved starting line itself is known to be, so the first message and
+  // the one a second later use the same words.
+  const preliminary = answer?.result?.status === "priced" ? answer.result.preliminary
+    : answer?.failed ? true : !approvedLine(product, catalog.settings.pricesVerified, price, line.quantity);
   const quantity = answer?.result?.quantity ?? line.quantity;
   // One pack that only says "as you ask" is not a choice: the size and the
   // quantity above already carry the answer.
   const openPack = product.packs?.length === 1 && /حسب طلبك/.test(product.packs[0].name);
   const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
   const optionsText = answer?.result?.options ||
-    [product.pricedSize && `المقاس: ${product.pricedSize}`, ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
+    [sizeOption(product), ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
   const pricedSize = readPrintSize(product.pricedSize);
   // Only a size written in numbers can be compared with the uploaded page.
@@ -432,12 +437,14 @@ export function ProductConfigurator({ catalog, product }: {
   const whatsapp = catalog.settings.whatsapp;
   // Another answer to the design question leaves its files out of the order.
   const sentFiles = design === "ready" ? files : [];
+  const startInfo = quoteMode ? startingPriceInfo(product) : null;
   const orderHref = whatsapp ? whatsappProductUrl(whatsapp, {
     productName: product.name,
     options: optionsText,
     quantity: hasQuantity && !product.listed ? quantity : undefined,
     quantityLabel: product.listed ? pack?.name : undefined,
     price,
+    priceFrom: startInfo ? `يبدأ من ${startInfo.price.toLocaleString("en-US")} جنيه ${startInfo.basis}` : undefined,
     preliminary,
     customer,
     summary,
@@ -514,7 +521,6 @@ export function ProductConfigurator({ catalog, product }: {
     }
   }
 
-  const startInfo = quoteMode ? startingPriceInfo(product) : null;
   const priceText = price !== null ? egp(price)
     : checking ? "جاري الحساب…"
     : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";
@@ -590,6 +596,7 @@ export function ProductConfigurator({ catalog, product }: {
             <strong>{quoteMode ? "السعر" : `إجمالي ${quantityText}`}</strong>
             <bdi className="price"><CountingPrice amount={price} text={priceText} /></bdi>
           </div>
+          {price !== null && preliminary && !answer?.failed && <p className="price-note">سعر مبدئي، بنأكده معاك قبل الطباعة</p>}
           <LeadTime product={product} categories={catalog.categories} />
           {price !== null && (
             <>
@@ -626,6 +633,7 @@ export function ProductConfigurator({ catalog, product }: {
         )}
         {quoteForm}
         {!stale && confirmLink}
+        {!stale && <p className="order-promise"><ShieldCheck size={20} aria-hidden="true" /> <span>{price !== null && "السعر باين قدامك، و"}بنراجع ملفك، ومش بنطبع غير لما تعتمد.</span></p>}
         {whatNext.panel}
         {!quoteMode && catalog.cartOpen && (
           <button type="button" className="button secondary" onClick={(event) => { if (cartState === "idle") void saveToCart(event.currentTarget); }}
@@ -646,7 +654,6 @@ export function ProductConfigurator({ catalog, product }: {
         )}
         <CustomerFields customer={customer}
           onChange={(next) => { setCustomer(next); saveCustomer(next); }} />
-        <small>هنجهّزلك رسالة بكل اختياراتك، والطلب بيتأكد معاك على واتساب.</small>
         {whatsapp && groups.length > 0 && (
           <small>
             عايز مواصفات مختلفة؟{" "}

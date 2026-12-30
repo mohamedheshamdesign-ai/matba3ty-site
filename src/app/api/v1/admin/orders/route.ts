@@ -15,6 +15,7 @@ import { statuses } from "@/lib/schema";
 import { after } from "next/server";
 import { notifyOwner } from "@/lib/notifications";
 import { createOrder, transition } from "@/lib/orders";
+import { orderNotes, setFollowed, setTrouble } from "@/lib/order-run";
 import { setDesign } from "@/lib/staff-orders";
 import { publishProof } from "@/lib/tracking";
 import { afterReply, reportSale } from "@/lib/tracking/server";
@@ -44,12 +45,13 @@ export async function PATCH(request: Request) {
         verifyPayment: z.literal(true).optional(),
         proofId: z.uuid().optional(),
         design: z.string().max(20).optional(),
+        ...orderNotes,
         previousProofId: z.uuid().optional(),
         reviewedFeedback: z.boolean().default(false),
       })
       .refine(
         (value) =>
-          [value.status, value.verifyPayment, value.proofId, value.design].filter(Boolean)
+          [value.status, value.verifyPayment, value.proofId, value.design, value.cameFrom, value.trouble, value.followed].filter(Boolean)
             .length === 1,
       )
       .parse(await body(request));
@@ -62,6 +64,13 @@ export async function PATCH(request: Request) {
         if (input.design) {
           setDesign(order, input.design);
           audit(state, person.name, "order.design.changed", order.number);
+          return { ok: true };
+        }
+        if (input.cameFrom || input.trouble || input.followed) {
+          if (input.cameFrom) order.cameFrom = input.cameFrom;
+          if (input.trouble) setTrouble(order, input.trouble);
+          if (input.followed) setFollowed(order, input.followed);
+          audit(state, person.name, input.cameFrom ? "order.source.changed" : input.trouble ? "order.trouble.changed" : "order.followed", order.number);
           return { ok: true };
         }
         if (input.proofId) {

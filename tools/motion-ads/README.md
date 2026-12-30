@@ -33,8 +33,8 @@ node render-all.mjs CardsLoop  # or named compositions only
 
 The template takes props `{productName, priceLine, turnaroundLine, ctaLine}` and
 renders 9:16, 1:1 and 16:9 from the same component. Only use prices Mohamed has
-approved; if a turnaround isn't approved, put the positioning line
-«أسرع طباعة بدون تعقيد» in `turnaroundLine` instead of inventing one.
+approved; `turnaroundLine` holds an
+approved time or nothing. Leave it empty rather than inventing one or putting a slogan there.
 
 ```bash
 cd ~/workspace/matba3ty-motion-assets/remotion

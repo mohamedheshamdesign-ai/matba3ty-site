@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { homeSchema } from "./home-content";
+import { defaultStarters } from "./starters";
 
 export const DEFAULT_WHATSAPP = "201515775759";
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
@@ -221,9 +222,13 @@ export const productSchema = z.object({
   /** The starting price someone knowingly approved. Written by the server
    * only. While it equals the shown price, that price may be published. */
   approvedPrice: z.union([z.literal(""), money]).optional(),
-  // Owner-set turnaround text shown near the order CTA. Empty = seeded
-  // preliminary category value («وقت تنفيذ مبدئي يُأكد على واتساب»).
+  // Owner-set turnaround text shown near the order CTA. Empty = the
+  // category's, then «الميعاد بنأكده معاك».
   turnaroundText: z.string().trim().max(120).default(""),
+  /** The finished size the written prices are for, in the owner's words. */
+  statedSize: z.string().trim().max(80).optional(),
+  /** A mug or a pen: there is no size to ask about. */
+  sizeless: z.boolean().optional(),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),
@@ -292,7 +297,7 @@ export const categorySchema = z.object({
   sortOrder: z.number().int().min(0).max(100000).default(0),
   seoTitle: z.string().trim().max(120).default(""),
   seoDescription: z.string().trim().max(300).default(""),
-  // Owner-set turnaround for the whole category; empty = seeded value.
+  // Owner-set turnaround for the whole category; empty = «الميعاد بنأكده معاك».
   turnaroundText: z.string().trim().max(120).default(""),
 });
 export const shippingSchema = z.object({ id, name: title, fee: money, enabled: z.boolean() });
@@ -321,6 +326,15 @@ export const reviewSchema = z.object({
   source: z.enum(["", ...REVIEW_SOURCES]).default(""),
   permission: z.boolean().default(false),
   visible: z.boolean().default(true),
+});
+/** One answer to «إنت بتبدأ إيه؟» and the products it opens, in order. */
+export const starterSchema = z.object({
+  id,
+  name: z.string().trim().max(60).default(""),
+  note: z.string().trim().max(200).default(""),
+  visible: z.boolean().default(true),
+  first: z.array(z.string().max(100)).max(8).default([]),
+  later: z.array(z.string().max(100)).max(8).default([]),
 });
 export const settingsSchema = z.object({
   home: homeSchema.optional(),
@@ -357,6 +371,9 @@ export const settingsSchema = z.object({
     z.literal(10),
     z.literal(25),
   ]),
+  /** Days after delivery before a customer shows under «محتاجين متابعة». */
+  followAfterDays: z.number().int().min(1).max(30).default(2),
+  followAgainDays: z.number().int().min(14).max(365).default(42),
   pricesVerified: z.boolean(),
 });
 export const configSchema = z
@@ -421,6 +438,7 @@ export const configSchema = z
     // Real work and reviews: empty until the owner adds them, never seeded.
     work: z.array(workSchema).max(60).default([]),
     reviews: z.array(reviewSchema).max(60).default([]),
+    starters: z.array(starterSchema).max(6).default(() => structuredClone(defaultStarters)),
     settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
@@ -435,6 +453,7 @@ export const configSchema = z
       config.shipping,
       config.work,
       config.reviews,
+      config.starters,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
         ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });

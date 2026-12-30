@@ -110,7 +110,8 @@ test("the size drawing follows the chosen size", async ({ page }) => {
   await page.goto("/products/printing-roll-up");
   const guide = page.locator(".size-guide");
   await expect(guide).toHaveCount(1);
-  await expect(guide.getByRole("img")).toHaveAccessibleName(/85 × 200 سم جنب شخص طوله 170/);
+  // It opens on the size its starting price is for.
+  await expect(guide.getByRole("img")).toHaveAccessibleName(/80 × 200 سم جنب شخص طوله 170/);
   await page.locator(".choice-option").filter({ hasText: "150 × 200" }).click();
   await expect(guide.getByRole("img")).toHaveAccessibleName(/150 × 200/);
   // «وسط» has no measurement, so nothing is drawn for it.

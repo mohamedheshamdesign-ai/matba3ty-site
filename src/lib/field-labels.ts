@@ -17,7 +17,7 @@ export const fieldLabels: Record<string, string> = {
   sortOrder: "ترتيب الظهور (الأصغر الأول)",
   seoTitle: "عنوان التصنيف في البحث",
   seoDescription: "وصف التصنيف في البحث",
-  turnaroundText: "وقت التنفيذ (فاضي = وقت مبدئي حسب التصنيف يُأكد على واتساب)",
+  turnaroundText: "وقت التنفيذ (لو فاضي، العميل يشوف «الميعاد بنأكده معاك»)",
   listed: "تسعير بالباقة بدل حساب الورق",
   packs: "الباقات",
   cost: "تكلفة الباقة",
@@ -79,6 +79,8 @@ export const fieldLabels: Record<string, string> = {
   transferEnabled: "تفعيل التحويل اليدوي",
   minimumOrder: "أقل طلب بالجنيه (صفر = مفيش حد أدنى)",
   freeShippingFrom: "الشحن مجاني للطلبات من كام جنيه (صفر = مفيش شحن مجاني)",
+  followAfterDays: "نسأل العميل «وصلك تمام؟» بعد التسليم بكام يوم",
+  followAgainDays: "نفكّره يطبع تاني بعد التسليم بكام يوم (42 = 6 أسابيع)",
   minJobPrice: "أقل سعر طباعة للصنف (صفر = مفيش حد أدنى)",
   roundingStep: "تقريب السعر لأقرب (صفر أو واحد = من غير تقريب)",
   pricesVerified: "اعتماد الأسعار بعد المراجعة",
@@ -99,4 +101,5 @@ export const sectionLabels: Record<string, string> = {
   priceTables: "أسعار ملف الإكسل",
   work: "من شغلنا",
   reviews: "آراء العملاء",
+  starters: "إنت بتبدأ إيه؟",
 };

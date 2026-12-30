@@ -18,8 +18,8 @@ export type AnchorPair = { cards: AnchorBase | null; flyers: AnchorBase | null }
 export const forQuantity = (quantity: number) =>
   quantity === 100 ? "للمية" : `لعدد ${quantity} قطعة`;
 
-// The time itself is written on the product card only (turnaround.ts).
-const TIME_ANSWER = "وقت التنفيذ مكتوب على كارت كل منتج، وبيتحسب من اعتماد التصميم. التوصيل وموعد التسليم بيتأكدوا معاك على واتساب حسب المحافظة والطلب.";
+// The time itself is written on the product (turnaround.ts).
+const TIME_ANSWER = "لو وقت التنفيذ مكتوب على المنتج، فهو بيتحسب من اعتماد التصميم. ولو مش مكتوب، بنأكده معاك على واتساب قبل ما نبدأ، ومعاه ميعاد التوصيل لمحافظتك.";
 
 const priceAnswer = (anchors?: AnchorPair | null) =>
   anchors?.cards && anchors?.flyers

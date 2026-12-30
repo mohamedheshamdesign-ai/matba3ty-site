@@ -12,6 +12,7 @@ import { ProductDetailsSection } from "@/components/product-details";
 import { WhatsAppLeadLink } from "@/components/whatsapp-lead-link";
 import listings from "@/lib/listings.json";
 import { egp } from "@/lib/client";
+import { SIZE_NOTE } from "@/lib/size-text";
 import { description, shortBasis, startingPriceInfo } from "@/lib/discovery";
 import { productData, productInfo, productSummary, translated } from "@/lib/discoverability";
 import { categoryPath } from "@/lib/categories";
@@ -102,6 +103,7 @@ export default async function ProductPage({ params }: Props) {
               <p className="config-start">
                 {product.saleMode === "quote" ? "يبدأ من" : "ابتداءً من"} <strong><bdi>{egp(start.price)}</bdi></strong> · {shortBasis(start.basis)}
                 {product.pricedSize && <> · مقاس {product.pricedSize}</>}
+                {product.sizeUnconfirmed && <> · {SIZE_NOTE}</>}
               </p>
             )}
           </div>

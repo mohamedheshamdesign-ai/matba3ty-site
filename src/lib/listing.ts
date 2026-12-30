@@ -7,6 +7,7 @@ import {
   startingPriceInfo,
   type Listing,
 } from "./discovery";
+import { shortSize } from "./size-text";
 import { cheapestCombination } from "./combination-price";
 import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
@@ -53,13 +54,15 @@ export interface CardItem {
   /** Slowest end of the turnaround range in days, when it states one. */
   turnaroundDays?: number;
   price: CardPrice | null;
+  /** The size that price is for: «A5», «9 × 5 سم». */
+  size?: string;
   /** Piece quantities the customer can pick (search link + qty filter). */
   quantities: number[];
 }
 
 type CatalogItem = PublicCatalog["products"][number] | Listing;
 
-/** "24–48 ساعة" -> 2, "2–3 أيام عمل" -> 3, "يُؤكد على واتساب" -> undefined. */
+/** "24–48 ساعة" -> 2, "2–3 أيام عمل" -> 3, «الميعاد بنأكده معاك» -> undefined. */
 export function turnaroundDays(text: string): number | undefined {
   const normalized = text.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15));
   const numbers = [...normalized.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
@@ -103,6 +106,7 @@ export function cardItem(
           ...(info.perPiece ? { perPiece: info.perPiece } : {}),
         }
       : null,
+    ...(info && item.pricedSize ? { size: shortSize(item.pricedSize) } : {}),
     quantities: quantityOptions(item),
   };
 }
@@ -130,6 +134,8 @@ export interface ListingQuery {
 export interface ListingPage {
   items: CardItem[];
   total: number;
+  /** Products in this list with a written time; the time filter needs some. */
+  timed: number;
   /** Known products to offer when a search finds nothing. */
   suggestions?: CardItem[];
   /** The ready set of the opened sector, when every price in it is approved. */
@@ -171,6 +177,11 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
     const kept = new Set(items.map((item) => item.id));
     items = searchCatalog(all, query.q).filter((item) => kept.has(item.id));
   }
+  else if (sector?.leadIds) {
+    const place = (id: string) => sector.leadIds!.indexOf(id) + 1 || Infinity;
+    // Equal places keep the catalogue's own order.
+    items.sort((a, b) => place(a.id) === place(b.id) ? 0 : place(a.id) - place(b.id));
+  }
   const cards = items.map((item) => cardItem(item, catalog));
   const visible = query.maxDays
     ? cards.filter((card) => card.turnaroundDays !== undefined && card.turnaroundDays <= query.maxDays!)
@@ -195,11 +206,25 @@ export function listingPage(catalog: PublicCatalog, query: ListingQuery): Listin
   return {
     items: visible.slice(offset, offset + limit),
     total: visible.length,
+    timed: cards.filter((card) => card.turnaroundDays !== undefined).length,
     ...(sector && !offset && { bundle: bundleFor(catalog, sector.id) }),
     ...(query.q && !visible.length && {
       suggestions: homeSlice(catalog, { featured: [], count: 6 }).featured,
     }),
   };
+}
+
+export interface StarterList { id: string; name: string; note: string; first: CardItem[]; later: CardItem[] }
+/** One «إنت بتبدأ إيه؟» list with its cards, in the owner's order. */
+export function starterList(catalog: PublicCatalog, id: string | undefined): StarterList | undefined {
+  const starter = catalog.starters.find((item) => item.id === id);
+  if (!starter) return undefined;
+  const all = [
+    ...catalog.products.map((item) => ({ ...item, instant: catalog.checkoutOpen })),
+    ...catalog.inquiries.map((item) => ({ ...item, instant: false })),
+  ];
+  const cards = (ids: string[]) => ids.flatMap((wanted) => all.find((item) => item.id === wanted) ?? []).map((item) => cardItem(item, catalog));
+  return { ...starter, first: cards(starter.first), later: cards(starter.later) };
 }
 
 /** Parse and clamp listing params from a URL (shared by page + API route).
@@ -335,6 +360,8 @@ export function shellCatalog(catalog: PublicCatalog): PublicCatalog {
     // Only the product and about pages show these, through proofFor.
     work: [],
     reviews: [],
+    // Only the products page opens with these.
+    starters: [],
     categories: catalog.categories.filter((c) =>
       all.some((p) => p.categoryId === c.id || p.otherCategories.includes(c.id)),
     ),

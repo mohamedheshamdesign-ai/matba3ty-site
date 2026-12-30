@@ -2,6 +2,7 @@ import "server-only";
 import Decimal from "decimal.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { sourceIds, sourceOfLead } from "./customer-source";
 import { fixProductName } from "./display-text";
 import { plainNumber } from "./number-input";
 import { deliveryWays, designStates } from "./order-status";
@@ -49,6 +50,7 @@ const orderInput = z.strictObject({
   deposit: z.union([z.literal(""), amount]).default(""),
   due: z.union([z.literal(""), z.iso.date()]).default(""),
   design: z.enum(keysOf(designStates)),
+  cameFrom: z.enum(sourceIds).optional(),
   notes: z.string().trim().max(1000).default(""),
   lines: z.array(z.strictObject({ ...item, price: amount, uploadId: z.uuid().optional() })).min(1).max(20),
 });
@@ -183,7 +185,16 @@ export function createStaffOrder(state: State, raw: unknown, sessionHash: string
     .filter(({ id }) => !quoted.has(id));
   const token = randomBytes(32).toString("hex");
   const now = new Date().toISOString();
+  const press = from ?? (quote && leadsOf(state, quote.number)[0]);
+  const cameFrom = input.cameFrom ?? (press && sourceOfLead(press));
   const order: Order = {
+    ...(cameFrom && { cameFrom }),
+    // A design that came with the press arrived then. One the shop makes
+    // itself has nothing to wait for.
+    steps: {
+      ...(press && { lead: press.createdAt }),
+      ...(input.design !== "waiting" && { design: customerFiles.length && press ? press.createdAt : now }),
+    },
     // Staff wrote it down, so it is a real order on the public shop as well.
     ...((isPrelaunch() || quote?.prelaunch) && { prelaunch: true as const, open: true as const }),
     ...(quote && { sourceQuote: { number: quote.number, version: quote.version } }),
@@ -313,6 +324,7 @@ export function setDesign(order: Order, raw: unknown) {
   if (["ready", "shipped", "delivered", "cancelled"].includes(order.status))
     throw new HttpError(409, "الطلب عدّى مرحلة التصميم.");
   order.design = z.enum(keysOf(designStates)).parse(raw);
+  if (order.design !== "waiting") order.steps = { ...order.steps, design: order.steps?.design ?? new Date().toISOString() };
 }
 
 const linkInput = z.strictObject({

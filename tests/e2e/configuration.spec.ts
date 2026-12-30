@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./staff-fixture";
+import { awake } from "./helpers";
 import axe from "axe-core";
 
 declare global {
@@ -92,6 +93,7 @@ test('the buyer sees that one proof covers both items before approval', async ({
 
 test('first file-free request survives a lost response without a second quotation',async({page,baseURL})=>{
   await page.goto('/quote');
+  await awake(page.locator('[name=quantity]'));
   await page.fill('[name=quantity]','250');
   await page.fill('[name=notes]','Fictional brief without artwork');
   await page.fill('[name=name]','Fictional customer');
@@ -99,6 +101,8 @@ test('first file-free request survives a lost response without a second quotatio
   await page.locator('[name=destination]').selectOption('القاهرة');
   const submit=page.locator('main button[type=submit]');
   await submit.click();
+  // The review replaces the form; pressing before it is there sends nothing.
+  await expect(page.locator('.brief-line')).toContainText('250');
   let committed='';
   let prepared=false;
   await page.route('**/api/v1/quotations',async route=>{

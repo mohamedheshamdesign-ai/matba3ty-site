@@ -19,10 +19,15 @@ import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
 import { publicAudit } from "./audit-view";
+import { sourceOfLead, sourceOfOrder } from "./customer-source";
+import { followMessage, followUps, isLate } from "./order-run";
+import type { WhatsAppLead } from "./whatsapp-leads";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
+import { withPaperFixes } from "./paper-fixes";
+import { withSizes, type SizeAnswer } from "./product-size";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
 import { costMissing, monthBooks, orderMoney } from "./books";
@@ -41,6 +46,7 @@ export const sections = [
   "settings",
   "work",
   "reviews",
+  "starters",
 ] as const;
 /** What the shop looks like and says belongs to the settings permission. */
 const sectionPermission = (section: (typeof sections)[number]): Permission =>
@@ -56,7 +62,7 @@ export function allowed(person: Staff, permission: Permission) {
 export function configVersion(config: ShopConfig) {
   return digest(JSON.stringify(config));
 }
-export function orderView(order: Order, finance: boolean, orders: boolean) {
+export function orderView(order: Order, finance: boolean, orders: boolean, lead?: WhatsAppLead) {
   if (!orders && !finance) throw new HttpError(403, "غير مسموح.");
   return {
     id: order.id, number: order.number, status: order.status,
@@ -81,6 +87,9 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     delivery: order.delivery,
     design: orders ? order.design : undefined,
     deposit: order.deposit,
+    cameFrom: orders ? sourceOfOrder(order, lead) : undefined,
+    trouble: orders ? order.trouble : undefined,
+    late: isLate(order),
     designFiles: orders ? order.designFiles : undefined,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
@@ -164,6 +173,7 @@ export async function adminState(actor: Staff) {
   const orders = allowed(person, "orders");
   // Review-only orders never count as sales, in the report or in the month.
   const real = state.orders.filter((order) => !reviewOnly(order));
+  const leads = new Map((state.whatsappLeads ?? []).map((lead) => [lead.id, lead]));
   return {
     salesCatalog: allowed(person, "orders")
       ? publicCatalog(state.config, canAcceptRequests(state))
@@ -177,7 +187,7 @@ export async function adminState(actor: Staff) {
     // Complete lead records (name/phone/source included) for the owner —
     // who always passes — and for staff the owner granted "leads" to.
     whatsappLeads: allowed(person, "leads")
-      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200)
+      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200).map((lead) => ({ ...lead, cameFrom: sourceOfLead(lead) }))
       : [],
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -200,8 +210,10 @@ export async function adminState(actor: Staff) {
         : undefined,
     orders:
       orders || finance
-        ? state.orders.map((order) => orderView(order, finance, orders))
+        ? state.orders.map((order) => orderView(order, finance, orders, order.leadId ? leads.get(order.leadId) : undefined))
         : [],
+    followUps: orders ? followUps(state, state.config.settings).map((item) => ({ ...item, message: followMessage(item) })) : [],
+    noMessages: orders ? state.noMessages ?? [] : [],
     staff: allowed(person, "staff") ? state.staff : [],
     /** Accounts that set up the second step, so the owner can switch it off for
      * somebody who lost their phone. One left half way is listed too: lifting
@@ -446,13 +458,25 @@ export async function updateSection(
 }
 /** Save approved name and text corrections in one step. Only the keys travel:
  * the new words are worked out here, and nothing else in the record changes. */
-export async function applyCopyFixes(person: Staff, keys: string[], version: string) {
+export const applyCopyFixes = (person: Staff, keys: string[], version: string) =>
+  applyApproved(person, version, "config.copy-fixes.applied", (config) => withCopyFixes(config, keys));
+/** The same for approved papers: which product, and which paper from its list. */
+export const applyPaperFixes = (person: Staff, picks: { key: string; paper: string }[], version: string) =>
+  applyApproved(person, version, "config.paper-fixes.applied", (config) => withPaperFixes(config, picks));
+/** Sizes written in one sitting, for products that already have a price. */
+export const applySizes = (person: Staff, answers: SizeAnswer[], version: string) =>
+  applyApproved(person, version, "config.sizes.saved", (config) => withSizes(config, answers));
+
+async function applyApproved(
+  person: Staff, version: string, action: string,
+  fix: (config: ShopConfig) => { config: ShopConfig; applied: unknown[] },
+) {
   authorize(person, "catalog");
   return mutate((state) => {
     currentStaff(state.staff, person, "catalog", state.authChanges);
     if (configVersion(state.config) !== version)
       throw new HttpError(409, "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع التصحيحات.");
-    const { config, applied } = withCopyFixes(state.config, keys);
+    const { config, applied } = fix(state.config);
     if (!applied.length) return { applied: 0, version };
     // A correction can be a few letters longer than the text it replaces.
     const checked = configSchema.safeParse(config);
@@ -464,7 +488,7 @@ export async function applyCopyFixes(person: Staff, keys: string[], version: str
       id: randomUUID(), date: new Date().toISOString(), actor: person.name,
       ...configChange(structuredClone(before), structuredClone(checked.data)),
     });
-    audit(state, person.name, "config.copy-fixes.applied", `${applied.length}`);
+    audit(state, person.name, action, `${applied.length}`);
     return { applied: applied.length, version: configVersion(checked.data) };
   });
 }

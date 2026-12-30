@@ -9,7 +9,7 @@ const names = {
   money: "money", stock: "stock", reports: "sales", setup: "settings", settings: "shop",
   shipping: "shipping", discounts: "coupons", ads: "ads", alerts: "alerts", staff: "team", papers: "papers",
   finishing: "finishing", sizes: "sizes", machines: "machines", priceTables: "price-tables",
-  history: "price-changes", audit: "activity",
+  history: "price-changes", audit: "activity", security: "account",
 } as const;
 export type AdminTab = keyof typeof names;
 /** Sections where one record has an address: its own number, code or id. */

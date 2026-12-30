@@ -40,6 +40,7 @@ import { adminPath, readAdminPath, type AdminPlace, type AdminTab } from "@/lib/
 import { AdminLink } from "./admin-link";
 import { AdminSearch } from "./admin-search";
 import { Alerts } from "./alerts";
+import { AccountSecurity } from "./account-security";
 import type { AdminHit } from "@/lib/admin-search";
 import { RecordMissing } from "./record-missing";
 import { ask, ConfirmDialog, type Question } from "./confirm-dialog";
@@ -123,7 +124,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
-  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
+  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit", "security"] },
 ];
 export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; start?: AdminPlace }) {
   const router = useRouter();
@@ -153,6 +154,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [askCode, setAskCode] = useState(false);
   const [menu,setMenu] = useState(false);
   const [pendingSale,setPendingSale] = useState(false);
   // The order or quote being written down. It stays open behind other pages
@@ -632,6 +634,26 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
       if (version === accessVersion.current) setBusy(false);
     }
   }
+  /** The password first, and the phone's code only for an account that asked
+   * for the second step. */
+  async function signIn(form: FormData) {
+    if (busy) return;
+    const version = accessVersion.current;
+    setBusy(true); setError("");
+    try {
+      const code = String(form.get("code") ?? "").trim();
+      const result = await api<{ codeRequired?: boolean }>("auth", { email: form.get("email"), password: form.get("password"), ...(code && { code }) });
+      if (version !== accessVersion.current) return;
+      if (result.codeRequired) { setAskCode(true); return; }
+      setAskCode(false);
+    } catch (problem) {
+      if (version === accessVersion.current) setError((problem as Error).message);
+      return;
+    } finally {
+      if (version === accessVersion.current) setBusy(false);
+    }
+    await action(async () => undefined, "أهلًا بيك.");
+  }
   async function refreshManually() {
     const editor = editorGuard.current;
     if (!(await canLeaveEditor(editor))) return;
@@ -688,15 +710,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
           aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            action(
-              () =>
-                api("auth", {
-                  email: form.get("email"),
-                  password: form.get("password"),
-                }),
-              "أهلًا بيك.",
-            );
+            void signIn(new FormData(event.currentTarget));
           }}
         >
           <label className="field">
@@ -728,6 +742,12 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
               aria-describedby={error ? "login-error" : undefined}
             />
           </label>
+          {askCode && <label className="field">
+            الكود من تطبيق التحقق
+            <input name="code" type="text" required autoFocus dir="ltr" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={40}
+              disabled={busy} aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
+            <small>الموبايل مش معاك؟ اكتب كود من أكواد الاستعادة اللي حفظتها.</small>
+          </label>}
           {error && (
             <p className="error" role="alert" id="login-error">
               {error}
@@ -819,6 +839,8 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   const place = places.find((item) => item.keys.includes(tab)) ?? places[0];
   const settingsKeys = places.at(-1)!.keys;
   if (nav.some(([key]) => settingsKeys.includes(key))) nav.push(["setup", "الإعدادات"]);
+  // Everyone reaches their own account from their name at the bottom.
+  nav.push(["security", "حسابي وأمانه"]);
   const here = nav.find(([key]) => key === tab);
   // What is waiting for an answer, on the side list and on each tab.
   const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
@@ -855,7 +877,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             // with nothing to open never renders.
             return places.map(({ label, icon: Icon, keys }) => {
               const first = keys.find((key) => nav.some(([item]) => item === key));
-              if (!first) return null;
+              if (!first || first === "security") return null;
               const here = keys.includes(tab);
               return (
                 <AdminLink key={label} to={{ tab: first }} go={() => open(first)} data-section={first} aria-current={here ? (tab === first ? "page" : "true") : undefined} className={here ? "active" : ""}>
@@ -879,6 +901,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             تحميل نسخة احتياطية
           </a>
         )}
+        <AdminLink className="text-link" to={{ tab: "security" }} go={() => open("security")}>حسابي وأمانه</AdminLink>
         <button
           className="button secondary"
           disabled={busy}
@@ -893,7 +916,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
       <main className="admin-main" id="main" data-tab={tab}>
         <header className="admin-topbar">
           <div className="admin-title">
-            {place.keys === settingsKeys && tab !== "setup" && (
+            {place.keys === settingsKeys && tab !== "setup" && nav.some(([key]) => key === "setup") && (
               <AdminLink to={{ tab: "setup" }} go={() => open("setup")} className="text-link admin-back"><ArrowRight size={16} aria-hidden="true" />الإعدادات</AdminLink>
             )}
             <h1 tabIndex={-1}>{here ? here[1] : "مش متاح لحسابك"}</h1>
@@ -957,6 +980,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
           });
         }}>رجوع لقائمة العمل</button>}
         {tab === "alerts" && data.alerts && <Alerts channels={data.alerts} />}
+        {tab === "security" && <AccountSecurity key={data.person.id} />}
         {tab === "setup" && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
@@ -1446,6 +1470,11 @@ const auditActionLabels: Record<string, string> = {
   "home.draft": "حفظ مسودة الرئيسية",
   "home.publish": "نشر الرئيسية",
   "master-data.imported": "استيراد بيانات الورق والتشطيب",
+  "account.second-step.on": "تشغيل الدخول بخطوتين",
+  "account.second-step.off": "إيقاف الدخول بخطوتين",
+  "account.second-step.codes": "أكواد استعادة جديدة",
+  "account.second-step.recovered": "دخول بكود استعادة",
+  "account.second-step.reset": "شيل الدخول بخطوتين من حساب",
   "staff.updated": "تعديل حساب",
   "staff.created": "إنشاء حساب",
   "staff.password_reset": "تغيير كلمة مرور حساب",

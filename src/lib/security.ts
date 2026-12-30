@@ -9,6 +9,7 @@ import { isStaging } from "./staging";
 import { stagingConfig } from "./staging-server";
 import { isPrelaunch } from "./prelaunch";
 import { prelaunchConfig } from "./prelaunch-server";
+import { loginEnded, missingSecondStep } from "./account-security";
 
 export class HttpError extends Error {
   constructor(
@@ -60,6 +61,13 @@ export function verifiedStaffLoginProof(
 ): boolean {
   return !!proof && /^[a-f0-9]{64}$/.test(proof) &&
     sameHash(proof, staffLoginProof(token, user));
+}
+type Jar = Awaited<ReturnType<typeof cookies>>;
+export function setLoginCookies(jar: Jar, token: string, user: Pick<User, "id" | "app_metadata">, seconds: number) {
+  const options = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict" as const, path: "/", maxAge: seconds };
+  const proof = staffLoginProof(token, user);
+  jar.set("mt_access", token, options);
+  jar.set(staffLoginCookie, proof, options);
 }
 /** `renew` starts the thirty days again, so a design uploaded today is not
  * lost with a session that began a month ago. */
@@ -117,10 +125,12 @@ export async function authenticatedStaff(
     throw new HttpError(401, "راجع البيانات وحاول تاني.");
   const proof = verifiedStaffLoginProof(jar.get(staffLoginCookie)?.value, token, user);
   if (!proof) throw new HttpError(401, "راجع البيانات وحاول تاني.");
+  if (missingSecondStep(user, token)) throw new HttpError(401, "راجع البيانات وحاول تاني.");
   // Deny restricted identities before loading any privileged shop data.
   if (passwordChangeRequired(user.app_metadata) && !options.allowPasswordChange)
     throw new HttpError(428, "غيّر كلمة المرور قبل المتابعة.");
   const state = await readState();
+  if (loginEnded(state, token)) throw new HttpError(401, "راجع البيانات وحاول تاني.");
   const person = state.staff.find(
     (item) => item.id === user.id && item.active,
   );
@@ -135,6 +145,7 @@ export async function staff(permission?: Permission): Promise<Staff> {
   authorize(person, permission);
   return person;
 }
+export const isOwner = (person: Staff) => person.role === "owner" && person.active;
 export function authorize(person: Staff, permission?: Permission) {
   if (!person.active) throw new HttpError(403, "غير مسموح.");
   const defaults: Record<Staff["role"], Permission[]> = {

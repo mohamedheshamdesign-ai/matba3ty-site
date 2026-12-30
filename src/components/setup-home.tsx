@@ -3,7 +3,7 @@
 // The settings page: every set-up section on one screen, each with a line
 // that says what it is for, instead of a long side list of bare names.
 import {
-  Bell, ChevronLeft, FileSpreadsheet, History, Layers, Megaphone, MessageCircle, Printer,
+  Bell, ChevronLeft, ShieldCheck, FileSpreadsheet, History, Layers, Megaphone, MessageCircle, Printer,
   Ruler, ScrollText, Sparkles, Store, TicketPercent, Truck, Users,
 } from "lucide-react";
 import { counted } from "@/lib/client";
@@ -12,7 +12,7 @@ import { AdminLink } from "./admin-link";
 
 export type SetupSection =
   | "settings" | "shipping" | "discounts" | "staff" | "storefront"
-  | "papers" | "finishing" | "sizes" | "machines" | "priceTables" | "ads" | "alerts" | "history" | "audit";
+  | "papers" | "finishing" | "sizes" | "machines" | "priceTables" | "ads" | "alerts" | "history" | "audit" | "security";
 
 type Row = { key: SetupSection; name: string; hint: string; icon: typeof Store; count?: (config: ShopConfig) => string };
 const groups: { title: string; note?: string; rows: Row[] }[] = [
@@ -26,6 +26,7 @@ const groups: { title: string; note?: string; rows: Row[] }[] = [
       { key: "ads", name: "الإعلانات والتتبّع", hint: "أرقام فيسبوك وجوجل وتيك توك، وكل إعلان جاب كام طلب", icon: Megaphone },
       { key: "alerts", name: "التنبيهات", hint: "رسالة على تليجرام أو البريد أول ما ييجي طلب", icon: Bell },
       { key: "staff", name: "حسابات الموظفين", hint: "مين يدخل الداشبورد، وكل واحد يشوف إيه", icon: Users },
+      { key: "security", name: "حسابي وأمانه", hint: "الدخول بخطوتين، والأجهزة اللي فاتحة حسابك", icon: ShieldCheck },
     ],
   },
   {

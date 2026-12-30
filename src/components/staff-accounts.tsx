@@ -272,6 +272,13 @@ export function StaffAccounts({ data, action, busy, editorGuard }: {
                       { label: manager ? "تعديل الصلاحيات" : "تعديل الاسم", disabled: !editable, onSelect: () => setPage({ mode: "edit", id: item.id }) },
                       ...(manager && !self && !isStaging()
                         ? [{ label: "كلمة مرور جديدة", disabled: busy, onSelect: () => setPage({ mode: "password", id: item.id }) }] : []),
+                      ...(manager && !self && data.secondStep.includes(item.id) ? [{
+                        label: "شيل الدخول بخطوتين", disabled: busy,
+                        onSelect: async () => {
+                          if (!(await ask({ title: `تشيل الدخول بخطوتين من حساب ${name}؟`, effect: "هيدخل بكلمة المرور بس لحد ما يشغّله تاني. اعملها لو موبايله ضاع واتأكدت إنه هو.", yes: "شيله" }))) return;
+                          void action(() => api("admin/staff/second-step", { id: item.id }, "DELETE"), `حساب ${name} بقى بكلمة المرور بس.`);
+                        },
+                      }] : []),
                       ...(!self ? [{
                         label: item.active ? "إيقاف الحساب" : "تشغيل الحساب", danger: item.active, disabled: !editable,
                         onSelect: async () => {
@@ -289,6 +296,7 @@ export function StaffAccounts({ data, action, busy, editorGuard }: {
         </table>
         {!visible.length && <p>مفيش حساب بالاسم ده.</p>}
       </section>
+      {manager && people.filter((item) => item.active).length === 1 && <p className="notice">لو حد بيدخل بحسابك، اعمله حساب لوحده. ساعتها سجل النشاط هيقولك مين عمل إيه، وتقدر توقفه من غير ما تغيّر كلمة مرورك.</p>}
       {manager && <small>كل حساب بيشوف اللي سمحت بيه بس، والباقي مش بيظهرله أصلًا. وقف الحساب بيقفله في لحظتها.</small>}
     </div>
   );

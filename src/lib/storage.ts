@@ -130,6 +130,10 @@ export interface State {
   media?: import("./store-media").StoreMedia[];
   quotations?: Quotation[];
   whatsappLeads?: import("./whatsapp-leads").WhatsAppLead[];
+  /** Hashed codes that open an account when its phone is lost. */
+  recoveryCodes?: import("./account-security").RecoveryCodes[];
+  /** Where each account signed in from lately. */
+  logins?: import("./account-security").Login[];
   expenses?: import("./books").Expense[];
   materials?: import("./books").Material[];
   /** «الإعلانات والتتبّع»: public numbers and switches. Tokens never. */

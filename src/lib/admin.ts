@@ -203,6 +203,9 @@ export async function adminState(actor: Staff) {
         ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
+    /** Accounts with the second step on, so the owner can switch it off for
+     * somebody who lost their phone. */
+    secondStep: person.role === "owner" ? (state.recoveryCodes ?? []).filter((item) => item.on).map((item) => item.userId) : [],
     report: finance ? report({ orders: real, quotations: state.quotations }) : undefined,
     books: finance ? {
       months: monthBooks(real, state.expenses ?? []),

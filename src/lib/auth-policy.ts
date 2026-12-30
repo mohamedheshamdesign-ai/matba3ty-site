@@ -72,6 +72,9 @@ const claimsSchema = z.object({
   sub: z.uuid(),
   exp: z.number().int().positive(),
   app_metadata: appMetadataSchema,
+  /** How sure the provider is: aal2 means the phone's code was given too. */
+  aal: z.string().optional().catch(undefined),
+  session_id: z.string().max(100).optional().catch(undefined),
 });
 
 export function passwordChangeRequired(appMetadata: unknown): boolean {

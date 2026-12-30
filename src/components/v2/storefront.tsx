@@ -1131,7 +1131,7 @@ function Listing({
           </div>
           {sectorPhoto && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, 100vw" alt={sectorPhoto.alt} width={640} height={480} />
+            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, calc(100vw - 32px)" alt={sectorPhoto.alt} width={640} height={480} fetchPriority="high" />
           )}
         </div>
       </div>
@@ -1215,7 +1215,7 @@ function Listing({
             <div className="product-grid" aria-busy={busy}>
               {items.map((product, index) => (
                 <ProductCard key={product.id} product={product}
-                  query={query} eager={index < 4} />
+                  query={query} eager={!sectorPhoto && index < 4} />
               ))}
             </div>
             {failed === "more" && (

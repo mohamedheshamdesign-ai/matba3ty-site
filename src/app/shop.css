@@ -433,7 +433,8 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .choice-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .choice-option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: linear-gradient(var(--accent-soft), #fff 70%); }
 .choice-option.selected::after {
-  content: "✓"; position: absolute; top: 8px; inset-inline-end: 8px; width: 22px; height: 22px;
+  /* Drawn for the eye; a screen reader already says "selected". */
+  content: "✓"; content: "✓" / ""; position: absolute; top: 8px; inset-inline-end: 8px; width: 22px; height: 22px;
   display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; line-height: 1;
 }
 .choice-art { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: -12px -12px 8px; border-radius: 13px 13px 0 0; background: var(--mist); }

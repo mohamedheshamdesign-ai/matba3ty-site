@@ -63,10 +63,11 @@ export function OrderFacts({ order, action, busy }: { order: Data["orders"][numb
 }
 
 export function NeedFollowUp({ rows, action, busy, open }: {
-  rows: Data["followUps"]; action: Action; busy: boolean; open: (section: "orders", target: QueueTarget) => void;
+  rows: Data["followUps"] | undefined; action: Action; busy: boolean; open: (section: "orders", target: QueueTarget) => void;
 }) {
   const [all, setAll] = useState(false);
-  if (!rows.length) return null;
+  // A list that did not arrive hides this block, never the whole dashboard.
+  if (!rows?.length) return null;
   const done = (row: (typeof rows)[number]) => void action(() => api("admin/orders", { id: row.id, followed: row.kind }, "PATCH"), "تمام، اتشال من القايمة.");
   return (
     <section className="work-sheet follow-up" aria-label="محتاجين متابعة">

@@ -4,7 +4,10 @@ test("lists of products, trades and guides explain themselves to people and to s
   for (const path of ["/categories/cards", "/products?sector=restaurants"]) {
     await page.goto(path);
     const advice = page.locator(".landing-advice");
-    await expect(advice.locator("dt").first()).toBeVisible();
+    // Restaurants read how to choose before the products, the rest after them.
+    const above = path.includes("restaurants");
+    await expect(page.locator(above ? ".landing-tips" : ".landing-advice").locator("dt").first()).toBeVisible();
+    await expect(page.locator(above ? ".landing-advice" : ".landing-tips").locator("dt")).toHaveCount(0);
     await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", new RegExp(`${path.replace("?", "\\?")}$`));
     // Every question a search engine reads is on the page, word for word.
     const data = (await page.locator('script[type="application/ld+json"]').allTextContents()).flatMap((text) => JSON.parse(text)["@graph"] ?? JSON.parse(text));

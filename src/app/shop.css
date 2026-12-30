@@ -517,13 +517,12 @@ body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
   /* Straight above whatever the page keeps at the bottom: the tabs, or the bar
      that holds the price and the order button. */
   body:has(.phone-tabs) .consent-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
-  body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(90px + env(safe-area-inset-bottom)); }
   .consent-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }
   .consent-words strong { font-size: 16px; }
   .consent-words p { font-size: 14px; }
   .consent-answers .button { min-width: 0; }
 }
-@media (max-width: 359px) { body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(88px + env(safe-area-inset-bottom)); } }
 @media (max-width: 1023px) {
   .sticky-order-bar {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -538,6 +537,9 @@ body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
   .sticky-price small { font-size: 14px; color: var(--slate-600); }
   .sticky-order-bar .button { min-height: 50px; padding-inline: 18px; white-space: nowrap; }
   body:has(.sticky-order-bar.visible) .footer { padding-bottom: 96px; }
+  /* One height while the cookie bar stands on it, whether its price takes one
+     line or two. */
+  body:has(.consent-bar) .sticky-order-bar { min-height: calc(90px + env(safe-area-inset-bottom)); }
 }
 
 .product-details { display: grid; gap: 28px; padding-top: 40px; margin-top: 32px; border-top: 1px solid var(--line); align-items: start; }

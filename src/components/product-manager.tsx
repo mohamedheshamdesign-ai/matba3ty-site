@@ -415,7 +415,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 <button className="button" type="button" data-action="create" onClick={() => open()}>
                   <Plus size={18} aria-hidden />إضافة منتج
                 </button>
-                {outside.length > 0 && <RowMenu label="إجراءات على كل المنتجات" items={[
+                {outside.length > 0 && <RowMenu label="خيارات كل المنتجات" items={[
                   { label: "منتجات الإطلاق بس في المتجر…", onSelect: () => setListing(true) },
                 ]} />}
               </div>

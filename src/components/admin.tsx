@@ -36,8 +36,11 @@ import {
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { deliveryWays, designStates, moveName, statusName, type DesignState } from "@/lib/order-status";
-import { adminPath, readAdminPath, type AdminPlace } from "@/lib/admin-links";
+import { adminPath, readAdminPath, type AdminPlace, type AdminTab } from "@/lib/admin-links";
 import { AdminLink } from "./admin-link";
+import { AdminSearch } from "./admin-search";
+import { Alerts } from "./alerts";
+import type { AdminHit } from "@/lib/admin-search";
 import { RecordMissing } from "./record-missing";
 import { ask, ConfirmDialog, type Question } from "./confirm-dialog";
 import { leadStageName, whatsappLeadStatuses, type WhatsAppLeadStatus } from "@/lib/lead-status";
@@ -47,7 +50,7 @@ import { allowedMoves, ProductionBoard } from "./production-board";
 import { RowMenu, EditPage } from "./row-menu";
 import type { ResourceSection } from "./resource-editor";
 import { LeadList } from "./lead-list";
-import { SetupHome } from "./setup-home";
+import { SetupHome, setupHints } from "./setup-home";
 import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
@@ -109,27 +112,7 @@ const sectionNames = {
   reviews: "آراء العملاء",
 };
 type Section = keyof typeof sectionNames;
-type Tab =
-  | "setup"
-  | "leads"
-  | "storefront"
-  | "quotations"
-  | "pos"
-  | Section
-  | "overview"
-  | "prices"
-  | "orders"
-  | "production"
-  | "customers"
-  | "money"
-  | "stock"
-  | "reports"
-  | "simulator"
-  | "priceTables"
-  | "staff"
-  | "ads"
-  | "history"
-  | "audit";
+type Tab = AdminTab;
 /** Seven places in the side list (owner, 2026-12-28: twenty names were too
  * many). Sections of one place sit side by side as tabs above the page; the
  * settings place opens a page that explains each of its sections. */
@@ -140,7 +123,7 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
-  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
+  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
 ];
 export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; start?: AdminPlace }) {
   const router = useRouter();
@@ -171,7 +154,6 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu,setMenu] = useState(false);
-  const [jump,setJump] = useState("");
   const [pendingSale,setPendingSale] = useState(false);
   // The order or quote being written down. It stays open behind other pages
   // until it is saved or left on purpose.
@@ -266,6 +248,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   /** The record a link names, when it is one that has an address. */
   function recordOf(section: Tab, selection?: QueueTarget) {
     if (section === "products") return selection?.id;
+    if (section === "leads") return data?.whatsappLeads.find((lead) => lead.code && lead.code === selection?.search)?.code;
     if (section === "orders") return data?.orders.find((order) => selection?.id ? order.id === selection.id : order.number === selection?.search)?.number;
     if (section === "quotations") return data?.quotations.find((quote) => quote.number === selection?.search)?.number;
   }
@@ -829,12 +812,22 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   if (can("settings")) nav.push(["storefront", "شكل المتجر"], ["work", sectionNames.work], ["reviews", sectionNames.reviews], ["settings", "بيانات المتجر"]);
   if (can("finance")) nav.push(["money", "الشهر والمصاريف"], ["stock", "المخزون"], ["reports", "المبيعات"]);
   if (can("marketing")) nav.push(["ads", "الإعلانات والتتبّع"]);
+  if (data.alerts) nav.push(["alerts", "التنبيهات"]);
   if (can("staff")) nav.push(["staff", "حسابات الموظفين"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   const place = places.find((item) => item.keys.includes(tab)) ?? places[0];
   const settingsKeys = places.at(-1)!.keys;
   if (nav.some(([key]) => settingsKeys.includes(key))) nav.push(["setup", "الإعدادات"]);
   const here = nav.find(([key]) => key === tab);
+  // What is waiting for an answer, on the side list and on each tab.
+  const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
+  const newQuotes = data.quotations.filter((quote) => quote.status === "pending").length;
+  const waitingIn: Partial<Record<Tab, [number, string]>> = { leads: [newLeads, "طلبات جديدة"], quotations: [newQuotes, "عروض مستنية تسعير"] };
+  const searchable = {
+    orders: data.orders, quotations: data.quotations, whatsappLeads: data.whatsappLeads ?? [],
+    products: can("catalog") ? config?.products ?? [] : [],
+    sections: nav.map(([key, name]) => ({ tab: key, name, hint: setupHints[key] })),
+  };
   const tabs = place.keys === settingsKeys ? [] : place.keys.flatMap((key) => nav.filter(([item]) => item === key));
   return (
     <>
@@ -859,7 +852,6 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
           {(() => {
             // A place opens its first section this account may use. A place
             // with nothing to open never renders.
-            const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
             return places.map(({ label, icon: Icon, keys }) => {
               const first = keys.find((key) => nav.some(([item]) => item === key));
               if (!first) return null;
@@ -868,8 +860,8 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
                 <AdminLink key={label} to={{ tab: first }} go={() => open(first)} data-section={first} aria-current={here ? (tab === first ? "page" : "true") : undefined} className={here ? "active" : ""}>
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   {label}
-                  {first === "leads" && newLeads > 0 && (
-                    <span className="nav-count" aria-label={`طلبات واتساب جديدة: ${newLeads}`}>{newLeads}</span>
+                  {keys.includes("leads") && newLeads + newQuotes > 0 && (
+                    <span className="nav-count" aria-label={[newLeads && `طلبات واتساب جديدة: ${newLeads}`, newQuotes && `عروض مستنية تسعير: ${newQuotes}`].filter(Boolean).join("، ")}>{newLeads + newQuotes}</span>
                   )}
                 </AdminLink>
               );
@@ -906,28 +898,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             <h1 tabIndex={-1}>{here ? here[1] : "مش متاح لحسابك"}</h1>
           </div>
           <div className="admin-head-tools">
-            <div className="admin-jump">
-              <label className="sr-only" htmlFor="admin-jump-input">روّح بسرعة لقسم</label>
-              <input id="admin-jump-input" type="search" value={jump} autoComplete="off"
-                placeholder="ابحث عن قسم…"
-                onChange={(event) => setJump(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  const match = nav.find(([, name]) => name.includes(jump.trim()));
-                  if (match && jump.trim()) { open(match[0]); setJump(""); }
-                }} />
-              {jump.trim() && (
-                <div className="admin-jump-list" role="listbox" aria-label="أقسام مطابقة">
-                  {nav.filter(([, name]) => name.includes(jump.trim())).map(([key, name]) => (
-                    <button key={key} type="button" role="option" aria-selected={tab === key}
-                      onClick={() => { open(key); setJump(""); }}>{name}</button>
-                  ))}
-                  {!nav.some(([, name]) => name.includes(jump.trim())) && (
-                    <p className="muted">مفيش قسم بالاسم ده.</p>
-                  )}
-                </div>
-              )}
-            </div>
+            <AdminSearch data={searchable} open={(hit: AdminHit) => open(hit.place.tab, hit.target ?? (hit.place.record ? { search: hit.place.record } : undefined))} />
             <button type="button" className="admin-icon-button refresh-data" disabled={busy}
               aria-label="تحديث البيانات" title="تحديث البيانات" onClick={refreshManually}>
               <RefreshCw size={18} aria-hidden="true" />
@@ -940,7 +911,8 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
         {tabs.length > 1 && (
           <nav className="admin-tabs" aria-label={`أقسام ${place.label}`}>
             {tabs.map(([key, name]) => (
-              <AdminLink key={key} to={{ tab: key }} go={() => open(key)} data-section={key} aria-current={tab === key ? "page" : undefined}>{name}</AdminLink>
+              <AdminLink key={key} to={{ tab: key }} go={() => open(key)} data-section={key} aria-current={tab === key ? "page" : undefined}>{name}
+                {!!waitingIn[key]?.[0] && <span className="nav-count" aria-label={`${waitingIn[key][1]}: ${waitingIn[key][0]}`}>{waitingIn[key][0]}</span>}</AdminLink>
             ))}
           </nav>
         )}
@@ -983,6 +955,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             if(row){window.scrollTo({top:queueReturn.scroll,behavior:'instant'});row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
           });
         }}>رجوع لقائمة العمل</button>}
+        {tab === "alerts" && data.alerts && <Alerts channels={data.alerts} />}
         {tab === "setup" && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
@@ -1049,7 +1022,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
               : <QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) setRepeated(undefined); }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />}
           </div>
         )}
-        {tab === "customers" && can('orders') && <CustomerList orders={data.orders} quotes={data.quotations} open={open}
+        {tab === "customers" && can('orders') && <CustomerList key={target?.search ?? ""} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
           repeat={data.salesCatalog ? async (order) => {
             if (pendingSale) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
             // Typed prices and closed direct sales are repeated by hand.

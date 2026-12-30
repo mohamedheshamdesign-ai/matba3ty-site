@@ -12,6 +12,8 @@ import {
 } from "@/lib/security";
 import { audit, mutate } from "@/lib/storage";
 import { statuses } from "@/lib/schema";
+import { after } from "next/server";
+import { notifyOwner } from "@/lib/notifications";
 import { createOrder, transition } from "@/lib/orders";
 import { setDesign } from "@/lib/staff-orders";
 import { publishProof } from "@/lib/tracking";
@@ -26,6 +28,8 @@ export async function POST(request: Request) {
     await rateLimit("pos", 100, 3600, person.id);
     const order = await createOrder(await body(request), await session(), person);
     afterReply(() => reportSale({ number: order.number }));
+    // The owner needs no message about an order the owner wrote down.
+    if (person.role !== "owner") after(() => notifyOwner("order.created", order.number));
     return json(order, 201);
   });
 }

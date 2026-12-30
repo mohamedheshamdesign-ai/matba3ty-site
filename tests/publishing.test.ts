@@ -5,6 +5,11 @@ import type { State } from "../src/lib/storage";
 import type { Staff } from "../src/lib/schema";
 import { homeEditor, homeVersion, saveHome } from "../src/lib/home-publishing";
 import { publicCatalog } from "../src/lib/pricing";
+import { homeSlice } from "../src/lib/listing";
+import { homeSectors } from "../src/lib/categories";
+import { visibleHomeFaq } from "../src/lib/home-faq";
+import { homeChanges } from "../src/lib/home-changes";
+import { FOOTER_LINE } from "../src/lib/home-copy";
 import { customerView, offerQuote, requestQuote } from "../src/lib/quotations";
 import { saveJob } from "../src/lib/job-management";
 import { checkBackup, shopBackup } from "../src/lib/backup";
@@ -42,6 +47,64 @@ it("saves privately, rejects stale publication and preserves the prior home on a
   expect(JSON.stringify(publicCatalog(state.config))).not.toContain("Unreleased");
   expect(homeEditor(state).initial.promoTitle).toBe(value.promoTitle);
   expect(checkBackup(shopBackup(state)).checksum).toBe("matched");
+});
+
+it("opens with what visitors already see, and publishing it untouched changes nothing",()=>{
+  const state=sample();
+  const {initial}=homeEditor(state);
+  const page=()=>{
+    const catalog=publicCatalog(state.config), home=catalog.settings.home, slice=homeSlice(catalog);
+    return {cards:slice.featured.map(item=>item.id),stage:slice.stage.map(item=>item.slug),
+      sectors:home?.sectors??homeSectors(slice.sectorCounts),
+      faq:visibleHomeFaq(home?.faq,slice.anchors,catalog.settings.paymentNote),footer:home?.footer??FOOTER_LINE};
+  };
+  const before=page();
+  expect(initial.count).toBe(8);
+  expect(initial.featured).toEqual(before.cards);
+  expect(initial.faq).toHaveLength(5);
+  expect(initial.footer).toBe(FOOTER_LINE);
+  saveHome(state,{action:"publish",version:homeVersion(state),value:initial},owner);
+  expect(state.config.settings.home).toBeDefined();
+  expect(page()).toEqual(before);
+  expect(homeEditor(state).previous).toBeUndefined();
+
+  // The site's own answer still follows a later price or payment text.
+  state.config.settings.paymentNote="بتدفع عند الاستلام من المطبعة";
+  expect(page().faq.find(item=>item.question==="أدفع إزاي؟")?.answer).toContain("بتدفع عند الاستلام من المطبعة");
+  // One the owner wrote stays as written.
+  const {initial:now}=homeEditor(state);
+  saveHome(state,{action:"publish",version:homeVersion(state),value:{...now,faq:now.faq.map((item,i)=>i===1?{...item,answer:"إجابة صاحب المطبعة."}:item)}},owner);
+  state.config.settings.paymentNote="كلام تاني";
+  expect(page().faq[1].answer).toBe("إجابة صاحب المطبعة.");
+});
+
+it("puts back the page from before the last publish in one step, without what is gone",()=>{
+  const state=sample();
+  expect(()=>saveHome(state,{action:"undo",version:homeVersion(state)},owner)).toThrow();
+  const {initial}=homeEditor(state);
+  saveHome(state,{action:"publish",version:homeVersion(state),value:{...initial,headline:"عنوان جديد",sectors:[],stage:["flyers"]}},owner);
+  expect(homeSlice(publicCatalog(state.config)).stage.map(item=>item.slug)).toEqual(["flyers"]);
+  const gone=state.config.products.find(item=>item.id===initial.featured[0])!;
+  Object.assign(gone,{active:false,inquiries:false,hidden:true,saleMode:"detailed"});
+  saveHome(state,{action:"undo",version:homeVersion(state)},owner);
+  const home=state.config.settings.home!;
+  expect(home.headline).toBe(initial.headline);
+  expect(home.sectors).toEqual(initial.sectors);
+  expect(home.featured).not.toContain(gone.id);
+  // And the undo itself can be undone.
+  saveHome(state,{action:"undo",version:homeVersion(state)},owner);
+  expect(state.config.settings.home!.headline).toBe("عنوان جديد");
+});
+
+it("lists only what a visitor would notice",()=>{
+  const {initial:start}=homeEditor(sample());
+  // One more card than fits is no change for a visitor.
+  const initial={...start,count:start.featured.length};
+  const names={products:new Map(),categories:new Map(),sectors:new Map([["medical","طباعة طبية"]]),stage:new Map(),pages:new Map(),
+    sections:{hero:"الواجهة",featured:"المنتجات",categories:"التصنيفات",promo:"العرض",steps:"الخطوات",faq:"الأسئلة"}};
+  expect(homeChanges(initial,structuredClone(initial),names)).toEqual([]);
+  const next={...initial,headline:"عنوان تاني",sectors:["medical"],faq:initial.faq.slice(1),featured:[...initial.featured,"extra"],count:initial.featured.length};
+  expect(homeChanges(initial,next,names).map(item=>item.what)).toEqual(["العنوان الكبير","«بتطبع لمين»","سؤال اتشال"]);
 });
 
 it("requires current publishing rights, valid references, allowed destinations and known images",()=>{

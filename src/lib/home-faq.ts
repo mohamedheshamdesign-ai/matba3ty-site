@@ -5,6 +5,8 @@
 export interface HomeFaqItem {
   question: string;
   answer: string;
+  /** Written by the site, not by the owner. */
+  auto?: true;
 }
 
 import type { AnchorBase } from "./approved-prices";
@@ -56,15 +58,18 @@ export function visibleHomeFaq(
   /** The owner's own words about paying, when they are written. */
   paymentNote?: string,
 ): HomeFaqItem[] {
-  const faq = ownerFaq?.length
-    ? ownerFaq
-    : DEFAULT_HOME_FAQ.map((item) =>
+  const own = DEFAULT_HOME_FAQ.map((item) =>
         item.question === "السعر اللي شايفه نهائي؟"
           ? { ...item, answer: priceAnswer(anchors) }
           : item.question === "أدفع إزاي؟" && paymentNote
             ? { ...item, answer: `${paymentNote.replace(/[.\s]+$/, "")}. ${SITE_TAKES_NOTHING}` }
             : item,
       );
+  // A question the owner left as it was keeps today's answer, not the one
+  // with last month's price.
+  const faq = ownerFaq?.length
+    ? ownerFaq.map((item) => (item.auto && own.find((entry) => entry.question === item.question)) || item)
+    : own;
   return faq
     .filter((item) => item.question?.trim() && item.answer?.trim())
     .slice(0, 6)

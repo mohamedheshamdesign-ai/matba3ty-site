@@ -10,7 +10,7 @@ export const heroStage = [
 
 /** One turning product and the price its own card shows. */
 export interface HeroPiece {
-  slug: string;
+  slug: (typeof heroStage)[number]["slug"];
   clip: string;
   label: string;
   name: string;

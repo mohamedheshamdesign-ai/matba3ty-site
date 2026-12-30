@@ -73,13 +73,14 @@ describe("B: price centre wording and separate counts", () => {
 
 describe("B: home editor draft vs published", () => {
   const editor = read("src/components/home-editor.tsx");
-  it("never labels synthesized defaults as the published copy", () => {
+  it("says when the page is still the site's own, not a published copy", () => {
     expect(editor).toContain("publishedExists");
-    expect(editor).toContain("لسه ما اتنشرش محتوى من المحرر ده");
+    expect(editor).toContain("النسخة الأصلية: ده اللي العميل شايفه دلوقتي");
   });
-  it("labels drafts, explains the mismatch, and never auto-publishes", () => {
+  it("labels drafts, lists what will change before publishing, and never auto-publishes", () => {
     expect(editor).toContain("بتعدّل مسودة محفوظة — مش ظاهرة للعميل");
-    expect(editor).toContain("draftDifferences");
+    expect(editor).toContain("homeChanges(initial, value, names)");
+    expect(editor.indexOf('data-action="confirm-publish"')).toBeGreaterThan(0);
     expect(editor).toContain("الحفظ مش بينشر.");
   });
 });

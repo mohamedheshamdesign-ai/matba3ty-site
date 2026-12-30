@@ -174,14 +174,20 @@ test("home content is previewed as a draft, published, then restored", async ({ 
     }).toBe("fits");
   }
   await page.screenshot({ path: info.outputPath("preview.png") });
-  await saved(page, "admin/home", () => page.locator('[data-action="publish"]').click());
+  // Publishing first shows what visitors have now beside what they will get.
+  await page.locator('[data-action="publish"]').click();
+  const review = page.getByRole("region", { name: "اللي هيتغيّر للعميل" });
+  await expect(review.locator("tbody tr").filter({ hasText: "العنوان الكبير" })).toContainText(headline);
+  await expect(review.locator("tbody tr")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("review.png") });
+  await saved(page, "admin/home", () => page.locator('[data-action="confirm-publish"]').click());
   await buyer.reload();
   await expect(buyer.locator("h1")).toHaveText(headline);
   await page.reload();
   await openSection(page, "storefront");
-  await page.locator('[data-action="restore"]').click();
-  await saved(page, "admin/home", () => page.locator('[data-action="publish"]').click());
+  // One press puts back what visitors saw before.
+  await saved(page, "admin/home", () => page.locator('[data-action="undo"]').click());
   await buyer.reload();
-  await expect(buyer.locator("h1")).not.toHaveText(headline);
+  await expect(buyer.locator("h1")).toHaveText(before);
   await page.close();
 });

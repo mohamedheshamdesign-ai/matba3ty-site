@@ -1,6 +1,6 @@
 "use client";
 import { WhatsAppIcon } from "./icons";
-import { homeCopy, SLOGAN } from "@/lib/home-copy";
+import { FOOTER_LINE, homeCopy, SECTORS_TITLE, SLOGAN } from "@/lib/home-copy";
 import Link from "next/link";
 import Image from "next/image";
 import { otherSocialPage } from "@/lib/social";
@@ -20,7 +20,7 @@ import {
   type CardItem, type HomeSlice, type ListingMode, type ListingPage,
   type ListingQuantity, type ListingSort,
 } from "@/lib/listing";
-import { categoryPath, sectors } from "@/lib/categories";
+import { categoryPath, homeSectors, sectors } from "@/lib/categories";
 import { imageSources, isBundledImage, productGallery, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
 import { egp, productsCount } from "@/lib/client";
@@ -538,7 +538,7 @@ export function Footer({ catalog, locale = "ar", hideFloating = false }: {
           <Link href={en ? "/en" : "/"} className="wordmark" aria-label={en ? "Matba3ty home" : "مطبعتي الرئيسية"}>
             <Image src="/shop/logo-white.svg" alt="مطبعتي" width={114} height={47} />
           </Link>
-          <p>{en ? "Print everything from one place — choose, see the price, and confirm on WhatsApp. Ordering is completed in Arabic." : (catalog.settings.home?.footer ?? "اطبع كل حاجة من مكان واحد — اختار، شوف السعر، واطلب على واتساب.")}</p>
+          <p>{en ? "Print everything from one place — choose, see the price, and confirm on WhatsApp. Ordering is completed in Arabic." : (catalog.settings.home?.footer ?? FOOTER_LINE)}</p>
           <SocialLinks en={en} />
           {otherSocialPage(catalog.settings.home?.social) && <a href={catalog.settings.home!.social}>{en ? "Follow us ↖" : "تابعنا ↖"}</a>}
         </div>
@@ -795,10 +795,11 @@ function HomeSections({ catalog, content, slice }: {
   const staged = content?.heroImage ? undefined : slice.stage[Math.min(onStage, slice.stage.length - 1)];
   const faq = visibleHomeFaq(content?.faq, slice.anchors, catalog.settings.paymentNote);
   const designCategory = all.find((c) => c.id === "design-services");
-  const sectorCards = sectors
-    .map((sector) => ({ ...sector, count: slice.sectorCounts[sector.id] ?? 0 }))
-    .filter((sector) => sector.count >= 3)
-    .slice(0, 6);
+  const sectorCards = (content?.sectors ?? homeSectors(slice.sectorCounts)).flatMap((id) => {
+    const sector = sectors.find((item) => item.id === id);
+    const count = slice.sectorCounts[id] ?? 0;
+    return sector && count ? [{ ...sector, count }] : [];
+  });
   const visible = (name: HomeSection) =>
     content ? !content.hidden.includes(name) : name !== "promo" && name !== "steps";
   const order = content?.order ?? DEFAULT_ORDER;
@@ -894,7 +895,7 @@ function HomeSections({ catalog, content, slice }: {
           <section className="home-section container" aria-label="بتطبع لمين">
             <div className="section-head">
               <div>
-                <h2>بتطبع لمين؟</h2>
+                <h2>{content?.sectorsTitle || SECTORS_TITLE}</h2>
               </div>
             </div>
             <div className="sector-cards">

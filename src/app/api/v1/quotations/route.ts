@@ -41,6 +41,11 @@ export function PATCH(request: Request) {
     await rateLimit("quotation-decision", 20, 900);
     const identity = await session(true);
     const input = await body(request);
-    return json(await mutate((state) => decideQuote(state, input, identity)));
+    const quote = await mutate((state) => decideQuote(state, input, identity));
+    if (quote.status === "accepted" || quote.status === "declined") {
+      const event = `quotation.${quote.status}` as const;
+      after(() => notifyOwner(event, quote.number));
+    }
+    return json(quote);
   });
 }

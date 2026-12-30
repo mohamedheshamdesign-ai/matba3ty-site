@@ -31,7 +31,9 @@ test("every dashboard page and record has a link that back, refresh and a new ta
     // Back asks before it drops typed work, and staying keeps the address too.
     const brief = page.locator("textarea[name=description]");
     await brief.fill("وصف تجريبي لسه ما اتحفظش");
-    await page.goBack();
+    // A stopped move never finishes, so it is started from inside the page.
+    const back = () => page.evaluate(() => { history.back(); });
+    await back();
     const box = page.getByRole("alertdialog");
     await expect(box).toBeVisible();
     // Enter must never do the risky one.
@@ -39,7 +41,7 @@ test("every dashboard page and record has a link that back, refresh and a new ta
     await page.keyboard.press("Escape");
     await expect(brief).toHaveValue("وصف تجريبي لسه ما اتحفظش");
     await expect.poll(place).toBe("/admin/products/business-cards");
-    await page.goBack();
+    await back();
     await answer(page);
     await expect.poll(place).toBe("/admin/products");
     await expect(brief).toHaveCount(0);

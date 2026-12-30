@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { heroStage } from "./hero-stage";
+import { sectors as shopSectors } from "./categories";
 
 const label = z.string().trim().min(1).max(120);
 const text = z.string().trim().max(500);
@@ -17,7 +19,14 @@ export const homeSchema = z.object({
   categoryTitle: label, promoImage: image, promoTitle: z.string().trim().max(120),
   promoText: text, promoLink: destination,
   stepsTitle: label, steps: z.array(label).max(6), faqTitle: label,
-  faq: z.array(z.object({question:label,answer:text.min(1),questionEn:z.string().trim().max(120).optional(),answerEn:text.optional()}).refine(item=>!!item.questionEn===!!item.answerEn,{path:['answerEn']})).max(10),
+  faq: z.array(z.object({question:label,answer:text.min(1),questionEn:z.string().trim().max(120).optional(),answerEn:text.optional(),
+    /** The site's own answer, unchanged: it keeps following the prices and the payment text. */
+    auto:z.literal(true).optional()}).refine(item=>!!item.questionEn===!!item.answerEn,{path:['answerEn']})).max(10),
+  /** The turning products beside the headline. Missing: the site's own set. */
+  stage: z.array(z.enum(heroStage.map((piece) => piece.slug))).max(heroStage.length).refine(unique).optional(),
+  /** «بتطبع لمين»: which kinds of business, in order. An empty list hides it. */
+  sectors: z.array(z.string().refine((id) => shopSectors.some((sector) => sector.id === id))).max(shopSectors.length).refine(unique).optional(),
+  sectorsTitle: z.string().trim().max(100).optional(),
   footer: text, social: z.string().regex(/^$|^https:\/\/(?:www\.)?(?:facebook|instagram|linkedin)\.com\/[a-zA-Z0-9._/-]{1,120}$/),
   whatsapp: z.string().regex(/^$|^20\d{10}$/), email: z.union([z.literal(""), z.email()]), address: z.string().max(300),
   order: z.array(z.enum(sections)).length(sections.length).refine(unique),

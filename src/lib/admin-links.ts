@@ -7,7 +7,7 @@ const names = {
   customers: "customers", products: "products", prices: "prices", simulator: "calculator",
   choiceGroups: "choices", categories: "categories", storefront: "home", work: "work", reviews: "reviews",
   money: "money", stock: "stock", reports: "sales", setup: "settings", settings: "shop",
-  shipping: "shipping", discounts: "coupons", ads: "ads", staff: "team", papers: "papers",
+  shipping: "shipping", discounts: "coupons", ads: "ads", alerts: "alerts", staff: "team", papers: "papers",
   finishing: "finishing", sizes: "sizes", machines: "machines", priceTables: "price-tables",
   history: "price-changes", audit: "activity",
 } as const;

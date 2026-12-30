@@ -102,7 +102,7 @@ describe("ui rebuild v2: honest price and one clear path", () => {
   it("home is single-purpose sections without repeating the catalog", () => {
     for (const marker of [
       "hero-band", "trust-strip", "اتصفح حسب التصنيف",
-      "منتجات مختارة", "بتطبع لمين؟", "أسئلة شائعة",
+      "منتجات مختارة", "content?.sectorsTitle || SECTORS_TITLE", "أسئلة شائعة",
       "مش لاقي طلبك، أو محتاج تصميم؟",
     ]) {
       expect(storefront).toContain(marker);

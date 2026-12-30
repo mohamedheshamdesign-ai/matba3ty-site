@@ -4,7 +4,7 @@
 // what the shop spent, and what is left of the month. Nothing here takes a
 // payment from anyone.
 import { useState, type ReactNode } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, FileSpreadsheet } from "lucide-react";
 import { api, egp, egpOff, ordersCount } from "@/lib/client";
 import {
   expenseCategories, live, monthOf, paymentMethods, shopDay,
@@ -197,6 +197,8 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
             {choices.map((item) => <option key={item} value={item}>{item === now ? `الشهر ده، ${showMonth(item)}` : showMonth(item)}</option>)}
           </select>
         </label>
+        <a className="button secondary" href={`/api/v1/admin/books/export?month=${month}`} download><FileSpreadsheet size={18} aria-hidden="true" />نزّل الشهر إكسل</a>
+        <a className="text-link" href="/api/v1/admin/books/export" download>كل الشهور</a>
       </div>
       <div className="figures figures-wide">
         <Figure label="وصل من العملاء" value={<bdi>{egp(received)}</bdi>} />
@@ -303,7 +305,7 @@ function Outstanding({ data, openOrder }: { data: Data; openOrder: (id: string) 
               <td data-label="وصل"><bdi>{egp(order.money.paid)}</bdi></td>
               <td data-label="الباقي">{order.money.state === "owed"
                 ? <span className="job-status" data-tone="red">يترجّع <bdi>{egp(order.money.owed)}</bdi></span>
-                : <strong><bdi>{egp(order.money.rest)}</bdi></strong>}</td>
+                : <><strong><bdi>{egp(order.money.rest)}</bdi></strong>{Number(order.deposit) > 0 && Number(order.money.paid) < Number(order.deposit) && <><br /><small>منهم عربون <bdi>{egp(order.deposit!)}</bdi> لسه ما وصلش كله</small></>}</>}</td>
             </tr>
           ))}</tbody>
         </table>

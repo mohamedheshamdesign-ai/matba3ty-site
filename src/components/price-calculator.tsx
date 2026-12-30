@@ -3,10 +3,11 @@
 // «حاسبة السعر»: any print job, priced while the customer is on the phone.
 // It uses the shop's own paper, finishing and machine costs and saves nothing.
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Circle, CircleCheck, Copy } from "lucide-react";
 import { egp } from "@/lib/client";
 import { plainDigits } from "@/lib/display-text";
 import { autoPriceExampleLines, calculateAutoPrice } from "@/lib/auto-pricing";
+import { calculatorSetup } from "@/lib/calculator-setup";
 import { defaultAutoPricing, type AutoPricing, type ShopConfig } from "@/lib/schema";
 import { NumberInput } from "./number-field";
 import { PriceTicket, QuantityTable, SheetDrawing } from "./price-ticket";
@@ -15,7 +16,7 @@ import { PriceTicket, QuantityTable, SheetDrawing } from "./price-ticket";
  * the person pricing a job or to the customer who gets the message. */
 const finishingName = (name: string) => name.replace(/\s*\(من الملف\)$/, "");
 
-type Section = "papers" | "finishing" | "machines";
+type Section = "papers" | "finishing" | "machines" | "sizes";
 const bands = [100, 250, 500, 1000, 2000, 5000];
 
 export function PriceCalculator({ config, openSection }: {
@@ -77,6 +78,21 @@ export function PriceCalculator({ config, openSection }: {
     `السعر: ${egp(good.total)} من غير الشحن`,
   ].join("\n");
 
+  const papers = config.papers.filter((item) => priced(item.pricePerUnit));
+  const setup = calculatorSetup(config);
+  if (!setup.ready) return (
+    <section className="panel stack calc-setup" aria-label="تجهيز الحاسبة">
+      <h2>الحاسبة محتاجة تكلفتك الأول</h2>
+      <p>بنحسب من تكلفة مطبعتك أنت، ومش بنخمّن أي رقم. ده الناقص:</p>
+      <ul>{setup.steps.map((step) => (
+        <li key={step.section} data-done={step.done || undefined}>
+          {step.done ? <CircleCheck size={22} aria-hidden /> : <Circle size={22} aria-hidden />}
+          <span><strong>{step.title}</strong><small>{step.done ? "تمام" : step.hint}</small></span>
+          {!step.done && openSection && <button type="button" className={`button${step.optional ? " secondary" : ""}`} aria-label={`كمّل: ${step.title}`} onClick={() => openSection(step.section)}>كمّلها</button>}
+        </li>
+      ))}</ul>
+    </section>
+  );
   return (
     <div className="calc">
       <form className="panel stack calc-form" noValidate onSubmit={(event) => event.preventDefault()}>
@@ -108,9 +124,10 @@ export function PriceCalculator({ config, openSection }: {
         </fieldset>
         <label className="field">الورق
           <select value={paperId} {...attrs("paper")} onChange={(event) => edit(setPaper)(event.target.value)}>
-            {config.papers.map((item) => <option key={item.id} value={item.id}>{plainDigits(item.name)}{priced(item.pricePerUnit) ? "" : " (من غير سعر)"}</option>)}
+            {papers.map((item) => <option key={item.id} value={item.id}>{plainDigits(item.name)}</option>)}
           </select>
           {problem("paper", "papers")}
+          {papers.length < config.papers.length && <small>{config.papers.length - papers.length} نوع من غير سعر ومش ظاهرين هنا. {openSection && <button type="button" className="text-link" onClick={() => openSection("papers")}>حط أسعارهم</button>}</small>}
         </label>
         {(config.machines.length !== 1 || problems.machine) && <label className="field">الماكينة
           <select value={machineId} {...attrs("machine")} onChange={(event) => edit(setMachine)(event.target.value)}>

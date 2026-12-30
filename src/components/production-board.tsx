@@ -9,6 +9,7 @@ import { shopDay } from "@/lib/books";
 import type { OrderStatus } from "@/lib/schema";
 import { moveName, nextStatuses, statusLabels, statusName } from "@/lib/order-status";
 import type { Action, Data } from "./admin";
+import { ask } from "./confirm-dialog";
 import { nextStep, type QueueTarget } from "./work-queue";
 
 type Order = Data["orders"][number];
@@ -55,6 +56,8 @@ export function ProductionBoard({ data, action, busy, open }: {
             <section key={title} className="board-column" data-stage={tone} aria-label={`${title}: ${all.length}`}>
               <h2>{title} <span>{all.length}</span></h2>
               {cards.map((order) => {
+                // Printing ends with one check of the count and the quality.
+                const uncheckedJob = order.status === "production" && !order.job?.checked && !order.reviewOnly && !order.paymentReversed && data.permissions.includes("orders");
                 const move = allowedMoves(order).find((status) => status !== "cancelled");
                 return (
                   <article key={order.id} className="board-card" data-late={late(order) || undefined}>
@@ -67,8 +70,21 @@ export function ProductionBoard({ data, action, busy, open }: {
                         {order.job?.priority === "urgent" && <em data-tone="red">عاجل</em>}
                       </span>}
                       {["ready", "shipped"].includes(order.status) && Number(order.money.rest) > 0 && <small>باقي عليه <bdi>{egp(order.money.rest)}</bdi></small>}
-                      {!move && <small>{nextStep(order, data.permissions)}</small>}
+                      {!move && !uncheckedJob && <small>{nextStep(order, data.permissions)}</small>}
                     </button>
+                    {uncheckedJob && !move && <button type="button" className="chip-button" disabled={busy} aria-label={`راجعت الجودة والكمية: ${order.number}`}
+                      onClick={async () => {
+                        const many = order.lines.length > 1;
+                        if (many && !(await ask({
+                          title: `راجعت كل بنود الطلب ${order.number}؟`,
+                          effect: `${order.lines.map((line) => line.productName).join("، ")}. كلهم هيتسجلوا «اكتمل البند».`,
+                          yes: "كلهم تمام", no: "لسه",
+                        }))) return;
+                        void action(() => api("admin/jobs", { kind: "job", number: order.number, value: {
+                          ...(order.job ?? { assignee: "", priority: "normal", due: "", notes: "", version: 0 }),
+                          ...(many && { items: order.lines.map(() => "finished") }), checked: true,
+                        } }, "PATCH"), `الطلب ${order.number}: اتراجعت جودته وكميته.`);
+                      }}>راجعت الجودة والكمية</button>}
                     {move && <button type="button" className="chip-button" disabled={busy} aria-label={`${moveName(move, order)}: ${order.number}`}
                       onClick={() => void action(() => api("admin/orders", { id: order.id, status: move }, "PATCH"), `الطلب ${order.number}: ${statusName({ ...order, status: move })}.`)}>{moveName(move, order)}</button>}
                   </article>

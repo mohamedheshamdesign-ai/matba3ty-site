@@ -206,7 +206,8 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
       void ask(question).then((yes) => {
         if (!yes) return;
         agreed.current = true;
-        const done = () => { agreed.current = false; };
+        // The move can report «finished» before popstate reaches goBack below.
+        const done = () => { window.setTimeout(() => { agreed.current = false; }, 300); };
         navigation?.traverseTo?.(destination.key).finished.then(done, done);
       });
     }
@@ -1468,6 +1469,7 @@ const auditActionLabels: Record<string, string> = {
   "quotation.created": "طلب عرض سعر جديد",
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
+  "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",

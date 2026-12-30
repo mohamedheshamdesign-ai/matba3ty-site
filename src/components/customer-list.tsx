@@ -41,22 +41,29 @@ export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(openPhone);
   const [limit, setLimit] = useState(25);
+  const [owing, setOwing] = useState(false);
   const customers = customersOf(orders, quotes);
   const current = customers.find((customer) => customer.phone === phone);
   if (current) return <CustomerPage customer={current} open={open} repeat={repeat} back={() => setPhone(undefined)} />;
-  const visible = customers.filter((customer) =>
+  const restOf = (customer: Customer) => sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
+  const debtors = customers.filter((customer) => restOf(customer) > 0);
+  const visible = (owing ? [...debtors].sort((a, b) => restOf(b) - restOf(a)) : customers).filter((customer) =>
     `${customer.names.join(" ")} ${customer.phone}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section className="stack" aria-label="العملاء">
       {!customers.length ? <p className="admin-empty" role="status">العملاء بيظهروا هنا لوحدهم مع أول طلب أو عرض سعر.</p> : <>
         <label className="list-search"><span className="sr-only">بحث باسم العميل أو الموبايل</span>
           <input type="search" value={query} placeholder="ابحث بالاسم أو الموبايل…" onChange={(event) => setQuery(event.target.value)} /></label>
+        {debtors.length > 0 && <p className="job-actions">
+          <button type="button" className="chip-button" aria-pressed={owing} onClick={() => setOwing(!owing)}>عليهم فلوس ({debtors.length})</button>
+          {owing && <span>المجموع <strong><bdi>{egp(debtors.reduce((total, customer) => total + restOf(customer), 0))}</bdi></strong></span>}
+        </p>}
         {visible.length ? <div className="admin-table-wrap">
           <table className="admin-table">
             <thead><tr><th>العميل</th><th>الموبايل</th><th>الطلبات</th><th>عروض الأسعار</th><th>الباقي عليه</th><th>آخر تعامل</th></tr></thead>
             <tbody>
               {visible.slice(0, limit).map((customer) => {
-                const rest = sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
+                const rest = restOf(customer);
                 return (
                   <tr key={customer.phone}>
                     <td data-label="العميل"><button type="button" className="cell-link" onClick={() => setPhone(customer.phone)}><bdi>{customer.names.at(-1)}</bdi></button></td>

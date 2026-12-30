@@ -29,6 +29,7 @@ import { PriceTicket, SheetDrawing } from "./price-ticket";
 import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
+import { groupLabel, missingWeights, sharesName, suggestStaffNames } from "@/lib/choice-names";
 import { ask } from "./confirm-dialog";
 import type { EditorGuard } from "./admin";
 import { RowMenu, EditPage } from "./row-menu";
@@ -467,12 +468,13 @@ export function ChoiceLibraryEditor({
 
 
   const [query, setQuery] = useState("");
+  const names = useMemo(() => suggestStaffNames(config, groups), [config, groups]);
   const visibleGroups = groups
     .map((group, index) => ({ group, index }))
     .filter(({ group }) => {
       const needle = query.trim().toLowerCase();
       if (!needle) return true;
-      return [group.name, group.id, ...group.values.map((value) => value.label)]
+      return [groupLabel(group), group.id, ...group.values.map((value) => value.label)]
         .join(" ")
         .toLowerCase()
         .includes(needle);
@@ -695,6 +697,16 @@ export function ChoiceLibraryEditor({
             مفيش مجموعات مطابقة لبحثك.
           </p>
         )}
+        {!editing && names.size > 0 && (
+          <div className="notice pm-stack">
+            <p>{counted(names.size, "مجموعة واحدة اسمها", "مجموعتين اسمهم", "مجموعات اسمهم", "مجموعة اسمهم")} مكرر. نقدر نضيف جنب كل اسم توضيح ليك أنت وفريقك بس، والعميل هيفضل شايف الاسم زي ما هو.</p>
+            <ul>{[...names].map(([id, idea]) => <li key={id}>{groups.find((group) => group.id === id)!.name} ← <strong>{idea}</strong></li>)}</ul>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => {
+              confirmed.current = false;
+              setGroups(groups.map((group) => names.has(group.id) ? { ...group, staffName: names.get(group.id)! } : group));
+            }}>ضيف التوضيح ده</button>
+          </div>
+        )}
         {!editing && (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -703,21 +715,19 @@ export function ChoiceLibraryEditor({
               {visibleGroups.map(({ group, index }) => {
                 const linked = assignedProducts.get(group.id) ?? [];
                 const attached = linked.length;
-                // Duplicate names («الكمية», «المقاس»…) are told apart by
-                // scope: the products each group is actually linked to.
-                const duplicateName = groups.filter(
-                  (item) => item.name.trim() && item.name.trim() === group.name.trim(),
-                ).length > 1;
+                const duplicateName = sharesName(group, groups);
+                const unweighed = missingWeights(group);
                 const scope = attached
                   ? `${linked.slice(0, 3).map((product) => product.name).join("، ")}${attached > 3 ? ` و${attached - 3} منتج تاني` : ""}`
                   : "مش مربوطة بمنتج لسه";
                 return (
                   <tr key={group.id} data-choice-group-id={group.id}>
-                    <td data-label="المجموعة"><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
+                    <td data-label="المجموعة"><strong><bdi>{groupLabel(group) || "مجموعة من غير اسم"}</bdi></strong>
                       {duplicateName && <> <span className="pm-status">اسم مكرر</span></>}
                       <br /><small>{scope}</small></td>
                     <td data-label="مستخدمة في">{attached ? productsCount(attached) : "—"}</td>
-                    <td data-label="الاختيارات">{counted(group.values.length, "اختيار واحد", "اختيارين", "اختيارات", "اختيار")}<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
+                    <td data-label="الاختيارات">{counted(group.values.length, "اختيار واحد", "اختيارين", "اختيارات", "اختيار")}<br /><small>{group.values.map((value) => value.label).join(" / ")}</small>
+                      {!!unweighed.length && <><br /><small className="pm-status">«{unweighed.join("، ")}» من غير وزن. اكتب وزنه بالجرام.</small></>}</td>
                     <td data-label="الحالة">
                       <select className="cell-select" aria-label={`حالة مجموعة ${group.name} — ${scope}`}
                         value={group.active ? "active" : "off"} disabled={busy}
@@ -845,6 +855,17 @@ export function ChoiceLibraryEditor({
                 </select>
               </label>
             </div>
+            <label className="field">
+              توضيح ليك وللفريق بس (اختياري)
+              <input
+                maxLength={80}
+                value={draft.staffName ?? ""}
+                placeholder="مثلًا: رول أب"
+                onChange={(event) => patchDraft({ staffName: event.target.value || undefined })}
+              />
+              <small>بيظهر جنب الاسم في الداشبورد. العميل مش بيشوفه.</small>
+            </label>
+            {!!missingWeights(draft).length && <p className="notice">«{missingWeights(draft).join("، ")}» نوع ورق من غير وزن، والباقي أوزان. اكتب وزنه بالجرام في اسمه عشان العميل يعرف يختار.</p>}
             <label className="field">
               وصف قصير تحت الاسم (اختياري)
               <input

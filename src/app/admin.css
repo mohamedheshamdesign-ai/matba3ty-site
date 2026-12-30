@@ -87,6 +87,12 @@
 .setup-rows svg:first-child { box-sizing: border-box; width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: #e0f2fe; color: #075985; }
 .setup-home section:nth-child(2) .setup-rows svg:first-child { background: #ede9fe; color: #5b21b6; }
 .setup-home section:nth-child(3) .setup-rows svg:first-child { background: var(--mist); color: var(--slate-600); }
+.calc-setup ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.calc-setup li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--line); }
+.calc-setup li > svg { flex: none; color: var(--slate-600); }
+.calc-setup li[data-done] > svg { color: #15803d; }
+.calc-setup li span { flex: 1; min-width: 0; }
+.calc-setup li :is(strong, small) { display: block; }
 .setup-rows span { flex: 1; min-width: 0; }
 .setup-rows :is(strong, small) { display: block; }
 .setup-rows strong { font-size: 15.5px; }

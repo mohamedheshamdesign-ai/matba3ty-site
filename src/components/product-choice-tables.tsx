@@ -3,6 +3,7 @@
 // The two tables of the product page: what the customer chooses, and the
 // price of each combination. Every cell saves with the page, and a cell that
 // says the same as the shared library is not stored as a change.
+import { groupLabel } from "@/lib/choice-names";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 import { plainNumber } from "@/lib/number-input";
@@ -165,7 +166,7 @@ export function ProductChoices({ config, product, update }: EditorProps) {
         <SearchAdd title="ضيف اختيار تاني للعميل" placeholder="ابحث في المكتبة، مثلًا ورق أو كمية"
           missing="اعمله الأول من «اختيارات العميل»."
           items={available.map((group) => ({
-            id: group.id, label: `${group.name}${group.active ? "" : " (موقوف)"}`,
+            id: group.id, label: `${groupLabel(group)}${group.active ? "" : " (موقوف)"}`,
             note: `${group.values.slice(0, 3).map((value) => value.label).join("، ")}${group.values.length > 3 ? "…" : ""}`,
           }))}
           onAdd={(id) => {

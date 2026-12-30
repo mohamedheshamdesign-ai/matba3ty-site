@@ -11,7 +11,7 @@ import { RecordMissing } from "./record-missing";
 import { AdminLink } from "./admin-link";
 import { ask } from "./confirm-dialog";
 import { PrivateLinkButton } from "./private-link-button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
 import type { OfferDraft } from "@/lib/job-management";
 type Promised = { validUntil: string; leadTime: string; deposit: string };
 type Attempts = Record<string, {total:string;message:string}>;
@@ -367,14 +367,14 @@ export function QuoteDesk({
             {q.status === "offered" && dayPassed(q.offer?.validUntil) && <p className="notice">العرض انتهى {sayDay(q.offer!.validUntil!)}. اسحبه وابعت واحد محدّث.</p>}
             {q.status === "offered" && !isStaging() && <PrivateLinkButton kind="quote" number={q.number} phone={q.phone}
               message={`أهلًا ${q.name}، ده عرض السعر بتاعك ${q.number}. افتحه ووافق عليه من هنا:`} />}
-            <button type="button" className="text-link" disabled={busy} onClick={async () => {
+            <button type="button" className="button secondary" disabled={busy} onClick={async () => {
               if (q.status === "offered" && !(await ask({ title: `تسحب العرض ${q.number} وتعدّله؟`, effect: "العميل مش هيقدر يوافق عليه لحد ما تنشر الجديد.", yes: "اسحبه وعدّله" }))) return;
               setBusy(true); setMessage("");
               try {
                 await published(await api<ReturnType<typeof staffView>>("admin/quotations", { action: "withdraw", number: q.number, version: q.version }, "PATCH"));
                 setMessage("اتسحب العرض. عدّله وانشره تاني.");
               } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
-            }}>اسحب العرض وعدّله</button>
+            }}><Undo2 size={16} aria-hidden="true" />اسحب العرض وعدّله</button>
           </div>}
           {!!q.earlierOffers.length && <details className="entry-more">
             <summary>عروض قبل كده ({q.earlierOffers.length})</summary>

@@ -68,7 +68,9 @@ test("a blocked service worker is tried once a visit, not on every page", async 
   let asked = 0;
   await context.route("**/sw.js", (route) => { asked += 1; return route.abort(); });
   const page = await context.newPage();
-  for (const path of ["/", "/products", "/quote"]) {
+  await page.goto("/");
+  await expect.poll(() => asked).toBe(1);
+  for (const path of ["/products", "/quote", "/"]) {
     await page.goto(path, { waitUntil: "load" });
     await page.waitForTimeout(400);
   }

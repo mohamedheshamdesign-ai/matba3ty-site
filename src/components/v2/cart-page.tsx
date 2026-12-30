@@ -302,13 +302,6 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
               <p className="sr-only" role="status">
                 {checking ? "بنراجع الأسعار الحالية…" : ""}
               </p>
-              {unverified && (
-                <div className="notice stack" role="alert">
-                  <p>تعذّر مراجعة الأسعار دلوقتي. طلبك محفوظ، وتقدر تجرّب تاني أو تبعته ونأكد السعر على واتساب.</p>
-                  <button type="button" className="button secondary"
-                    onClick={() => { setAnswer(null); setAttempt((value) => value + 1); }}>راجع الأسعار تاني</button>
-                </div>
-              )}
               {lines.map((item, index) => {
                 const quote = quoteOf(item);
                 const price = linePrice(item);
@@ -360,8 +353,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         </button>
                       </span>
                       <span className="cart-line-actions">
-                        {/* Holds its place until the shop answers. */}
-                        {checking && <span className="text-link cart-edit-place" aria-hidden="true"><Pencil size={18} /> عدّل</span>}
+                        {/* Holds its place until the shop answers, or when it cannot. */}
+                        {!quote && <span className="text-link cart-edit-place" aria-hidden="true"><Pencil size={18} /> عدّل</span>}
                         {quote?.slug && (
                           <Link className="text-link" href={`/products/${quote.slug}?edit=${encodeURIComponent(item.key)}`}
                             aria-label={`عدّل اختيارات ${item.name}`}>
@@ -378,6 +371,17 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                   </article>
                 );
               })}
+              {/* Under the lines, so it never pushes them; it stays while asking again. */}
+              {unverified && (
+                <div className="notice stack" role="alert">
+                  <p>تعذّر مراجعة الأسعار دلوقتي. طلبك محفوظ، وتقدر تجرّب تاني أو تبعته ونأكد السعر على واتساب.</p>
+                  <button type="button" className="button secondary"
+                    aria-disabled={adding || undefined}
+                    onClick={() => { if (!adding) { setAnswer({ key: "", lines: request }); setAttempt((value) => value + 1); } }}>
+                    {adding ? "بنراجع الأسعار…" : "راجع الأسعار تاني"}
+                  </button>
+                </div>
+              )}
               <Link className="text-link" href="/products">+ ضيف منتج تاني</Link>
               {error && <p role="alert" className="error">{error}</p>}
             </div>

@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { findGuide, guidePath } from "@/lib/guides";
-import type { Landing, PriceRange } from "@/lib/landing-pages";
+import type { Landing, PriceRange, StartPrice } from "@/lib/landing-pages";
 
 const pounds = (value: number) => `${value.toLocaleString("en-EG")} جنيه`;
+
+/** A price always says what it buys. */
+const Start = ({ of }: { of: StartPrice }) => <>{of.name} <strong>{pounds(of.price)}</strong> ({of.amount})</>;
 
 /** The advice under a list of products: plain text, so it costs the page
  * nothing and search engines read exactly what the visitor reads. */
@@ -16,9 +19,8 @@ export function LandingAdvice({ landing, range }: { landing: Landing; range?: Pr
       </dl>
       {range && (
         <p className="landing-price">
-          {range.high
-            ? <>أسعار البداية المعتمدة هنا من <strong>{pounds(range.low.price)}</strong> ({range.low.name}) لـ <strong>{pounds(range.high.price)}</strong> ({range.high.name}).</>
-            : <>سعر البداية المعتمد: {range.low.name} <strong>{pounds(range.low.price)}</strong>{range.low.quantity ? ` لعدد ${range.low.quantity}` : ""}.</>}
+          {range.high ? "أسعار بداية مؤكدة: " : "سعر بداية مؤكد: "}
+          <Start of={range.low} />{range.high && <>، و<Start of={range.high} /></>}.
           {" "}السعر بيتغيّر حسب الكمية والاختيارات.
         </p>
       )}

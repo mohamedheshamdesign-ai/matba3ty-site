@@ -29,17 +29,20 @@ test("every category says something of its own, with guides that exist", () => {
 test("the advice never states a price, a time or a promise", () => {
   expect(JSON.stringify(all)).not.toMatch(/جنيه|ج\.م|\d+\s*(ساعة|يوم|أيام)|أرخص|أفضل|ضمان|مجان|مبدئي/);
 });
-test("only approved prices make the range", () => {
-  const product = (id: string, price: string, approved: boolean) => ({ id, slug: id, name: id, startingPrice: price, startingPriceUnit: "", priceApproved: approved, combinationPrices: [], packs: [] }) as unknown as Listing;
+test("only approved prices make the range, and each one says what it buys", () => {
+  const product = (id: string, price: string, approved: boolean, unit = "لعدد 100 قطعة", more = {}) =>
+    ({ id, slug: id, name: id, startingPrice: price, startingPriceUnit: unit, priceApproved: approved, combinationPrices: [], packs: [], ...more }) as unknown as Listing;
+  const page = (products: Listing[]) => renderToStaticMarkup(createElement(LandingAdvice, { landing: categoryLandings.cards, range: approvedRange(products) }));
   expect(approvedRange([product("a", "50", false)])).toBeUndefined();
-  const one = approvedRange([product("a", "50", false), product("b", "1200", true)])!;
-  expect(one).toMatchObject({ low: { name: "b", price: 1200 }, count: 1 });
-  expect(one.high).toBeUndefined();
-  const two = approvedRange([product("b", "1200", true), product("c", "300", true)])!;
-  const html = renderToStaticMarkup(createElement(LandingAdvice, { landing: categoryLandings.cards, range: two }));
-  expect(html).toContain("300 جنيه");
-  expect(html).toContain("1,200 جنيه");
-  expect(renderToStaticMarkup(createElement(LandingAdvice, { landing: categoryLandings.cards }))).not.toContain("جنيه");
+  expect(approvedRange([product("a", "50", false), product("b", "1200", true)])).toEqual({ low: { name: "b", price: 1200, amount: "100 قطعة" } });
+  const html = page([product("b", "1200", true), product("c", "120", true, "للمتر")]);
+  expect(html).toContain("c <strong>120 جنيه</strong> (للمتر)");
+  expect(html).toContain("b <strong>1,200 جنيه</strong> (100 قطعة)");
+  expect(page([product("a", "50", false)])).not.toContain("جنيه");
+  // A price for guidance on something sold by quotation is not an approved one,
+  // and a slug is never looked up on the object itself.
+  expect(approvedRange([product("flyers", "99", false, undefined, { saleMode: "quote" })])).toBeUndefined();
+  expect(approvedRange([product("constructor", "99", false)])).toBeUndefined();
 });
 test("search engines get the kinds of business with their own words, and no other filter", () => {
   const ids = [...new Set(sectors.flatMap((sector) => sector.productIds))];

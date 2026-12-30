@@ -92,10 +92,15 @@ export function AppStatus() {
       setInstall(e as Installer);
     }
     const done = () => setInstall(undefined);
+    // The failure may have been the network itself, so it gets another try.
+    const reconnect = () => {
+      try { sessionStorage.removeItem(NO_WORKER); } catch { /* Nothing was kept. */ }
+      void syncConnection();
+    };
     // A suspended tab or standalone app can miss network events.
     window.addEventListener("pageshow", refreshStatus);
     document.addEventListener("visibilitychange", refreshStatus);
-    window.addEventListener("online", syncConnection);
+    window.addEventListener("online", reconnect);
     window.addEventListener("offline", syncConnection);
     window.addEventListener("beforeinstallprompt", ready);
     window.addEventListener("appinstalled", done);
@@ -105,7 +110,7 @@ export function AppStatus() {
       delete document.documentElement.dataset.standalone;
       window.removeEventListener("pageshow", refreshStatus);
       document.removeEventListener("visibilitychange", refreshStatus);
-      window.removeEventListener("online", syncConnection);
+      window.removeEventListener("online", reconnect);
       window.removeEventListener("offline", syncConnection);
       window.removeEventListener("beforeinstallprompt", ready);
       window.removeEventListener("appinstalled", done);

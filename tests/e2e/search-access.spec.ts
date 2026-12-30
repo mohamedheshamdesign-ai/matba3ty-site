@@ -48,6 +48,19 @@ test("the cart does not jump while it opens, and adding keeps the keyboard's pla
   await expect(page.locator(".cart-line-price")).toContainText(/\d/);
   await expect(page.locator(".cart-line").getByRole("link", { name: /^عدّل/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.1);
+
+  // The same when the prices cannot be reached, and asking again keeps the place too.
+  await page.route("**/api/v1/line-prices*", (route) => route.abort());
+  await page.reload();
+  const again = page.getByRole("button", { name: "راجع الأسعار تاني" });
+  await expect(again).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.1);
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect(again).toBeFocused();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cart-line-price")).toContainText(/\d/);
 });
 
 test("a blocked service worker is tried once a visit, not on every page", async ({ browser, baseURL }) => {
@@ -59,6 +72,10 @@ test("a blocked service worker is tried once a visit, not on every page", async 
     await page.goto(path, { waitUntil: "load" });
     await page.waitForTimeout(400);
   }
-  expect(asked).toBeLessThanOrEqual(1);
+  expect(asked).toBe(1);
+  // The network coming back is worth another try.
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect.poll(() => asked).toBe(2);
   await context.close();
 });

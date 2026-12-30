@@ -37,7 +37,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   );
   return {
     ...base,
-    robots: previewOnly || sector || !plain(query) ? { index: false } : undefined,
+    robots: previewOnly || query.sector || !plain(query) ? { index: false } : undefined,
   };
 }
 const SECTOR_TITLES: Record<string, string> = {

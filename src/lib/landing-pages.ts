@@ -1,5 +1,5 @@
 import type { Listing } from "./discovery";
-import { startingPriceInfo } from "./discovery";
+import { shortBasis, startingPriceInfo } from "./discovery";
 import { anchorBase } from "./approved-prices";
 
 // What a category or a kind of business says under its products: how to
@@ -52,7 +52,7 @@ export const categoryLandings: Record<string, Landing> = {
     choose: [
       { title: "ورق بيتكتب عليه", text: "الروشتة والليترهيد والفواتير محتاجة ورق عادي من غير لمعة، حوالي 80 لـ 100 جرام، عشان القلم يمسك عليه." },
       { title: "غلاف بيستحمل", text: "النوت بوك والمذكرة بيتمسكوا كل يوم. خلّي الغلاف أتقل من الورق الداخلي." },
-      { title: "دفاتر الفواتير", text: "حدد كام صورة لكل فاتورة، وعايز الترقيم يبدأ من كام، قبل ما تطلب." },
+      { title: "دفاتر الفواتير", text: "حدد كام صورة لكل فاتورة قبل ما تطلب. ولو محتاج ترقيم، قول من الأول وهنأكدلك." },
     ],
     faqs: [
       { question: "محتاج إيه في الليترهيد؟", answer: "اسم الشركة والشعار وطرق التواصل، ومساحة فاضية كبيرة للكلام. خلّي ألوان الخلفية فاتحة عشان الكتابة تبان." },
@@ -95,8 +95,8 @@ export const categoryLandings: Record<string, Landing> = {
     heading: "بانر ولا رول أب ولا يافطة؟",
     intro: "الاختيار بيتحدد بتلات حاجات: المكان جوّه ولا برّه، هيقعد قد إيه، وهتنقله ولا هيفضل ثابت.",
     choose: [
-      { title: "للمعارض والفعاليات", text: "الرول أب والإكس بانر بيتفردوا ويتلمّوا بسرعة وبيتنقلوا في شنطة." },
-      { title: "للشارع", text: "البانر الفليكس بيتعلّق بحلقات. لو المكان فيه هوا جامد، اسأل عن الخامة المخرّمة." },
+      { title: "للمعارض والفعاليات", text: "الرول أب والإكس بانر بيتفردوا ويتلمّوا بسرعة وسهل يتنقلوا." },
+      { title: "للشارع", text: "البانر بيتعلّق بحلقات. لو المكان فيه هوا جامد، اسأل عن الخامة المخرّمة." },
       { title: "للمحل", text: "اليافطة الثابتة والفوم بورد للداخل، والفليكس المضيء للواجهة بالليل." },
     ],
     faqs: [
@@ -146,12 +146,12 @@ export const sectorLandings: Record<string, Landing> = {
     intro: "مش محتاج تطبع كل حاجة مرة واحدة. ابدأ باللي هتستخدمه الأسبوع ده، وكمّل بنفس الألوان والخط.",
     choose: [
       { title: "أول أسبوع", text: "كروت شخصية للي بيقابلوا العملاء، وليترهيد للعروض والخطابات، وختم." },
-      { title: "بعد أول عملا", text: "فولدر للعروض، وأظرف، ودفتر فواتير أو إيصالات مترقّم." },
+      { title: "بعد أول عملاء", text: "فولدر للعروض، وأظرف، ودفتر فواتير أو إيصالات." },
       { title: "للفريق", text: "كارنيه ولانيارد، ونوت بوك باسم الشركة للاجتماعات." },
     ],
     faqs: [
       { question: "أخلّي كل المطبوعات شبه بعض إزاي؟", answer: "ثبّت لونين وخط واحد وشعار واحد، وابعتهم مع كل طلب. لو مش عندك دول، ابدأ بالهوية البصرية." },
-      { question: "كروت الموظفين تتطلب مرة واحدة؟", answer: "أيوه، ابعت كشف فيه الاسم والوظيفة والرقم لكل واحد، واكتب العدد لكل اسم." },
+      { question: "كروت الموظفين تتطلب مرة واحدة؟", answer: "أيوه، ابعت كشف فيه الاسم والوظيفة والرقم لكل واحد، واكتب العدد لكل اسم، لأن السعر بيتحسب عليه." },
       { question: "محتاج عرض سعر للشركة، أعمل إيه؟", answer: "اجمع اللي محتاجه في السلة أو في صفحة عرض السعر، وهنأكد معاك السعر والتفاصيل على واتساب." },
     ],
     guides: ["business-card-size", "paper-weight", "print-ready-file"],
@@ -190,13 +190,13 @@ export const sectorLandings: Record<string, Landing> = {
     heading: "تجهّز للمعرض إزاي؟",
     intro: "الزائر بيعدّي قدامك في ثواني. لازم يعرف من بعيد انت مين وبتقدم إيه، وياخد حاجة معاه وهو ماشي.",
     choose: [
-      { title: "اللي بيتشاف من بعيد", text: "رول أب أو بوب أب باسمك وجملة واحدة. حط المهم في النص اللي فوق، عشان الناس بتقف قدام اللي تحت." },
+      { title: "اللي بيتشاف من بعيد", text: "رول أب أو بوب أب باسمك وجملة واحدة. حط المهم في الجزء اللي فوق، عشان الناس بتقف قدام اللي تحت." },
       { title: "اللي بيتاخد", text: "فلاير أو كارت عليه عرض المعرض وكود QR. احسب عدد الزوار المتوقع وخد أقل منه، مش كلهم هياخدوا." },
       { title: "اللي بيميّز فريقك", text: "تيشيرت أو لانيارد بنفس اللون، عشان الزائر يعرف يسأل مين." },
     ],
     faqs: [
-      { question: "أطلب قبل المعرض بقد إيه؟", answer: "ابعت التصميم بدري وقول تاريخ المعرض في أول رسالة. وقت التنفيذ مكتوب على كارت المنتج، والميعاد النهائي بيتأكد معاك على واتساب." },
-      { question: "الرول أب ينفع أستخدمه تاني؟", answer: "أيوه لو محفوظ ملفوف في شنطته. اكتب عليه اسمك وخدماتك، وسيب تاريخ العرض للفلاير." },
+      { question: "أطلب قبل المعرض بقد إيه؟", answer: "ابعت التصميم بدري وقول تاريخ المعرض في أول رسالة. الميعاد النهائي بيتأكد معاك على واتساب." },
+      { question: "الرول أب ينفع أستخدمه تاني؟", answer: "أيوه لو بتلفّه كويس بعد كل مرة. اكتب عليه اسمك وخدماتك، وسيب تاريخ العرض للفلاير." },
       { question: "محتاج مقاسات المكان؟", answer: "أيوه. اطلب من المنظّم عرض وارتفاع مساحتك، وهل فيه كهربا للإضاءة، قبل ما تختار." },
     ],
     guides: ["banner-design", "flyer-size", "print-ready-file"],
@@ -207,16 +207,17 @@ const own = <T,>(all: Record<string, T>, id: string | undefined) => id && Object
 export const landingFor = (category?: string, sector?: string) => own(categoryLandings, category) ?? own(sectorLandings, sector);
 export const sectorPath = (id: string) => `/products?sector=${id}`;
 
-export interface PriceRange { low: { name: string; price: number; quantity?: number }; high?: { name: string; price: number }; count: number }
+export interface StartPrice { name: string; price: number; amount: string }
+export interface PriceRange { low: StartPrice; high?: StartPrice }
 /** Where approved prices start among these products. Prices still waiting for
- * the owner's yes are left out, so nothing here can be a guess. */
+ * the owner's yes, and prices that do not say how much they buy, are left out. */
 export function approvedRange(products: Listing[]): PriceRange | undefined {
   const starts = products.flatMap((product) => {
     const base = anchorBase(product), start = product.priceApproved ? startingPriceInfo(product) : null;
-    const price = base?.price ?? start?.price;
-    return price ? [{ name: product.name, price: Number(price), quantity: base?.quantity ?? start?.quantity }] : [];
+    const price = base?.price ?? start?.price, amount = base ? `${base.quantity} قطعة` : shortBasis(start?.basis);
+    return price && amount && product.saleMode !== "quote" ? [{ name: product.name, price: Number(price), amount }] : [];
   }).sort((a, b) => a.price - b.price);
   if (!starts.length) return undefined;
   const high = starts.at(-1)!;
-  return { low: starts[0], ...(high.price > starts[0].price && { high: { name: high.name, price: high.price } }), count: starts.length };
+  return { low: starts[0], ...(high.price > starts[0].price && { high }) };
 }

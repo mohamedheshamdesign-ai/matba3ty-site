@@ -10,7 +10,7 @@ const answers = [
     'Which stock works for a business card?','For appointment cards, try your pen on a sample of the finished surface. If a photograph fills the card, compare glare under the lighting where people will read it.'],
   ['يعني إيه 300 جرام؟','الجراماج هو وزن متر مربع من الورق. ورقتين وزن كل واحدة 300 جم/م² ممكن يختلفوا في السُمك والصلابة حسب الخامة. قارن عيّنتين بنفس المقاس.',
     'What does 300 GSM mean?','A square metre of this stock weighs 300 grams. Two stocks with the same weight can differ in thickness and stiffness. Compare samples cut to the same size.'],
-  ['أختار سلوفان مط ولا لامع؟','المط بيقلّل الانعكاس، واللامع بيعكس ضوء أكتر. راجع التشطيبات المتاحة للمنتج، واسأل عن توافقها مع الطي والكتابة لو محتاجهم.',
+  ['أختار سيلوفان مط ولا لامع؟','المط بيقلّل الانعكاس، واللامع بيعكس ضوء أكتر. راجع التشطيبات المتاحة للمنتج، واسأل عن توافقها مع الطي والكتابة لو محتاجهم.',
     'Matte or gloss lamination?','Matte reduces glare. Gloss reflects more light. Check the finishes listed for your product and ask about folding or writing before choosing a film.'],
   ['أختار مقاس وكمية الفلاير إزاي؟','اطبع تجربة بالحجم الفعلي. لو العنوان ورقم التواصل مش واضحين، قلّل الكلام أو كبّر المقاس. احسب عدد نقاط التوزيع × النسخ لكل نقطة. مثلًا 5 أماكن × 50 نسخة = 250 فلاير. قارن بالكميات المتاحة.',
     'How big a flyer and how many copies?','Print a sample at actual size. If the headline or phone number is hard to read, cut copy or increase the size. Five locations taking 50 copies each need 250 flyers. Compare your count with the listed runs.'],

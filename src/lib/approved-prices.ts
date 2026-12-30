@@ -25,7 +25,7 @@ const ANCHOR_UNIT: Record<string, string> = {
 };
 
 export const isApprovedSlug = (slug: string | undefined | null): boolean =>
-  !!slug && slug in ANCHOR_UNIT;
+  !!slug && Object.hasOwn(ANCHOR_UNIT, slug);
 
 type AnchorProduct = {
   slug: string;
@@ -42,7 +42,7 @@ type AnchorProduct = {
 /** The product's shown base price, from its own data. Null for
  * non-anchor products or when no priced default line exists. */
 export function anchorBase(product: AnchorProduct | null | undefined): AnchorBase | null {
-  if (!product || !isApprovedSlug(product.slug)) return null;
+  if (!product || product.saleMode === "quote" || !isApprovedSlug(product.slug)) return null;
   const info = startingPriceInfo(product);
   if (!info || !(info.price > 0) || !info.quantity) return null;
   return { price: info.price, quantity: info.quantity, unitLabel: `${info.quantity} ${ANCHOR_UNIT[product.slug]}` };

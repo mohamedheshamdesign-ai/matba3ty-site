@@ -701,6 +701,8 @@ body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea
 .guide-picture text { font-size: 15px; fill: var(--navy-800); }
 .guide-picture .g-big { font-size: 17px; font-weight: 700; }
 .guide-picture .g-light { fill: #fff; }
+/* The drawing shrinks with the screen, so its words start larger. */
+@media (max-width: 480px) { .guide-picture text { font-size: 18px; } .guide-picture .g-big { font-size: 19px; } }
 .g-paper { fill: #fff; } .g-main { fill: var(--navy-800); } .g-on { fill: rgb(255 255 255 / 0.85); }
 .g-sheet { fill: #fff; stroke: var(--navy-800); stroke-width: 1.5; }
 .g-bleed { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }

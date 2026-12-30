@@ -1088,7 +1088,9 @@ function Listing({
   // catalog; the first render already carries the server-sliced page.
   const filterKey = [mode, sort, sectorId, days, quantity].join("|");
   const shownFilters = useRef(filterKey);
+  const firstTitle = useRef("");
   useEffect(() => {
+    firstTitle.current ||= document.title;
     // Writing the address while a product is opening would cancel that press,
     // so nothing happens until a filter really changes.
     if (shownFilters.current === filterKey) return;
@@ -1102,6 +1104,9 @@ function Listing({
       else address.searchParams.set(name, value);
     }
     window.history.replaceState(null, "", address);
+    // The tab was named after the first list.
+    document.title = sectorId === (sector ?? "") ? firstTitle.current
+      : `${sectors.find((item) => item.id === sectorId)?.name ?? "كل المطبوعات"} | مطبعتي`;
     void load(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);

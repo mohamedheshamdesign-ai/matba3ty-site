@@ -47,14 +47,14 @@ function CardSize() {
   );
 }
 
-/** One centimetre is nine units, all standing on one line. */
+/** One centimetre is seven units, all standing on one line. */
 function FlyerSizes() {
   const sizes = [["A4", 21, 29.7], ["A5", 14.8, 21], ["DL", 9.9, 21], ["A6", 10.5, 14.8]] as const, unit = 7, floor = 224;
   return (
-    <Drawing box="0 0 460 262" label="مقاسات A4 وA5 وDL وA6 جنب بعض بنسبتها الحقيقية" caption="المقاسات بالسنتي، ومرسومة بنسبتها الحقيقية جنب بعض.">
-      <line x1="6" x2="454" y1={floor} y2={floor} className="g-line" />
+    <Drawing box="0 0 506 262" label="مقاسات A4 وA5 وDL وA6 جنب بعض بنسبتها الحقيقية" caption="المقاسات بالسنتي، ومرسومة بنسبتها الحقيقية جنب بعض.">
+      <line x1="6" x2="500" y1={floor} y2={floor} className="g-line" />
       {sizes.map(([name, width, height], index) => {
-        const x = 20 + sizes.slice(0, index).reduce((sum, size) => sum + size[1] * unit + 15, 0), middle = x + (width * unit) / 2;
+        const x = 20 + sizes.slice(0, index).reduce((sum, size) => sum + size[1] * unit + 26, 0), middle = x + (width * unit) / 2;
         return (
           <g key={name}>
             <rect x={x} y={floor - height * unit} width={width * unit} height={height * unit} rx="3" className={name === "A5" ? "g-main" : "g-sheet"} />
@@ -127,7 +127,7 @@ const pictures: Record<string, () => ReactNode> = {
   "business-card-size": CardSize, "flyer-size": FlyerSizes, "print-ready-file": Bleed, "banner-design": BannerLetters, "digital-or-offset": DigitalOffset,
   "matte-or-gloss-lamination": () => <Shots caption="نفس الكارت تحت نفس الإضاءة. الصور من تصميمنا للتوضيح." shots={[
     ["lamination-matte", "مط", "كارت بسيلوفان مط، سطحه هادي من غير لمعة"], ["lamination-gloss", "لامع", "نفس الكارت بسيلوفان لامع، والشباك منعكس عليه"], ["lamination-none", "من غير", "نفس الكارت من غير سيلوفان"]]} />,
-  "paper-weight": () => <Shots caption="سُمك الورق بنسبته الحقيقية. الصور من تصميمنا للتوضيح." shots={[
+  "paper-weight": () => <Shots caption="رزمتين الورق بنسبة سُمكهم الحقيقية، والكروت متصوّرة من قريب. الصور من تصميمنا للتوضيح." shots={[
     ["paper-80", "80 جرام", "رزمة ورق 80 جرام، الورقة رفيعة وبتتني بسهولة"], ["paper-150", "150 جرام", "رزمة ورق 150 جرام، الورقة أتقل"], ["card-paper-300", "300 جرام", "كروت 300 جرام فوق بعض جنب قلم رصاص"]]} />,
   "paper-or-vinyl-stickers": () => <Shots caption="نفس الاستيكر على الخامتين. الصور من تصميمنا للتوضيح." shots={[
     ["sticker-paper", "ورق", "استيكر ورق طرفه مرفوع"], ["sticker-vinyl", "فينيل", "نفس الاستيكر فينيل، سطحه بيلمع خفيف"]]} />,

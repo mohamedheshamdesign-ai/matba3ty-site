@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
+import { guideLanguages } from "@/lib/discoverability";
 import {
   buildWhatsAppCartMessage,
   buildWhatsAppProductMessage,
@@ -88,7 +89,8 @@ describe("English pages honestly bounded (D)", () => {
     expect(enProduct).toContain("Ordering is completed in Arabic");
     const enGuide = read("src/app/(en)/en/guide/page.tsx");
     expect(enGuide).toContain("canonical:'/en/guide'");
-    expect(enGuide).toContain("'x-default':'/guide'");
+    expect(enGuide).toContain("languages:guideLanguages");
+    expect(guideLanguages).toEqual({ "ar-EG": "/guide", "en-EG": "/en/guide", "x-default": "/guide" });
   });
 });
 

@@ -177,6 +177,8 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   const [queueReturn,setQueueReturn] = useState<{tab:'overview'|'production'; id:string; scroll:number}>();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<QueueTarget>();
+  /** Asking for the same customer twice opens them twice. */
+  const [arrivals, setArrivals] = useState(0);
   const [refreshWarning, setRefreshWarning] = useState("");
   const refreshVersion = useRef(0);
   const permissionScope = useRef('');
@@ -248,6 +250,11 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
+  // Several open tabs are told apart by their page and record.
+  useEffect(() => {
+    const page = data && document.querySelector(".admin-title h1")?.textContent;
+    if (page) document.title = [record, page, "مطبعتي"].filter(Boolean).join(" · ");
+  }, [data, tab, record]);
   /** The record a link names, when it is one that has an address. */
   function recordOf(section: Tab, selection?: QueueTarget) {
     if (section === "products") return selection?.id;
@@ -267,7 +274,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   const publishedQuotes = useRef(new Map<string, Data["quotations"][number]>());
   function open(section: Tab, selection?: QueueTarget) {
     // Nothing to lose opens at once; only unsaved work is asked about.
-    if (section !== tab && editorGuard.current?.changed()) {
+    if ((section !== tab || recordOf(section, selection) !== record) && editorGuard.current?.changed()) {
       void ask(loseEdits).then((yes) => { if (yes) go(section, selection); });
       return;
     }
@@ -279,6 +286,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
     } else setQueueReturn(undefined);
     const place = { tab: section, record: recordOf(section, selection) };
     setAddress(place);
+    setArrivals((count) => count + 1);
     arrive(place, selection);
   }
   const setAccess = useCallback((next: AuthGate) => {
@@ -981,7 +989,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
         }}>رجوع لقائمة العمل</button>}
         {tab === "alerts" && data.alerts && <Alerts channels={data.alerts} />}
         {tab === "security" && <AccountSecurity key={data.person.id} />}
-        {tab === "setup" && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
+        {tab === "setup" && here && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
@@ -1047,7 +1055,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
               : <QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) setRepeated(undefined); }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />}
           </div>
         )}
-        {tab === "customers" && can('orders') && <CustomerList key={target?.search ?? ""} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
+        {tab === "customers" && can('orders') && <CustomerList key={arrivals} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
           repeat={data.salesCatalog ? async (order) => {
             if (pendingSale) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
             // Typed prices and closed direct sales are repeated by hand.

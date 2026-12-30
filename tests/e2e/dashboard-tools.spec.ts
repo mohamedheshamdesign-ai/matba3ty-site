@@ -88,3 +88,60 @@ test("the sign-in page asks for the phone's code only when the account needs it"
   await expect(page.locator("#login-error")).toContainText("الكود مش صح");
   expect(sent.map((item) => item.code)).toEqual([undefined, "000000"]);
 });
+
+test("another product opens over this one, unsaved work is asked about, and saving stays on the product", async ({ page, employee }) => {
+  await page.goto("/admin/products/business-cards");
+  const editor = page.getByTestId("product-editor"), title = editor.locator(".pe-title h2");
+  const open = async (words: string) => {
+    if (await page.locator(".admin-jump-open").isVisible()) await page.locator(".admin-jump-open").click();
+    await page.getByRole("combobox", { name: "ابحث في الداشبورد" }).fill(words);
+    await page.getByRole("option").first().click();
+  };
+  const cards = await title.innerText();
+  await open("flyers");
+  await expect(page).toHaveURL(/\/admin\/products\/flyers$/);
+  await expect(title).not.toHaveText(cards);
+  const flyers = await title.innerText();
+  await page.evaluate(() => { history.back(); });
+  await expect(title).toHaveText(cards);
+  await page.evaluate(() => { history.forward(); });
+  await expect(title).toHaveText(flyers);
+  await expect(page).toHaveTitle(/^flyers · المنتجات/);
+
+  // The same section, another record: typed words are not dropped quietly.
+  const brief = editor.locator("textarea[name=description]"), before = await brief.inputValue();
+  await brief.fill("وصف تجريبي جديد");
+  await open("business-cards");
+  await page.getByRole("dialog").getByRole("button").first().waitFor();
+  await page.keyboard.press("Escape");
+  await expect(brief).toHaveValue("وصف تجريبي جديد");
+
+  await editor.locator('[data-action="save"]').click();
+  await expect(page.getByText(/^اتحفظ «/)).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/products\/flyers$/);
+  await expect(brief).toHaveValue("وصف تجريبي جديد");
+  await expect(editor.locator(".pe-title small")).toHaveText("كل حاجة محفوظة");
+  // A second save works on the new copy.
+  await brief.fill(before);
+  await editor.locator('[data-action="save"]').click();
+  await expect(editor.locator(".pe-title small")).toHaveText("كل حاجة محفوظة");
+  const { config } = await (await employee.request.get("/api/v1/admin")).json() as { config: { products: { id: string; description: string }[] } };
+  expect(config.products.find((item) => item.id === "flyers")!.description).toBe(before);
+
+  await page.goto("/admin/products/not-here");
+  await expect(page.getByText("المنتج not-here مش موجود")).toBeVisible();
+});
+
+test("taking home edits back can be undone, and then nothing is unsaved", async ({ page }) => {
+  await page.goto("/admin/home");
+  const field = page.locator('.home-editor [name="headline"]'), before = await field.inputValue();
+  await field.fill("عنوان تجريبي");
+  await page.getByRole("button", { name: "الغي تعديلاتي" }).click();
+  await expect(field).toHaveValue(before);
+  await page.getByRole("button", { name: "رجّع تعديلاتي" }).click();
+  await expect(field).toHaveValue("عنوان تجريبي");
+  await page.getByRole("button", { name: "الغي تعديلاتي" }).click();
+  // Nothing is unsaved now, so leaving asks nothing.
+  await page.goto("/admin/customers");
+  await expect(page).toHaveURL(/\/admin\/customers$/);
+});

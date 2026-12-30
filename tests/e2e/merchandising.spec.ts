@@ -66,7 +66,12 @@ test("a new product stays private as a draft, sells when published and disappear
   const page = await employee.newPage();
   const state = async () => (await employee.request.get("/api/v1/admin")).json();
   const catalog = async () => JSON.stringify(await (await buyer.request.get("/api/v1/catalog")).json());
-  const save = () => saved(page, "admin", () => page.locator('[data-action="save"]').click());
+  // Saving stays on the product; the list is one press away.
+  const save = async () => {
+    await saved(page, "admin", () => page.locator('[data-action="save"]').click());
+    await expect(page.locator(".pe-title small")).toHaveText("كل حاجة محفوظة");
+    await page.getByRole("button", { name: "رجوع لجدول المنتجات" }).click();
+  };
   // Everything rarely needed sits folded at the end of the edit page.
   const more = async (part: string) => {
     await page.locator("#pe-more > summary").click();

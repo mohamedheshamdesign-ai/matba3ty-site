@@ -213,10 +213,10 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   useImperativeHandle(editorGuard, (): EditorGuard => ({
     section: "storefront", version,
     changed: () => !confirmed.current && (
-      currentContent !== savedContent || (!!beforeRestore && JSON.stringify(beforeRestore) !== savedContent) ||
+      currentContent !== savedContent ||
       !!form.current?.querySelector(".he-media progress")
     ),
-  }), [version, currentContent, savedContent, beforeRestore]);
+  }), [version, currentContent, savedContent]);
   const products = useMemo(() => printIndex(catalog), [catalog]);
   const stageChoices = heroStage.filter((piece) => products.some((item) => item.slug === piece.slug)).map((piece) => ({ id: piece.slug, name: piece.label }));
   const destinations = useMemo(() => new Map<string, string>([
@@ -232,6 +232,8 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
     if (lock.current || disabled) return;
     setFeedback(undefined);
     setReview(false);
+    // Something new was typed, so the edits taken back earlier stay back.
+    setBeforeRestore(undefined);
     setValue((current) => ({ ...current, ...patch }));
   }
 
@@ -559,7 +561,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
               <Undo2 size={18} aria-hidden />تراجع عن آخر نشر
             </button>
           )}
-          {changed && !preview && (
+          {(changed || beforeRestore) && !preview && (
             <button type="button" className="he-undo" data-action="reset" disabled={disabled} onClick={() => {
               if (!mediaReady(true)) return;
               setValue(beforeRestore ?? source);

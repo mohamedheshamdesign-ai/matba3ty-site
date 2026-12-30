@@ -8,7 +8,7 @@ import type { NotificationChannel } from "@/lib/notifications";
 type Answer = { id: string; name: string; ok: boolean; problem?: string };
 const howTo: Record<NotificationChannel["id"], string[]> = {
   telegram: [
-    "في تليجرام كلّم BotFather وابعتله ‎/newbot‎، وهيديك توكن البوت.",
+    "في تليجرام كلّم BotFather وابعتله ‎/newbot‎، وهيديك كود طويل للبوت.",
     "افتح البوت الجديد واضغط Start، عشان يقدر يبعتلك.",
     "هات رقم محادثتك من بوت زي userinfobot.",
     "حط القيمتين في إعدادات الاستضافة بالأسماء اللي تحت، وانشر الموقع تاني.",

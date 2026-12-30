@@ -27,6 +27,9 @@ export function AdminSearch({ data, open }: { data: AdminSearchData; open: (hit:
     return () => document.removeEventListener("pointerdown", outside);
   }, [shown, wide]);
 
+  // The arrows can walk past the end of what the list shows.
+  useEffect(() => { if (at) box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [at]);
+
   function choose(hit: AdminHit) {
     setQuery("");
     setShown(false);

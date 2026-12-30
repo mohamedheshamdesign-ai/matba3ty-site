@@ -50,7 +50,15 @@ const groups: { title: string; note?: string; rows: Row[] }[] = [
 ];
 
 /** What each settings page is for, so search finds it by that too. */
-export const setupHints: Partial<Record<string, string>> = Object.fromEntries(groups.flatMap(({ rows }) => rows.map(({ key, hint }) => [key, hint])));
+export const setupHints: Partial<Record<string, string>> = {
+  ...Object.fromEntries(groups.flatMap(({ rows }) => rows.map(({ key, hint }) => [key, hint]))),
+  security: "كلمة المرور (الباسورد)، والدخول بخطوتين، والأجهزة",
+  money: "فلوس وصلت، مصاريف، ومكسب الشهر",
+  stock: "خامات وورق، والناقص منها",
+  reports: "مبيعات وفلوس كل فترة",
+  customers: "كل عميل وطلباته، واللي عليه فلوس",
+  production: "شغل المطبعة، وكل طلب واقف فين",
+};
 
 export function SetupHome({ config, allowed, open }: {
   config?: ShopConfig;

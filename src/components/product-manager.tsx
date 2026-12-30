@@ -21,6 +21,7 @@ import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/prod
 import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
 import { SearchAdd } from "./search-add";
+import { RecordMissing } from "./record-missing";
 import { autoCombinationPrices } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
 import { startingPriceInfo } from "@/lib/discovery";
@@ -199,6 +200,14 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     setSeen(record);
     if (record !== session?.original?.id) setSession(sessionFor(record));
   }
+  // A saved product stays open, over the copy the server just sent back.
+  const [reopen, setReopen] = useState<string>();
+  if (reopen) {
+    setReopen(undefined);
+    const next = sessionFor(reopen);
+    if (next) setSession(next);
+  }
+  const openAfter = useRef<string>(undefined);
   const [filters, setFiltersState] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
   // Render 24 at a time: 147 full rows made the list heavy to open/scroll.
   const [visibleCount, setVisibleCount] = useState(24);
@@ -224,6 +233,11 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       await refresh();
       if (outcome === "unknown" && session) {
         report({ text: "اتحدّثت البيانات. تعديلاتك لسه هنا. راجع نسخة المتجر قبل الحفظ مرة تانية." });
+      } else if (session && openAfter.current) {
+        confirmed.current = false;
+        setReopen(openAfter.current);
+        showRecord(openAfter.current);
+        report({ text: message, approved, undo });
       } else {
         close();
         report({ text: message, approved, undo });
@@ -248,14 +262,17 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       const old = config.products.find((entry) => entry.id === item.id);
       return isShown(item) && item.saleMode !== "quote" && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
     }).length : 0;
+    openAfter.current = session && (Array.isArray(change) ? session.original?.id : change.id);
     return send(() =>
       api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"),
       approves ? `${message} السعر ده بقى معتمد.`
         : moved ? `${message} أسعار ${productsCount(moved)} اتغيّرت وبقت معتمدة. تقدر تتراجع من «مراجعة الأسعار».` : message, approves ? change.id : undefined, undo);
   };
-  const setApproval = (product: Product, approved: boolean) => void send(() =>
-    api("admin/price-approval", { ids: [product.id], approved, version }),
+  const setApproval = (product: Product, approved: boolean) => {
+    openAfter.current = session?.original?.id;
+    void send(() => api("admin/price-approval", { ids: [product.id], approved, version }),
     approved ? `سعر «${product.name}» بقى معتمد.` : `رجع سعر «${product.name}» مبدئي لحد ما تعتمده. الرقم نفسه ما اتغيّرش.`, approved ? product.id : undefined);
+  };
 
   async function send(request: () => Promise<unknown>, message: string, approved?: string, undo?: Undo) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;
@@ -396,9 +413,11 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       {busy && <p role="status">جاري تحديث المنتجات…</p>}
       <fieldset className="pm-work" disabled={busy || !!feedback?.retry} aria-busy={busy}>
         {session ? (
-          <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
+          <ProductEditor key={session.original?.id ?? "new"} session={session} config={config} featured={featured} stale={session.version !== version}
             editorGuard={editorGuard} confirmed={confirmed}
             save={save} approve={(product) => setApproval(product, true)} cancel={cancel} busy={busy} />
+        ) : record && !busy && !config.products.some((item) => item.id === record) ? (
+          <RecordMissing what={`المنتج ${record}`} back={() => showRecord()} />
         ) : listing ? (
           <EditPage title={`${productsCount(outside.length)} هيختفوا من المتجر`} backLabel="رجوع للمنتجات" onBack={() => setListing(false)}>
             <p>المنتجات دي ظاهرة للعميل ومش في قايمة الإطلاق. لو حوّلتها لمسودة هتختفي من المتجر، وصورها وأسعارها هتفضل محفوظة. تقدر تتراجع على طول، أو تنشر أي منتج منها بعدين.</p>
@@ -769,6 +788,12 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   const [product, setProduct] = useState(initial);
   // Problems show after the first try to save, then follow the edits.
   const [tried, setTried] = useState(false);
+  const [base, setBase] = useState(initial);
+  if (base !== initial) {
+    setBase(initial);
+    setProduct(initial);
+    setTried(false);
+  }
   const page = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); page.current?.scrollIntoView({ block: "start" }); }, []);

@@ -818,7 +818,7 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .order-agreement dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 18px; margin: 0; }
 .order-agreement dt { color: var(--slate-600); }
 .order-agreement dd { margin: 0; font-weight: 700; }
-.lead-code { font-weight: 700; color: var(--navy-800); }
+.lead-code { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; font-weight: 700; color: var(--navy-800); }
 .lead-lines { margin: 4px 0 0; padding: 0; list-style: none; color: var(--slate-600); font-size: 14px; }
 .lead-stage[data-status="new"] { border-color: var(--pink) !important; }
 .lead-stage[data-status="following"] { border-color: #0284c7 !important; }

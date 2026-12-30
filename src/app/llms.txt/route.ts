@@ -5,6 +5,7 @@ import { guidePath, guides } from "@/lib/guides";
 import { trustAnswers } from "@/lib/trust";
 import { socialPages } from "@/lib/social";
 import { anchorBase, anchorBases } from "@/lib/approved-prices";
+import { anchorPrices, priceAnswer } from "@/lib/home-faq";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,8 @@ export async function GET() {
   const catalog = publicCatalogForState(await readState());
   const base = site.origin;
   const categories = catalog.categories.map((c) => c.name).join("، ");
-  const anchors = anchorBases([...catalog.products, ...catalog.inquiries], catalog.categories);
+  const anchors = anchorBases([...catalog.products, ...catalog.inquiries], catalog.categories, catalog.settings.pricesVerified);
+  const approvedNow = anchorPrices(anchors).approved;
   const priceText = (p: (typeof catalog.inquiries)[number]) => {
     // Anchor bases derive from the product's own data — the same number
     // the card and product page show; everything else preliminary.
@@ -80,14 +82,15 @@ ${guides.map((guide) => `- [${guide.question}](${base}${guidePath(guide.slug)}) 
 - إزاي أطلب؟ اختار المنتج واختياراتك، شوف السعر، ودوس «أكد على واتساب». هتوصلك رسالة جاهزة بتفاصيل طلبك، ونأكد معاك السعر النهائي والتنفيذ هناك قبل ما نبدأ.
 - سعر الكروت الشخصية كام؟ ${anchors.cards ? `${anchors.cards.price} جنيه لعدد 100 كارت` : "السعر الأساسي على صفحة المنتج"}، والتنفيذ ${anchors.cards?.turnaround ?? "يُأكد على واتساب"} من اعتماد التصميم.
 - سعر الفلاير كام؟ ${anchors.flyers ? `${anchors.flyers.price} جنيه لعدد 100 فلاير` : "السعر الأساسي على صفحة المنتج"}، ووقت التنفيذ يُأكد على واتساب حسب الشغل.
-- السعر اللي شايفه نهائي؟ سعر الكروت والفلاير الأساسي معتمد. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد على واتساب قبل التنفيذ.
+- السعر اللي شايفه نهائي؟ ${priceAnswer(anchors)}
 - أدفع إزاي؟ مفيش دفع أونلاين ولا دفع عند الاستلام على الموقع. ${trustAnswers(catalog.settings).pay.replace(/\s+/g, " ")}
 - معنديش تصميم جاهز؟ اختار «محتاج مساعدة في التصميم» وانت بتطلب، أو اطلب خدمة تصميم، وهنراجع الملف معاك قبل الطباعة.
 
 ## ملاحظات دقيقة
 ${catalog.settings.pricesVerified
     ? "- الأسعار الظاهرة على صفحات المنتجات حسب الاختيارات والكمية، والتأكيد النهائي على واتساب قبل التنفيذ."
-    : `- سعر الكروت الأساسي ${anchors.cards?.price ?? ""} جنيه للمية والفلاير ${anchors.flyers?.price ?? ""} جنيه للمية معتمد. باقي الأسعار الظاهرة تُأكد على واتساب قبل التنفيذ.`}
+    : approvedNow.length ? `- سعر ${approvedNow.join(" و")} معتمد. باقي الأسعار الظاهرة تُأكد على واتساب قبل التنفيذ.`
+    : "- الأسعار الظاهرة تُأكد على واتساب قبل التنفيذ."}
 - كل الأسعار بالجنيه المصري.
 - [النسخة الإنجليزية](${base}/en)
 `;

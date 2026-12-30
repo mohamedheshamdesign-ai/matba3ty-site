@@ -24,7 +24,7 @@ function fixture(): ShopConfig {
   });
   config.products = [
     make("seeded-priced", { startingPrice: "200", seededPrice: true }),
-    make("approved-priced", { startingPrice: "250", seededPrice: false }),
+    make("approved-priced", { startingPrice: "250", seededPrice: false, approvedPrice: "250" }),
     make("quote-only", { saleMode: "quote", startingPrice: "", seededPrice: true }),
     make("no-price", { startingPrice: "", seededPrice: false }),
     make("hidden", { active: false, startingPrice: "100", seededPrice: true }),
@@ -43,7 +43,7 @@ function fixture(): ShopConfig {
 }
 
 describe("three price states, one counting logic", () => {
-  it("counts base shown/approved/preliminary from seededPrice, not the global flag alone", () => {
+  it("counts base shown/approved/preliminary from the approved figure, not the global flag alone", () => {
     const { states, blocked } = priceApprovalSummary(fixture());
     expect(states.activeProducts).toBe(4);
     expect(states.base).toEqual({ shown: 2, approved: 1, preliminary: 1 });
@@ -95,7 +95,7 @@ describe("three price states, one counting logic", () => {
     const config = fixture();
     config.products = config.products
       .filter((p) => p.id !== "no-price")
-      .map((p) => ({ ...p, seededPrice: false }));
+      .map((p) => ({ ...p, seededPrice: false, approvedPrice: p.startingPrice }));
     const { states } = priceApprovalSummary(config);
     expect(states.needsAttention).toBe(0);
     expect(priceStateHeadline(states)).toContain("اعتماد سياسة الظهور لسه");

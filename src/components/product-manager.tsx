@@ -7,8 +7,7 @@ import {
 import { api, egp, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
-import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
-import { priceApprovalSummary, speakingPacks } from "@/lib/price-approval";
+import { anchorApproved, priceApprovalSummary, shownPriceApproved, shownStart, speakingPacks } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
 import { ask } from "./confirm-dialog";
@@ -260,12 +259,12 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   const save: Save = (change, message, undo) => {
     // Editing a price approves it. That is said where it can be undone.
     const before = Array.isArray(change) ? undefined : config.products.find((item) => item.id === change.id);
-    const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && (change.saleMode !== "quote" || Number(change.startingPrice) > 0) && isShown(change) &&
+    const approves = !Array.isArray(change) && !config.settings.pricesVerified && !anchorApproved(config, change) && (change.saleMode !== "quote" || Number(change.startingPrice) > 0) && isShown(change) &&
       before && priceWords(before) !== priceWords(change);
     // A file can change many prices at once, and each of them is approved too.
     const moved = Array.isArray(change) && !config.settings.pricesVerified ? change.filter((item) => {
       const old = config.products.find((entry) => entry.id === item.id);
-      return isShown(item) && (item.saleMode !== "quote" || Number(item.startingPrice) > 0) && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
+      return isShown(item) && (item.saleMode !== "quote" || Number(item.startingPrice) > 0) && !anchorApproved(config, item) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
     }).length : 0;
     openAfter.current = session && (Array.isArray(change) ? session.original?.id : change.id);
     return send(() =>
@@ -361,15 +360,16 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   // One price-state name per product, from the same summary the home
   // action card and price centre use.
   const priceSummary = priceApprovalSummary(config);
-  const priceById = new Map(priceSummary.priced.map(({ product, price }) => [product.id, price]));
+  const priceById = new Map(priceSummary.priced.map((item) => [item.product.id, item]));
   const missingIds = new Set(priceSummary.missing.map(({ product }) => product.id));
   const priceState = (p: Product): { label: string; price?: number } => {
     if (!isShown(p)) return { label: "مخفي من المتجر" };
     if (p.saleMode === "quote") return { label: "عرض سعر على واتساب" };
     if (missingIds.has(p.id) || !priceById.has(p.id)) return { label: "من غير سعر" };
+    const { price, approved } = priceById.get(p.id)!;
     return {
-      price: priceById.get(p.id),
-      label: isPriceApproved(p, config.settings) ? "سعر أساسي معتمد" : "سعر أساسي مبدئي",
+      price,
+      label: approved ? "سعر أساسي معتمد" : "سعر أساسي مبدئي",
     };
   };
   const hasVideo = (p: Product) =>
@@ -811,6 +811,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   cancel: () => void; save: Save; approve: (product: Product) => void; busy: boolean;
 }) {
   const { original, initial } = session;
+  // The saved price a customer sees now, not the one being typed.
+  const waits = useMemo(() => !!original && !!shownStart(config, original) && !shownPriceApproved(config, original), [config, original]);
   const [product, setProduct] = useState(initial);
   // Problems show after the first try to save, then follow the edits.
   const [tried, setTried] = useState(false);
@@ -955,8 +957,8 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
           </section>
 
           <section className="panel" id="pe-prices">
-            <h3>{parts.prices}{!isPriceApproved(product, config.settings) && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
-            {original && isShown(original) && original.saleMode !== "quote" && !isPriceApproved(original, config.settings) && <div className="pm-row">
+            <h3>{parts.prices}{waits && <span className="pm-status">مبدئية، محتاجة مراجعتك</span>}</h3>
+            {original && isShown(original) && original.saleMode !== "quote" && waits && <div className="pm-row">
               <button type="button" className="button secondary" disabled={busy || dirty || stale} onClick={() => approve(original)}>اعتمد السعر ده</button>
               <small>{dirty ? "احفظ تعديلاتك الأول. لو غيّرت السعر هيتعتمد مع الحفظ." : "لو الأسعار دي مظبوطة زي ما هي."}</small>
             </div>}
@@ -1080,7 +1082,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             <h3>العميل هيشوف</h3>
             <ProductPreview product={product} config={config} />
             {featured.includes(product.id) && <small>المنتج ده معروض في الصفحة الرئيسية.</small>}
-            {product.active && !isPriceApproved(product, config.settings) && <small>سعر المنتج لسه محتاج اعتمادك من «مراجعة الأسعار».</small>}
+            {product.active && waits && <small>سعر المنتج لسه محتاج اعتمادك من «مراجعة الأسعار».</small>}
           </section>
         </aside>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
-import { isPriceApproved } from "@/lib/approved-prices";
+import { shownPriceApproved } from "@/lib/price-approval";
 import { api } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { RowMenu } from "./row-menu";
@@ -68,7 +68,7 @@ export function PriceTablesEditor({
 
   const approved = (slug: string) => {
     const product = config.products.find((item) => item.slug === slug);
-    return !!product && isPriceApproved(product, config.settings);
+    return !!product && shownPriceApproved(config, product);
   };
 
   return (

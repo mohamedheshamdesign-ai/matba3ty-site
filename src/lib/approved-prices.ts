@@ -14,6 +14,8 @@ export interface AnchorBase {
   unitLabel: string;
   /** The time shown on the product card, so no other text can disagree. */
   turnaround?: string;
+  /** Whether the shown price is an approved one. Only then may a text say so. */
+  approved?: boolean;
 }
 
 /** Anchor products and the word for one piece of each. */
@@ -32,6 +34,9 @@ type AnchorProduct = {
   saleMode?: string;
   categoryId?: string;
   turnaroundText?: string;
+  /** Set by the server on public products (see price-approval.ts). */
+  priceApproved?: boolean;
+  anchorApproved?: boolean;
   startingPrice?: string;
   startingPriceUnit?: string;
   combinationPrices?: { selections?: { groupId: string; valueId: string }[]; price: string }[];
@@ -52,6 +57,7 @@ export function anchorBase(product: AnchorProduct | null | undefined): AnchorBas
 export function anchorBases(
   products: readonly AnchorProduct[],
   categories: readonly { id: string; turnaroundText?: string }[] = [],
+  pricesVerified = false,
 ): {
   cards: AnchorBase | null;
   flyers: AnchorBase | null;
@@ -62,7 +68,7 @@ export function anchorBases(
     if (!base || !product) return null;
     const categoryId = product.categoryId ?? "";
     const { text } = turnaroundFor({ ...product, categoryId }, categories.find((c) => c.id === categoryId));
-    return { ...base, turnaround: text };
+    return { ...base, turnaround: text, approved: pricesVerified || !!product.priceApproved || !!product.anchorApproved };
   };
   return {
     cards: find(["business-cards", "printing-business-cards"]),
@@ -70,25 +76,17 @@ export function anchorBases(
   };
 }
 
-/** The one answer to "is this price approved?".
- * For a product (dashboard): every shop price was made final, or staff
- * reviewed the product (its first-draft mark is cleared), or it is one of the
- * owner's anchors, whose base price is approved.
- * For one line a customer sees, pass the line. That answer stays strict: only
- * final shop prices or the exact anchor line. The draft mark covers a whole
- * product and clears when any one of its prices is edited, so it cannot vouch
- * for the other quantities. */
+/** Whether one line a customer sees is approved: only final shop prices, or
+ * the exact anchor line. For a product's starting price, in the dashboard and
+ * in every text, ask shownPriceApproved() in price-approval.ts. */
 export function isPriceApproved(
-  product: { slug?: string | null; seededPrice?: boolean },
+  product: { slug?: string | null },
   { pricesVerified, line }: {
     pricesVerified: boolean;
-    line?: { quantity?: number | null; price?: number | null; base?: AnchorBase | null };
+    line: { quantity?: number | null; price?: number | null; base?: AnchorBase | null };
   },
 ): boolean {
-  if (pricesVerified) return true;
-  return line
-    ? isApprovedBaseLine(product.slug, line.quantity, line.price, line.base)
-    : product.seededPrice === false || isApprovedSlug(product.slug);
+  return pricesVerified || isApprovedBaseLine(product.slug, line.quantity, line.price, line.base);
 }
 
 /** True only for the exact approved line: anchor product, base quantity,
@@ -127,7 +125,7 @@ export function priceIsPreliminary({
 /** Whether the shop page already knows a line is approved: every price is
  * final, or it is the approved starting line at its own quantity and price. */
 export function approvedLine(
-  product: AnchorProduct & { priceApproved?: boolean; anchorApproved?: boolean }, pricesVerified: boolean | undefined,
+  product: AnchorProduct, pricesVerified: boolean | undefined,
   price: number | null, quantity: number | undefined,
 ): boolean {
   if (price === null) return false;

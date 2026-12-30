@@ -6,10 +6,10 @@
 // Counts come from priceApprovalSummary(), the same ones the home uses.
 import { useMemo, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
-import { approvedStart, priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
+import { anchorApproved, priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
 import { ask } from "./confirm-dialog";
-import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
+import { isApprovedSlug } from "@/lib/approved-prices";
 
 type State = "missing" | "waiting" | "approved" | "quote";
 const stateNames: Record<State, string> = { missing: "من غير سعر", waiting: "مستني موافقتك", approved: "معتمد", quote: "بعرض سعر" };
@@ -31,21 +31,20 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
   const rows = useMemo(() => [
-    ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, unit: "", note: reason, again: false })),
-    ...priced.map(({ product, price, automatic, quantity }) => {
-      const approved = isPriceApproved(product, { pricesVerified: verified });
+    ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, unit: "", note: reason })),
+    ...priced.map(({ product, price, automatic, quantity, approved }) => {
       // Approved before the figure was kept, or its figure moved since: the
       // customer does not see it as approved until someone approves it again.
-      const again = approved && !verified && !isApprovedSlug(product.slug) && !approvedStart(config, product);
+      const again = !approved && !product.seededPrice && (!!product.approvedPrice || !isApprovedSlug(product.slug));
       return {
-        product, price, unit: quantity === 1 ? "للقطعة" : quantity ? `لعدد ${quantity} قطعة` : "", again, state: (approved ? "approved" : "waiting") as State,
+        product, price, unit: quantity === 1 ? "للقطعة" : quantity ? `لعدد ${quantity} قطعة` : "", state: (approved ? "approved" : "waiting") as State,
         note: again ? "اعتمده تاني عشان يظهر للعميل معتمد." : automatic ? "بيتحسب لوحده من اختيارات العميل" : "",
       };
     }),
-    ...starts.map(({ product, price, unit, approved }) => ({ product, price, unit, state: (approved ? "approved" : "waiting") as State, note: "بعرض سعر، والعميل بيشوف «يبدأ من»", again: false })),
-    ...quote.filter((product) => !starts.some((item) => item.product === product)).map((product) => ({ product, state: "quote" as State, price: undefined, unit: "", note: "", again: false })),
+    ...starts.map(({ product, price, unit, approved }) => ({ product, price, unit, state: (approved ? "approved" : "waiting") as State, note: "بعرض سعر، والعميل بيشوف «يبدأ من»" })),
+    ...quote.filter((product) => !starts.some((item) => item.product === product)).map((product) => ({ product, state: "quote" as State, price: undefined, unit: "", note: "" })),
   ].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.product.name.localeCompare(b.product.name, "ar")),
-  [missing, priced, starts, quote, verified, config]);
+  [missing, priced, starts, quote]);
 
   if (!states.activeProducts)
     return <p className="admin-empty" role="status">لسه مفيش منتجات ظاهرة في المتجر. <button type="button" className="text-link" onClick={() => openProduct()}>افتح المنتجات</button> وانشر أول منتج، وسعره هيظهر هنا.</p>;
@@ -108,7 +107,7 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
         <table className="admin-table price-table">
           <thead><tr><th>المنتج</th><th>بيبدأ من</th><th>الحالة</th><th><span className="sr-only">إجراءات</span></th></tr></thead>
           <tbody>
-            {visible.map(({ product, price, unit, state, note, again }) => (
+            {visible.map(({ product, price, unit, state, note }) => (
               <tr key={product.id}>
                 <td data-label="المنتج"><span className="price-name">{waiting.length > 1 && state === "waiting" && <input type="checkbox" aria-label={`اختار ${product.name}`} checked={picked.has(product.id)} disabled={busy}
                   onChange={(event) => pick(product.id, event.target.checked)} />}<span><button type="button" className="cell-link" onClick={() => openProduct(product.id)}>{product.name}</button>{note && <small className="lead-when">{note}</small>}</span></span></td>
@@ -116,8 +115,7 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
                 <td data-label="الحالة"><span className={`price-center-status${state === "approved" ? " ok" : state === "quote" ? "" : " pending"}`}>{stateNames[state]}</span></td>
                 <td className="cell-action">
                   {state === "waiting" && approvePrices && <button type="button" className="button" disabled={busy} aria-label={`اعتمد سعر ${product.name}`} onClick={() => approvePrices([product.id], true)}>اعتمد</button>}
-                  {again && approvePrices && <button type="button" className="button" disabled={busy} aria-label={`اعتمد سعر ${product.name} تاني`} onClick={() => approvePrices([product.id], true)}>اعتمد تاني</button>}
-                  {state === "approved" && approvePrices && !verified && !isApprovedSlug(product.slug) && <button type="button" className="text-link" disabled={busy} aria-label={`تراجع عن اعتماد سعر ${product.name}`} onClick={() => approvePrices([product.id], false)}>تراجع</button>}
+                  {state === "approved" && approvePrices && !verified && !anchorApproved(config, product) && <button type="button" className="text-link" disabled={busy} aria-label={`تراجع عن اعتماد سعر ${product.name}`} onClick={() => approvePrices([product.id], false)}>تراجع</button>}
                   <button type="button" className={state === "missing" ? "button" : "button secondary"} aria-label={`${state === "missing" ? "حط سعر" : state === "waiting" ? "عدّل" : "افتحه"} ${product.name}`} onClick={() => openProduct(product.id)}>{state === "missing" ? "حط سعر" : state === "waiting" ? "عدّل" : "افتحه"}</button>
                 </td>
               </tr>

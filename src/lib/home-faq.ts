@@ -21,10 +21,23 @@ export const forQuantity = (quantity: number) =>
 // The time itself is written on the product (turnaround.ts).
 const TIME_ANSWER = "لو وقت التنفيذ مكتوب على المنتج، فهو بيتحسب من اعتماد التصميم. ولو مش مكتوب، بنأكده معاك على واتساب قبل ما نبدأ، ومعاه ميعاد التوصيل لمحافظتك.";
 
-const priceAnswer = (anchors?: AnchorPair | null) =>
-  anchors?.cards && anchors?.flyers
-    ? `سعر الكروت الأساسي ${anchors.cards.price} جنيه ${forQuantity(anchors.cards.quantity)} والفلاير ${anchors.flyers.price} جنيه ${forQuantity(anchors.flyers.quantity)}، ودي أسعار معتمدة. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`
-    : `السعر الأساسي للكروت والفلاير معتمد وبيظهر على صفحة كل منتج. أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ.`;
+/** Name, price and quantity in words for each anchor with a price, approved ones apart:
+ * only a price that is approved as the customer sees it may be called so. */
+export function anchorPrices(anchors?: AnchorPair | null) {
+  const known = ([["الكروت", anchors?.cards], ["الفلاير", anchors?.flyers]] as const)
+    .flatMap(([name, base]) => base ? [{ name, price: `${base.price} جنيه ${forQuantity(base.quantity)}`, approved: !!base.approved }] : []);
+  const words = (approved: boolean) => known.filter((item) => item.approved === approved).map((item, index) => `${item.name}${index ? "" : " الأساسي"} ${item.price}`);
+  return { approved: words(true), open: words(false) };
+}
+export function priceAnswer(anchors?: AnchorPair | null) {
+  const { approved, open } = anchorPrices(anchors);
+  return [
+    approved.length === 1 ? `سعر ${approved[0]}، وده سعر معتمد.` : approved.length ? `سعر ${approved.join(" و")}، ودي أسعار معتمدة.` : "",
+    open.length ? `سعر ${open.join(" و")}، وبنأكده معاك على واتساب قبل التنفيذ.` : "",
+    approved.length || open.length ? "أي كميات أكبر أو إضافات أو منتجات تانية سعرها بيتأكد معاك على واتساب قبل التنفيذ."
+      : "السعر الأساسي بيظهر على صفحة كل منتج، والسعر النهائي بيتأكد معاك على واتساب قبل التنفيذ.",
+  ].filter(Boolean).join(" ");
+}
 
 const SITE_TAKES_NOTHING = "الموقع نفسه مش بياخد أي فلوس.";
 export const DEFAULT_HOME_FAQ: HomeFaqItem[] = [

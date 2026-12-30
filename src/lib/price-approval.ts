@@ -14,8 +14,8 @@
 // (owner review 2026-12-23 — the old top card counted missing-price
 // products but labelled them «أسعار لسه مبدئية», so it could read
 // «0 أسعار لسه مبدئية» while the centre showed 0/0/0):
-// (a) base price shown to the customer — approved once the owner has
-//     reviewed it (seededPrice cleared) or the display policy is on;
+// (a) base price shown to the customer — approved when the figure they see
+//     is the approved one, or the display policy is on (shownPriceApproved);
 // (b) technical add-ons (paper/finishing master data) not priced yet —
 //     they limit automatic-pricing accuracy, they do not make the
 //     shown base price preliminary;
@@ -25,7 +25,7 @@ import type { ShopConfig } from "./schema";
 import { autoCombinationPrices, autoStartingPrice } from "./auto-pricing";
 import { resolveCustomerChoices } from "./customer-choices";
 import { startingPriceInfo } from "./discovery";
-import { anchorBase, isPriceApproved } from "./approved-prices";
+import { anchorBase } from "./approved-prices";
 import { isPrelaunch } from "./prelaunch";
 
 type Product = ShopConfig["products"][number];
@@ -66,7 +66,7 @@ export interface PriceStates {
 }
 
 export interface PriceApprovalSummary {
-  priced: { product: Product; price: number; automatic: boolean; quantity?: number }[];
+  priced: { product: Product; price: number; automatic: boolean; quantity?: number; approved: boolean }[];
   /** Quote products whose «يبدأ من» price customers see. Also in `quote`. */
   starts: { product: Product; price: number; unit: string; approved: boolean }[];
   quote: Product[];
@@ -111,6 +111,12 @@ export function anchorApproved(config: ShopConfig, product: Product): boolean {
   return !!base && !!start && start.price === base.price && start.quantity === base.quantity;
 }
 
+/** The one answer to "is the starting price a customer sees approved?", for
+ * the dashboard and every text that says «معتمد». The product page gets the
+ * same two checks from publicCatalog. */
+export const shownPriceApproved = (config: ShopConfig, product: Product): boolean =>
+  config.settings.pricesVerified || !!approvedStart(config, product) || anchorApproved(config, product);
+
 export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const priced: PriceApprovalSummary["priced"] = [];
   const quote: Product[] = [];
@@ -123,12 +129,16 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       quote.push(product);
       const start = shownStart(config, product);
       // Only the exact figure somebody approved counts as approved.
-      if (start) starts.push({ product, price: start.price, unit: start.basis, approved: config.settings.pricesVerified || !!approvedStart(config, product) });
+      if (start) starts.push({ product, price: start.price, unit: start.basis, approved: shownPriceApproved(config, product) });
       continue;
     }
     if (product.pricingMode === "auto") {
-      const price = autoStartingPrice(config, product);
-      if (price !== null) priced.push({ product, price, automatic: true });
+      const lowest = autoStartingPrice(config, product);
+      if (lowest !== null) {
+        // The figure on the product page, so that is the one approved.
+        const start = shownStart(config, product);
+        priced.push({ product, price: start?.price ?? lowest, automatic: true, quantity: start?.quantity, approved: shownPriceApproved(config, product) });
+      }
       else
         missing.push({
           product,
@@ -141,7 +151,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       packs: speakingPacks(product),
       customerChoices: resolveCustomerChoices(config, product),
     });
-    if (info) priced.push({ product, price: info.price, automatic: false, quantity: info.quantity });
+    if (info) priced.push({ product, price: info.price, automatic: false, quantity: info.quantity, approved: shownPriceApproved(config, product) });
     else
       missing.push({
         product,
@@ -149,8 +159,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       });
   }
   const policyApproved = Boolean(config.settings.pricesVerified);
-  const preliminary = priced.filter(({ product }) =>
-    !isPriceApproved(product, { pricesVerified: policyApproved })).length;
+  const preliminary = priced.filter((item) => !item.approved).length;
   const startsWaiting = starts.filter((item) => !item.approved).length;
   const papersUnpriced = config.papers.filter(
     (paper) => Number(paper.pricePerUnit) <= 0,

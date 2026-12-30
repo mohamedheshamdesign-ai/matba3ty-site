@@ -329,7 +329,7 @@ export function homeSlice(
     sectorCounts[sector.id] = sector.productIds.filter((id) => byId.has(id)).length;
   return {
     featured,
-    anchors: anchorBases(all, catalog.categories),
+    anchors: anchorBases(all, catalog.categories, catalog.settings.pricesVerified),
     heroPieces,
     stage: (home?.stage?.flatMap((slug) => heroStage.find((piece) => piece.slug === slug) ?? []) ?? heroStage).flatMap((piece) => {
       const item = all.find((product) => product.slug === piece.slug);

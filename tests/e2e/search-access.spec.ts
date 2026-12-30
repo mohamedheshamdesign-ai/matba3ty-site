@@ -69,7 +69,8 @@ test("a blocked service worker is tried once a visit, not on every page", async 
   await context.route("**/sw.js", (route) => { asked += 1; return route.abort(); });
   const page = await context.newPage();
   await page.goto("/");
-  await expect.poll(() => asked).toBe(1);
+  // The answer is remembered when the try has failed, not when it starts.
+  await page.waitForFunction(() => sessionStorage.getItem("matba3ty:no-worker"));
   for (const path of ["/products", "/quote", "/"]) {
     await page.goto(path, { waitUntil: "load" });
     await page.waitForTimeout(400);

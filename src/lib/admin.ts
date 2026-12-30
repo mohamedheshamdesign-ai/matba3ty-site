@@ -23,6 +23,7 @@ import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
+import { withPaperFixes } from "./paper-fixes";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
 import { costMissing, monthBooks, orderMoney } from "./books";
@@ -446,13 +447,22 @@ export async function updateSection(
 }
 /** Save approved name and text corrections in one step. Only the keys travel:
  * the new words are worked out here, and nothing else in the record changes. */
-export async function applyCopyFixes(person: Staff, keys: string[], version: string) {
+export const applyCopyFixes = (person: Staff, keys: string[], version: string) =>
+  applyApproved(person, version, "config.copy-fixes.applied", (config) => withCopyFixes(config, keys));
+/** The same for approved papers: which product, and which paper from its list. */
+export const applyPaperFixes = (person: Staff, picks: { key: string; paper: string }[], version: string) =>
+  applyApproved(person, version, "config.paper-fixes.applied", (config) => withPaperFixes(config, picks));
+
+async function applyApproved(
+  person: Staff, version: string, action: string,
+  fix: (config: ShopConfig) => { config: ShopConfig; applied: unknown[] },
+) {
   authorize(person, "catalog");
   return mutate((state) => {
     currentStaff(state.staff, person, "catalog", state.authChanges);
     if (configVersion(state.config) !== version)
       throw new HttpError(409, "البيانات اتغيّرت من جهاز تاني. حدّث الصفحة وراجع التصحيحات.");
-    const { config, applied } = withCopyFixes(state.config, keys);
+    const { config, applied } = fix(state.config);
     if (!applied.length) return { applied: 0, version };
     // A correction can be a few letters longer than the text it replaces.
     const checked = configSchema.safeParse(config);
@@ -464,7 +474,7 @@ export async function applyCopyFixes(person: Staff, keys: string[], version: str
       id: randomUUID(), date: new Date().toISOString(), actor: person.name,
       ...configChange(structuredClone(before), structuredClone(checked.data)),
     });
-    audit(state, person.name, "config.copy-fixes.applied", `${applied.length}`);
+    audit(state, person.name, action, `${applied.length}`);
     return { applied: applied.length, version: configVersion(checked.data) };
   });
 }

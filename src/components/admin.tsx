@@ -1522,6 +1522,7 @@ const auditActionLabels: Record<string, string> = {
   "backup.exported": "تحميل نسخة احتياطية",
   "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
+  "config.paper-fixes.applied": "اعتماد ورق المنتجات",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
   "tracking.settings.updated": "تعديل الإعلانات والتتبّع",

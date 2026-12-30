@@ -14,6 +14,7 @@ import type { EditorGuard } from "./admin";
 import { ask } from "./confirm-dialog";
 import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
+import { PaperFixes } from "./paper-fixes";
 import { EditPage, RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { CoverFocus } from "./cover-focus";
@@ -439,6 +440,8 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 ]} />}
               </div>
             </div>
+            <PaperFixes config={config} apply={(picks) =>
+              send(() => api("admin/paper-fixes", { picks, version }), "اتحفظ الورق. الأسعار زي ما هي.")} />
             <CopyFixes config={config} apply={(keys) =>
               void send(() => api("admin/copy-fixes", { keys, version }), "اتحفظت التصحيحات. الأسماء والنصوص بقت واحدة في اللوحة والمتجر.")} />
             <div className="pm-filters">

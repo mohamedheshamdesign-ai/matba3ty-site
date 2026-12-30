@@ -37,3 +37,8 @@ export function combinationPriceFor(
       ?.values.find((value) => value.id === pick.valueId)?.priceDelta);
   return priceOf(addMoney(base, ...additions));
 }
+
+/** The cheapest combination that has a price: what a product opens with. */
+export const cheapestCombination = <T extends { selections?: Selection[]; price: string }>(entries: T[] | undefined): T | undefined =>
+  [...(entries ?? [])].filter((entry) => Number(entry.price) > 0 && entry.selections?.length)
+    .sort((a, b) => Number(a.price) - Number(b.price))[0];

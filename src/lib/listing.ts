@@ -7,6 +7,7 @@ import {
   startingPriceInfo,
   type Listing,
 } from "./discovery";
+import { cheapestCombination } from "./combination-price";
 import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
 import type { HomeContent } from "./home-content";
@@ -377,18 +378,23 @@ export function guideSamples(catalog: PublicCatalog) {
  * but page-only content (details, galleries, price tables, SEO copy) never
  * leaves the server. */
 export function quoteFormCatalog(catalog: PublicCatalog): PublicCatalog {
-  const slim = <T extends CatalogItem>(item: T): T => ({
-    id: item.id,
-    slug: item.slug,
-    name: item.name,
-    englishName: item.englishName,
-    shortDescription: item.shortDescription,
-    description: item.description,
-    categoryId: item.categoryId,
-    otherCategories: item.otherCategories,
-    saleMode: item.saleMode,
-    customerChoices: item.customerChoices,
-  }) as unknown as T;
+  const slim = <T extends CatalogItem>(item: T): T => {
+    // Only the choices the product page opens with, not its price table.
+    const opening = cheapestCombination(item.combinationPrices);
+    return {
+      id: item.id,
+      slug: item.slug,
+      name: item.name,
+      englishName: item.englishName,
+      shortDescription: item.shortDescription,
+      description: item.description,
+      categoryId: item.categoryId,
+      otherCategories: item.otherCategories,
+      saleMode: item.saleMode,
+      customerChoices: item.customerChoices,
+      combinationPrices: opening ? [opening] : [],
+    } as unknown as T;
+  };
   return {
     ...shellCatalog(catalog),
     products: catalog.products.map(slim),

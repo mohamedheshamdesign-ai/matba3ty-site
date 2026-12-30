@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { countPage } from "@/lib/count-visit";
@@ -79,10 +80,14 @@ export function Analytics({ enabled = true }: { enabled?: boolean }) {
   };
   return (
     <section ref={bar} className="consent-bar" aria-label={en ? "Cookies" : "الكوكيز"}>
-      <p role="status">{en ? "We use cookies to measure visits and ads." : text}</p>
-      <div>
-        <button type="button" className="button secondary" onClick={() => say("yes")}>{en ? "Accept" : "موافق"}</button>
-        <button type="button" className="button secondary" aria-label={en ? "No, thanks" : "لأ شكرًا"} onClick={() => say("no")}>{en ? "No" : "لأ"}</button>
+      <div className="consent-words">
+        <strong>{en ? "Your cookies, your choice" : "الكوكيز اختيارك"}</strong>
+        <p role="status">{en ? "We use cookies to measure visits and see which ads work. You can change your mind at any time." : text}{" "}
+          <Link className="text-link" href="/policies#privacy">{en ? "Details (Arabic)" : "التفاصيل"}</Link></p>
+      </div>
+      <div className="consent-answers">
+        <button type="button" className="button" onClick={() => say("yes")}>{en ? "Accept all" : "قبول الكل"}</button>
+        <button type="button" className="button secondary" onClick={() => say("no")}>{en ? "Reject all" : "رفض الكل"}</button>
       </div>
     </section>
   );

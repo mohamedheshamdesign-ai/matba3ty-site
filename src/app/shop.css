@@ -495,24 +495,35 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 /* The header, the order bar and the measuring question stay on screen. What the
    keyboard reaches is scrolled clear of them, never left underneath. */
 :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-block: 150px 110px; }
-body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 180px; }
+body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 270px; }
 /* A page enlarged to 200%, or a phone on its side: the header scrolls away. */
 @media (max-height: 520px) { .site-header { position: static; } }
 /* ---------- Measuring question ---------- */
 .consent-bar {
-  position: fixed; inset-inline-start: 24px; bottom: 24px; z-index: 58; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 48px);
-  padding-block: 8px; padding-inline: 16px 8px; border: 1px solid var(--line); border-radius: var(--radius-m); background: #fff; box-shadow: var(--shadow-float);
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 58; display: flex; align-items: center; justify-content: center; gap: 20px 48px;
+  padding: 22px 32px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -8px 24px rgb(16 24 48 / 0.12);
 }
-.consent-bar p { flex: 1; margin: 0; font-size: 14px; line-height: 1.5; color: var(--slate-600); }
-/* Yes and no weigh the same. */
-.consent-bar > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.consent-bar .button { min-width: 78px; min-height: 48px; padding-inline: 10px; font-size: 15px; }
+.consent-words { display: grid; gap: 4px; max-width: 640px; }
+.consent-words strong { font-size: 18px; color: var(--navy-800); }
+.consent-words p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--slate-600); }
+.consent-words .text-link { display: inline; min-height: 0; }
+/* Both answers have the same size and sit side by side. */
+.consent-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.consent-answers .button { min-width: 150px; min-height: 50px; }
+body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
 .footer .footer-choice { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
 .footer .footer-choice:hover { text-decoration: underline; }
 @media (max-width: 1023px) {
-  /* Above the bar that holds the price and the order button. */
-  .consent-bar { inset-inline: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: none; gap: 10px; }
+  /* Straight above whatever the page keeps at the bottom: the tabs, or the bar
+     that holds the price and the order button. */
+  body:has(.phone-tabs) .consent-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .consent-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }
+  .consent-words strong { font-size: 16px; }
+  .consent-words p { font-size: 14px; }
+  .consent-answers .button { min-width: 0; }
 }
+@media (max-width: 359px) { body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(88px + env(safe-area-inset-bottom)); } }
 @media (max-width: 1023px) {
   .sticky-order-bar {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 14px;

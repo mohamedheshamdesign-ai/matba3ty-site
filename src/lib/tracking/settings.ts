@@ -73,7 +73,7 @@ export const saleMoments = ["confirmed", "production", "delivered"] as const;
 export type SaleMoment = (typeof saleMoments)[number];
 export const consentModes = ["ask", "always", "off"] as const;
 export type ConsentMode = (typeof consentModes)[number];
-export const defaultConsentText = "بنستخدم كوكيز لقياس الزيارات والإعلانات.";
+export const defaultConsentText = "بنستخدم كوكيز عشان نقيس الزيارات ونعرف إعلاناتنا بتجيب نتيجة ولا لأ. تقدر تغيّر رأيك في أي وقت.";
 /** The first wording. A stored copy of it shows the new one; anything the owner
  * wrote stays. */
 const firstConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";

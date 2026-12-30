@@ -38,9 +38,10 @@ export const serverPlatforms = ["meta", "ga4", "tiktok", "snapchat"] as const;
 export type ServerPlatform = (typeof serverPlatforms)[number];
 export const hasServer = (id: PlatformId): id is ServerPlatform => (serverPlatforms as readonly string[]).includes(id);
 
-/** Tidies what people paste: spaces, and the letter case each platform uses. */
+/** Tidies what people paste: spaces, the invisible direction marks that come
+ * along from an Arabic page, Arabic digits, and each platform's letter case. */
 export function cleanId(platform: PlatformId, value: string): string {
-  const text = value.trim().replace(/\s+/g, "");
+  const text = value.replace(/[\s\p{Cf}]+/gu, "").replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
   return platform === "ga4" || platform === "google_ads" || platform === "gtm" || platform === "tiktok" ? text.toUpperCase()
     : platform === "snapchat" || platform === "clarity" || platform === "x" ? text.toLowerCase() : text;
 }

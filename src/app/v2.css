@@ -271,6 +271,8 @@ tbody tr:last-child td { border-bottom: 0; }
   display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
 }
 @media (min-width: 600px) { .install-prompt, .offline { inset-inline: auto 24px; max-width: 420px; } }
+/* In the dashboard the save bar is at the bottom and must stay readable. */
+.offline.at-top { top: 12px; bottom: auto; }
 .staging-banner {
   background: var(--warning-bg); color: var(--warning-text); text-align: center;
   padding: 8px 16px; font-weight: 800; font-size: 14px;

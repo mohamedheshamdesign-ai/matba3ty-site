@@ -22,7 +22,8 @@ function piastres(value: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-/** What staff typed for an offer and have not published or saved yet. */
+/** What staff typed for an offer and have not published or saved yet. Only
+ * offers that differ from their saved draft are in it. */
 type Unsent = { total: string; terms: string; explain: boolean; amounts: string[]; version: number; promise: Promised };
 export type UnsentOffers = Map<string, Unsent>;
 
@@ -57,8 +58,14 @@ function OfferForm({
   const [amounts, setAmounts] = useState<string[]>(() =>
     kept?.amounts ?? quote.draft?.amounts ?? Array(quote.items.length + 1).fill(""),
   );
-  useEffect(() => { unsent.set(id, { total, terms, explain, amounts, version, promise }); },
-    [unsent, id, total, terms, explain, amounts, version, promise]);
+  const draft = quote.draft;
+  const typed = total !== (draft?.total ?? "") || terms !== (draft?.terms ?? "") || explain !== (draft?.explain ?? false)
+    || promise.validUntil !== (draft?.validUntil ?? "") || promise.leadTime !== (draft?.leadTime ?? "") || promise.deposit !== (draft?.deposit ?? "")
+    || amounts.some((amount, index) => amount !== (draft?.amounts?.[index] ?? ""));
+  useEffect(() => {
+    if (typed) unsent.set(id, { total, terms, explain, amounts, version, promise });
+    else unsent.delete(id);
+  }, [unsent, id, typed, total, terms, explain, amounts, version, promise]);
   const parts = amounts.map(piastres);
   const complete = parts.every((value) => value !== undefined);
   const sum = complete ? parts.reduce((a, b) => a + b, 0) : undefined;

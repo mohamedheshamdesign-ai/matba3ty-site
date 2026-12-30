@@ -93,6 +93,7 @@ function showHeading(heading: HTMLElement | null | undefined) {
 }
 
 const loseEdits: Question = { title: "تخرج من غير ما تحفظ؟", effect: "فيه تعديلات لسه ما اتحفظتش، وهتضيع.", yes: "اخرج من غير حفظ", no: "كمّل التعديل", danger: true };
+const loseWriting: Question = { title: "تخرج من غير ما تحفظ؟", effect: "فيه طلب أو عرض سعر بتكتبه لسه ما اتسجّلش، واللي كتبته هيضيع.", yes: "اخرج من غير حفظ", no: "كمّل الكتابة", danger: true };
 const loseSale: Question = { title: "تسيب الطلب السريع المفتوح؟", effect: "ممكن تفقد نتيجة التسجيل أو رمز التتبّع.", yes: "سيبه", no: "كمّل الطلب", danger: true };
 async function canLeaveEditor(editor: EditorGuard | null) {
   return !editor?.changed() || ask(loseEdits);
@@ -160,8 +161,14 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   // The order or quote being written down. It stays open behind other pages
   // until it is saved or left on purpose.
   const [written, setWritten] = useState<{ key: number; start: StaffStart; touched?: boolean; done?: boolean; chosen?: boolean }>({ key: 0, start: { kind: "order" } });
-  const leaveWritten = async () => !written.touched || written.done ||
-    ask({ title: "تسيب الطلب المفتوح وتبدأ غيره؟", effect: "الطلب اللي بتكتبه لسه ما اتسجّلش، واللي كتبته هيضيع.", yes: "سيبه وابدأ غيره", no: "كمّل الطلب", danger: true });
+  /** Something is typed in the catalogue order; it stays open like the other. */
+  const [quickTouched, setQuickTouched] = useState(false);
+  const leaveWritten = async () => {
+    if ((!written.touched || written.done) && !quickTouched) return true;
+    const yes = await ask({ title: "تسيب الطلب المفتوح وتبدأ غيره؟", effect: "الطلب اللي بتكتبه لسه ما اتسجّلش، واللي كتبته هيضيع.", yes: "سيبه وابدأ غيره", no: "كمّل الطلب", danger: true });
+    if (yes) setQuickTouched(false);
+    return yes;
+  };
   const writeDown = async (start: StaffStart) => {
     if (pendingSale || repeated) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
     if (!(await leaveWritten())) return;
@@ -187,8 +194,14 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
 
   /** What leaving would lose, or nothing. Work in the quick order and typed
    * orders stays open behind other dashboard pages. */
-  const losing = useEffectEvent((leavesAdmin: boolean): Question | undefined =>
-    editorGuard.current?.changed() ? loseEdits : leavesAdmin && pendingSale ? loseSale : undefined);
+  function wouldLose(leavesAdmin: boolean): Question | undefined {
+    if (editorGuard.current?.changed()) return loseEdits;
+    if (!leavesAdmin) return;
+    if (pendingSale) return loseSale;
+    const offer = data?.quotations.some((quote) => quote.status === "pending" && unsentOffers.has(`${data.person.id}:${quote.number}:${quote.version}`));
+    if ((written.touched && !written.done) || quickTouched || offer) return loseWriting;
+  }
+  const losing = useEffectEvent(wouldLose);
   /** Set once the person said yes, so the same move is not asked about twice. */
   const agreed = useRef(false);
   useEffect(() => {
@@ -309,6 +322,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
     restoreFocus.current = null;
     setUncertain({});
     setPendingSale(false);
+    setQuickTouched(false);
     setRepeated(undefined);
     setWritten({ key: 0, start: { kind: "order" } });
     setQueueReturn(undefined);
@@ -669,7 +683,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   }
   /** Asked before leaving the dashboard altogether. */
   async function leave(then: () => void) {
-    const question = editorGuard.current?.changed() ? loseEdits : pendingSale ? loseSale : undefined;
+    const question = wouldLose(true);
     if (!question || await ask(question)) { editorGuard.current = null; setPendingSale(false); then(); }
   }
   function signedOut(message = "تم تسجيل الخروج.") {
@@ -868,7 +882,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" className="wordmark" onNavigate={(event) => {
-          if (!editorGuard.current?.changed() && !pendingSale) return;
+          if (!wouldLose(true)) return;
           event.preventDefault();
           void leave(() => router.push("/"));
         }}>
@@ -1038,11 +1052,11 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
         {pendingSale && tab !== 'pos' && <button className="button" onClick={()=>open('pos')}>ارجع للطلب السريع</button>}
-        {(tab === "pos" || pendingSale || repeated || written.touched) && data.salesCatalog && (
+        {(tab === "pos" || pendingSale || repeated || written.touched || quickTouched) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
             {quickReady && !pendingSale && !repeated && !written.start.quote && !written.start.lead && !written.start.repeat && <div className="queue-links" role="group" aria-label="نوع الطلب">
               <button type="button" aria-pressed={!written.chosen} onClick={async () => { if (written.chosen && await leaveWritten()) setWritten({ key: written.key + 1, start: { kind: "order" }, chosen: false }); }}>بأسعار الكتالوج</button>
-              <button type="button" aria-pressed={!!written.chosen} onClick={() => setWritten({ ...written, chosen: true })}>بسعر متفق عليه</button>
+              <button type="button" aria-pressed={!!written.chosen} onClick={async () => { if (written.chosen || await leaveWritten()) setWritten({ ...written, chosen: true }); }}>بسعر متفق عليه</button>
             </div>}
             {!pendingSale && !repeated && (written.chosen || !quickReady)
               ? <div onInput={() => { if (!written.touched) setWritten({ ...written, touched: true }); }}>
@@ -1052,7 +1066,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
                     openOrder={({ number, id }) => { clearWritten(); open("orders", { search: number, id }); }}
                     openQuote={(number) => { clearWritten(); open("quotations", { search: number }); }} />
                 </div>
-              : <QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) setRepeated(undefined); }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />}
+              : <div onInput={() => setQuickTouched(true)}><QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) { setRepeated(undefined); setQuickTouched(false); } }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} /></div>}
           </div>
         )}
         {tab === "customers" && can('orders') && <CustomerList key={arrivals} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}

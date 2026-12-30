@@ -83,8 +83,6 @@ export async function uploadFile(
   progress: (percent: number) => void,
   retainForRetry = false,
 ) {
-  if (file.size < 8 || file.size > 20 * 1024 * 1024)
-    throw new Error("اختار ملف غير فارغ بحجم لحد 20 ميجا.");
   if (
     !(
       purpose === "design"
@@ -95,6 +93,8 @@ export async function uploadFile(
     throw new Error(
       "الصيغة مش مدعومة. صدّر الملف بصيغة PDF أو PNG أو JPG وجرب تاني.",
     );
+  if (file.size < 8 || file.size > 20 * 1024 * 1024)
+    throw new Error("اختار ملف غير فارغ بحجم لحد 20 ميجا.");
   const size = 1024 * 1024;
   const hash = Array.from(
     new Uint8Array(

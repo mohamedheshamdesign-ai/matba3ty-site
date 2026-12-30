@@ -119,9 +119,10 @@ export function AppStatus() {
   return (
     <>
       {offline && (
-        <div role="alert" className="offline">
-          النت فصل. حالة طلبك ممكن تكون قديمة — راجع صفحة التتبّع أول ما
-          يرجع الاتصال.
+        <div role="alert" className={path.startsWith("/admin") ? "offline at-top" : "offline"}>
+          {path.startsWith("/admin")
+            ? "النت فصل. سيب الصفحة مفتوحة، واحفظ لما الاتصال يرجع."
+            : "النت فصل. حالة طلبك ممكن تكون قديمة — راجع صفحة التتبّع أول ما يرجع الاتصال."}
         </div>
       )}
       {install && !offline && path === "/install" && (

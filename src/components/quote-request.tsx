@@ -17,7 +17,7 @@ import { serverHint, track } from "@/lib/tracking/track";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 import { WhatsAppLeadLink } from "./whatsapp-lead-link";
 import {
-  resolvedChoices, defaultSelections, normalizeSelections,
+  resolvedChoices, openingSelections, normalizeSelections,
   choiceLabels, deriveLineFields, type SelectedChoice,
 } from "./options";
 import { CustomerChoices, DesignQuestion, DESIGN_STATES, type DesignStateId } from "./v2/choices";
@@ -49,6 +49,24 @@ function blank(id: string, product = "") {
 }
 type Item = ReturnType<typeof blank>;
 
+
+/** The first field that stops the review, in the order they are on the page. */
+function firstProblem(items: Item[], contact: { name: string; phone: string; destination: string }) {
+  for (const { id, product, quantity, width, height, notes } of items) {
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 10_000_000)
+      return { field: `${id}-quantity`, message: "اكتب الكمية رقم صحيح، من 1 وطالع." };
+    if (!!width !== !!height)
+      return { field: `${id}-${width ? "height" : "width"}`, message: "اكتب العرض والارتفاع مع بعض بالسنتيمتر، أو سيب الاتنين فاضيين." };
+    for (const side of ["width", "height"] as const) {
+      const value = Number({ width, height }[side] || 1);
+      if (!(value >= 0.1 && value <= 10_000)) return { field: `${id}-${side}`, message: "المقاس من 0.1 لحد 10000 سم." };
+    }
+    if (!product && !notes.trim()) return { field: `${id}-notes`, message: "اكتب عايز تطبع إيه، أو اختار منتج من فوق." };
+  }
+  if (contact.name.trim().length < 2) return { field: "name", message: "اكتب اسمك." };
+  if (!/^01[0125]\d{8}$/.test(contact.phone)) return { field: "phone", message: "اكتب رقم موبايل مصري من 11 رقم، يبدأ بـ 01." };
+  if (!contact.destination) return { field: "destination", message: "اختار المحافظة." };
+}
 
 type QuoteProduct = PublicCatalog["products"][number] | PublicCatalog["inquiries"][number];
 
@@ -203,7 +221,7 @@ export function QuoteRequest({
       const product = [...catalog.products, ...catalog.inquiries]
         .find((item) => item.id === initial);
       const groups = resolvedChoices(product);
-      if (groups.length) first.selectedChoices = defaultSelections(groups);
+      if (groups.length) first.selectedChoices = openingSelections(product, groups);
     }
     return [first];
   });
@@ -211,6 +229,9 @@ export function QuoteRequest({
   const overLimit = items.some((item) => item.notes.length > 1000);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  /** The field that stops the review, and what is wrong with it. */
+  const [wrong, setWrong] = useState<{ field: string; message: string }>();
+  const form = useRef<HTMLFormElement>(null);
   const [result, setResult] = useState<Quote & { token?: string }>();
   const [review, setReview] = useState(false);
   const [design, setDesign] = useState<DesignStateId>("ready");
@@ -222,10 +243,20 @@ export function QuoteRequest({
   const key = useRef("");
   const products = [...catalog.products, ...catalog.inquiries];
   function change(id: string, patch: Partial<Item>) {
+    setWrong(undefined);
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
     );
   }
+  function editContact(patch: Partial<typeof contact>) {
+    setWrong(undefined);
+    setContact({ ...contact, ...patch });
+  }
+  const check = (field: string) => ({
+    "data-field": field, "aria-invalid": wrong?.field === field || undefined,
+    "aria-describedby": wrong?.field === field ? "quote-problem" : undefined,
+  });
+  const problemOf = (field: string) => wrong?.field === field && <small className="error" id="quote-problem" role="alert">{wrong.message}</small>;
   async function attach(item: Item, files: File[]) {
     setError("");
     if (files.length + item.files.length > 3)
@@ -250,15 +281,16 @@ export function QuoteRequest({
     e.preventDefault();
     if (busy || overLimit) return;
     setError("");
+    setWrong(undefined);
     if (!review) {
-      if (items.some((i) => !!i.width !== !!i.height))
-        return setError(
-          "اكتب العرض والارتفاع مع بعض بالسنتيمتر، أو سيب الاتنين فاضيين.",
-        );
-      if (items.some((i) => !Number(i.quantity) || Number(i.quantity) < 1))
-        return setError("اكتب الكمية المطلوبة لكل مطبوع قبل المراجعة.");
-      if (items.some((i) => !i.product && !i.notes.trim()))
-        return setError("اوصف الطلب المخصص في الملاحظات.");
+      const problem = firstProblem(items, contact);
+      if (problem) {
+        setWrong(problem);
+        const input = form.current?.querySelector<HTMLElement>(`[data-field="${problem.field}"]`);
+        input?.closest("details")?.setAttribute("open", "");
+        input?.focus();
+        return;
+      }
       setReview(true);
       window.scrollTo(0, 0);
       return;
@@ -386,7 +418,7 @@ export function QuoteRequest({
                 <p className="muted">تقدر تعدّل أي حاجة تحت قبل الإرسال، أو تبعت نفس الملخص على واتساب على طول.</p>
               </section>
             )}
-            <form className="stack" onSubmit={submit} noValidate>
+            <form className="stack" ref={form} onSubmit={submit} noValidate>
               {review ? (
                 <section className="panel stack">
                   {items.map((i) => (
@@ -464,10 +496,9 @@ export function QuoteRequest({
                             categories={catalog.categories}
                             value={i.product}
                             onChange={(product) => {
-                              const groups = resolvedChoices(
-                                products.find((p) => p.id === product),
-                              );
-                              const selectedChoices = defaultSelections(groups);
+                              const picked = products.find((p) => p.id === product);
+                              const groups = resolvedChoices(picked);
+                              const selectedChoices = openingSelections(picked, groups);
                               const derived = deriveLineFields(groups, selectedChoices);
                               const patch: Partial<Item> = {
                                 product,
@@ -498,6 +529,7 @@ export function QuoteRequest({
                             type="number"
                             inputMode="numeric"
                             name="quantity"
+                            {...check(`${i.id}-quantity`)}
                             min="1"
                             max="10000000"
                             required
@@ -506,6 +538,7 @@ export function QuoteRequest({
                               change(i.id, { quantity: e.target.value })
                             }
                           />
+                          {problemOf(`${i.id}-quantity`)}
                         </label>
                       </div>
                       {(() => {
@@ -549,11 +582,13 @@ export function QuoteRequest({
                                 step="0.1"
                                 max="10000"
                                 name={k}
+                                {...check(`${i.id}-${k}`)}
                                 value={i[k]}
                                 onChange={(e) =>
                                   change(i.id, { [k]: e.target.value })
                                 }
                               />
+                              {problemOf(`${i.id}-${k}`)}
                             </label>
                           ))}
                         </div>
@@ -564,13 +599,15 @@ export function QuoteRequest({
                           name="notes"
                           required={!i.product}
                           maxLength={i.notes.length > 1000 ? undefined : 1000}
-                          aria-invalid={i.notes.length > 1000}
+                          {...check(`${i.id}-notes`)}
+                          aria-invalid={i.notes.length > 1000 || wrong?.field === `${i.id}-notes`}
                           placeholder="مثلاً هوزّعها في معرض ومحتاج مساعدة في اختيار الورق"
                           value={i.notes}
                           onChange={(e) =>
                             change(i.id, { notes: e.target.value })
                           }
                         />
+                        {problemOf(`${i.id}-notes`)}
                         {i.notes.length > 1000 && (
                           <small className="error block mt-2" role="alert">
                             اختصر المواصفات قبل المراجعة. الحد 1000 حرف. عدد
@@ -641,20 +678,23 @@ export function QuoteRequest({
                       الاسم
                       <input
                         name="name"
+                        {...check("name")}
                         autoComplete="name"
                         required
                         minLength={2}
                         maxLength={100}
                         value={contact.name}
                         onChange={(e) =>
-                          setContact({ ...contact, name: e.target.value })
+                          editContact({ name: e.target.value })
                         }
                       />
+                      {problemOf("name")}
                     </label>
                     <label className="field">
                       رقم الموبايل المصري
                       <input
                         name="phone"
+                        {...check("phone")}
                         type="tel"
                         autoComplete="tel"
                         dir="ltr"
@@ -663,25 +703,21 @@ export function QuoteRequest({
                         required
                         value={contact.phone}
                         onChange={(e) =>
-                          setContact({
-                            ...contact,
-                            phone: normalizePhone(e.target.value),
-                          })
+                          editContact({ phone: normalizePhone(e.target.value) })
                         }
                       />
+                      {problemOf("phone")}
                     </label>
                     <label className="field">
                       المحافظة
                       <small>المحافظة بس دلوقتي عشان نقدّر التسليم. العنوان بالتفصيل هناخده على واتساب بعد ما توافق على العرض.</small>
                       <select
                         name="destination"
+                        {...check("destination")}
                         required
                         value={contact.destination}
                         onChange={(e) =>
-                          setContact({
-                            ...contact,
-                            destination: e.target.value,
-                          })
+                          editContact({ destination: e.target.value })
                         }
                       >
                         <option value="">اختار المحافظة</option>
@@ -689,6 +725,7 @@ export function QuoteRequest({
                           <option key={governorate} value={governorate}>{governorate}</option>
                         ))}
                       </select>
+                      {problemOf("destination")}
                     </label>
                   </section>
                 </fieldset>

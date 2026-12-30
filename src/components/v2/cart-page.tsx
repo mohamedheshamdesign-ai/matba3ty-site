@@ -297,7 +297,9 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
         ) : (
           <div className="cart-layout">
             <div className="stack">
-              <p className="muted" role="status">
+              {/* Said, not shown: each line and the total already show it, and a
+                  row that comes and goes would move the whole list. */}
+              <p className="sr-only" role="status">
                 {checking ? "بنراجع الأسعار الحالية…" : ""}
               </p>
               {unverified && (
@@ -333,6 +335,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                       <DesignQuestion value={undefined} onChange={(id) => void edit((current) => current.map((entry) => entry.key === item.key
                         ? { ...entry, design: DESIGN_STATES.find((state) => state.id === id)!.message } : entry))} />
                     )}
+                    {checking && <p className="cart-line-note" aria-hidden="true">بنراجع السعر…</p>}
                     {price !== null && (
                       <p className="cart-line-note">
                         {linePreliminary(item) ? "مبدئي — يُأكد على واتساب" : "سعر معتمد"}
@@ -357,6 +360,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         </button>
                       </span>
                       <span className="cart-line-actions">
+                        {/* Holds its place until the shop answers. */}
+                        {checking && <span className="text-link cart-edit-place" aria-hidden="true"><Pencil size={18} /> عدّل</span>}
                         {quote?.slug && (
                           <Link className="text-link" href={`/products/${quote.slug}?edit=${encodeURIComponent(item.key)}`}
                             aria-label={`عدّل اختيارات ${item.name}`}>

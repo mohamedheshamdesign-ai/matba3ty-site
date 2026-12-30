@@ -43,7 +43,7 @@ export function SectorBundle({ bundle }: { bundle: Bundle }) {
         ))}
       </ul>
       <p className="sector-bundle-total"><strong>المجموع</strong> <bdi>{egp(bundle.total)}</bdi> <small>قبل الشحن، وبنفس سعر كل منتج لوحده.</small></p>
-      <button type="button" className="button" disabled={state !== "idle"} onClick={() => void add()}>
+      <button type="button" className="button" aria-disabled={state !== "idle" || undefined} onClick={() => { if (state === "idle") void add(); }}>
         <ShoppingBag size={20} aria-hidden="true" /> {state === "saved" ? "اتضاف إلى السلة" : "أضف إلى السلة"}
       </button>
       {state === "saved" && <p role="status">تقدر تغيّر الكميات والاختيارات من السلة. <Link className="text-link" href="/cart">شوف السلة</Link></p>}

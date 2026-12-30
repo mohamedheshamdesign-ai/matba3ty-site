@@ -46,6 +46,8 @@ export function InstallGuidance({ children }: { children: ReactNode }) {
   return children;
 }
 
+const NO_WORKER = "matba3ty:no-worker";
+
 export function AppStatus() {
   const [offline, setOffline] = useState(false);
   const [install, setInstall] = useState<Installer>();
@@ -58,11 +60,19 @@ export function AppStatus() {
       refreshStatus();
       if (!navigator.onLine || !("serviceWorker" in navigator)) return;
       try {
+        // Once it is there the browser looks for a newer one by itself on
+        // each visit. Asking again on every page made a visitor whose
+        // blocker or network stops this file see the same error all day.
+        if (sessionStorage.getItem(NO_WORKER)) return;
+        const kept = await navigator.serviceWorker.getRegistration();
+        const worker = kept?.installing ?? kept?.waiting ?? kept?.active;
+        if (worker && new URL(worker.scriptURL).pathname + new URL(worker.scriptURL).search === "/sw.js") return;
         await navigator.serviceWorker.register("/sw.js", {
           updateViaCache: "none",
         });
       } catch {
-        // Keep the page usable and retry on the next online event.
+        // The shop works without it. The next visit tries again.
+        try { sessionStorage.setItem(NO_WORKER, "1"); } catch { /* Storage is closed too. */ }
       }
     }
     function syncDisplay() {

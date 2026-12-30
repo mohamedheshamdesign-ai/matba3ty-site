@@ -20,6 +20,7 @@ import Image from "next/image";
 import { imagePath } from "@/lib/product-image";
 import { readyWork, reviewMissing, WORK_MINIMUM, workMissing } from "@/lib/proof";
 import { EditPage, RowMenu, type RowMenuItem } from "./row-menu";
+import { ask } from "./confirm-dialog";
 import { findItems } from "./search-add";
 
 type Row = Record<string, unknown>;
@@ -139,8 +140,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   const saveBar = dirty && (
     <div className="save-bar">
       <strong role="status">فيه تعديلات لسه ما اتحفظتش</strong>
-      <button type="button" className="button secondary" disabled={busy} onClick={() => {
-        if (!window.confirm("ترجّع كل حاجة زي ما كانت؟")) return;
+      <button type="button" className="button secondary" disabled={busy} onClick={async () => {
+        if (!(await ask({ title: "ترجّع كل حاجة زي ما كانت؟", effect: "التعديلات اللي ما اتحفظتش هتروح.", yes: "رجّعها" }))) return;
         setValue(opened());
         setEditing(null);
       }}>إلغاء</button>
@@ -178,8 +179,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
     ...structuredClone(row),
     ...("id" in row ? { id: code(), name: `${titleOf(row)} (نسخة)` } : { code: `NEW${crypto.randomUUID().slice(0, 4).toUpperCase()}` }),
   });
-  const removeRow = (index: number) => {
-    if (!window.confirm(`تحذف «${titleOf(rows[index])}»؟${"id" in rows[index] ? " لو مربوط بمنتج مش هيتحذف لحد ما تفك الربط." : ""}`)) return;
+  const removeRow = async (index: number) => {
+    if (!(await ask({ title: `تحذف «${titleOf(rows[index])}»؟`, effect: "id" in rows[index] ? "لو مربوط بمنتج مش هيتحذف لحد ما تفك الربط." : undefined, yes: "احذف", danger: true }))) return;
     setValue(rows.filter((_, i) => i !== index));
     setEditing(null);
   };
@@ -371,9 +372,12 @@ function ListTools({ section, version, busy, dirty, action, ownerControls, count
       <div className="stack">
         {dirty && <p className="notice">احفظ تعديلاتك الأول، وبعدها استخدم الأدوات دي.</p>}
         {section === "papers" && (
-          <form className="pp-tool" onSubmit={(event) => {
+          <form className="pp-tool" onSubmit={async (event) => {
             event.preventDefault();
-            if (!step || !window.confirm(`${step > 0 ? "تزوّد" : "تنقّص"} سعر كل الورق (${count} نوع) بنسبة ${Math.abs(step)}٪؟ أسعار المنتجات اللي بتتحسب من الورق هتتغيّر معاه.`)) return;
+            if (!step || !(await ask({
+              title: `${step > 0 ? "تزوّد" : "تنقّص"} سعر كل الورق (${count} نوع) بنسبة ${Math.abs(step)}٪؟`,
+              effect: "أسعار المنتجات اللي بتتحسب من الورق هتتغيّر معاه.", yes: "غيّر الأسعار",
+            }))) return;
             void action(() => api("admin", { percent: step, version }), "اتغيّرت أسعار كل الورق.");
           }}>
             <label htmlFor="paper-percent">زوّد كل أسعار الورق بنسبة <small>(أو -5 تنقّص)</small></label>

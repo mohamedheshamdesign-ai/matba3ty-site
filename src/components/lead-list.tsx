@@ -10,6 +10,9 @@ import { WhatsAppIcon } from "./v2/icons";
 import type { Action, Data } from "./admin";
 import { DesignFileLinks } from "./design-file-links";
 import { RowMenu } from "./row-menu";
+import { AdminLink } from "./admin-link";
+import { RecordMissing } from "./record-missing";
+import { ArrowRight } from "lucide-react";
 import { leadAmountNote, leadFinished, leadStage, leadStageName, leadStages } from "@/lib/lead-status";
 import { readOrderCode } from "@/lib/order-code";
 
@@ -26,7 +29,9 @@ export function waLink(phone: string) {
 }
 
 export type LeadMove = { kind: "order" | "quote"; lead: Data["whatsappLeads"][number] };
-export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
+export function LeadList({ data, action, busy, make, openOrder, openQuote, code: only, showCode }: {
+  /** One request, named by the address with the code of its message. */
+  code?: string; showCode: (code?: string) => void;
   data: Data; action: Action; busy: boolean;
   /** Opens the order or quote form filled with what this press says. */
   make?: (move: LeadMove) => void;
@@ -41,16 +46,17 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
   const needle = query.trim().toLowerCase();
   const phone = plainNumber(needle).replace(/\s/g, "");
   const code = readOrderCode(needle);
-  const found = leads.filter((lead) =>
+  const found = leads.filter((lead) => only ? lead.code === only :
     !needle || (!!code && lead.code === code) || [lead.productName, lead.customerName, lead.choices, lead.orderRef, lead.orderNumber, lead.quoteNumber].join(" ").toLowerCase().includes(needle) ||
     (!!phone && !!lead.customerPhone?.replace(/\s/g, "").includes(phone)));
   const matches = found.filter((lead) => !stage || leadStage(lead.status) === stage);
+  if (only && !found.length) return <RecordMissing what={`الطلب بالكود ${only}`} back={() => showCode()} />;
   const setStatus = (id: string, status: string) =>
     void action(() => api("admin/whatsapp-leads", { id, status }, "PATCH"), "اتغيّرت الحالة.");
   return (
     <section className="stack" aria-label="طلبات واتساب">
       <p className="muted">كل واحد داس «أكد على واتساب» بيتسجل هنا. ده لسه استفسار، مش طلب مؤكد ولا بيع.</p>
-      <div className="list-filters">
+      {only ? <button type="button" className="text-link admin-back" onClick={() => showCode()}><ArrowRight size={16} aria-hidden />كل طلبات واتساب</button> : <div className="list-filters">
         <label className="list-search"><span className="sr-only">بحث في طلبات واتساب</span>
           <input type="search" value={query} placeholder="ابحث بكود الطلب أو اسم العميل أو رقمه أو المنتج…"
             onChange={(event) => { setQuery(event.target.value); setLimit(25); }} /></label>
@@ -62,7 +68,7 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
             );
           })}
         </div>
-      </div>
+      </div>}
       {matches.length ? (
         <div className="admin-table-wrap">
           <table className="admin-table lead-table">
@@ -75,11 +81,11 @@ export function LeadList({ data, action, busy, make, openOrder, openQuote }: {
                   <tr key={lead.id} data-status={leadStage(lead.status)}>
                     <td data-label="الطلب">
                       <strong>{lead.lines ? `${lead.lines.length} منتجات` : name}{lead.quantity ? <> × <bdi>{lead.quantity}</bdi></> : null}</strong>
-                      <small className="lead-when">{lead.code && <><bdi dir="ltr" className="lead-code">{lead.code}</bdi> · </>}{when.format(new Date(lead.createdAt))}</small>
+                      <small className="lead-when">{lead.code && <><AdminLink to={{ tab: "leads", record: lead.code }} go={() => showCode(lead.code)} className="lead-code" dir="ltr">{lead.code}</AdminLink> · </>}{when.format(new Date(lead.createdAt))}</small>
                       {lead.sameCode && <small className="lead-when">الكود ده مع طلب تاني، اتأكد من المواصفات.</small>}
                       {lead.lines && <ul className="lead-lines">{lead.lines.map((line, index) => <li key={index}>{line.name}{line.quantity && <> × <bdi>{line.quantity}</bdi></>}</li>)}</ul>}
                       <DesignFileLinks files={lead.files} missing={lead.filesMissing} names={lead.lines?.map((line) => line.name)} />
-                      <details>
+                      <details open={!!only || undefined}>
                         <summary>التفاصيل</summary>
                         <dl>
                           {lead.choices && <><dt>اختار</dt><dd>{lead.choices}</dd></>}

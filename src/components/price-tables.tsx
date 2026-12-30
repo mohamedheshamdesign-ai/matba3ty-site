@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
 import { RowMenu } from "./row-menu";
 import { plainNumber } from "@/lib/number-input";
+import { ask } from "./confirm-dialog";
 import type { EditorGuard } from "./admin";
 
 type PriceTable = ShopConfig["priceTables"][number];
@@ -138,8 +139,8 @@ export function PriceTablesEditor({
                         {
                           label: "حذف الجدول",
                           danger: true,
-                          onSelect: () => {
-                            if (!window.confirm(`حذف جدول «${table.name}»؟`)) return;
+                          onSelect: async () => {
+                            if (!(await ask({ title: `تحذف جدول «${table.name}»؟`, yes: "احذف الجدول", danger: true }))) return;
                             setTables(tables.filter((item) => item.id !== table.id));
                           },
                         },

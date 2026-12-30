@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import type { ShopConfig } from "../../src/lib/schema";
 import { demoConfig } from "../../src/lib/seed";
 import { test, expect } from "./staff-fixture";
-import { openSection, rowAction } from "./helpers";
+import { answer, openSection, rowAction } from "./helpers";
 
 type Product = ShopConfig["products"][number];
 const saved = async (page: Page, path: string, action: () => Promise<void>) => {
@@ -132,7 +132,11 @@ test("a new product stays private as a draft, sells when published and disappear
   await buyer.goto(`/en/products/${id}`);
   await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(`Press sample ${id}`);
 
-  page.once("dialog", (dialog) => void dialog.accept());
+  // Hiding asks nothing, because one press brings it back exactly as it was.
+  await saved(page, "admin", () => rowAction(page, `إجراءات ${name}`, "إيقاف (أرشفة)"));
+  expect(await catalog()).not.toContain(id);
+  await saved(page, "admin", () => page.getByRole("button", { name: "تراجع", exact: true }).click());
+  expect(await catalog()).toContain(id);
   await saved(page, "admin", () => rowAction(page, `إجراءات ${name}`, "إيقاف (أرشفة)"));
   expect(await catalog()).not.toContain(id);
   await hidden();
@@ -149,8 +153,8 @@ test("home content is previewed as a draft, published, then restored", async ({ 
   await page.goto("/admin");
   await openSection(page, "storefront");
   await page.locator('[name="headline"]').fill(headline);
-  page.once("dialog", (dialog) => void dialog.dismiss());
   await openSection(page, "orders");
+  await answer(page, false);
   await expect(page.locator("[name=headline]")).toHaveValue(headline);
   await saved(page, "admin/home", () => page.locator('[data-action="draft"]').click());
   await buyer.reload();

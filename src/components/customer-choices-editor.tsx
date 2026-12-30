@@ -29,6 +29,7 @@ import { PriceTicket, SheetDrawing } from "./price-ticket";
 import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
+import { ask } from "./confirm-dialog";
 import type { EditorGuard } from "./admin";
 import { RowMenu, EditPage } from "./row-menu";
 
@@ -491,14 +492,13 @@ export function ChoiceLibraryEditor({
     );
     if (
       deletedNext.length &&
-      !window.confirm(
-        `هتحذف ${deletedNext.length} مجموعة مربوطة بمنتجات (${deletedNext
-          .map(
-            (group) =>
-              `«${group.name}» من ${assignedProducts.get(group.id)?.length ?? 0} منتج`,
-          )
-          .join("، ")}). الحفظ هيشيل ربطها من المنتجات دي نهائيًا. أكمل الحفظ؟`,
-      )
+      !(await ask({
+        title: `تحذف ${deletedNext.map((group) => `«${group.name}»`).join("، ")}؟`,
+        effect: `الحفظ هيشيلها نهائيًا من المنتجات المربوطة بيها (${deletedNext
+          .map((group) => `«${group.name}»: ${assignedProducts.get(group.id)?.length ?? 0} منتج`)
+          .join("، ")}).`,
+        yes: "احذف واحفظ", danger: true,
+      }))
     )
       return false;
     setBusy(true);
@@ -541,19 +541,20 @@ export function ChoiceLibraryEditor({
     return true;
   }
 
-  function confirmDeactivate(group: ChoiceGroup): boolean {
+  function confirmDeactivate(group: ChoiceGroup): Promise<boolean> {
     const attached = assignedProducts.get(group.id)?.length ?? 0;
-    return window.confirm(
-      `إيقاف مجموعة «${group.name}»؟` +
-        (attached
-          ? ` المجموعة مربوطة بـ${attached} منتج، وهتختفي منهم كلهم لحد ما تفعّلها تاني. الربط نفسه مش هيتمسح.`
-          : " هتختفي من العميل لحد ما تفعّلها تاني."),
-    );
+    return ask({
+      title: `توقف مجموعة «${group.name}»؟`,
+      effect: attached
+        ? `المجموعة مربوطة بـ${attached} منتج، وهتختفي منهم كلهم لحد ما تفعّلها تاني. الربط نفسه مش هيتمسح.`
+        : "هتختفي من العميل لحد ما تفعّلها تاني.",
+      yes: "وقّفها",
+    });
   }
 
-  function toggleGroupActive(index: number) {
+  async function toggleGroupActive(index: number) {
     const group = groups[index];
-    if (group.active && !confirmDeactivate(group)) return;
+    if (group.active && !(await confirmDeactivate(group))) return;
     patchGroup(index, { active: !group.active });
   }
 
@@ -584,19 +585,20 @@ export function ChoiceLibraryEditor({
         : current,
     );
   }
-  function deleteDraftValue(valueIndex: number) {
+  async function deleteDraftValue(valueIndex: number) {
     if (!editing) return;
     const { draft } = editing;
     const value = draft.values[valueIndex];
     if (draft.values.length <= 1) return;
     const assigned = assignedProducts.get(draft.id)?.length ?? 0;
     if (
-      !window.confirm(
-        `حذف اختيار «${value.label}» من «${draft.name}»؟` +
-          (assigned
-            ? ` المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
-            : ""),
-      )
+      !(await ask({
+        title: `تحذف اختيار «${value.label}» من «${draft.name}»؟`,
+        effect: assigned
+          ? `المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
+          : undefined,
+        yes: "احذفه", danger: true,
+      }))
     )
       return;
     const values = draft.values.filter((_, i) => i !== valueIndex);
@@ -736,11 +738,11 @@ export function ChoiceLibraryEditor({
                           confirmed.current = false;
                           setGroups([...groups, copy]);
                         } },
-                        { label: group.active ? "إيقاف المجموعة" : "تفعيل المجموعة", disabled: busy, onSelect: () => toggleGroupActive(index) },
-                        { label: "حذف المجموعة", danger: true, disabled: busy, onSelect: () => {
-                          if (!window.confirm(`حذف مجموعة «${group.name}»؟${attached ? ` مربوطة بـ${attached} منتج وهيتشال ربطها عند الحفظ.` : ""}`)) return;
+                        { label: group.active ? "إيقاف المجموعة" : "تفعيل المجموعة", disabled: busy, onSelect: () => void toggleGroupActive(index) },
+                        { label: "حذف المجموعة", danger: true, disabled: busy, onSelect: async () => {
+                          if (!(await ask({ title: `تحذف مجموعة «${group.name}»؟`, effect: attached ? `مربوطة بـ${attached} منتج، وهيتشال ربطها عند الحفظ.` : undefined, yes: "احذفها", danger: true }))) return;
                           confirmed.current = false;
-                          setGroups(groups.filter((item) => item.id !== group.id));
+                          setGroups((now) => now.filter((item) => item.id !== group.id));
                         } },
                       ]} />
                     </td>
@@ -764,8 +766,8 @@ export function ChoiceLibraryEditor({
               type="button"
               className="button secondary"
               disabled={!dirty || busy}
-              onClick={() => {
-                if (window.confirm("إلغاء كل التعديلات اللي ما اتحفظتش؟")) {
+              onClick={async () => {
+                if (await ask({ title: "تلغي كل التعديلات اللي ما اتحفظتش؟", effect: "كل حاجة هترجع زي آخر حفظ.", yes: "الغي التعديلات" })) {
                   confirmed.current = false;
                   if (stale) {
                     setInitial(structuredClone(config.choiceGroups));
@@ -796,9 +798,9 @@ export function ChoiceLibraryEditor({
         <EditPage
           title={`تعديل مجموعة: ${draft.name || "اختيار جديد"}`}
           backLabel="رجوع لجدول المجموعات"
-          onBack={() => {
+          onBack={async () => {
             if (JSON.stringify(draft) === editing.snapshot ||
-                window.confirm("الرجوع من غير حفظ تعديلات المجموعة؟"))
+                await ask({ title: "ترجع من غير ما تحفظ؟", effect: "تعديلات المجموعة دي مش هتتحفظ.", yes: "ارجع من غير حفظ" }))
               setEditing(null);
           }}
         >

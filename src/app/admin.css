@@ -5,8 +5,8 @@
    44px (16px text on phones so the keyboard never zooms the page).
    Tokens live in v2.css.
    ============================================================ */
-.admin-shell { display: grid; min-height: 100dvh; background: var(--mist); font-size: 15px; line-height: 1.65; }
-@media (min-width: 1024px) { .admin-shell { grid-template-columns: 236px minmax(0, 1fr); } }
+.admin-shell { display: grid; grid-template-rows: auto 1fr; min-height: 100dvh; background: var(--mist); font-size: 15px; line-height: 1.65; }
+@media (min-width: 1024px) { .admin-shell { grid-template: 1fr / 236px minmax(0, 1fr); } }
 
 /* ---------- Side list ---------- */
 .admin-sidebar { display: flex; flex-direction: column; background: #fff; }
@@ -14,13 +14,13 @@
 .admin-sidebar .wordmark img { height: 34px; width: auto; }
 #admin-navigation { display: none; flex-direction: column; gap: 4px; }
 #admin-navigation[data-open="true"] { display: flex; }
-#admin-navigation :is(button, summary) {
+#admin-navigation :is(a, summary) {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px;
   border: 0; border-radius: 10px; background: transparent; color: var(--slate-600);
   font-size: 15px; font-weight: 700; line-height: 1.5; text-align: start; cursor: pointer;
 }
-#admin-navigation :is(button, summary):hover { background: var(--mist); color: var(--navy-800); }
-#admin-navigation button.active { background: var(--navy-800); color: #fff; }
+#admin-navigation :is(a, summary):hover { background: var(--mist); color: var(--navy-800); }
+#admin-navigation a.active { background: var(--navy-800); color: #fff; }
 #admin-navigation svg { flex: none; }
 .nav-count {
   margin-inline-start: auto; min-width: 22px; height: 22px; padding-inline: 7px; display: inline-grid; place-items: center;
@@ -49,10 +49,21 @@
     padding: 8px 16px; border-bottom: 1px solid var(--line);
   }
   #admin-navigation { flex-basis: 100%; max-height: calc(100dvh - 140px); overflow-y: auto; padding-block: 14px; }
-  #admin-navigation :is(button, summary) { min-height: 46px; font-size: 16px; }
+  #admin-navigation :is(a, summary) { min-height: 46px; font-size: 16px; }
   .admin-tools { display: none; flex-basis: 100%; }
   .admin-sidebar:has(#admin-navigation[data-open="true"]) > .admin-tools { display: block; }
 }
+
+/* ---------- One question before a risky step ---------- */
+.confirm-dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 0; border: 0; border-radius: 18px; background: #fff; color: var(--navy-800); box-shadow: 0 24px 60px rgb(23 32 57 / 24%); }
+.confirm-dialog::backdrop { background: rgb(23 32 57 / 45%); }
+.confirm-dialog > div { display: grid; gap: 10px; padding: 24px; }
+.confirm-dialog h2 { margin: 0; font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; }
+.confirm-dialog p { margin: 0; color: var(--slate-600); font-size: 15px; line-height: 1.7; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.confirm-actions .button { flex: 1 1 140px; min-height: 48px; padding: 8px 18px; }
+.confirm-actions .danger { background: var(--danger); border-color: var(--danger); }
+.confirm-actions .danger:hover { background: #8f1d17; border-color: #8f1d17; }
 
 /* ---------- Page frame ---------- */
 .admin-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px 16px 56px; }
@@ -62,15 +73,15 @@
 .admin-main .admin-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; text-decoration: none; color: var(--slate-600); }
 /* Sections of one place, side by side. */
 .admin-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-.admin-tabs button { flex: none; min-height: 44px; padding: 6px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--slate-600); font-size: 15px; font-weight: 700; }
-.admin-tabs button:hover { color: var(--navy-800); }
-.admin-tabs button[aria-current] { border-color: var(--navy-800); color: var(--navy-800); }
+.admin-tabs a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--slate-600); font-size: 15px; font-weight: 700; }
+.admin-tabs a:hover { color: var(--navy-800); }
+.admin-tabs a[aria-current] { border-color: var(--navy-800); color: var(--navy-800); }
 .setup-home { display: flex; flex-direction: column; gap: 26px; }
 .setup-home > section { display: flex; flex-direction: column; gap: 8px; }
 .setup-rows { display: grid; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
-.setup-rows > button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 18px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--navy-800); text-align: start; }
-.setup-rows > button:last-child { border-bottom: 0; }
-.setup-rows > button:hover { background: #fafbfd; }
+.setup-rows > a { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 18px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--navy-800); text-align: start; }
+.setup-rows > a:last-child { border-bottom: 0; }
+.setup-rows > a:hover { background: #fafbfd; }
 .setup-rows svg { flex: none; color: var(--slate-600); }
 .setup-rows svg:first-child { box-sizing: border-box; width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: #e0f2fe; color: #075985; }
 .setup-home section:nth-child(2) .setup-rows svg:first-child { background: #ede9fe; color: #5b21b6; }
@@ -187,7 +198,7 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .admin-shell .cell-select { width: auto; max-width: 200px; height: 40px !important; min-height: 40px !important; padding: 4px 10px !important; font-size: 14px !important; }
 .admin-shell .price-table-grid { min-width: 640px; }
 .price-table-grid .cell-input { width: 100px !important; }
-.cell-link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--navy-800); font-weight: 700; text-align: start; }
+.cell-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--navy-800); font-weight: 700; text-align: start; }
 @media (max-width: 899px) { .cell-link { min-height: 40px; } }
 .cell-link:hover { color: var(--accent); text-decoration: underline; }
 .row-menu { position: relative; display: inline-block; }
@@ -411,6 +422,9 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 
 /* Launch set: one calm line above the product filters. */
 .pm-launch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-radius: 10px; background: var(--sky-soft, #eaf5fd); }
+.pm-affected { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
+.pm-affected li { padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.pm-affected small { color: var(--slate-600); }
 .pm-launch p { margin: 0; font-size: 14px; }
 .pm-fixes { display: grid; gap: 12px; }
 .pm-fixes .pm-stack .button { align-self: start; }

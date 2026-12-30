@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { openOrder, openSection, picks, rowAction } from "./helpers";
+import { answer, openOrder, openSection, picks, rowAction } from "./helpers";
 import { expect, test } from "./staff-fixture";
 
 async function newOrder(request: APIRequestContext, origin: string, name: string, phone: string) {
@@ -45,8 +45,8 @@ test("a deposit, the rest and a mistake: the order always says what is left", as
     await box.getByRole("button", { name: "سجّل المبلغ" }).click();
     await expect(box.locator(".figure").nth(2)).toHaveAttribute("data-tone", "good");
     await expect(box.getByRole("button", { name: "سجّل مبلغ وصلك" })).toHaveCount(0);
-    staff.once("dialog", (dialog) => dialog.accept());
     await rowAction(staff, /^إجراءات دفعة/, "اتسجلت غلط؟ الغيها");
+    await answer(staff);
     await expect(box.locator(".figure").nth(2)).toHaveAttribute("data-tone", "due");
     await noSideScroll(staff);
 

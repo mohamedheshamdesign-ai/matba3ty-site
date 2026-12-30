@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 import { plainNumber } from "@/lib/number-input";
 import type { ShopConfig } from "@/lib/schema";
+import { ask } from "./confirm-dialog";
 import { SearchAdd } from "./search-add";
 
 type Product = ShopConfig["products"][number];
@@ -151,8 +152,8 @@ export function ProductChoices({ config, product, update }: EditorProps) {
                     onClick={() => setAssignments(move(product.customerChoices, index, -1))}><ArrowUp aria-hidden size={17} /></button>
                   <button type="button" aria-label={`تأخير ${group.name}`} disabled={index === product.customerChoices.length - 1}
                     onClick={() => setAssignments(move(product.customerChoices, index, 1))}><ArrowDown aria-hidden size={17} /></button>
-                  <button type="button" aria-label={`حذف ${group.name} من المنتج`} onClick={() => {
-                    if (window.confirm(`تشيل «${group.name}» من المنتج ده؟${priced ? " جدول الأسعار هيتغيّر وهتحتاج تكتب أسعاره تاني." : ""}`)) remove();
+                  <button type="button" aria-label={`حذف ${group.name} من المنتج`} onClick={async () => {
+                    if (await ask({ title: `تشيل «${group.name}» من المنتج ده؟`, effect: priced ? "جدول الأسعار هيتغيّر وهتحتاج تكتب أسعاره تاني." : undefined, yes: "شيله", danger: true })) remove();
                   }}><Trash2 aria-hidden size={17} /></button>
                 </span>
               </div>
@@ -267,12 +268,12 @@ export function ProductPrices({ config, product, update }: EditorProps) {
         <legend>السعر بيتغيّر حسب</legend>
         {assigned.map((group) => (
           <label key={group.id}>
-            <input type="checkbox" checked={dimensions.includes(group.id)} onChange={(event) => {
+            <input type="checkbox" checked={dimensions.includes(group.id)} onChange={async (event) => {
               const ids = event.target.checked ? [...dimensions, group.id] : dimensions.filter((id) => id !== group.id);
               const next = expand(ids);
               if (next.size > MAX_ROWS)
                 return window.alert(`كده هيبقى فيه ${next.size} سعر تكتبهم. خلي الاختيار ده بزيادة سعر ثابتة من جدول الاختيارات فوق.`);
-              if (prices.some((price) => price) && !window.confirm("تغيير شكل الجدول بيفضّي الأسعار اللي مكتوبة فيه. تكمّل؟")) return;
+              if (prices.some((price) => price) && !(await ask({ title: "تغيّر شكل الجدول؟", effect: "الأسعار المكتوبة فيه هتتفضى، وهتكتبها من جديد.", yes: "غيّر الشكل", danger: true }))) return;
               write((entry) => entry, ids, next.rows);
             }} />
             {group.name}

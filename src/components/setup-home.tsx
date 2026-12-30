@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { counted } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
+import { AdminLink } from "./admin-link";
 
 export type SetupSection =
   | "settings" | "shipping" | "discounts" | "staff" | "storefront"
@@ -62,12 +63,12 @@ export function SetupHome({ config, allowed, open }: {
             {note && <p className="muted">{note}</p>}
             <div className="setup-rows">
               {visible.map(({ key, name, hint, icon: Icon, count }) => (
-                <button type="button" key={key} data-section={key} onClick={() => open(key)}>
+                <AdminLink key={key} data-section={key} to={{ tab: key }} go={() => open(key)}>
                   <Icon size={20} strokeWidth={1.8} aria-hidden />
                   <span><strong>{name}</strong><small>{hint}</small></span>
                   {config && count && <em>{count(config)}</em>}
                   <ChevronLeft size={18} aria-hidden />
-                </button>
+                </AdminLink>
               ))}
             </div>
           </section>

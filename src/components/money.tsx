@@ -15,6 +15,7 @@ import { whatsappUrl } from "@/lib/whatsapp-order";
 import type { Action, Data } from "./admin";
 import { waLink } from "./lead-list";
 import { RowMenu } from "./row-menu";
+import { ask } from "./confirm-dialog";
 import { WhatsAppIcon } from "./v2/icons";
 
 type Order = Data["orders"][number];
@@ -164,8 +165,8 @@ function PaymentRows({ rows, order, action, busy, canRecord }: {
           <span>{row.kind === "refund" ? "مرتجع، " : ""}{paymentMethods[row.method]}{row.note && ` · ${row.note}`}</span>
           <small>{showDay(row.day)} · {row.by}</small>
           {canRecord && !row.verified && <RowMenu label={`إجراءات دفعة ${egp(row.amount)}`} items={[{
-            label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: () => {
-              if (window.confirm(`تلغي ${egp(row.amount)} من الطلب ${order.number}؟ هتفضل ظاهرة في سجل النشاط.`))
+            label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: async () => {
+              if (await ask({ title: `تلغي ${egp(row.amount)} من الطلب ${order.number}؟`, effect: "المدفوع والباقي هيتحسبوا من غيرها، وهتفضل ظاهرة في سجل النشاط.", yes: "الغي الدفعة", danger: true }))
                 void action(() => api("admin/books", { action: "payment.void", id: row.id, orderId: order.id }), "اتلغت الدفعة.");
             },
           }]} />}
@@ -224,8 +225,8 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
                   <span>{expenseCategories[item.category]}{item.note && ` · ${item.note}`}</span>
                   <small>{showDay(item.day)} · {item.by}</small>
                   {!item.materialId && <RowMenu label={`إجراءات مصروف ${egp(item.amount)}`} items={[{
-                    label: "اتسجل غلط؟ الغيه", danger: true, disabled: busy, onSelect: () => {
-                      if (window.confirm(`تلغي مصروف ${egp(item.amount)} من ${expenseCategories[item.category]}؟`))
+                    label: "اتسجل غلط؟ الغيه", danger: true, disabled: busy, onSelect: async () => {
+                      if (await ask({ title: `تلغي مصروف ${egp(item.amount)} من ${expenseCategories[item.category]}؟`, yes: "الغي المصروف", danger: true }))
                         void action(() => api("admin/books", { action: "expense.void", id: item.id }), "اتلغى المصروف.");
                     },
                   }]} />}

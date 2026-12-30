@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { egp } from "@/lib/client";
 import { statusName } from "@/lib/order-status";
+import { AdminLink } from "./admin-link";
 import type { Data } from "./admin";
 import { Figure } from "./money";
 import { waLink } from "./lead-list";
@@ -102,7 +103,7 @@ function CustomerPage({ customer, open, repeat, back }: {
             <thead><tr><th>رقم الطلب</th><th>المنتج</th><th>التاريخ</th><th>الإجمالي</th><th>الباقي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
             <tbody>{orders.map((order) => (
               <tr key={order.id}>
-                <td data-label="رقم الطلب"><button type="button" className="cell-link" onClick={() => open("orders", { id: order.id })}><bdi dir="ltr">{order.number}</bdi></button></td>
+                <td data-label="رقم الطلب"><AdminLink className="cell-link" to={{ tab: "orders", record: order.number }} go={() => open("orders", { id: order.id })}><bdi dir="ltr">{order.number}</bdi></AdminLink></td>
                 <td data-label="المنتج">{order.lines[0]?.productName}{order.lines.length > 1 && ` +${order.lines.length - 1}`}</td>
                 <td data-label="التاريخ">{day(order.createdAt)}</td>
                 <td data-label="الإجمالي"><bdi>{egp(order.total)}</bdi></td>

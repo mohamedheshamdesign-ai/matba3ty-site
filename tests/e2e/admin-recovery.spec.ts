@@ -1,6 +1,6 @@
 import { expect, test } from "./staff-fixture";
 import { randomUUID } from "node:crypto";
-import { openOrder, openQuote, openSection, openWorkList, picks } from "./helpers";
+import { answer, openOrder, openQuote, openSection, openWorkList, picks } from "./helpers";
 
 test('tracking clears stale results while rechecking electronic payment',async({page})=>{
   let payments=0;
@@ -125,10 +125,8 @@ for (const outcome of ['saved','unsent','stale review']) test(`sales artwork rec
   await expect(heading).toBeVisible();
   await expect(heading).toContainText(number);
   if(stale)await changeFee(true);
-  const dialog=page.waitForEvent('dialog');
-  const leave=page.locator('.admin-sidebar .wordmark').click();
-  await (await dialog).dismiss();
-  await leave;
+  await page.locator('.admin-sidebar .wordmark').click();
+  await answer(page, false);
   await expect(heading).toBeVisible();
   await expect(page.locator('code.token')).toHaveCount(saved?0:1);
   expect([creates,uploads,previews,checks]).toEqual([saved?1:stale?3:2,0,stale?1:0,stale?3:2]);

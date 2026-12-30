@@ -38,6 +38,8 @@ export function MediaPicker({
   const notify = useRef(onChange);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
+  // Taking a picture out is taken back here, for as long as nothing else moved.
+  const [removed, setRemoved] = useState<{ before: string[]; after: string; index: number }>();
 
   // A parent edit can change the callback without changing the images.
   useLayoutEffect(() => {
@@ -140,10 +142,10 @@ export function MediaPicker({
   }
 
   function remove(index: number) {
-    if (!window.confirm(`هل تريد إزالة الصورة رقم ${index + 1} من القائمة؟`))
-      return;
     reset();
-    onChange(values.filter((_, position) => position !== index));
+    const next = values.filter((_, position) => position !== index);
+    setRemoved({ before: values, after: JSON.stringify(next), index });
+    onChange(next);
   }
 
   return (
@@ -189,6 +191,12 @@ export function MediaPicker({
             إخفاء الرسالة
           </button>
         </div>
+      )}
+      {removed?.after === selection && (
+        <p className="row" role="status" style={{ gap: 8 }}>
+          <span>اتشالت الصورة رقم <bdi>{removed.index + 1}</bdi>.</span>
+          <button type="button" className="text-link" onClick={() => { reset(); setRemoved(undefined); onChange(removed.before); }}>رجّعها</button>
+        </p>
       )}
       <ul className="media-tiles">
         {values.map((value, index) => (

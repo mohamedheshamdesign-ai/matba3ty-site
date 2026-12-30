@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./staff-fixture";
-import { openSection } from "./helpers";
+import { answer, openSection } from "./helpers";
 
 // The whole ordering model end to end, with fictional data: discovery,
 // configuration, cart, the WhatsApp record, the dashboard and access rules.
@@ -151,8 +151,8 @@ test("E: the owner edits a product; unsaved work is protected and drafts stay pr
   await brief.fill("وصف تجريبي من الاختبار");
 
   // Leaving asks first, and refusing keeps the text.
-  admin.once("dialog", (dialog) => void dialog.dismiss());
   await openSection(admin, "papers");
+  await answer(admin, false);
   await expect(brief).toHaveValue("وصف تجريبي من الاختبار");
 
   // The session ends: the dashboard closes, the edit survives a new login.

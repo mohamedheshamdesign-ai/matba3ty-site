@@ -9,6 +9,7 @@ import { isStaging } from "@/lib/staging";
 import type { Permission, Staff } from "@/lib/schema";
 import type { Action, Data, EditorGuard } from "./admin";
 import { EditPage, RowMenu } from "./row-menu";
+import { ask } from "./confirm-dialog";
 import { PasswordInput } from "./password-input";
 
 /** What each permission opens, in the words of the side list. */
@@ -273,8 +274,8 @@ export function StaffAccounts({ data, action, busy, editorGuard }: {
                         ? [{ label: "كلمة مرور جديدة", disabled: busy, onSelect: () => setPage({ mode: "password", id: item.id }) }] : []),
                       ...(!self ? [{
                         label: item.active ? "إيقاف الحساب" : "تشغيل الحساب", danger: item.active, disabled: !editable,
-                        onSelect: () => {
-                          if (item.active && !window.confirm(`توقف حساب ${name}؟ مش هيقدر يدخل لحد ما تشغّله تاني.`)) return;
+                        onSelect: async () => {
+                          if (item.active && !(await ask({ title: `توقف حساب ${name}؟`, effect: "مش هيقدر يدخل لحد ما تشغّله تاني.", yes: "وقّف الحساب", danger: true }))) return;
                           void action(() => api("admin/staff", { ...item, active: !item.active }, "PATCH"),
                             item.active ? `حساب ${name} اتوقف.` : `حساب ${name} رجع يشتغل.`);
                         },

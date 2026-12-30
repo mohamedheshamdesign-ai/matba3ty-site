@@ -495,23 +495,23 @@ tr.selected .quantity-mark { background: var(--accent); border-color: var(--acce
 /* The header, the order bar and the measuring question stay on screen. What the
    keyboard reaches is scrolled clear of them, never left underneath. */
 :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-block: 150px 110px; }
-body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 230px; }
+body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea, summary, [tabindex="0"]) { scroll-margin-bottom: 180px; }
 /* A page enlarged to 200%, or a phone on its side: the header scrolls away. */
 @media (max-height: 520px) { .site-header { position: static; } }
 /* ---------- Measuring question ---------- */
 .consent-bar {
-  position: fixed; inset-inline-start: 24px; bottom: 24px; z-index: 58; display: grid; gap: 10px; width: min(380px, calc(100vw - 24px));
-  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-m); background: #fff; box-shadow: var(--shadow-float);
+  position: fixed; inset-inline-start: 24px; bottom: 24px; z-index: 58; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 48px);
+  padding-block: 8px; padding-inline: 16px 8px; border: 1px solid var(--line); border-radius: var(--radius-m); background: #fff; box-shadow: var(--shadow-float);
 }
-.consent-bar p { margin: 0; font-size: 15px; line-height: 1.6; }
-.consent-bar > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.consent-bar .button { min-height: 48px; }
+.consent-bar p { flex: 1; margin: 0; font-size: 14px; line-height: 1.5; color: var(--slate-600); }
+/* Yes and no weigh the same. */
+.consent-bar > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.consent-bar .button { min-width: 78px; min-height: 48px; padding-inline: 10px; font-size: 15px; }
 .footer .footer-choice { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
 .footer .footer-choice:hover { text-decoration: underline; }
 @media (max-width: 1023px) {
   /* Above the bar that holds the price and the order button. */
-  .consent-bar { inset-inline: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); padding: 10px 12px; }
-  .consent-bar p { font-size: 14px; }
+  .consent-bar { inset-inline: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: none; gap: 10px; }
 }
 @media (max-width: 1023px) {
   .sticky-order-bar {

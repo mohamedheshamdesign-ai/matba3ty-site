@@ -73,7 +73,10 @@ export const saleMoments = ["confirmed", "production", "delivered"] as const;
 export type SaleMoment = (typeof saleMoments)[number];
 export const consentModes = ["ask", "always", "off"] as const;
 export type ConsentMode = (typeof consentModes)[number];
-export const defaultConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";
+export const defaultConsentText = "بنستخدم كوكيز لقياس الزيارات والإعلانات.";
+/** The first wording. A stored copy of it shows the new one; anything the owner
+ * wrote stays. */
+const firstConsentText = "بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟";
 
 export const trackingSchema = z.object({
   platforms: platformsSchema,
@@ -92,7 +95,7 @@ export const trackingSchema = z.object({
   verify: each(verifySites, () => token).prefault({}),
   consent: z.object({
     mode: z.enum(consentModes).default("ask"),
-    text: z.string().trim().min(10).max(200).default(defaultConsentText),
+    text: z.string().trim().min(10).max(200).default(defaultConsentText).transform((text) => text === firstConsentText ? defaultConsentText : text),
     /** Days a click number from an ad is kept. */
     keepDays: z.number().int().min(7).max(365).default(90),
   }).prefault({}),

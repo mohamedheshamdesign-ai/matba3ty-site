@@ -78,11 +78,11 @@ export function Analytics({ enabled = true }: { enabled?: boolean }) {
     back.current = null;
   };
   return (
-    <section ref={bar} className="consent-bar" aria-label={en ? "Measuring visits" : "قياس الزيارات"}>
-      <p role="status">{en ? "We use measuring tools to learn which ads work. Is that all right?" : text}</p>
+    <section ref={bar} className="consent-bar" aria-label={en ? "Cookies" : "الكوكيز"}>
+      <p role="status">{en ? "We use cookies to measure visits and ads." : text}</p>
       <div>
         <button type="button" className="button secondary" onClick={() => say("yes")}>{en ? "Accept" : "موافق"}</button>
-        <button type="button" className="button secondary" onClick={() => say("no")}>{en ? "No, thanks" : "لأ شكرًا"}</button>
+        <button type="button" className="button secondary" aria-label={en ? "No, thanks" : "لأ شكرًا"} onClick={() => say("no")}>{en ? "No" : "لأ"}</button>
       </div>
     </section>
   );
@@ -92,5 +92,5 @@ const no = () => false;
 /** Opens the same question again from the footer. */
 export function ConsentLink({ en = false }: { en?: boolean }) {
   const show = useSyncExternalStore(onTracking, canAskAgain, no);
-  return show ? <button type="button" className="footer-choice" onClick={askAgain}>{en ? "Measuring choices" : "اختيارات القياس"}</button> : null;
+  return show ? <button type="button" className="footer-choice" onClick={askAgain}>{en ? "Cookie choices" : "اختيارات الكوكيز"}</button> : null;
 }

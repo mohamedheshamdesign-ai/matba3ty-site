@@ -61,7 +61,7 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   const read = settingsRead(page);
   await page.reload();
   await read;
-  const again = page.locator(".footer").getByRole("button", { name: "اختيارات القياس" });
+  const again = page.locator(".footer").getByRole("button", { name: "اختيارات الكوكيز" });
   await expect(again).toBeVisible();
   await expect(bar).toBeHidden();
   expect(outside).toEqual([]);
@@ -71,7 +71,7 @@ test("nothing leaves the shop before a yes, a no is kept, and the choice can be 
   // Changing back to no opens a clean page without the scripts, and without
   // the numbers they wrote.
   await page.evaluate(() => { document.cookie = "_fbp=fb.1.1700000000000.1234; Path=/"; });
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await page.locator(".footer").getByRole("button", { name: "اختيارات الكوكيز" }).click();
   await expect(bar.getByRole("button", { name: "موافق" })).toBeFocused();
   await Promise.all([page.waitForEvent("load"), bar.getByRole("button", { name: "لأ شكرًا" }).click()]);
   await expect(page.locator("head script[src^='https:']")).toHaveCount(0);
@@ -83,7 +83,7 @@ test("without the question, a no still closes what is already open", async ({ pa
   const outside = await closeTheOutside(page);
   await page.goto("/contact");
   await scripts(outside);
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await page.locator(".footer").getByRole("button", { name: "اختيارات الكوكيز" }).click();
   await Promise.all([page.waitForEvent("load"), page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click()]);
   const read = settingsRead(page);
   await page.reload();
@@ -219,7 +219,7 @@ test("a no after adding to the cart asks the server to forget that press", async
   await page.getByRole("button", { name: "أضف إلى السلة" }).first().click();
   const { eventId } = (await sent).postDataJSON();
   const forgotten = page.waitForRequest((request) => request.url().endsWith("/api/v1/tracking-event") && request.method() === "DELETE");
-  await page.locator(".footer").getByRole("button", { name: "اختيارات القياس" }).click();
+  await page.locator(".footer").getByRole("button", { name: "اختيارات الكوكيز" }).click();
   await page.locator(".consent-bar").getByRole("button", { name: "لأ شكرًا" }).click();
   expect((await forgotten).postDataJSON().eventIds).toContain(eventId);
 });

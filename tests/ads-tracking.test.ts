@@ -517,3 +517,10 @@ test("a pasted number loses the hidden marks of an Arabic page", () => {
   expect(cleanId("meta", "١٢١٧٧٩٥٥٦٠٧٩٩٠٨٧")).toBe("1217795560799087");
   expect(cleanId("ga4", "\u200fg-abc1234567")).toBe("G-ABC1234567");
 });
+
+test("the first wording of the cookie line is replaced, and the owner's own words stay", () => {
+  const text = (stored: string) => readTracking({ consent: { text: stored } }).consent.text;
+  expect(text("بنستخدم أدوات قياس عشان نعرف الإعلانات بتجيب نتيجة ولا لأ. توافق؟")).toBe(defaultTracking().consent.text);
+  expect(defaultTracking().consent.text).toContain("كوكيز");
+  expect(text("كلام كتبه صاحب المطبعة بنفسه")).toBe("كلام كتبه صاحب المطبعة بنفسه");
+});

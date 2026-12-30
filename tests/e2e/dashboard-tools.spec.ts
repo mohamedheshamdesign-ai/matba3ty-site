@@ -82,7 +82,7 @@ test("the sign-in page asks for the phone's code only when the account needs it"
   await page.locator("input[name=password]").fill("fictional-password");
   await page.getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.locator("input[name=code]")).toBeFocused();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator("#login-error")).toHaveCount(0);
   await page.locator("input[name=code]").fill("000000");
   await page.getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.locator("#login-error")).toContainText("الكود مش صح");

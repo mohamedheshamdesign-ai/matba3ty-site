@@ -540,12 +540,15 @@ body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea
   .consent-panel { width: 100%; max-width: none; margin-block-end: 0; border-radius: 20px 20px 0 0; }
   .consent-panel :is(header, p, ul, footer) { padding-inline: 16px; }
 }
+/* The end of the page can still be scrolled clear of the bar. */
+body:has(.consent-bar) .footer.footer.footer { padding-bottom: 160px; }
 body:has(.consent-bar) .footer .floating-whatsapp { bottom: 140px; }
 .footer .footer-choice { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
 .footer .footer-choice:hover { text-decoration: underline; }
 @media (max-width: 1023px) {
   /* Straight above whatever the page keeps at the bottom: the tabs, or the bar
      that holds the price and the order button. */
+  body:has(.consent-bar) .footer.footer.footer { padding-bottom: calc(300px + env(safe-area-inset-bottom)); }
   body:has(.phone-tabs) .consent-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
   body:has(.sticky-order-bar.visible) .consent-bar { bottom: calc(90px + env(safe-area-inset-bottom)); }
   .consent-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }

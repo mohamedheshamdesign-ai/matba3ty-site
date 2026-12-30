@@ -928,6 +928,17 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
             تحميل نسخة احتياطية
           </a>
         )}
+        {data.mediaToMove > 0 && (
+          <button type="button" className="text-link" disabled={busy} onClick={() => void action(async () => {
+            for (let left = 1; left > 0;) {
+              const step = await api<{ moved: number; left: number }>("admin/media/move", {});
+              if (!step.moved && step.left) throw new Error("فيه صور ما اتنقلتش وفضلت مكانها. جرّب تاني.");
+              left = step.left;
+            }
+          }, "الصور اتنقلت لمخزنها، وكل روابطها زي ما هي.")}>
+            انقل الصور لمخزنها ({data.mediaToMove})
+          </button>
+        )}
         <AdminLink className="text-link" to={{ tab: "security" }} go={() => open("security")}>حسابي وأمانه</AdminLink>
         <button
           className="button secondary"
@@ -1533,6 +1544,7 @@ const auditActionLabels: Record<string, string> = {
   "quotation.created": "طلب عرض سعر جديد",
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
+  "media.moved": "نقل صور لمخزنها",
   "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "config.paper-fixes.applied": "اعتماد ورق المنتجات",

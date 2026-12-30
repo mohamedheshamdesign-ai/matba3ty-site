@@ -1,6 +1,7 @@
 import { handle } from "@/lib/http";
 import { HttpError, staff } from "@/lib/security";
 import { readState } from "@/lib/storage";
+import { readMediaFile } from "@/lib/media-files";
 import { smallPicture } from "@/lib/small-picture";
 import { publishedMedia, readStoreMedia } from "@/lib/store-media";
 
@@ -27,7 +28,8 @@ export async function GET(
         throw error;
       }
     }
-    const bytes = Buffer.from(item.data, "base64");
+    const bytes = await readMediaFile(item);
+    if (!bytes) throw missing;
     if (item.kind === "video") {
       const headers = {
         "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",

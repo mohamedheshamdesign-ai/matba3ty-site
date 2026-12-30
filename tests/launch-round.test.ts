@@ -259,7 +259,7 @@ describe("automatic image SEO pipeline", () => {
     const record = fixture.state.media!.find((m) => m.id === saved.id)!;
     expect(record.alt).toBe(saved.alt);
     expect(record.width).toBeGreaterThan(0);
-    expect(record.data.length).toBeLessThanOrEqual(200_000);
+    expect(record.data!.length).toBeLessThanOrEqual(200_000);
     // Attach as the product cover: sitemap image entry uses descriptive URL.
     const config = structuredClone(fixture.state.config);
     config.products.find((p) => p.id === "business-cards")!.image = saved.id;

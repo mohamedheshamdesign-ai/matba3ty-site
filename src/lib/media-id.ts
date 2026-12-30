@@ -11,7 +11,11 @@ export type MediaScope = "settings" | "catalog";
 export interface MediaRecord {
   id: string;
   scope: MediaScope;
-  data: string;
+  /** The file itself, for records saved before files moved to storage. */
+  data?: string;
+  /** For a file kept in storage: its full content hash and its size. */
+  hash?: string;
+  size?: number;
   kind?: "image" | "video";
 }
 
@@ -23,10 +27,16 @@ export const mediaId = (scope: MediaScope, data: string) => `media-${mediaHash(s
 /** The id is either the full content hash, or a readable name that ends with
  * the first eight characters of it. Either way it proves the content. */
 export function mediaIsIntact(item: MediaRecord): boolean {
-  if (typeof item.data !== "string" || !item.data) return false;
   if (item.scope !== "settings" && item.scope !== "catalog") return false;
-  if (Buffer.byteLength(item.data, "base64") > (item.kind === "video" ? maxVideoBytes : maxWebpBytes))
-    return false;
-  const hash = mediaHash(item.scope, item.data);
+  const limit = item.kind === "video" ? maxVideoBytes : maxWebpBytes;
+  let hash: string;
+  if (item.data === undefined) {
+    // Kept in storage. The bytes are compared with this hash on every read.
+    if (!/^[a-f0-9]{64}$/.test(item.hash ?? "") || !Number.isInteger(item.size) || item.size! < 1 || item.size! > limit) return false;
+    hash = item.hash!;
+  } else {
+    if (typeof item.data !== "string" || !item.data || Buffer.byteLength(item.data, "base64") > limit) return false;
+    hash = mediaHash(item.scope, item.data);
+  }
   return item.id === `media-${hash}` || item.id.endsWith(`-${hash.slice(0, 8)}`);
 }

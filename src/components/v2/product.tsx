@@ -628,8 +628,9 @@ export function ProductConfigurator({ catalog, product }: {
         {!stale && confirmLink}
         {whatNext.panel}
         {!quoteMode && catalog.cartOpen && (
-          <button type="button" className="button secondary" onClick={(event) => void saveToCart(event.currentTarget)}
-            disabled={cartState !== "idle" || checking || stale || unreachable}>
+          <button type="button" className="button secondary" onClick={(event) => { if (cartState === "idle") void saveToCart(event.currentTarget); }}
+            // Not `disabled` after the press: that would drop the keyboard's place on the page.
+            aria-disabled={cartState !== "idle" || undefined} disabled={checking || stale || unreachable}>
             <ShoppingBag size={20} aria-hidden="true" />{" "}
             {editingKey
               ? cartState === "saved" ? "اتحفظ التعديل" : "احفظ التعديل"

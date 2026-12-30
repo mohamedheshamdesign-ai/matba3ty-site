@@ -5,8 +5,10 @@ import { cache } from "react";
 import { Home } from "@/components/v2/storefront";
 import { readFreshState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
+import { LandingAdvice } from "@/components/landing-advice";
 import { categoryPath } from "@/lib/categories";
-import { pageInfo, previewOnly, snippet, structured, site } from "@/lib/discoverability";
+import { approvedRange, landingFor } from "@/lib/landing-pages";
+import { faqData, pageInfo, previewOnly, snippet, structured, site } from "@/lib/discoverability";
 
 const getCatalog = cache(async () => publicCatalogForState(await readFreshState()));
 // ISR 60s (FE-02): catalog changes appear within a minute; quote/order
@@ -64,6 +66,7 @@ export default async function CategoryPage({
   const { catalog, category, items } = await categoryFor(id);
   if (!category) notFound();
   const products = items.filter((p) => p.categoryId === category.id);
+  const landing = landingFor(category.id);
   return (
     <>
       <script
@@ -98,6 +101,7 @@ export default async function CategoryPage({
                 url: new URL(`/products/${product.slug}`, site).href,
               })),
             },
+            ...faqData(landing?.faqs),
           ],
         })}
       />
@@ -106,6 +110,7 @@ export default async function CategoryPage({
         category={category.id}
         query=""
         initial={listingPage(catalog, { category: category.id })}
+        advice={landing && <LandingAdvice landing={landing} range={approvedRange(products)} />}
       />
     </>
   );

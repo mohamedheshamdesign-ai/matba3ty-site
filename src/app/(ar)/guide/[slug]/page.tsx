@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GuidePicture } from "@/components/guide-picture";
 import { StoreFrame } from "@/components/v2/storefront";
 import { pageInfo, previewOnly, site, structured } from "@/lib/discoverability";
 import { findGuide, guidePath, GUIDES_UPDATED } from "@/lib/guides";
@@ -55,6 +56,7 @@ export default async function GuidePage({ params }: Props) {
         <Link className="text-link" href="/guide">الدليل</Link>
         <h1 className="page-title">{guide.question}</h1>
         <p className="guide-answer">{guide.answer}</p>
+        <GuidePicture slug={guide.slug} />
         {guide.table && (
           <table>
             <thead><tr>{guide.table.head.map((cell, i) => <th key={i} scope="col">{cell || <span className="sr-only">المقارنة</span>}</th>)}</tr></thead>

@@ -6,7 +6,7 @@ import Image from "next/image";
 import { otherSocialPage } from "@/lib/social";
 import { SocialLinks } from "./social-links";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Building2, ChevronLeft, ChevronRight, Clock3, Gift, House, LayoutGrid, Megaphone,
   Menu, Palette, PenTool, Presentation, Search, ShoppingBag, SlidersHorizontal, Stethoscope,
@@ -999,7 +999,7 @@ export function HomePreview({ catalog, content }: { catalog: PublicCatalog; cont
 
 /* ---------- Listing: category / search / sector / all products ---------- */
 function Listing({
-  catalog, category, query, sector, initial,
+  catalog, category, query, sector, initial, advice,
 }: {
   catalog: PublicCatalog;
   category?: string;
@@ -1007,6 +1007,8 @@ function Listing({
   sector?: string;
   /** First card page, sliced on the server (I-1). */
   initial: ListingPage;
+  /** How to choose, rendered on the server under the products. */
+  advice?: ReactNode;
 }) {
   const [mode, setMode] = useState<ListingMode>("all");
   const [sort, setSort] = useState<ListingSort>("default");
@@ -1086,7 +1088,9 @@ function Listing({
   // catalog; the first render already carries the server-sliced page.
   const filterKey = [mode, sort, sectorId, days, quantity].join("|");
   const shownFilters = useRef(filterKey);
+  const firstTitle = useRef("");
   useEffect(() => {
+    firstTitle.current ||= document.title;
     // Writing the address while a product is opening would cancel that press,
     // so nothing happens until a filter really changes.
     if (shownFilters.current === filterKey) return;
@@ -1100,6 +1104,9 @@ function Listing({
       else address.searchParams.set(name, value);
     }
     window.history.replaceState(null, "", address);
+    // The tab was named after the first list.
+    document.title = sectorId === (sector ?? "") ? firstTitle.current
+      : `${sectors.find((item) => item.id === sectorId)?.name ?? "كل المطبوعات"} | مطبعتي`;
     void load(0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey]);
@@ -1129,7 +1136,7 @@ function Listing({
           </div>
           {sectorPhoto && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, 100vw" alt={sectorPhoto.alt} width={640} height={480} />
+            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, (max-width: 480px) 340px, calc(100vw - 32px)" alt={sectorPhoto.alt} width={640} height={480} fetchPriority="high" />
           )}
         </div>
       </div>
@@ -1213,7 +1220,7 @@ function Listing({
             <div className="product-grid" aria-busy={busy}>
               {items.map((product, index) => (
                 <ProductCard key={product.id} product={product}
-                  query={query} eager={index < 4} />
+                  query={query} eager={!sectorPhoto && index < 4} />
               ))}
             </div>
             {failed === "more" && (
@@ -1263,22 +1270,15 @@ function Listing({
           )}
           </>
         ) : null}
-        {activeCategory?.description && (
-          <section className="reading" style={{ paddingTop: 48 }} aria-label={`عن ${activeCategory.name}`}>
-            <h2 style={{ fontSize: 22, marginBottom: 12 }}>طباعة {activeCategory.name} في مصر</h2>
-            <p className="muted">
-              اختار المنتج واختياراتك بلغة بسيطة، شوف السعر الظاهر، واطلب على
-              واتساب — بنأكد معاك السعر النهائي والتنفيذ قبل ما نبدأ.
-            </p>
-          </section>
-        )}
+        {/* Written for this exact list, so another filter takes it away. */}
+        {!query && sectorId === (sector ?? "") && advice}
       </div>
     </>
   );
 }
 
 export function Home({
-  catalog, category, query, sector, allProducts = false, slice, initial,
+  catalog, category, query, sector, allProducts = false, slice, initial, advice,
 }: {
   /** Shell catalog on home/listing pages (see lib/listing shellCatalog). */
   catalog: PublicCatalog;
@@ -1288,6 +1288,7 @@ export function Home({
   allProducts?: boolean;
   slice?: HomeSlice;
   initial?: ListingPage;
+  advice?: ReactNode;
 }) {
   const listing = Boolean(category || query || sector || allProducts);
   return (
@@ -1302,6 +1303,7 @@ export function Home({
               query={query}
               sector={sector}
               initial={initial ?? { items: [], total: 0 }}
+              advice={advice}
             />
           </div>
         ) : (

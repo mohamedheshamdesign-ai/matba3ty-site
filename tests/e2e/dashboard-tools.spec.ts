@@ -113,7 +113,7 @@ test("another product opens over this one, unsaved work is asked about, and savi
   const brief = editor.locator("textarea[name=description]"), before = await brief.inputValue();
   await brief.fill("وصف تجريبي جديد");
   await open("business-cards");
-  await page.getByRole("dialog").getByRole("button").first().waitFor();
+  await expect(page.getByRole("alertdialog", { name: "تخرج من غير ما تحفظ؟" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(brief).toHaveValue("وصف تجريبي جديد");
 

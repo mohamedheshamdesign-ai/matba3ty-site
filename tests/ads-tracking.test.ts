@@ -269,11 +269,17 @@ describe("tokens", () => {
   });
   test("a test event never goes out as a real one", async () => {
     await saveSecret(owner, { platform: "meta", account: META, token });
-    expect(await testPlatform(owner, { platform: "meta", account: META }, "Browser")).toMatchObject({ ok: false });
+    expect(await testPlatform(owner, { platform: "meta", account: META }, agreed())).toMatchObject({ ok: false });
     expect(calls).toHaveLength(0);
     fixture.state.tracking = on((s) => { s.testCodes.meta = "TEST4321"; });
-    expect(await testPlatform(owner, { platform: "meta", account: META }, "Browser")).toMatchObject({ ok: true });
+    expect(await testPlatform(owner, { platform: "meta", account: META }, agreed())).toMatchObject({ ok: true });
     expect(JSON.parse(calls[0].body).test_event_code).toBe("TEST4321");
+  });
+  test("Meta's test event says who sent it, or Meta refuses it", async () => {
+    await saveSecret(owner, { platform: "meta", account: META, token });
+    fixture.state.tracking = on((s) => { s.testCodes.meta = "TEST4321"; });
+    await testPlatform(owner, { platform: "meta", account: META }, agreed());
+    expect(JSON.parse(calls[0].body).data[0].user_data).toEqual({ client_ip_address: "203.0.113.7", client_user_agent: "Fictional phone", fbp: "fb.1.1700000000000.123456789" });
   });
 });
 

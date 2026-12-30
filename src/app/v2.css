@@ -168,6 +168,7 @@ p { margin: 0; }
 /* ---------- Forms ---------- */
 .field, label.field { display: flex; flex-direction: column; font-weight: 700; }
 .field small, label > small { font-weight: 400; color: var(--slate-600); font-size: 14px; }
+.field small.error { font-weight: 700; color: var(--danger); }
 label:not(.field) > small { display: block; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 select, textarea { width: 100%;

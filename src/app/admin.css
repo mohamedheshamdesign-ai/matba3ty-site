@@ -389,7 +389,8 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .pm-star { display: inline-block; vertical-align: -2px; color: var(--sky); fill: currentColor; }
 .product-table td:first-child { width: 80px; }
 @media (max-width: 719px) {
-  .product-table tr { display: grid !important; grid-template-columns: 60px 1fr auto; gap: 0 12px; padding-inline-end: 52px !important; }
+  .product-table tr { display: grid !important; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 0 10px; padding-inline-end: 52px !important; }
+  .admin-shell .product-table .cell-input { width: 100% !important; min-width: 0; }
   .product-table td:first-child { grid-row: 1 / 3; width: auto; padding: 0 !important; }
   .product-table td[data-label="المنتج"] { grid-column: 2 / -1; display: block; line-height: 1.5; }
   .product-table td[data-label="التصنيف"], .product-table td[data-label="المنتج"] small { display: none; }

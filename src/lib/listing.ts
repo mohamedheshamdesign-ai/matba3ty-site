@@ -261,7 +261,7 @@ export interface HomeSlice {
 export function homeSlice(
   catalog: PublicCatalog,
   /** The dashboard's unpublished draft, when previewing one. */
-  home: Pick<HomeContent, "featured" | "count"> | undefined = catalog.settings.home,
+  home: Pick<HomeContent, "featured" | "count" | "stage"> | undefined = catalog.settings.home,
 ): HomeSlice {
   const all: (CatalogItem & { instant: boolean })[] = [
     ...catalog.products.map((p) => ({ ...p, instant: catalog.checkoutOpen })),
@@ -305,7 +305,7 @@ export function homeSlice(
     featured,
     anchors: anchorBases(all, catalog.categories),
     heroPieces,
-    stage: heroStage.flatMap((piece) => {
+    stage: (home?.stage?.flatMap((slug) => heroStage.find((piece) => piece.slug === slug) ?? []) ?? heroStage).flatMap((piece) => {
       const item = all.find((product) => product.slug === piece.slug);
       if (!item) return [];
       const info = startingPriceInfo(item);

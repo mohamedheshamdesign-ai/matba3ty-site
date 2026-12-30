@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { User } from "@supabase/supabase-js";
 import { body, handle, json } from "@/lib/http";
 import { hasAuthChange, passwordChangeRequired, sameCredentialVersion, verifiedStaffTokenMatches } from "@/lib/auth-policy";
-import { authenticatedStaff, digest, guardOrigin, HttpError, rateLimit, staffLoginCookie, staffLoginProof } from "@/lib/security";
+import { missingSecondStep, passCode, phoneCode, recordLogin, recover, verifiedFactors, type SignedIn } from "@/lib/account-security";
+import { authenticatedStaff, digest, guardOrigin, HttpError, rateLimit, setLoginCookies, staffLoginCookie } from "@/lib/security";
 import { isDemo, readState, supabase } from "@/lib/storage";
 
 export async function GET() {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     await guardOrigin(request);
     await rateLimit("login", 8, 900);
     const input = z
-      .object({ email: z.string().max(200), password: z.string().max(300) })
+      .object({ email: z.string().max(200), password: z.string().max(300), code: z.string().trim().max(40).optional() })
       .parse(await body(request));
     const jar = await cookies();
     const options = {
@@ -58,11 +59,11 @@ export async function POST(request: Request) {
     }
     if (!beforeUser?.email) throw new HttpError(401, "راجع البيانات وحاول تاني.");
     const wasLocked = hasAuthChange(before.authChanges, beforeUser.id);
-    input.email = beforeUser.email;
-    const { data, error } = await client.auth.signInWithPassword(input);
+    const { data, error } = await client.auth.signInWithPassword({ email: beforeUser.email, password: input.password });
     if (error || !data.session || !data.user)
       throw new HttpError(401, "راجع البيانات وحاول تاني.");
     let granted = false;
+    let entered: SignedIn = { client, token: data.session.access_token, seconds: data.session.expires_in, user: data.user };
     try {
       const verified = await supabase().auth.getUser(data.session.access_token);
       const user = verified.data.user;
@@ -78,14 +79,19 @@ export async function POST(request: Request) {
         throw new HttpError(401, "راجع البيانات وحاول تاني.");
       if (wasLocked || hasAuthChange(state.authChanges, user.id))
         return json({ error: "يلزم استعادة الحساب قبل المتابعة.", accountRecoveryRequired: true }, 409);
-      const proof = staffLoginProof(data.session.access_token, user);
-      const sessionOptions = {
-        ...options,
-        maxAge: data.session.expires_in,
-      };
-      jar.set("mt_access", data.session.access_token, sessionOptions);
-      jar.set(staffLoginCookie, proof, sessionOptions);
+      entered.user = user;
+      if (missingSecondStep(user, entered.token)) {
+        if (!input.code) return json({ ok: false, codeRequired: true });
+        const fromPhone = phoneCode(input.code);
+        entered = fromPhone
+          ? await passCode(entered, verifiedFactors(user)[0].id, fromPhone)
+          : await recover(entered, state, input.code);
+      }
+      setLoginCookies(jar, entered.token, entered.user, entered.seconds);
       granted = true;
+      // A first sign-in only changes its password and is asked in again.
+      if (!passwordChangeRequired(user.app_metadata))
+        await recordLogin(user.id, entered.token, entered.seconds, request.headers.get("user-agent"));
       return json({
         ok: true,
         passwordChangeRequired: passwordChangeRequired(user.app_metadata),

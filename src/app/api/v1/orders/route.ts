@@ -1,4 +1,6 @@
 import { body, handle, json } from "@/lib/http";
+import { after } from "next/server";
+import { notifyOwner } from "@/lib/notifications";
 import { createOrder } from "@/lib/orders";
 import { guardOrigin, HttpError, rateLimit, session } from "@/lib/security";
 import { canAcceptRequests, readState } from "@/lib/storage";
@@ -12,6 +14,9 @@ export async function POST(request: Request) {
       throw new HttpError(503, "استقبال الطلبات متوقف مؤقتًا.");
     const identity = await session();
     await rateLimit("checkout", 10, 3600, identity);
-    return json(await createOrder(await body(request), identity), 201);
+    const order = await createOrder(await body(request), identity);
+    // The same order sent twice is one order, and one message.
+    if (!order.existing) after(() => notifyOwner("order.created", order.number));
+    return json(order, 201);
   });
 }

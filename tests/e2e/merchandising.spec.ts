@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import type { ShopConfig } from "../../src/lib/schema";
 import { demoConfig } from "../../src/lib/seed";
 import { test, expect } from "./staff-fixture";
-import { openSection, rowAction } from "./helpers";
+import { answer, openSection, rowAction } from "./helpers";
 
 type Product = ShopConfig["products"][number];
 const saved = async (page: Page, path: string, action: () => Promise<void>) => {
@@ -66,7 +66,12 @@ test("a new product stays private as a draft, sells when published and disappear
   const page = await employee.newPage();
   const state = async () => (await employee.request.get("/api/v1/admin")).json();
   const catalog = async () => JSON.stringify(await (await buyer.request.get("/api/v1/catalog")).json());
-  const save = () => saved(page, "admin", () => page.locator('[data-action="save"]').click());
+  // Saving stays on the product; the list is one press away.
+  const save = async () => {
+    await saved(page, "admin", () => page.locator('[data-action="save"]').click());
+    await expect(page.locator(".pe-title small")).toHaveText("كل حاجة محفوظة");
+    await page.getByRole("button", { name: "رجوع لجدول المنتجات" }).click();
+  };
   // Everything rarely needed sits folded at the end of the edit page.
   const more = async (part: string) => {
     await page.locator("#pe-more > summary").click();
@@ -132,7 +137,11 @@ test("a new product stays private as a draft, sells when published and disappear
   await buyer.goto(`/en/products/${id}`);
   await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(`Press sample ${id}`);
 
-  page.once("dialog", (dialog) => void dialog.accept());
+  // Hiding asks nothing, because one press brings it back exactly as it was.
+  await saved(page, "admin", () => rowAction(page, `إجراءات ${name}`, "إيقاف (أرشفة)"));
+  expect(await catalog()).not.toContain(id);
+  await saved(page, "admin", () => page.getByRole("button", { name: "تراجع", exact: true }).click());
+  expect(await catalog()).toContain(id);
   await saved(page, "admin", () => rowAction(page, `إجراءات ${name}`, "إيقاف (أرشفة)"));
   expect(await catalog()).not.toContain(id);
   await hidden();
@@ -149,8 +158,8 @@ test("home content is previewed as a draft, published, then restored", async ({ 
   await page.goto("/admin");
   await openSection(page, "storefront");
   await page.locator('[name="headline"]').fill(headline);
-  page.once("dialog", (dialog) => void dialog.dismiss());
   await openSection(page, "orders");
+  await answer(page, false);
   await expect(page.locator("[name=headline]")).toHaveValue(headline);
   await saved(page, "admin/home", () => page.locator('[data-action="draft"]').click());
   await buyer.reload();
@@ -170,14 +179,20 @@ test("home content is previewed as a draft, published, then restored", async ({ 
     }).toBe("fits");
   }
   await page.screenshot({ path: info.outputPath("preview.png") });
-  await saved(page, "admin/home", () => page.locator('[data-action="publish"]').click());
+  // Publishing first shows what visitors have now beside what they will get.
+  await page.locator('[data-action="publish"]').click();
+  const review = page.getByRole("region", { name: "اللي هيتغيّر للعميل" });
+  await expect(review.locator("tbody tr").filter({ hasText: "العنوان الكبير" })).toContainText(headline);
+  await expect(review.locator("tbody tr")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("review.png") });
+  await saved(page, "admin/home", () => page.locator('[data-action="confirm-publish"]').click());
   await buyer.reload();
   await expect(buyer.locator("h1")).toHaveText(headline);
   await page.reload();
   await openSection(page, "storefront");
-  await page.locator('[data-action="restore"]').click();
-  await saved(page, "admin/home", () => page.locator('[data-action="publish"]').click());
+  // One press puts back what visitors saw before.
+  await saved(page, "admin/home", () => page.locator('[data-action="undo"]').click());
   await buyer.reload();
-  await expect(buyer.locator("h1")).not.toHaveText(headline);
+  await expect(buyer.locator("h1")).toHaveText(before);
   await page.close();
 });

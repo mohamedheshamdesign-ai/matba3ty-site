@@ -29,6 +29,8 @@ import { PriceTicket, SheetDrawing } from "./price-ticket";
 import type { ShopConfig } from "@/lib/schema";
 import { autoPriceExampleLines, autoPriceForSelection } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
+import { groupLabel, missingWeights, sharesName, suggestStaffNames } from "@/lib/choice-names";
+import { ask } from "./confirm-dialog";
 import type { EditorGuard } from "./admin";
 import { RowMenu, EditPage } from "./row-menu";
 
@@ -466,12 +468,13 @@ export function ChoiceLibraryEditor({
 
 
   const [query, setQuery] = useState("");
+  const names = useMemo(() => suggestStaffNames(config, groups), [config, groups]);
   const visibleGroups = groups
     .map((group, index) => ({ group, index }))
     .filter(({ group }) => {
       const needle = query.trim().toLowerCase();
       if (!needle) return true;
-      return [group.name, group.id, ...group.values.map((value) => value.label)]
+      return [groupLabel(group), group.id, ...group.values.map((value) => value.label)]
         .join(" ")
         .toLowerCase()
         .includes(needle);
@@ -491,14 +494,13 @@ export function ChoiceLibraryEditor({
     );
     if (
       deletedNext.length &&
-      !window.confirm(
-        `هتحذف ${deletedNext.length} مجموعة مربوطة بمنتجات (${deletedNext
-          .map(
-            (group) =>
-              `«${group.name}» من ${assignedProducts.get(group.id)?.length ?? 0} منتج`,
-          )
-          .join("، ")}). الحفظ هيشيل ربطها من المنتجات دي نهائيًا. أكمل الحفظ؟`,
-      )
+      !(await ask({
+        title: `تحذف ${deletedNext.map((group) => `«${group.name}»`).join("، ")}؟`,
+        effect: `الحفظ هيشيلها نهائيًا من المنتجات المربوطة بيها (${deletedNext
+          .map((group) => `«${group.name}»: ${assignedProducts.get(group.id)?.length ?? 0} منتج`)
+          .join("، ")}).`,
+        yes: "احذف واحفظ", danger: true,
+      }))
     )
       return false;
     setBusy(true);
@@ -541,19 +543,20 @@ export function ChoiceLibraryEditor({
     return true;
   }
 
-  function confirmDeactivate(group: ChoiceGroup): boolean {
+  function confirmDeactivate(group: ChoiceGroup): Promise<boolean> {
     const attached = assignedProducts.get(group.id)?.length ?? 0;
-    return window.confirm(
-      `إيقاف مجموعة «${group.name}»؟` +
-        (attached
-          ? ` المجموعة مربوطة بـ${attached} منتج، وهتختفي منهم كلهم لحد ما تفعّلها تاني. الربط نفسه مش هيتمسح.`
-          : " هتختفي من العميل لحد ما تفعّلها تاني."),
-    );
+    return ask({
+      title: `توقف مجموعة «${group.name}»؟`,
+      effect: attached
+        ? `المجموعة مربوطة بـ${attached} منتج، وهتختفي منهم كلهم لحد ما تفعّلها تاني. الربط نفسه مش هيتمسح.`
+        : "هتختفي من العميل لحد ما تفعّلها تاني.",
+      yes: "وقّفها",
+    });
   }
 
-  function toggleGroupActive(index: number) {
+  async function toggleGroupActive(index: number) {
     const group = groups[index];
-    if (group.active && !confirmDeactivate(group)) return;
+    if (group.active && !(await confirmDeactivate(group))) return;
     patchGroup(index, { active: !group.active });
   }
 
@@ -584,19 +587,20 @@ export function ChoiceLibraryEditor({
         : current,
     );
   }
-  function deleteDraftValue(valueIndex: number) {
+  async function deleteDraftValue(valueIndex: number) {
     if (!editing) return;
     const { draft } = editing;
     const value = draft.values[valueIndex];
     if (draft.values.length <= 1) return;
     const assigned = assignedProducts.get(draft.id)?.length ?? 0;
     if (
-      !window.confirm(
-        `حذف اختيار «${value.label}» من «${draft.name}»؟` +
-          (assigned
-            ? ` المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
-            : ""),
-      )
+      !(await ask({
+        title: `تحذف اختيار «${value.label}» من «${draft.name}»؟`,
+        effect: assigned
+          ? `المجموعة مربوطة بـ${assigned} منتج، وأي تخصيص للاختيار ده على المنتجات هيتشال عند الحفظ.`
+          : undefined,
+        yes: "احذفه", danger: true,
+      }))
     )
       return;
     const values = draft.values.filter((_, i) => i !== valueIndex);
@@ -693,6 +697,16 @@ export function ChoiceLibraryEditor({
             مفيش مجموعات مطابقة لبحثك.
           </p>
         )}
+        {!editing && names.size > 0 && (
+          <div className="notice pm-stack">
+            <p>{counted(names.size, "مجموعة واحدة اسمها", "مجموعتين اسمهم", "مجموعات اسمهم", "مجموعة اسمهم")} مكرر. نقدر نضيف جنب كل اسم توضيح ليك أنت وفريقك بس، والعميل هيفضل شايف الاسم زي ما هو.</p>
+            <ul>{[...names].map(([id, idea]) => <li key={id}>{groups.find((group) => group.id === id)!.name} ← <strong>{idea}</strong></li>)}</ul>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => {
+              confirmed.current = false;
+              setGroups(groups.map((group) => names.has(group.id) ? { ...group, staffName: names.get(group.id)! } : group));
+            }}>ضيف التوضيح ده</button>
+          </div>
+        )}
         {!editing && (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -701,21 +715,19 @@ export function ChoiceLibraryEditor({
               {visibleGroups.map(({ group, index }) => {
                 const linked = assignedProducts.get(group.id) ?? [];
                 const attached = linked.length;
-                // Duplicate names («الكمية», «المقاس»…) are told apart by
-                // scope: the products each group is actually linked to.
-                const duplicateName = groups.filter(
-                  (item) => item.name.trim() && item.name.trim() === group.name.trim(),
-                ).length > 1;
+                const duplicateName = sharesName(group, groups);
+                const unweighed = missingWeights(group);
                 const scope = attached
                   ? `${linked.slice(0, 3).map((product) => product.name).join("، ")}${attached > 3 ? ` و${attached - 3} منتج تاني` : ""}`
                   : "مش مربوطة بمنتج لسه";
                 return (
                   <tr key={group.id} data-choice-group-id={group.id}>
-                    <td data-label="المجموعة"><strong><bdi>{group.name || "مجموعة من غير اسم"}</bdi></strong>
+                    <td data-label="المجموعة"><strong><bdi>{groupLabel(group) || "مجموعة من غير اسم"}</bdi></strong>
                       {duplicateName && <> <span className="pm-status">اسم مكرر</span></>}
                       <br /><small>{scope}</small></td>
                     <td data-label="مستخدمة في">{attached ? productsCount(attached) : "—"}</td>
-                    <td data-label="الاختيارات">{counted(group.values.length, "اختيار واحد", "اختيارين", "اختيارات", "اختيار")}<br /><small>{group.values.map((value) => value.label).join(" / ")}</small></td>
+                    <td data-label="الاختيارات">{counted(group.values.length, "اختيار واحد", "اختيارين", "اختيارات", "اختيار")}<br /><small>{group.values.map((value) => value.label).join(" / ")}</small>
+                      {!!unweighed.length && <><br /><small className="pm-status">«{unweighed.join("، ")}» من غير وزن. اكتب وزنه بالجرام.</small></>}</td>
                     <td data-label="الحالة">
                       <select className="cell-select" aria-label={`حالة مجموعة ${group.name} — ${scope}`}
                         value={group.active ? "active" : "off"} disabled={busy}
@@ -736,11 +748,11 @@ export function ChoiceLibraryEditor({
                           confirmed.current = false;
                           setGroups([...groups, copy]);
                         } },
-                        { label: group.active ? "إيقاف المجموعة" : "تفعيل المجموعة", disabled: busy, onSelect: () => toggleGroupActive(index) },
-                        { label: "حذف المجموعة", danger: true, disabled: busy, onSelect: () => {
-                          if (!window.confirm(`حذف مجموعة «${group.name}»؟${attached ? ` مربوطة بـ${attached} منتج وهيتشال ربطها عند الحفظ.` : ""}`)) return;
+                        { label: group.active ? "إيقاف المجموعة" : "تفعيل المجموعة", disabled: busy, onSelect: () => void toggleGroupActive(index) },
+                        { label: "حذف المجموعة", danger: true, disabled: busy, onSelect: async () => {
+                          if (!(await ask({ title: `تحذف مجموعة «${group.name}»؟`, effect: attached ? `مربوطة بـ${attached} منتج، وهيتشال ربطها عند الحفظ.` : undefined, yes: "احذفها", danger: true }))) return;
                           confirmed.current = false;
-                          setGroups(groups.filter((item) => item.id !== group.id));
+                          setGroups((now) => now.filter((item) => item.id !== group.id));
                         } },
                       ]} />
                     </td>
@@ -764,8 +776,8 @@ export function ChoiceLibraryEditor({
               type="button"
               className="button secondary"
               disabled={!dirty || busy}
-              onClick={() => {
-                if (window.confirm("إلغاء كل التعديلات اللي ما اتحفظتش؟")) {
+              onClick={async () => {
+                if (await ask({ title: "تلغي كل التعديلات اللي ما اتحفظتش؟", effect: "كل حاجة هترجع زي آخر حفظ.", yes: "الغي التعديلات" })) {
                   confirmed.current = false;
                   if (stale) {
                     setInitial(structuredClone(config.choiceGroups));
@@ -796,9 +808,9 @@ export function ChoiceLibraryEditor({
         <EditPage
           title={`تعديل مجموعة: ${draft.name || "اختيار جديد"}`}
           backLabel="رجوع لجدول المجموعات"
-          onBack={() => {
+          onBack={async () => {
             if (JSON.stringify(draft) === editing.snapshot ||
-                window.confirm("الرجوع من غير حفظ تعديلات المجموعة؟"))
+                await ask({ title: "ترجع من غير ما تحفظ؟", effect: "تعديلات المجموعة دي مش هتتحفظ.", yes: "ارجع من غير حفظ" }))
               setEditing(null);
           }}
         >
@@ -843,6 +855,17 @@ export function ChoiceLibraryEditor({
                 </select>
               </label>
             </div>
+            <label className="field">
+              توضيح ليك وللفريق بس (اختياري)
+              <input
+                maxLength={80}
+                value={draft.staffName ?? ""}
+                placeholder="مثلًا: رول أب"
+                onChange={(event) => patchDraft({ staffName: event.target.value || undefined })}
+              />
+              <small>بيظهر جنب الاسم في الداشبورد. العميل مش بيشوفه.</small>
+            </label>
+            {!!missingWeights(draft).length && <p className="notice">«{missingWeights(draft).join("، ")}» نوع ورق من غير وزن، والباقي أوزان. اكتب وزنه بالجرام في اسمه عشان العميل يعرف يختار.</p>}
             <label className="field">
               وصف قصير تحت الاسم (اختياري)
               <input

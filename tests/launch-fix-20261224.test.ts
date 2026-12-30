@@ -231,7 +231,7 @@ describe("dashboard launch fixes", () => {
     const queue = read("src/components/work-queue.tsx");
     expect(queue).toContain("readiness-details");
     const admin = read("src/components/admin.tsx");
-    expect(admin).toContain("admin-jump");
+    expect(admin).toContain("<AdminSearch");
     expect(admin).toContain("admin-demoted-notice");
   });
 

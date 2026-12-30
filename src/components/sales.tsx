@@ -28,6 +28,7 @@ const initial = (product: CatalogProduct, item?: SourceItem): LineInput => {
 import { statusName } from "@/lib/order-status";
 import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StagingPaymentSimulator } from "./staging-controls";
+import { ask } from "./confirm-dialog";
 import type { staffView } from "@/lib/quotations";
 
 export function PrintOrder({ order }: { order: ReturnType<typeof orderView> }) {
@@ -356,7 +357,7 @@ export function QuickOrder({
       <h2>تكرار الطلب <bdi dir="ltr">{repeated.number}</bdi></h2>
       <p>الاختيارات وبيانات العميل جاهزة زي المرة اللي فاتت، والسعر هيتحسب بأسعار النهاردة. راجعهم وارفع التصميم{items.length > 1 && ` لكل بند من ${items.length} بنود`}.</p>
       {items.length < repeated.lines.length && <p className="notice">فيه منتج من الطلب القديم مش متاح للبيع المباشر دلوقتي، فمش موجود هنا.</p>}
-      <button type="button" className="text-link" disabled={busy || !!earlier.length} onClick={()=>{if(!lines.length || window.confirm('تسيب التكرار والبنود اللي اتضافت؟'))clearSource()}}>ابدأ طلب فاضي بدل كده</button>
+      <button type="button" className="text-link" disabled={busy || !!earlier.length} onClick={async()=>{if(!lines.length || await ask({title:'تبدأ طلب فاضي؟',effect:'التكرار والبنود اللي اتضافت هتتشال من هنا.',yes:'ابدأ طلب فاضي'}))clearSource()}}>ابدأ طلب فاضي بدل كده</button>
     </section>}
     <div className="grid two">
       <form

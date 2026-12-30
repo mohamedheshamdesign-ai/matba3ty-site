@@ -3,6 +3,7 @@ import { isShown } from "./product-visibility";
 import Decimal from "decimal.js";
 import { createRequire } from "node:module";
 import { DEFAULT_WHATSAPP, type LineInput, type ShopConfig, lineSchema } from "./schema";
+import type { HomeContent } from "./home-content";
 import { canAcceptRequests, isDemo, type State } from "./storage";
 import { isStaging } from "./staging";
 import { isPrelaunch } from "./prelaunch";
@@ -461,7 +462,7 @@ export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = 
     throw error;
   }
 }
-function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean) {
+function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean): HomeContent | undefined {
   if(!home)return;
   const available=products.filter(isShown);
   const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
@@ -492,6 +493,7 @@ function publicHome({settings:{home},products,categories}:ShopConfig, requestsOp
     categoryTitle:visible("categories")?home.categoryTitle:"",categories:visible("categories")?home.categories.filter(id=>categories.some(c=>c.id===id&&c.visible!==false)):[],
     stepsTitle:visible("steps")?home.stepsTitle:"",steps:visible("steps")?home.steps:[],
     faqTitle:visible("faq")?home.faqTitle:"",faq:visible("faq")?home.faq:[],
+    stage:visible("hero")?home.stage:[],sectors:visible("featured")?home.sectors:[],sectorsTitle:home.sectorsTitle,
   };
 }
 export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch()) {

@@ -14,6 +14,7 @@ import { authorize, currentStaff, digest, HttpError } from "./security";
 import { publicCatalog } from "./pricing";
 import { egp } from "./client";
 import { staffView } from "./quotations";
+import { notificationChannels } from "./notifications";
 import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
@@ -170,6 +171,7 @@ export async function adminState(actor: Staff) {
     person,
     authScope: digest(JSON.stringify([person.id, person.role, person.permissions, person.active])),
     storefront: settings ? homeEditor(state) : undefined,
+    alerts: settings ? notificationChannels() : undefined,
     featured: catalog ? publicCatalog(state.config, canAcceptRequests(state)).settings.home?.featured ?? [] : [],
     quotations: allowed(person, "orders") ? (state.quotations ?? []).map(staffView).reverse() : [],
     // Complete lead records (name/phone/source included) for the owner —
@@ -201,6 +203,10 @@ export async function adminState(actor: Staff) {
         ? state.orders.map((order) => orderView(order, finance, orders))
         : [],
     staff: allowed(person, "staff") ? state.staff : [],
+    /** Accounts that set up the second step, so the owner can switch it off for
+     * somebody who lost their phone. One left half way is listed too: lifting
+     * it does no harm, and missing it would lock a person out. */
+    secondStep: person.role === "owner" ? (state.recoveryCodes ?? []).map((item) => item.userId) : [],
     report: finance ? report({ orders: real, quotations: state.quotations }) : undefined,
     books: finance ? {
       months: monthBooks(real, state.expenses ?? []),

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, CalendarClock, ClipboardList, FileCheck, FileText, MessageCircle, Tag } from "lucide-react";
+import { AdminLink } from "./admin-link";
+import { OverviewNumbers } from "./overview-numbers";
 import type { adminState } from "@/lib/admin";
 import { counted, egp, productsCount } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
@@ -202,25 +204,25 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
             <small className="muted" role="status">{production ? `${visible.length} نتيجة` : `${visible.length ? counted(visible.length, "طلب واحد مفتوح", "طلبين مفتوحين", "طلبات مفتوحة", "طلب مفتوح") : "مفيش طلبات مفتوحة"}، المتأخر واللي تجهيزه النهاردة الأول`} · {today} بتوقيت القاهرة</small>
             {!visible.length && <p role="status">{production ? "مفيش طلبات في القائمة دي حاليًا." : "مفيش طلبات مفتوحة دلوقتي."}</p>}
             {visible.slice(0, shown).map((task) => (
-              <button className="work-row task-row" data-work-id={task.id} key={task.id} onClick={() => {setLastOpened(task.id);open("orders", { id: task.id });}}>
+              <AdminLink className="work-row task-row" data-work-id={task.id} key={task.id} to={{ tab: "orders", record: task.number }} go={() => {setLastOpened(task.id);open("orders", { id: task.id });}}>
                 <span className="task-date" data-late={task.overdue}>{task.overdue ? 'متأخر' : task.tags.has('due') ? 'اليوم' : work ? 'التجهيز' : 'تاريخ الطلب'}{task.urgent && ' · عاجل'} <bdi>{work ? task.job?.due ? dueDay(task.job.due) : 'غير محدد' : cairo.format(new Date(task.date))}</bdi></span>
                 <span className="task-summary"><bdi className="task-number">{task.number}</bdi> · <span className="task-product">{task.product}</span>{task.count>1 && <bdi className="task-count"> +{task.count-1}</bdi>}{task.name && <bdi className="task-customer">{task.name}</bdi>}</span>
                 <strong className="task-next">{task.next}{work && (production || task.tags.has('revision')) && <small>{task.proof}{task.qualityStage && (task.job?.checked?' · تم فحص الجودة':' · الجودة لم تُراجع')}</small>}</strong>
                 <span className="task-status">{task.label}{work && <bdi>{task.job?.assignee || 'بدون مسؤول'}</bdi>}</span>
                 <ArrowUpLeft className="task-arrow" aria-hidden="true" size={18} />
-              </button>
+              </AdminLink>
             ))}
             {visible.length > shown && <button className="text-link" onClick={() => setLimit(shown + 6)}>عرض طلبات أكتر</button>}
           </section>
           {work && !production && <section className="work-sheet offer-sheet">
             <h2><ClipboardList aria-hidden="true" />متابعة التسعير</h2>
             {pending.slice(-3).reverse().map((quote) => (
-              <button className="work-row" key={quote.number} onClick={() => open("quotations", { search: quote.number })}>
+              <AdminLink className="work-row" key={quote.number} to={{ tab: "quotations", record: quote.number }} go={() => open("quotations", { search: quote.number })}>
                 <span><bdi>{quote.number}</bdi> · <bdi>{quote.name}</bdi></span>
                 <strong>{quote.items[0]?.title}{quote.items.length > 1 && ` · ${counted(quote.items.length, "", "بندين", "بنود", "بند")}`}</strong>
                 <small>جهّز العرض · {cairo.format(new Date(quote.createdAt))}</small>
                 <ArrowUpLeft aria-hidden="true" size={18} />
-              </button>
+              </AdminLink>
             ))}
             <button className="text-link" onClick={() => open("quotations", { status: "accepted" })}>عروض مقبولة · {accepted.length}</button>
             <p className="muted">اتفق مع العميل على التنفيذ والدفع بعد القبول.</p>
@@ -260,6 +262,8 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           <small className="muted">الضغطة على واتساب استفسار للمتابعة، مش طلب مؤكد ولا بيع.</small>
         </section>
       )}
+      {!production && (finance || data.permissions.includes("marketing")) &&
+        <OverviewNumbers openProduct={config ? (id) => open("products", { id }) : undefined} />}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

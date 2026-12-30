@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PasswordInput } from "./password-input";
+import { ask, ConfirmDialog } from "./confirm-dialog";
 
 type Field = "currentPassword" | "newPassword" | "confirmPassword";
 type Errors = Partial<Record<Field, string>>;
+const leaveQuestion = {
+  title: "تخرج قبل ما نتأكد إن كلمة المرور اتغيّرت؟",
+  effect: "لو خرجت، سجّل الدخول بالجديدة لو اتحفظت، أو ارجع لمسؤول الحساب لاستعادة الدخول.",
+  yes: "اخرج",
+  no: "استنى هنا",
+};
 const uncertainNotice =
   "تعذّر تأكيد تغيير كلمة المرور. ما تبعتش الطلب تاني. سجّل الدخول بكلمة المرور الجديدة لو اتحفظت. لو الدخول ما نفعش، ارجع لمسؤول الحساب لاستعادة الدخول.";
 
@@ -40,6 +48,7 @@ export function PasswordChange({
   onSignedOut: (notice?: string) => void;
   onPendingChange: (pending: boolean) => void;
 }) {
+  const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
@@ -71,14 +80,15 @@ export function PasswordChange({
     } else if (error || uncertain) feedback.current?.focus();
   }, [errors, error, uncertain]);
 
-  function canLeave() {
-    if (pending.current) {
-      setError("استنّى تأكيد النتيجة قبل ما تسيب الصفحة. ما تبعتش تغيير كلمة المرور تاني.");
-      return false;
-    }
-    return !holdRecheck.current || window.confirm(
-      "نتيجة تغيير كلمة المرور لسه مش مؤكدة. لو خرجت، سجّل الدخول بالجديدة لو اتحفظت، أو ارجع لمسؤول الحساب لاستعادة الدخول. تخرج؟",
-    );
+  /** Stops a link while the result is unknown, and follows it on a yes. */
+  function beforeLink(event: { preventDefault: () => void }) {
+    if (!pending.current && !holdRecheck.current) return;
+    event.preventDefault();
+    if (pending.current)
+      return setError("استنّى تأكيد النتيجة قبل ما تسيب الصفحة. ما تبعتش تغيير كلمة المرور تاني.");
+    void ask(leaveQuestion).then((yes) => {
+      if (yes && !pending.current) router.push("/");
+    });
   }
 
   useEffect(() => {
@@ -88,16 +98,25 @@ export function PasswordChange({
       event.preventDefault();
       event.returnValue = true;
     }
-    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    let agreed = false;
+    const navigation = (window as Window & { navigation?: EventTarget & { traverseTo?: (key: string) => { finished: Promise<unknown> } } }).navigation;
     function traverse(event: Event) {
       const move = event as Event & {
-        navigationType: string; destination: { sameDocument: boolean }; hashChange: boolean;
+        navigationType: string; destination: { sameDocument: boolean; key: string }; hashChange: boolean;
       };
-      if (!move.cancelable || move.navigationType !== "traverse" ||
+      if (agreed || !move.cancelable || move.navigationType !== "traverse" ||
           !move.destination.sameDocument || move.hashChange) return;
-      if (pending.current || (holdRecheck.current && !window.confirm(
-        "نتيجة تغيير كلمة المرور لسه مش مؤكدة. لو خرجت، سجّل الدخول بالجديدة لو اتحفظت، أو ارجع لمسؤول الحساب لاستعادة الدخول. تخرج؟",
-      ))) move.preventDefault();
+      if (!pending.current && !holdRecheck.current) return;
+      move.preventDefault();
+      if (pending.current) return;
+      // Asked in the page, so the move waits for the answer and is made again.
+      const { key } = move.destination;
+      void ask(leaveQuestion).then((yes) => {
+        if (!yes || pending.current) return;
+        agreed = true;
+        const done = () => { agreed = false; };
+        navigation?.traverseTo?.(key).finished.then(done, done);
+      });
     }
     window.addEventListener("beforeunload", beforeUnload);
     navigation?.addEventListener("navigate", traverse);
@@ -219,7 +238,7 @@ export function PasswordChange({
     <main className="login panel stack" aria-labelledby="password-change-heading">
       <Link className="wordmark" href="/" aria-disabled={busy !== null}
         style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}
-        onNavigate={(event) => { if (!canLeave()) event.preventDefault(); }}>
+        onNavigate={beforeLink}>
         <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={114} height={47} />
       </Link>
       <h1 id="password-change-heading" ref={heading} tabIndex={-1}
@@ -264,7 +283,8 @@ export function PasswordChange({
       </button>
       <Link className="text-link" href="/" aria-disabled={busy !== null}
         style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44 }}
-        onNavigate={(event) => { if (!canLeave()) event.preventDefault(); }}>ارجع للمتجر</Link>
+        onNavigate={beforeLink}>ارجع للمتجر</Link>
+      <ConfirmDialog />
     </main>
   );
 }

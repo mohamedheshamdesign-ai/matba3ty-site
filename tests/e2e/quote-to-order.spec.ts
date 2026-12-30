@@ -1,6 +1,6 @@
 import { expect, test } from "./staff-fixture";
 import { randomUUID } from "node:crypto";
-import { openOrder, openQuote, openSection, picks } from "./helpers";
+import { answer, openOrder, openQuote, openSection, picks } from "./helpers";
 
 // A step that never comes fails here, not at the end of the test.
 test.use({ actionTimeout: 15_000 });
@@ -118,8 +118,6 @@ test("typed work survives, and nothing saved is called unsaved", async ({ employ
   // Customers are grouped by phone, so this run needs one of its own.
   const phone = `010000${String(Date.now()).slice(-5)}`;
   const staff = await employee.newPage();
-  const dialogs: string[] = [];
-  staff.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
   try {
     const asked = await buyer.request.post("/api/v1/quotations", { headers, data: {
       key: randomUUID(), name, phone, destination: "الجيزة",
@@ -143,13 +141,13 @@ test("typed work survives, and nothing saved is called unsaved", async ({ employ
     const offer = buyer.locator("#quotes article");
     await expect(offer).toContainText("1,500");
     await quote.getByRole("button", { name: /اسحب العرض/ }).click();
+    await answer(staff);
     await expect(quote.getByRole("button", { name: "نشر العرض للعميل" })).toBeVisible();
     await offer.getByRole("button", { name: "أوافق على العرض" }).click();
     await expect(offer).toContainText("المطبعة بتعدّل العرض");
     await expect(offer).toContainText(number);
 
     // A press becomes an order; the old quantity stays out of the words.
-    dialogs.length = 0;
     await openSection(staff, "leads");
     await staff.getByRole("searchbox", { name: /ابحث|بحث/ }).last().fill(name);
     await staff.locator("#main").getByRole("button", { name: "سجّله طلب" }).first().click();
@@ -170,6 +168,6 @@ test("typed work survives, and nothing saved is called unsaved", async ({ employ
     await staff.locator("#main").getByLabel(/^إجراءات MT-/).first().click();
     await staff.getByText("كرّر الطلب", { exact: true }).first().click();
     await expect(form.getByLabel("السعر كله")).toHaveValue("250");
-    expect(dialogs).toEqual([]);
+    await expect(staff.getByRole("alertdialog")).toHaveCount(0);
   } finally { await staff.close(); }
 });

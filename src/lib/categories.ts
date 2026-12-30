@@ -189,6 +189,11 @@ export interface Sector {
   productIds: string[];
 }
 
+/** The kinds of business the home page shows on its own: enough products to
+ * choose from, six at most. */
+export const homeSectors = (counts: Record<string, number>) =>
+  sectors.filter((sector) => (counts[sector.id] ?? 0) >= 3).slice(0, 6).map((sector) => sector.id);
+
 export const sectors: Sector[] = [
   {
     id: "companies",

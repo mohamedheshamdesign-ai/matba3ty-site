@@ -10,6 +10,7 @@ import { rollPrice, type RollRate } from "@/lib/books";
 import type { Action } from "./admin";
 import { MoneyInput } from "./money";
 import { NumberInput } from "./number-field";
+import { ask } from "./confirm-dialog";
 import { RowMenu } from "./row-menu";
 
 const blank = { name: "", rollWidth: 160, materialCost: "", printCost: "", pricePerMeter: "", minimum: "", margin: 40 };
@@ -52,8 +53,8 @@ export function RollCalculator({ rates, action, busy }: { rates: RollRate[]; act
           <small>عرض الرول <bdi>{rate.rollWidth}</bdi> سم</small>
           <RowMenu label={`إجراءات خامة ${rate.name}`} items={[
             { label: "تعديل الأسعار", onSelect: () => setEditing(rate) },
-            { label: "حذف الخامة", danger: true, disabled: busy, onSelect: () => {
-              if (window.confirm(`تحذف «${rate.name}» من الحاسبة؟`))
+            { label: "حذف الخامة", danger: true, disabled: busy, onSelect: async () => {
+              if (await ask({ title: `تحذف «${rate.name}» من الحاسبة؟`, yes: "احذفها", danger: true }))
                 void action(() => api("admin/books", { action: "roll.delete", id: rate.id }), "اتحذفت الخامة.");
             } },
           ]} />

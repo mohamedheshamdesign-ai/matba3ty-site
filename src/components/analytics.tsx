@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { countPage } from "@/lib/count-visit";
 import { captureAttribution, clearLegacyAttribution, isPublicAnalyticsPathname } from "@/lib/attribution";
 import type { PublicTracking } from "@/lib/tracking/settings";
 import {
@@ -60,6 +61,7 @@ export function Analytics({ enabled = true }: { enabled?: boolean }) {
     captureAttribution();
     if (seen.current === pathname) return;
     seen.current = pathname;
+    whenIdle(() => countPage(pathname));
     noticeLanding(window.location.search);
     track("page_view");
     openSettings();

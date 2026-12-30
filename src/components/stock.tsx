@@ -8,6 +8,7 @@ import { api, egp } from "@/lib/client";
 import { live, materialState, materialUnits, shopDay, type Material } from "@/lib/books";
 import type { Action, Data } from "./admin";
 import { MoneyInput, Picks, showDay, useBookEntry, Figure } from "./money";
+import { ask } from "./confirm-dialog";
 import { EditPage, RowMenu } from "./row-menu";
 
 const kinds = { buy: "اشتريت", use: "استخدمت", count: "عدّيت الموجود" } as const;
@@ -147,8 +148,8 @@ function MaterialPage({ material, first, action, busy, close }: {
               <span>{kinds[move.kind]}{move.cost && <> · <bdi>{egp(move.cost)}</bdi></>}{move.note && ` · ${move.note}`}</span>
               <small>{showDay(move.day)} · {move.by}</small>
               <RowMenu label={`إجراءات حركة ${amountText(move.quantity)}`} items={[{
-                label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: () => {
-                  if (window.confirm(`تلغي الحركة دي${move.expenseId ? " ومعاها المصروف بتاعها" : ""}؟`))
+                label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: async () => {
+                  if (await ask({ title: `تلغي حركة ${amountText(move.quantity)} من «${material.name}»؟`, effect: move.expenseId ? "المصروف اللي اتسجل معاها هيتلغى كمان." : undefined, yes: "الغي الحركة", danger: true }))
                     void action(() => api("admin/books", { action: "stock.void", id: move.id, materialId: material.id }), "اتلغت الحركة.");
                 },
               }]} />
@@ -160,8 +161,8 @@ function MaterialPage({ material, first, action, busy, close }: {
       <details className="entry-more">
         <summary>تعديل الاسم أو التنبيه</summary>
         <MaterialForm material={material} action={action} busy={busy} done={() => undefined} />
-        <button type="button" className="text-link" disabled={busy} onClick={() => {
-          if (window.confirm(`تشيل «${material.name}» من المخزون؟ حركاتها القديمة ومصاريفها هتفضل محفوظة.`))
+        <button type="button" className="text-link" disabled={busy} onClick={async () => {
+          if (await ask({ title: `تشيل «${material.name}» من المخزون؟`, effect: "حركاتها القديمة ومصاريفها هتفضل محفوظة.", yes: "شيل الخامة", danger: true }))
             void action(async () => {
               await api("admin/books", { action: "material.save", id: material.id, name: material.name, unit: material.unit, minimum: material.minimum, hidden: true });
               close();

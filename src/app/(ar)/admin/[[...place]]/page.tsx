@@ -1,6 +1,8 @@
-import "../../admin.css";
+import "../../../admin.css";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Admin } from "@/components/admin";
+import { readAdminPath } from "@/lib/admin-links";
 import { isDemo, supabase } from "@/lib/storage";
 import { needsSetup } from "@/lib/setup";
 import { isStaging } from "@/lib/staging";
@@ -10,7 +12,9 @@ export const metadata: Metadata = {
   title: "إدارة مطبعتي",
   robots: { index: false, follow: false },
 };
-export default async function AdminPage() {
+export default async function AdminPage({ params }: { params: Promise<{ place?: string[] }> }) {
+  const place = readAdminPath(["/admin", ...((await params).place ?? [])].join("/"));
+  if (!place) notFound();
   if (!isDemo() && !isStaging()) {
     const hasSetupToken = (process.env.OWNER_SETUP_TOKEN?.length ?? 0) >= 32;
     let setup: Awaited<ReturnType<typeof needsSetup>>;
@@ -28,5 +32,5 @@ export default async function AdminPage() {
     if (setup === "password-reconcile") return <OwnerSetup recovery passwordRecovery />;
     if (setup === "blocked") return <OwnerSetup blocked />;
   }
-  return <Admin demo={isDemo()} />;
+  return <Admin demo={isDemo()} start={place} />;
 }

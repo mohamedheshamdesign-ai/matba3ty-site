@@ -48,8 +48,8 @@ const places: Record<string, string[]> = {
 export async function openSection(page: Page, id: string) {
   await openMenu(page);
   const place = Object.keys(places).find((name) => places[name].includes(id)) ?? "الإعدادات";
-  await page.locator("#admin-navigation button[data-section]").filter({ hasText: place }).click();
-  const tab = page.locator(`#main button[data-section="${id}"]`).first();
+  await page.locator("#admin-navigation a[data-section]").filter({ hasText: place }).click();
+  const tab = page.locator(`#main a[data-section="${id}"]`).first();
   if (await page.locator("#main").getAttribute("data-tab") !== id && await tab.isVisible()) await tab.click();
 }
 
@@ -57,9 +57,17 @@ export async function openSection(page: Page, id: string) {
 export async function openQuote(page: Page, number: string) {
   await openSection(page, "quotations");
   const record = page.locator("article.brief").filter({ hasText: number });
-  if (!(await record.isVisible())) await page.getByRole("button", { name: new RegExp(`عرض ${number}`) }).first().click();
+  if (!(await record.isVisible())) await page.getByRole("link", { name: new RegExp(`عرض ${number}`) }).first().click();
   await expect(record).toBeVisible();
   return record;
+}
+
+/** Answers the dashboard's own question; by default with the button that does it. */
+export async function answer(page: Page, yes = true) {
+  const box = page.getByRole("alertdialog");
+  await expect(box).toBeVisible();
+  await box.getByRole("button").nth(yes ? 0 : 1).click();
+  await expect(box).toHaveCount(0);
 }
 
 /** Uses the 3-dot menu of one table row. */

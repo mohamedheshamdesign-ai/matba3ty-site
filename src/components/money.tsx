@@ -4,7 +4,7 @@
 // what the shop spent, and what is left of the month. Nothing here takes a
 // payment from anyone.
 import { useState, type ReactNode } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, FileSpreadsheet } from "lucide-react";
 import { api, egp, egpOff, ordersCount } from "@/lib/client";
 import {
   expenseCategories, live, monthOf, paymentMethods, shopDay,
@@ -15,6 +15,7 @@ import { whatsappUrl } from "@/lib/whatsapp-order";
 import type { Action, Data } from "./admin";
 import { waLink } from "./lead-list";
 import { RowMenu } from "./row-menu";
+import { ask } from "./confirm-dialog";
 import { WhatsAppIcon } from "./v2/icons";
 
 type Order = Data["orders"][number];
@@ -164,8 +165,8 @@ function PaymentRows({ rows, order, action, busy, canRecord }: {
           <span>{row.kind === "refund" ? "مرتجع، " : ""}{paymentMethods[row.method]}{row.note && ` · ${row.note}`}</span>
           <small>{showDay(row.day)} · {row.by}</small>
           {canRecord && !row.verified && <RowMenu label={`إجراءات دفعة ${egp(row.amount)}`} items={[{
-            label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: () => {
-              if (window.confirm(`تلغي ${egp(row.amount)} من الطلب ${order.number}؟ هتفضل ظاهرة في سجل النشاط.`))
+            label: "اتسجلت غلط؟ الغيها", danger: true, disabled: busy, onSelect: async () => {
+              if (await ask({ title: `تلغي ${egp(row.amount)} من الطلب ${order.number}؟`, effect: "المدفوع والباقي هيتحسبوا من غيرها، وهتفضل ظاهرة في سجل النشاط.", yes: "الغي الدفعة", danger: true }))
                 void action(() => api("admin/books", { action: "payment.void", id: row.id, orderId: order.id }), "اتلغت الدفعة.");
             },
           }]} />}
@@ -196,6 +197,8 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
             {choices.map((item) => <option key={item} value={item}>{item === now ? `الشهر ده، ${showMonth(item)}` : showMonth(item)}</option>)}
           </select>
         </label>
+        <a className="button secondary" href={`/api/v1/admin/books/export?month=${month}`} download><FileSpreadsheet size={18} aria-hidden="true" />نزّل الشهر إكسل</a>
+        <a className="text-link" href="/api/v1/admin/books/export" download>كل الشهور</a>
       </div>
       <div className="figures figures-wide">
         <Figure label="وصل من العملاء" value={<bdi>{egp(received)}</bdi>} />
@@ -224,8 +227,8 @@ export function MoneyMonth({ data, action, busy, openOrder }: {
                   <span>{expenseCategories[item.category]}{item.note && ` · ${item.note}`}</span>
                   <small>{showDay(item.day)} · {item.by}</small>
                   {!item.materialId && <RowMenu label={`إجراءات مصروف ${egp(item.amount)}`} items={[{
-                    label: "اتسجل غلط؟ الغيه", danger: true, disabled: busy, onSelect: () => {
-                      if (window.confirm(`تلغي مصروف ${egp(item.amount)} من ${expenseCategories[item.category]}؟`))
+                    label: "اتسجل غلط؟ الغيه", danger: true, disabled: busy, onSelect: async () => {
+                      if (await ask({ title: `تلغي مصروف ${egp(item.amount)} من ${expenseCategories[item.category]}؟`, yes: "الغي المصروف", danger: true }))
                         void action(() => api("admin/books", { action: "expense.void", id: item.id }), "اتلغى المصروف.");
                     },
                   }]} />}
@@ -302,7 +305,7 @@ function Outstanding({ data, openOrder }: { data: Data; openOrder: (id: string) 
               <td data-label="وصل"><bdi>{egp(order.money.paid)}</bdi></td>
               <td data-label="الباقي">{order.money.state === "owed"
                 ? <span className="job-status" data-tone="red">يترجّع <bdi>{egp(order.money.owed)}</bdi></span>
-                : <strong><bdi>{egp(order.money.rest)}</bdi></strong>}</td>
+                : <><strong><bdi>{egp(order.money.rest)}</bdi></strong>{Number(order.deposit) > 0 && Number(order.money.paid) < Number(order.deposit) && <><br /><small>منهم عربون <bdi>{egp(order.deposit!)}</bdi> لسه ما وصلش كله</small></>}</>}</td>
             </tr>
           ))}</tbody>
         </table>

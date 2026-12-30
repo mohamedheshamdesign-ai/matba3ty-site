@@ -11,15 +11,17 @@ import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
 import { priceApprovalSummary, speakingPacks } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
 import type { EditorGuard } from "./admin";
+import { ask } from "./confirm-dialog";
 import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
-import { RowMenu } from "./row-menu";
+import { EditPage, RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { CoverFocus } from "./cover-focus";
 import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
 import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
 import { SearchAdd } from "./search-add";
+import { RecordMissing } from "./record-missing";
 import { autoCombinationPrices } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
 import { startingPriceInfo } from "@/lib/discovery";
@@ -34,9 +36,12 @@ type ManagerProps = {
   featured: string[];
 };
 /** One product, or (for an Excel import) the full list. */
-type Save = (change: Product | Product[], message: string) => Promise<void>;
+type Save = (change: Product | Product[], message: string, undo?: Undo) => Promise<void>;
 type Session = { initial: Product; original?: Product; version: string };
-type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown"; approved?: string };
+type Feedback = { text: string; error?: boolean; retry?: "saved" | "unknown"; approved?: string; undo?: Undo };
+/** How each product was shown before it was hidden, so one press puts it back. */
+type Shown = Pick<Product, "active" | "inquiries" | "hidden">;
+type Undo = { shown: Record<string, Shown>; message: string };
 
 /** Everything that sets a product's price, to tell a price edit from others. */
 const priceWords = (product: Product) => JSON.stringify([
@@ -53,6 +58,11 @@ const modes = {
 /** The parts of the product page, in the order the work happens. */
 const parts = { basics: "الاسم والوصف", photos: "الصور", choices: "اللي العميل بيختاره", prices: "الأسعار", more: "تفاصيل زيادة" };
 type Part = keyof typeof parts;
+
+const hiding = (products: Product[], message: string): Undo => ({
+  message,
+  shown: Object.fromEntries(products.map(({ id, active, inquiries, hidden }) => [id, { active, inquiries, hidden }])),
+});
 
 function mode(product: Product) {
   // A quote-mode product is browsable as a quote request even if the legacy
@@ -175,16 +185,29 @@ function Status({ product }: { product: Product }) {
   return <span className="pm-status" data-mode={mode(product)}><Icon aria-hidden size={17} />{label}</span>;
 }
 
-function confirmArchive(product: Product) {
-  return window.confirm(`أرشفة «${product.name}»؟ هيختفي من المتجر ويتوقف البيع والاستفسارات. تقدر تعيد نشره من المسودات.`);
-}
-
-export function ProductManager({ config, version, editorGuard, refresh, featured, openId }: ManagerProps & { openId?: string }) {
-  // Coming from the price review lands on that product's own page.
-  const [session, setSession] = useState<Session | undefined>(() => {
-    const original = openId ? config.products.find((item) => item.id === openId) : undefined;
+export function ProductManager({ config, version, editorGuard, refresh, featured, record, showRecord }: ManagerProps & {
+  /** The product the address names. */
+  record?: string; showRecord: (id?: string) => void;
+}) {
+  const sessionFor = (id?: string): Session | undefined => {
+    const original = id ? config.products.find((item) => item.id === id) : undefined;
     return original && { version, original, initial: original };
-  });
+  };
+  const [session, setSession] = useState<Session | undefined>(() => sessionFor(record));
+  // Back and Forward change the address; the open product follows it.
+  const [seen, setSeen] = useState(record);
+  if (seen !== record) {
+    setSeen(record);
+    if (record !== session?.original?.id) setSession(sessionFor(record));
+  }
+  // A saved product stays open, over the copy the server just sent back.
+  const [reopen, setReopen] = useState<string>();
+  if (reopen) {
+    setReopen(undefined);
+    const next = sessionFor(reopen);
+    if (next) setSession(next);
+  }
+  const openAfter = useRef<string>(undefined);
   const [filters, setFiltersState] = useState({ query: "", status: "", sort: "catalog", quick: "", category: "" });
   // Render 24 at a time: 147 full rows made the list heavy to open/scroll.
   const [visibleCount, setVisibleCount] = useState(24);
@@ -193,6 +216,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     setVisibleCount(24);
   };
   const [feedback, report] = useState<Feedback>();
+  const [listing, setListing] = useState(false);
   const [busy, setBusy] = useState(false);
   const confirmed = useRef(false);
   const lock = useRef(false);
@@ -203,15 +227,20 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     if (feedback) notice.current?.focus();
   }, [feedback]);
 
-  async function reload(outcome: "saved" | "unknown", message: string, approved?: string) {
+  async function reload(outcome: "saved" | "unknown", message: string, approved?: string, undo?: Undo) {
     confirmed.current = outcome === "saved";
     try {
       await refresh();
       if (outcome === "unknown" && session) {
         report({ text: "اتحدّثت البيانات. تعديلاتك لسه هنا. راجع نسخة المتجر قبل الحفظ مرة تانية." });
+      } else if (session && openAfter.current) {
+        confirmed.current = false;
+        setReopen(openAfter.current);
+        showRecord(openAfter.current);
+        report({ text: message, approved, undo });
       } else {
-        setSession(undefined);
-        report({ text: message, approved });
+        close();
+        report({ text: message, approved, undo });
       }
     } catch {
       report({ error: true, retry: outcome, text: outcome === "saved"
@@ -223,7 +252,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     }
   }
 
-  const save = (change: Product | Product[], message: string) => {
+  const save: Save = (change, message, undo) => {
     // Editing a price approves it. That is said where it can be undone.
     const before = Array.isArray(change) ? undefined : config.products.find((item) => item.id === change.id);
     const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && change.saleMode !== "quote" && isShown(change) &&
@@ -233,16 +262,19 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       const old = config.products.find((entry) => entry.id === item.id);
       return isShown(item) && item.saleMode !== "quote" && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
     }).length : 0;
+    openAfter.current = session && (Array.isArray(change) ? session.original?.id : change.id);
     return send(() =>
       api("admin", { section: "products", version, ...(Array.isArray(change) ? { value: change } : { item: change }) }, "PATCH"),
       approves ? `${message} السعر ده بقى معتمد.`
-        : moved ? `${message} أسعار ${productsCount(moved)} اتغيّرت وبقت معتمدة. تقدر تتراجع من «مراجعة الأسعار».` : message, approves ? change.id : undefined);
+        : moved ? `${message} أسعار ${productsCount(moved)} اتغيّرت وبقت معتمدة. تقدر تتراجع من «مراجعة الأسعار».` : message, approves ? change.id : undefined, undo);
   };
-  const setApproval = (product: Product, approved: boolean) => void send(() =>
-    api("admin/price-approval", { ids: [product.id], approved, version }),
+  const setApproval = (product: Product, approved: boolean) => {
+    openAfter.current = session?.original?.id;
+    void send(() => api("admin/price-approval", { ids: [product.id], approved, version }),
     approved ? `سعر «${product.name}» بقى معتمد.` : `رجع سعر «${product.name}» مبدئي لحد ما تعتمده. الرقم نفسه ما اتغيّرش.`, approved ? product.id : undefined);
+  };
 
-  async function send(request: () => Promise<unknown>, message: string, approved?: string) {
+  async function send(request: () => Promise<unknown>, message: string, approved?: string, undo?: Undo) {
     if (lock.current || feedback?.retry || (session && session.version !== version)) return;
     lock.current = true;
     setBusy(true);
@@ -259,18 +291,23 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       }
       return;
     }
-    await reload("saved", message, approved);
+    await reload("saved", message, approved, undo);
   }
 
   function open(original?: Product) {
     confirmed.current = false;
     report(undefined);
     setSession({ version, original, initial: original || newProduct(config) });
+    showRecord(original?.id);
+  }
+  function close() {
+    setSession(undefined);
+    showRecord();
   }
 
   function cancel() {
     report(undefined);
-    setSession(undefined);
+    close();
     requestAnimationFrame(() => {
       const selector = session?.original ? `[data-product-id="${session.original.id}"] [data-action="edit"]` : '[data-action="create"]';
       const trigger = list.current?.querySelector<HTMLButtonElement>(selector);
@@ -293,20 +330,26 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
     void save(copy, `اتحفظت «${copy.name}» كمسودة بكود ورابط جديدين، وبنفس اختيارات العميل.`);
   }
 
+  // Nothing is lost: the notice that says it is hidden also brings it back.
   function archive(product: Product) {
-    if (!confirmArchive(product)) return;
     void save({ ...product, active: false, inquiries: false, hidden: true },
-      `تمت أرشفة «${product.name}». تقدر تلاقيه في المسودات.`);
+      `تمت أرشفة «${product.name}». تقدر تلاقيه في المسودات.`, hiding([product], `«${product.name}» رجع ظاهر في المتجر.`));
   }
 
   function publish(product: Product) {
     void save({ ...product, inquiries: true, hidden: false }, `«${product.name}» ظاهر في المتجر دلوقتي.`);
   }
 
+  /** Puts back only what hiding changed, over the products as they are now. */
+  function takeBack({ shown, message }: Undo) {
+    void save(config.products.map((item) => (shown[item.id] ? { ...item, ...shown[item.id] } : item)), message);
+  }
+
   const outside = outsideLaunch(config.products);
   function launchOnly() {
-    if (!window.confirm(`تحويل ${outside.length} منتج لمسودة؟ هيختفوا من المتجر وبياناتهم وصورهم وأسعارهم هتفضل محفوظة، وتقدر تنشر أي منتج منهم في أي وقت.`)) return;
-    void save(keepLaunchOnly(config.products), `المتجر بيعرض منتجات الإطلاق بس. ${outside.length} منتج بقوا مسودة.`);
+    setListing(false);
+    void save(keepLaunchOnly(config.products), `المتجر بيعرض منتجات الإطلاق بس. ${productsCount(outside.length)} بقوا مسودة.`,
+      hiding(outside, `رجع ${productsCount(outside.length)} للمتجر زي ما كانوا.`));
   }
 
   const categories = new Map(config.categories.map((item) => [item.id, item.name]));
@@ -357,6 +400,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
             const product = config.products.find((item) => item.id === feedback.approved);
             if (product) setApproval(product, false);
           }}>تراجع</button>}
+          {feedback.undo && <button type="button" className="text-link" disabled={busy} onClick={() => takeBack(feedback.undo!)}>تراجع</button>}
           {feedback.retry && <button type="button" className="button secondary" disabled={busy}
             onClick={() => {
               if (lock.current || !feedback.retry) return;
@@ -369,23 +413,32 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       {busy && <p role="status">جاري تحديث المنتجات…</p>}
       <fieldset className="pm-work" disabled={busy || !!feedback?.retry} aria-busy={busy}>
         {session ? (
-          <ProductEditor session={session} config={config} featured={featured} stale={session.version !== version}
+          <ProductEditor key={session.original?.id ?? "new"} session={session} config={config} featured={featured} stale={session.version !== version}
             editorGuard={editorGuard} confirmed={confirmed}
             save={save} approve={(product) => setApproval(product, true)} cancel={cancel} busy={busy} />
+        ) : record && !busy && !config.products.some((item) => item.id === record) ? (
+          <RecordMissing what={`المنتج ${record}`} back={() => showRecord()} />
+        ) : listing ? (
+          <EditPage title={`${productsCount(outside.length)} هيختفوا من المتجر`} backLabel="رجوع للمنتجات" onBack={() => setListing(false)}>
+            <p>المنتجات دي ظاهرة للعميل ومش في قايمة الإطلاق. لو حوّلتها لمسودة هتختفي من المتجر، وصورها وأسعارها هتفضل محفوظة. تقدر تتراجع على طول، أو تنشر أي منتج منها بعدين.</p>
+            <ul className="pm-affected">{outside.map((product) => <li key={product.id}><bdi>{product.name}</bdi> <small>{categories.get(product.categoryId)}</small></li>)}</ul>
+            <div className="pm-row">
+              <button type="button" className="button" disabled={!outside.length} onClick={launchOnly}>حوّل {productsCount(outside.length)} لمسودة</button>
+            </div>
+          </EditPage>
         ) : (
           <div ref={list} className="pm-stack">
             <div className="pm-row pm-between">
               <h2>كل المنتجات <bdi>({config.products.length})</bdi></h2>
-              <button className="button" type="button" data-action="create" onClick={() => open()}>
-                <Plus size={18} aria-hidden />إضافة منتج
-              </button>
-            </div>
-            {outside.length > 0 && (
-              <div className="pm-launch">
-                <p>فيه <bdi>{outside.length}</bdi> منتج ظاهر للعميل ومش في قايمة الإطلاق.</p>
-                <button type="button" className="button secondary" onClick={launchOnly}>حوّل الباقي لمسودة</button>
+              <div className="pm-row">
+                <button className="button" type="button" data-action="create" onClick={() => open()}>
+                  <Plus size={18} aria-hidden />إضافة منتج
+                </button>
+                {outside.length > 0 && <RowMenu label="خيارات كل المنتجات" items={[
+                  { label: "منتجات الإطلاق بس في المتجر…", onSelect: () => setListing(true) },
+                ]} />}
               </div>
-            )}
+            </div>
             <CopyFixes config={config} apply={(keys) =>
               void send(() => api("admin/copy-fixes", { keys, version }), "اتحفظت التصحيحات. الأسماء والنصوص بقت واحدة في اللوحة والمتجر.")} />
             <div className="pm-filters">
@@ -543,8 +596,8 @@ function ProductWorkbook({ version, save }: { version: string; save: Save }) {
         {preview && <>
           <p role="status"><bdi>{file?.name}</bdi> · {preview.rows} صف. راجع القيم قبل الاعتماد.</p>
           <pre className="json-preview" tabIndex={0} dir="ltr">{JSON.stringify(preview.value, null, 2)}</pre>
-          <button type="button" className="button" onClick={() => {
-            if (window.confirm("استبدال كل المنتجات ببيانات الملف؟ المنتجات غير الموجودة فيه هتتشال من القائمة."))
+          <button type="button" className="button" onClick={async () => {
+            if (await ask({ title: "تستبدل كل المنتجات ببيانات الملف؟", effect: "أي منتج مش موجود في الملف هيتشال من القائمة.", yes: "استبدل المنتجات", danger: true }))
               void save(preview.value, "اتحفظت بيانات الاستيراد.");
           }}>اعتماد بيانات الاستيراد</button>
         </>}
@@ -735,6 +788,12 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
   const [product, setProduct] = useState(initial);
   // Problems show after the first try to save, then follow the edits.
   const [tried, setTried] = useState(false);
+  const [base, setBase] = useState(initial);
+  if (base !== initial) {
+    setBase(initial);
+    setProduct(initial);
+    setTried(false);
+  }
   const page = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); page.current?.scrollIntoView({ block: "start" }); }, []);
@@ -765,7 +824,6 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
       setTried(true);
       return goTo([...problems.keys()][0]);
     }
-    if (original && mode(original) !== "draft" && current === "draft" && !confirmArchive(original)) return;
     // Technical mapping is derived internally from the customer choices —
     // the owner never picks paper/machine codes in the editor.
     const assignedGroups = product.customerChoices.flatMap((item) => {
@@ -793,12 +851,13 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
       sides: choiceSides.length ? choiceSides : product.sides,
       quantities: choiceQuantities.length ? choiceQuantities : product.quantities,
     };
-    void save(original ? { ...saved, id: original.id } : saved, `اتحفظ «${product.name}» بحالة «${modes[current].label}».`);
+    void save(original ? { ...saved, id: original.id } : saved, `اتحفظ «${product.name}» بحالة «${modes[current].label}».`,
+      original && isShown(original) && current === "draft" ? hiding([original], `«${original.name}» رجع ظاهر في المتجر.`) : undefined);
   }
 
-  function leave() {
-    if (uploading() && !window.confirm("الصورة لسه بتترفع. تلغي الرفع وترجع؟")) return;
-    if (!changed() || window.confirm("الرجوع للقائمة من غير حفظ التعديلات؟")) cancel();
+  async function leave() {
+    if (uploading() && !(await ask({ title: "الصورة لسه بتترفع. ترجع؟", effect: "الرفع هيتلغي.", yes: "الغي الرفع وارجع", no: "استنى الرفع" }))) return;
+    if (!changed() || await ask({ title: "ترجع من غير ما تحفظ؟", effect: "التعديلات على المنتج ده مش هتتحفظ.", yes: "ارجع من غير حفظ", no: "كمّل تعديل" })) cancel();
   }
 
   const title = original ? product.name.trim() || original.name : product.name.trim() || "منتج جديد";

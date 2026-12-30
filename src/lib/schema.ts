@@ -72,6 +72,8 @@ export const choiceValueSchema = z.object({
 export const choiceGroupSchema = z.object({
   id,
   name: title,
+  /** What only the dashboard adds beside the name, for groups that share it. */
+  staffName: z.string().trim().max(80).optional(),
   description: z.string().trim().max(300).default(""),
   active: z.boolean().default(true),
   defaultValueId: z.union([id, z.literal("")]).default(""),

@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, CircleAlert, Eye, Info, Plus, Trash2, Undo2 } from "lucide-react";
 import { api, UnconfirmedResponse } from "@/lib/client";
 import { printIndex } from "@/lib/discovery";
+import { homeChanges } from "@/lib/home-changes";
 import { homeSchema, type HomeContent } from "@/lib/home-content";
+import { heroStage } from "@/lib/hero-stage";
+import { sectors } from "@/lib/categories";
 import type { PublicCatalog } from "@/lib/pricing";
 import type { EditorGuard } from "./admin";
 import { MediaPicker } from "./media-picker";
@@ -21,10 +24,10 @@ type Props = {
   refresh: () => Promise<void>;
 };
 type Section = HomeContent["order"][number];
-type Action = "draft" | "publish";
+type Action = "draft" | "publish" | "undo";
 type Feedback = { text: string; field?: string; retry?: Action | "unknown"; unchanged?: boolean; error?: boolean };
 type LinkField = "link" | "secondaryLink" | "announcementLink" | "promoLink";
-type StringField = { [K in keyof HomeContent]: HomeContent[K] extends string ? K : never }[keyof HomeContent];
+type StringField = { [K in keyof HomeContent]-?: HomeContent[K] extends string | undefined ? K : never }[keyof HomeContent];
 
 const sectionNames: Record<Section, string> = {
   hero: "واجهة الرئيسية", featured: "المنتجات المميزة", categories: "التصنيفات",
@@ -76,15 +79,21 @@ function RowActions({ label, index, length, onMove, onRemove }: {
   );
 }
 
+const lists = {
+  featured: { pick: "اختيار منتج", add: "إضافة منتج", limit: 12 },
+  categories: { pick: "اختيار تصنيف", add: "إضافة تصنيف", limit: 50 },
+  stage: { pick: "اختيار مجسم", add: "إضافة مجسم", limit: heroStage.length },
+  sectors: { pick: "اختيار نشاط", add: "إضافة نشاط", limit: sectors.length },
+};
 function Selection({ name, choices, ids, onChange }: {
-  name: "featured" | "categories";
+  name: keyof typeof lists;
   choices: { id: string; name: string; image?:string }[];
   ids: string[];
   onChange: (ids: string[]) => void;
 }) {
   const [choice, setChoice] = useState("");
   const product = name === "featured";
-  const limit = product ? 12 : 50;
+  const { pick, add, limit } = lists[name];
   const available = choices.filter((item) => !ids.includes(item.id));
   const selected = available.some((item) => item.id === choice) ? choice : "";
   return (
@@ -105,7 +114,7 @@ function Selection({ name, choices, ids, onChange }: {
       </ol>
       <div className="he-add">
         <label className="field">
-          {product ? "اختيار منتج" : "اختيار تصنيف"} ({ids.length} من {limit})
+          {pick} ({ids.length} من {limit})
           <select name={name} value={selected} disabled={!available.length || ids.length >= limit}
             onChange={(e) => setChoice(e.target.value)}>
             <option value="">{ids.length >= limit ? "وصلت للحد الأقصى" : available.length ? "اختار من القائمة" : "مفيش اختيارات إضافية"}</option>
@@ -119,7 +128,7 @@ function Selection({ name, choices, ids, onChange }: {
             setChoice("");
             requestAnimationFrame(() => list?.querySelector<HTMLButtonElement>("li:last-child button:enabled")?.focus());
           }}>
-          <Plus size={18} aria-hidden />{product ? "إضافة منتج" : "إضافة تصنيف"}
+          <Plus size={18} aria-hidden />{add}
         </button>
       </div>
     </div>
@@ -192,9 +201,11 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   const [busy, setBusy] = useState<Action | "refresh">();
   const [feedback, setFeedback] = useState<Feedback>();
   const confirmed = useRef(false);
+  const [review, setReview] = useState(false);
   const lock = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
   const disabled = !!busy || !!feedback?.retry;
   const savedContent = JSON.stringify(source);
   const currentContent = JSON.stringify(value);
@@ -202,11 +213,12 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   useImperativeHandle(editorGuard, (): EditorGuard => ({
     section: "storefront", version,
     changed: () => !confirmed.current && (
-      currentContent !== savedContent || (!!beforeRestore && JSON.stringify(beforeRestore) !== savedContent) ||
+      currentContent !== savedContent ||
       !!form.current?.querySelector(".he-media progress")
     ),
-  }), [version, currentContent, savedContent, beforeRestore]);
+  }), [version, currentContent, savedContent]);
   const products = useMemo(() => printIndex(catalog), [catalog]);
+  const stageChoices = heroStage.filter((piece) => products.some((item) => item.slug === piece.slug)).map((piece) => ({ id: piece.slug, name: piece.label }));
   const destinations = useMemo(() => new Map<string, string>([
     ...pages.map(([path, label]) => [path, label] as const),
     ...catalog.categories.map((c) => [`/categories/${c.id}`, `تصنيف · ${c.name}`] as const),
@@ -219,6 +231,9 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   function edit(patch: Partial<HomeContent>) {
     if (lock.current || disabled) return;
     setFeedback(undefined);
+    setReview(false);
+    // Something new was typed, so the edits taken back earlier stay back.
+    setBeforeRestore(undefined);
     setValue((current) => ({ ...current, ...patch }));
   }
 
@@ -292,7 +307,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
     if (lock.current) return;
     lock.current = true;
     setBusy("refresh");
-    const saved = outcome === "publish" ? "اتنشرت التغييرات." : "اتحفظت المسودة.";
+    const saved = outcome === "publish" ? "اتنشرت التغييرات." : outcome === "undo" ? "رجعت النسخة اللي قبلها للعميل." : "اتحفظت المسودة.";
     const parent = form.current?.closest(".home-editor")?.parentElement;
     try {
       await refresh();
@@ -319,13 +334,14 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   }
 
   async function save(action: Action) {
-    if (lock.current || disabled || !validate(action)) return;
+    if (lock.current || disabled || (action !== "undo" && !validate(action))) return;
+    setReview(false);
     lock.current = true;
     setBusy(action);
     setFeedback(undefined);
     let saved: { version: string };
     try {
-      saved = await api<{ version: string }>("admin/home", { action, value, version }, "PATCH");
+      saved = await api<{ version: string }>("admin/home", action === "undo" ? { action, version } : { action, value, version }, "PATCH");
       if (!saved?.version || typeof saved.version !== "string") throw new UnconfirmedResponse();
     } catch (error) {
       lock.current = false;
@@ -361,7 +377,7 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   }
 
   function field(name: StringField, label: string, maxLength = 120, options?: Parameters<typeof input>[5]) {
-    return input(name, label, value[name], (text) => edit({ [name]: text }), maxLength, options);
+    return input(name, label, value[name] ?? "", (text) => edit({ [name]: text }), maxLength, options);
   }
 
   function destination(name: LinkField, label: string) {
@@ -412,6 +428,12 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
             {destination("secondaryLink", "وجهة الزر الثاني")}
           </div>
           {image("heroImage", "صورة الواجهة")}
+          <div className="he-group" role="group" aria-label="المجسمات اللي بتلف جنب العنوان">
+            <strong>المجسمات اللي بتلف جنب العنوان</strong>
+            {value.heroImage ? <small>مش بتظهر طول ما فيه صورة للواجهة. شيل الصورة عشان ترجع.</small>
+              : <small>بتظهر بالترتيب ده، والعميل يقلّب بينها. كل واحد بيفتح منتجه بسعره.</small>}
+            <Selection name="stage" choices={stageChoices} ids={value.stage ?? []} onChange={(stage) => edit({ stage: stage as HomeContent["stage"] })} />
+          </div>
         </>;
       case "featured":
         return <>
@@ -425,10 +447,16 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
           </div>
           <small>{value.hidden.includes("featured") ? "القسم مخفي. فعّل ظهوره من ترتيب الأقسام." : `هيظهر أول ${value.count} منتجات متاحة بالترتيب. تقدر تختار لحد 12 منتج وتغيّر ترتيبهم بالأسهم.`}</small>
           <Selection name="featured" choices={products} ids={value.featured} onChange={(featured) => edit({ featured })} />
+          <div className="he-group" role="group" aria-label="بتطبع لمين">
+            {field("sectorsTitle", "عنوان «بتطبع لمين» تحت المنتجات", 100)}
+            <small>كل نشاط بيفتح المنتجات اللي تناسبه. لو شيلتهم كلهم الجزء ده بيختفي.</small>
+            <Selection name="sectors" choices={sectors} ids={value.sectors ?? []} onChange={(next) => edit({ sectors: next })} />
+          </div>
         </>;
       case "categories":
         return <>
           {field("categoryTitle", "عنوان التصنيفات", 120, { required: true })}
+          {!value.categories.length && <small>من غير اختيار، كل التصنيفات بتظهر لوحدها حتى الجديد.</small>}
           <Selection name="categories" choices={catalog.categories} ids={value.categories} onChange={(categories) => edit({ categories })} />
         </>;
       case "promo":
@@ -464,13 +492,14 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
           <ol className="he-list he-repeat" data-list="faq">
             {value.faq.map((item, i) => {
               function update(change: Partial<typeof item>) {
-                edit({ faq: value.faq.map((entry, j) => j === i ? { ...entry, ...change } : entry) });
+                edit({ faq: value.faq.map((entry, j) => j === i ? { ...entry, ...change, auto: undefined } : entry) });
               }
               return (
                 <li key={i}>
                   <div className="he-fields">
                     {input(`faq.${i}.question`, `السؤال ${i + 1}`, item.question, (question) => update({ question }), 120, { required: true })}
                     {input(`faq.${i}.answer`, `الإجابة ${i + 1}`, item.answer, (answer) => update({ answer }), 500, { long: true, required: true })}
+                    {item.auto && <small>دي إجابة الموقع، وبتتحدّث لوحدها مع الأسعار وطريقة الدفع. لو عدّلتها هتثبت على كلامك.</small>}
                     <details><summary>ترجمة اختيارية لدليل الطلب بالإنجليزية</summary>
                       {input(`faq.${i}.questionEn`, `السؤال بالإنجليزية ${i + 1}`, item.questionEn||'', (questionEn)=>update({questionEn}),120,{ltr:true})}
                       {input(`faq.${i}.answerEn`, `الإجابة بالإنجليزية ${i + 1}`, item.answerEn||'', (answerEn)=>update({answerEn}),500,{long:true,ltr:true})}
@@ -497,26 +526,21 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
   // point and must never be labelled «النسخة المنشورة».
   const publishedExists = Boolean(catalog.settings.home);
   const editingDraft = Boolean(draft);
-  const draftDiffers = editingDraft && JSON.stringify(draft) !== JSON.stringify(initial);
-  const draftDifferences: string[] = [];
-  if (draftDiffers && draft) {
-    if (draft.headline !== initial.headline)
-      draftDifferences.push(`العنوان في المسودة «${draft.headline}» والمنشور «${initial.headline}»`);
-    const hiddenOnly = (a: Section[], b: Section[]) =>
-      a.filter((section) => !b.includes(section)).map((section) => sectionNames[section]);
-    const hiddenInDraft = hiddenOnly(draft.hidden, initial.hidden);
-    const shownInDraft = hiddenOnly(initial.hidden, draft.hidden);
-    if (hiddenInDraft.length) draftDifferences.push(`أقسام مخفية في المسودة وظاهرة للعميل دلوقتي: ${hiddenInDraft.join("، ")}`);
-    if (shownInDraft.length) draftDifferences.push(`أقسام ظاهرة في المسودة ومخفية عن العميل دلوقتي: ${shownInDraft.join("، ")}`);
-    if (!draftDifferences.length) draftDifferences.push("فيه فروق تانية بين المسودة والمنشور في النصوص أو الترتيب");
-  }
+  const names = useMemo(() => ({
+    products: new Map(products.map((item) => [item.id, item.name])),
+    categories: new Map(catalog.categories.map((item) => [item.id, item.name])),
+    sectors: new Map(sectors.map((item) => [item.id, item.name])),
+    stage: new Map(heroStage.map((item) => [item.slug as string, item.label as string])),
+    pages: destinations, sections: sectionNames,
+  }), [products, catalog.categories, destinations]);
+  const changes = useMemo(() => homeChanges(initial, value, names), [initial, value, names]);
   const versionLabel = changed
     ? "تعديلات غير محفوظة — العميل لسه شايف النسخة المنشورة"
     : editingDraft
       ? "بتعدّل مسودة محفوظة — مش ظاهرة للعميل"
       : publishedExists
         ? "النسخة المنشورة — ده اللي العميل شايفه دلوقتي"
-        : "لسه ما اتنشرش محتوى من المحرر ده";
+        : "النسخة الأصلية: ده اللي العميل شايفه دلوقتي";
 
   return (
     <section className="home-editor" dir="rtl" aria-label="تحرير الرئيسية">
@@ -532,21 +556,19 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
             }}>
             <Eye size={18} aria-hidden />{preview ? "العودة للتعديل" : "معاينة الرئيسية"}
           </button>
-          {previous && !preview && (
-            <button type="button" className="he-undo" data-action="restore" disabled={disabled} onClick={() => {
+          {previous && !preview && !changed && !editingDraft && (
+            <button type="button" className="he-undo" data-action="undo" disabled={disabled} onClick={() => void save("undo")}>
+              <Undo2 size={18} aria-hidden />تراجع عن آخر نشر
+            </button>
+          )}
+          {(changed || beforeRestore) && !preview && (
+            <button type="button" className="he-undo" data-action="reset" disabled={disabled} onClick={() => {
               if (!mediaReady(true)) return;
-              const restored = { ...previous,
-                featured: previous.featured.filter(id=>products.some(item=>item.id===id)),
-                categories: previous.categories.filter(id=>catalog.categories.some(item=>item.id===id)),
-              };
-              for (const key of ['link','secondaryLink','promoLink','announcementLink'] as const) {
-                if (restored[key] && !destinations.has(restored[key])) restored[key] = '/#products';
-              }
-              setValue(beforeRestore || restored);
+              setValue(beforeRestore ?? source);
               setBeforeRestore(beforeRestore ? undefined : value);
-              report({ text: beforeRestore ? "رجعنا تعديلاتك." : JSON.stringify(restored)!==JSON.stringify(previous) ? "استبعدنا العناصر غير المتاحة ووجّهنا الروابط القديمة للمطبوعات. راجع المعاينة قبل النشر." : "رجعنا النسخة السابقة للنموذج بس. راجعها قبل الحفظ أو النشر." });
+              report({ text: beforeRestore ? "رجعنا تعديلاتك." : "رجعنا زي آخر حفظ." });
             }}>
-              <Undo2 size={18} aria-hidden />{beforeRestore ? "إلغاء الاستعادة" : "استعادة النسخة السابقة"}
+              <Undo2 size={18} aria-hidden />{beforeRestore ? "رجّع تعديلاتي" : "الغي تعديلاتي"}
             </button>
           )}
         </div>
@@ -555,12 +577,10 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
         <Info size={20} aria-hidden />
         <span>
           {editingDraft
-            ? draftDiffers
-              ? `دي مسودة محفوظة ومش منشورة، فالموقع الحي لسه على النسخة المنشورة. الفرق: ${draftDifferences.join("؛ ")}.`
-              : "دي مسودة محفوظة ومطابقة للنسخة المنشورة حاليًا."
+            ? "دي مسودة محفوظة، والعميل لسه شايف النسخة المنشورة."
             : publishedExists
               ? "دي النسخة المنشورة اللي العميل شايفها. "
-              : "لسه ما نشرتش حاجة من هنا، والموقع شغال بالمحتوى الأصلي."}
+              : "ده اللي العميل شايفه دلوقتي بالظبط. "}
           {" "}الحفظ مش بينشر. النشر زرار لوحده تحت.
         </span>
       </div>
@@ -635,14 +655,29 @@ export function HomeEditor({ catalog, initial, draft, previous, version, editorG
           </details>
         </fieldset>
       </form>
+      {review && (
+        <section className="he-review panel" aria-label="اللي هيتغيّر للعميل" ref={list} tabIndex={-1}>
+          <h3>{changes.length ? "ده اللي هيتغيّر للعميل" : "مفيش فرق عن اللي العميل شايفه دلوقتي"}</h3>
+          {!!changes.length && <div className="admin-table-wrap"><table className="admin-table">
+            <thead><tr><th>الحاجة</th><th>دلوقتي</th><th>بعد النشر</th></tr></thead>
+            <tbody>{changes.map((change, i) => (
+              <tr key={i}><td data-label="الحاجة"><strong>{change.what}</strong></td><td data-label="دلوقتي">{change.before}</td><td data-label="بعد النشر">{change.after}</td></tr>
+            ))}</tbody>
+          </table></div>}
+          <div className="he-tools">
+            <button type="button" className="button" data-action="confirm-publish" disabled={disabled} onClick={() => void save("publish")}>انشرها للعميل</button>
+            <button type="button" className="button secondary" onClick={() => setReview(false)}>كمّل تعديل</button>
+          </div>
+        </section>
+      )}
       <div className="he-publish" aria-busy={!!busy}>
-        <p role="status">{busy === "draft" ? "بنحفظ المسودة…" : busy === "publish" ? "بننشر التغييرات…"
+        <p role="status">{busy === "draft" ? "بنحفظ المسودة…" : busy === "publish" ? "بننشر التغييرات…" : busy === "undo" ? "بنرجّع النسخة اللي قبلها…"
           : busy === "refresh" ? "بنحدّث البيانات…" : "المسودة للفريق بس. النشر بيغيّر الصفحة اللي بيشوفها العميل."}</p>
         <div className="he-tools">
           <button type="button" className="button secondary" data-action="draft" disabled={disabled}
             onClick={() => void save("draft")}>حفظ المسودة</button>
           <button type="button" className="button" data-action="publish" disabled={disabled}
-            onClick={() => void save("publish")}>نشر التغييرات</button>
+            onClick={() => { if (validate("publish")) { setPreview(false); setReview(true); requestAnimationFrame(() => list.current?.focus()); } }}>نشر التغييرات</button>
         </div>
       </div>
     </section>

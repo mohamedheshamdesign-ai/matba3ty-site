@@ -7,8 +7,11 @@ import { api, egp, UnconfirmedResponse } from "@/lib/client";
 import { offerTotalName, QuoteSummary, quoteLabels, quoteMessage, sayDay } from "./quote-summary";
 import { dayPassed, shopDay } from "@/lib/books";
 import { MoneyInput } from "./money";
+import { RecordMissing } from "./record-missing";
+import { AdminLink } from "./admin-link";
+import { ask } from "./confirm-dialog";
 import { PrivateLinkButton } from "./private-link-button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
 import type { OfferDraft } from "@/lib/job-management";
 type Promised = { validUntil: string; leadTime: string; deposit: string };
 type Attempts = Record<string, {total:string;message:string}>;
@@ -206,7 +209,12 @@ export function QuoteDesk({
   savedDraft,
   initialFilter,
   initialQuery,
+  record,
+  showRecord,
 }: {
+  /** The quote the address names. */
+  record?: string;
+  showRecord: (number?: string) => void;
   /** Kept by the dashboard, so another page does not lose a typed offer. */
   unsent: UnsentOffers;
   owner: string;
@@ -222,17 +230,17 @@ export function QuoteDesk({
   initialQuery: string;
 }) {
   const [filter, setFilter] = useState(initialFilter);
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery === record ? "" : initialQuery);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // Every offer opened stays mounted, so a half-written price is still there
   // after a look at the list.
-  const [current, setCurrent] = useState(() => quotes.find((q) => q.number === initialQuery)?.number ?? "");
-  const [opened, setOpened] = useState<string[]>(() => (current ? [current] : []));
+  const current = record ?? "";
+  const [opened, setOpened] = useState<string[]>([]);
+  if (current && !opened.includes(current)) setOpened([...opened, current]);
   const show = (number: string) => {
     setMessage("");
-    setCurrent(number);
-    setOpened((list) => (!number || list.includes(number) ? list : [...list, number]));
+    showRecord(number || undefined);
   };
   const visible = quotes.filter(
     (q) =>
@@ -242,6 +250,7 @@ export function QuoteDesk({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  if (current && !quotes.some((q) => q.number === current)) return <RecordMissing what={`عرض السعر ${current}`} back={() => show("")} />;
   return (
     <section className="stack quote-queue">
       {!current && !!quotes.length && <div className="list-filters">
@@ -260,12 +269,12 @@ export function QuoteDesk({
           <tbody>
             {visible.map((q) => (
               <tr key={q.number}>
-                <td data-label="العميل"><button type="button" className="cell-link" onClick={() => show(q.number)}><bdi>{q.name}</bdi></button><small className="lead-when" dir="ltr">{q.number}</small></td>
+                <td data-label="العميل"><AdminLink className="cell-link" to={{ tab: "quotations", record: q.number }} go={() => show(q.number)}><bdi>{q.name}</bdi></AdminLink><small className="lead-when" dir="ltr">{q.number}</small></td>
                 <td data-label="طالب إيه"><span>{(!q.items[0]?.product && q.items[0]?.notes.split("\n")[0].slice(0, 60)) || q.items[0]?.title} × {q.items[0]?.quantity}{q.items.length > 1 && <small> و{q.items.length - 1} كمان</small>}{q.items[0]?.choicesSummary && <small className="lead-when">{q.items[0].choicesSummary}</small>}</span></td>
                 <td data-label="التاريخ">{new Date(q.createdAt).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" })}</td>
                 <td data-label="السعر">{q.offer ? <bdi>{egp(q.offer.total)}</bdi> : q.draft?.total ? <small>مسودة</small> : "—"}</td>
                 <td data-label="الحالة"><span className="lead-status" data-tone={{ pending: "orange", offered: "violet", accepted: "green", declined: "red" }[q.status]}>{quoteLabels[q.status]}</span></td>
-                <td className="cell-action"><button type="button" className={q.status === "pending" ? "button" : "button secondary"} aria-label={`افتح عرض ${q.number}`} onClick={() => show(q.number)}>{q.status === "pending" ? "سعّره" : "افتحه"}</button></td>
+                <td className="cell-action"><AdminLink className={q.status === "pending" ? "button" : "button secondary"} aria-label={`${q.status === "pending" ? "سعّره" : "افتحه"}: عرض ${q.number}`} to={{ tab: "quotations", record: q.number }} go={() => show(q.number)}>{q.status === "pending" ? "سعّره" : "افتحه"}</AdminLink></td>
               </tr>
             ))}
           </tbody>
@@ -358,14 +367,14 @@ export function QuoteDesk({
             {q.status === "offered" && dayPassed(q.offer?.validUntil) && <p className="notice">العرض انتهى {sayDay(q.offer!.validUntil!)}. اسحبه وابعت واحد محدّث.</p>}
             {q.status === "offered" && !isStaging() && <PrivateLinkButton kind="quote" number={q.number} phone={q.phone}
               message={`أهلًا ${q.name}، ده عرض السعر بتاعك ${q.number}. افتحه ووافق عليه من هنا:`} />}
-            <button type="button" className="text-link" disabled={busy} onClick={async () => {
-              if (q.status === "offered" && !window.confirm("تسحب العرض وتعدّله؟ العميل مش هيقدر يوافق عليه لحد ما تنشر الجديد.")) return;
+            <button type="button" className="button secondary" disabled={busy} onClick={async () => {
+              if (q.status === "offered" && !(await ask({ title: `تسحب العرض ${q.number} وتعدّله؟`, effect: "العميل مش هيقدر يوافق عليه لحد ما تنشر الجديد.", yes: "اسحبه وعدّله" }))) return;
               setBusy(true); setMessage("");
               try {
                 await published(await api<ReturnType<typeof staffView>>("admin/quotations", { action: "withdraw", number: q.number, version: q.version }, "PATCH"));
                 setMessage("اتسحب العرض. عدّله وانشره تاني.");
               } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
-            }}>اسحب العرض وعدّله</button>
+            }}><Undo2 size={16} aria-hidden="true" />اسحب العرض وعدّله</button>
           </div>}
           {!!q.earlierOffers.length && <details className="entry-more">
             <summary>عروض قبل كده ({q.earlierOffers.length})</summary>

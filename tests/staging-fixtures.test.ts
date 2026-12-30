@@ -27,7 +27,8 @@ test("preview keeps the original catalog, private links, and unpaid orders", () 
   const {state, objects} = stagingFixtures(owner);
   expect(checkBackup(shopBackup(state))).toMatchObject({orders:6, quotations:3, uploads:14, distinctObjects:14});
   expect(state.config.products).toEqual([...demoConfig.products, ...importedConfig().products.filter(item => !["printing-business-cards","printing-flyers"].includes(item.id))]);
-  expect(state.config.settings.home?.featured).toHaveLength(4);
+  // The preview's home page is what the shop shows on its own: eight cards.
+  expect(state.config.settings.home?.featured).toHaveLength(8);
   expect(state.orders.every(order => order.payment === "cod" && !order.paymentVerified)).toBe(true);
   expect(state.orders.filter(order => order.job)).toHaveLength(3);
   expect(objects.map(object => object.path)).toEqual(state.uploads.map(file => file.path));

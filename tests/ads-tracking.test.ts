@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { State } from "../src/lib/storage";
 import type { Staff } from "../src/lib/schema";
@@ -480,3 +481,19 @@ describe("campaigns", () => {
       { source: "تيك توك", leads: 4, orders: 1, sales: "500" }, { source: "تيك توك · إعلان مدفوع · ramadan", leads: 1, orders: 1, sales: "500" }]);
   });
 });
+
+test("the database file runs twice and keeps the public out", async () => {
+  const sql = readFileSync("supabase/by-hand/202612290001_tracking.sql", "utf8"), base = new PGlite();
+  try {
+    await base.exec("create role anon; create role authenticated; create role service_role bypassrls;");
+    await base.exec(sql); await base.exec(sql);
+    await base.exec("set role service_role");
+    const add = () => base.query("insert into tracking_events (event_id, event, platform, channel, status) values ('fictional-1', 'Lead', 'meta', 'server', 'queued') on conflict do nothing returning id");
+    expect((await add()).rows).toHaveLength(1);
+    expect((await add()).rows).toHaveLength(0);
+    for (const table of ["tracking_secrets", "tracking_events", "lead_attribution"]) for (const role of ["anon", "authenticated"]) {
+      await base.exec(`reset role; set role ${role}`);
+      await expect(base.query(`select * from ${table}`)).rejects.toThrow(/permission denied/);
+    }
+  } finally { await base.close(); }
+}, 30_000);

@@ -13,6 +13,7 @@ import {
 } from "@/lib/tracking/settings";
 import type { TrackingAdminData } from "@/lib/tracking/admin";
 import { qrPath } from "@/lib/qr";
+import { ask } from "./confirm-dialog";
 import { CopyButton } from "./tracking";
 
 type Change = (edit: (settings: TrackingSettings) => TrackingSettings) => void;
@@ -309,8 +310,8 @@ function Token({ id, account, about, data, reload }: { id: ServerPlatform; accou
         {saved && !writing && <>
           <button type="button" className="button secondary" disabled={busy} onClick={() => void run(() => api("admin/tracking/test", { platform: id, account }))}>اختبر</button>
           <button type="button" className="text-link" disabled={busy} onClick={() => { setAnswer(undefined); setWriting(true); }}>غيّره</button>
-          <button type="button" className="text-link" disabled={busy} onClick={() => {
-            if (!window.confirm(`تشيل توكن ${about.name}؟ السيرفر هيبطّل يبعت له، وعشان يرجع لازم تحط توكن جديد.`)) return;
+          <button type="button" className="text-link" disabled={busy} onClick={async () => {
+            if (!(await ask({ title: `تشيل توكن ${about.name}؟`, effect: "السيرفر هيبطّل يبعت له، وعشان يرجع لازم تحط توكن جديد.", yes: "شيل التوكن", danger: true }))) return;
             void run(async () => { await api("admin/tracking/secret", { platform: id, account }, "DELETE"); return { ok: true, message: "التوكن اتشال." }; });
           }}>شيله</button>
         </>}
@@ -397,8 +398,8 @@ function Privacy({ data, settings, change }: Part) {
     <>
       <fieldset className="panel ads-choice" disabled={!data.owner}><legend>القياس يبدأ إزاي؟</legend>
         {!data.owner && <p className="muted">الاختيار ده بيغيّره صاحب المطبعة بس.</p>}
-        {consents.map(({ key, name, when }) => <label key={key}><input type="radio" name="consent" checked={settings.consent.mode === key} onChange={() => {
-          if (key === "always" && !window.confirm("في الوضع ده بيانات الزيارة بتروح لمنصات الإعلانات من غير ما الزائر يوافق. الالتزام بقوانين الخصوصية وشروط المنصات بيبقى مسؤوليتك. تكمّل؟")) return;
+        {consents.map(({ key, name, when }) => <label key={key}><input type="radio" name="consent" checked={settings.consent.mode === key} onChange={async () => {
+          if (key === "always" && !(await ask({ title: "تقيس من غير ما الزائر يوافق؟", effect: "بيانات الزيارة هتروح لمنصات الإعلانات من غير موافقة. الالتزام بقوانين الخصوصية وشروط المنصات بيبقى مسؤوليتك.", yes: "كمّل" }))) return;
           change((now) => ({ ...now, consent: { ...now.consent, mode: key } }));
         }} /><span><strong>{name}</strong><small>{when}</small></span></label>)}
       </fieldset>

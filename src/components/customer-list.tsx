@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { egp } from "@/lib/client";
 import { statusName } from "@/lib/order-status";
+import { AdminLink } from "./admin-link";
 import type { Data } from "./admin";
 import { Figure } from "./money";
 import { waLink } from "./lead-list";
@@ -40,22 +41,29 @@ export function CustomerList({ orders, quotes, open, repeat, openPhone }: {
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(openPhone);
   const [limit, setLimit] = useState(25);
+  const [owing, setOwing] = useState(false);
   const customers = customersOf(orders, quotes);
   const current = customers.find((customer) => customer.phone === phone);
   if (current) return <CustomerPage customer={current} open={open} repeat={repeat} back={() => setPhone(undefined)} />;
-  const visible = customers.filter((customer) =>
+  const restOf = (customer: Customer) => sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
+  const debtors = customers.filter((customer) => restOf(customer) > 0);
+  const visible = (owing ? [...debtors].sort((a, b) => restOf(b) - restOf(a)) : customers).filter((customer) =>
     `${customer.names.join(" ")} ${customer.phone}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section className="stack" aria-label="العملاء">
       {!customers.length ? <p className="admin-empty" role="status">العملاء بيظهروا هنا لوحدهم مع أول طلب أو عرض سعر.</p> : <>
         <label className="list-search"><span className="sr-only">بحث باسم العميل أو الموبايل</span>
           <input type="search" value={query} placeholder="ابحث بالاسم أو الموبايل…" onChange={(event) => setQuery(event.target.value)} /></label>
+        {debtors.length > 0 && <p className="job-actions">
+          <button type="button" className="chip-button" aria-pressed={owing} onClick={() => setOwing(!owing)}>عليهم فلوس ({debtors.length})</button>
+          {owing && <span>المجموع <strong><bdi>{egp(debtors.reduce((total, customer) => total + restOf(customer), 0))}</bdi></strong></span>}
+        </p>}
         {visible.length ? <div className="admin-table-wrap">
           <table className="admin-table">
             <thead><tr><th>العميل</th><th>الموبايل</th><th>الطلبات</th><th>عروض الأسعار</th><th>الباقي عليه</th><th>آخر تعامل</th></tr></thead>
             <tbody>
               {visible.slice(0, limit).map((customer) => {
-                const rest = sum(customer.orders.filter((order) => !order.reviewOnly), (order) => order.money.rest);
+                const rest = restOf(customer);
                 return (
                   <tr key={customer.phone}>
                     <td data-label="العميل"><button type="button" className="cell-link" onClick={() => setPhone(customer.phone)}><bdi>{customer.names.at(-1)}</bdi></button></td>
@@ -102,7 +110,7 @@ function CustomerPage({ customer, open, repeat, back }: {
             <thead><tr><th>رقم الطلب</th><th>المنتج</th><th>التاريخ</th><th>الإجمالي</th><th>الباقي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
             <tbody>{orders.map((order) => (
               <tr key={order.id}>
-                <td data-label="رقم الطلب"><button type="button" className="cell-link" onClick={() => open("orders", { id: order.id })}><bdi dir="ltr">{order.number}</bdi></button></td>
+                <td data-label="رقم الطلب"><AdminLink className="cell-link" to={{ tab: "orders", record: order.number }} go={() => open("orders", { id: order.id })}><bdi dir="ltr">{order.number}</bdi></AdminLink></td>
                 <td data-label="المنتج">{order.lines[0]?.productName}{order.lines.length > 1 && ` +${order.lines.length - 1}`}</td>
                 <td data-label="التاريخ">{day(order.createdAt)}</td>
                 <td data-label="الإجمالي"><bdi>{egp(order.total)}</bdi></td>

@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import type { ShopConfig } from "@/lib/schema";
 import { approvedStart, priceApprovalSummary, priceStateHeadline } from "@/lib/price-approval";
 import { egp, productsCount } from "@/lib/client";
+import { ask } from "./confirm-dialog";
 import { isApprovedSlug, isPriceApproved } from "@/lib/approved-prices";
 
 type State = "missing" | "waiting" | "approved" | "quote";
@@ -95,8 +96,8 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
 
       {waiting.length > 1 && <div className="price-pick">
         <span role="status">{chosen.length ? `اخترت ${productsCount(chosen.length)}` : "علّم على الأسعار اللي راجعتها عشان تعتمدها مرة واحدة."}</span>
-        {chosen.length > 0 && <button type="button" className="button" disabled={busy} onClick={() => {
-          if (!window.confirm(`تعتمد أسعار ${productsCount(chosen.length)} زي ما هي؟ تقدر تتراجع عن أي واحد بعدها.`)) return;
+        {chosen.length > 0 && <button type="button" className="button" disabled={busy} onClick={async () => {
+          if (!(await ask({ title: `تعتمد أسعار ${productsCount(chosen.length)} زي ما هي؟`, effect: "الأرقام نفسها مش هتتغيّر، وتقدر تتراجع عن أي واحد بعدها.", yes: "اعتمد الأسعار" }))) return;
           approvePrices!(chosen, true);
           setPicked(new Set());
         }}>اعتمد المختار ({chosen.length})</button>}

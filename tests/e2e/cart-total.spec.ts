@@ -1,5 +1,5 @@
 import { expect, test } from "./staff-fixture";
-import { openSection } from "./helpers";
+import { answer, openSection } from "./helpers";
 
 const product = "/products/business-cards";
 type Config = { shipping: object[]; discounts: object[]; settings: object; products: { id: string; slug: string }[] };
@@ -106,7 +106,6 @@ test("a price is approved from the price review, and «تراجع» takes it bac
     entry.combinationPrices.length && entry.seededPrice && !/business-cards|flyers/.test(entry.slug))!;
   const now = async () => (await read()).config.products.find((entry: { id: string }) => entry.id === item.id);
   const page = await employee.newPage();
-  page.on("dialog", (dialog) => void dialog.accept());
   try {
     await page.goto("/admin");
     await openSection(page, "prices");
@@ -128,6 +127,7 @@ test("a price is approved from the price review, and «تراجع» takes it bac
     await picks.nth(1).check();
     await page.screenshot({ path: info.outputPath("picked.png") });
     await page.getByRole("button", { name: "اعتمد المختار (2)" }).click();
+    await answer(page);
     await expect(page.getByText(/اتعتمدت أسعار/)).toBeVisible();
   } finally {
     const { version } = await read();
@@ -144,7 +144,6 @@ test("editing a price in the product page says it is approved, and can be undone
   const find = async () => (await read()).config.products.find((entry: { id: string }) => entry.id === "thank-you");
   const original = await find();
   const page = await employee.newPage();
-  page.on("dialog", (dialog) => void dialog.accept());
   try {
     await page.goto("/admin");
     await openSection(page, "products");

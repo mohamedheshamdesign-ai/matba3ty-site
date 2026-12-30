@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api, egp, uploadFile, productsCount } from "@/lib/client";
 import dynamic from "next/dynamic";
 // Heavy editors load on first use of their tab instead of with the whole
@@ -35,6 +36,14 @@ import {
 import type { adminState } from "@/lib/admin";
 import { isStaging } from "@/lib/staging";
 import { deliveryWays, designStates, moveName, statusName, type DesignState } from "@/lib/order-status";
+import { adminPath, readAdminPath, type AdminPlace, type AdminTab } from "@/lib/admin-links";
+import { AdminLink } from "./admin-link";
+import { AdminSearch } from "./admin-search";
+import { Alerts } from "./alerts";
+import { AccountSecurity } from "./account-security";
+import type { AdminHit } from "@/lib/admin-search";
+import { RecordMissing } from "./record-missing";
+import { ask, ConfirmDialog, type Question } from "./confirm-dialog";
 import { leadStageName, whatsappLeadStatuses, type WhatsAppLeadStatus } from "@/lib/lead-status";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { PriceCenter } from "./price-center";
@@ -42,7 +51,7 @@ import { allowedMoves, ProductionBoard } from "./production-board";
 import { RowMenu, EditPage } from "./row-menu";
 import type { ResourceSection } from "./resource-editor";
 import { LeadList } from "./lead-list";
-import { SetupHome } from "./setup-home";
+import { SetupHome, setupHints } from "./setup-home";
 import { AdsTracking } from "./ads-tracking";
 import { PriceTablesEditor } from "./price-tables";
 import { SalesReadiness, WorkQueue, nextStep, type QueueTarget } from "./work-queue";
@@ -83,8 +92,10 @@ function showHeading(heading: HTMLElement | null | undefined) {
   heading?.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
-function canLeaveEditor(editor: EditorGuard | null) {
-  return !editor?.changed() || window.confirm("فيه تعديلات لسه ما اتحفظتش. تكمّل من غير ما تحفظها؟");
+const loseEdits: Question = { title: "تخرج من غير ما تحفظ؟", effect: "فيه تعديلات لسه ما اتحفظتش، وهتضيع.", yes: "اخرج من غير حفظ", no: "كمّل التعديل", danger: true };
+const loseSale: Question = { title: "تسيب الطلب السريع المفتوح؟", effect: "ممكن تفقد نتيجة التسجيل أو رمز التتبّع.", yes: "سيبه", no: "كمّل الطلب", danger: true };
+async function canLeaveEditor(editor: EditorGuard | null) {
+  return !editor?.changed() || ask(loseEdits);
 }
 const sectionNames = {
   papers: "الورق",
@@ -102,27 +113,7 @@ const sectionNames = {
   reviews: "آراء العملاء",
 };
 type Section = keyof typeof sectionNames;
-type Tab =
-  | "setup"
-  | "leads"
-  | "storefront"
-  | "quotations"
-  | "pos"
-  | Section
-  | "overview"
-  | "prices"
-  | "orders"
-  | "production"
-  | "customers"
-  | "money"
-  | "stock"
-  | "reports"
-  | "simulator"
-  | "priceTables"
-  | "staff"
-  | "ads"
-  | "history"
-  | "audit";
+type Tab = AdminTab;
 /** Seven places in the side list (owner, 2026-12-28: twenty names were too
  * many). Sections of one place sit side by side as tabs above the page; the
  * settings place opens a page that explains each of its sections. */
@@ -133,9 +124,10 @@ const places: { label: string; icon: typeof House; keys: Tab[] }[] = [
   { label: "المنتجات", icon: Package, keys: ["products", "prices", "simulator", "choiceGroups", "categories"] },
   { label: "شكل المتجر", icon: Store, keys: ["storefront", "work", "reviews"] },
   { label: "الفلوس", icon: Wallet, keys: ["money", "stock", "reports"] },
-  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit"] },
+  { label: "الإعدادات", icon: Settings, keys: ["setup", "settings", "shipping", "discounts", "ads", "alerts", "staff", "papers", "finishing", "sizes", "machines", "priceTables", "history", "audit", "security"] },
 ];
-export function Admin({ demo }: { demo: boolean }) {
+export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; start?: AdminPlace }) {
+  const router = useRouter();
   const [data, setData] = useState<Data>();
   const [gate, setGate] = useState<AuthGate>("checking");
   const gateState = useRef<AuthGate>("checking");
@@ -154,17 +146,25 @@ export function Admin({ demo }: { demo: boolean }) {
   const setPasswordPending = useCallback((pending: boolean) => { passwordPending.current = pending; }, []);
   const gateHeading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(start.tab);
+  /** The order, quote, lead or product the address names. */
+  const [record, setRecord] = useState(start.record);
+  const [uncertain, setUncertain] = useState<Record<string, { total: string; message: string }>>({});
+  const [repeated,setRepeated] = useState<Data['orders'][number]>();
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [askCode, setAskCode] = useState(false);
   const [menu,setMenu] = useState(false);
-  const [jump,setJump] = useState("");
   const [pendingSale,setPendingSale] = useState(false);
   // The order or quote being written down. It stays open behind other pages
   // until it is saved or left on purpose.
   const [written, setWritten] = useState<{ key: number; start: StaffStart; touched?: boolean; done?: boolean; chosen?: boolean }>({ key: 0, start: { kind: "order" } });
-  const leaveWritten = () => !written.touched || written.done || window.confirm("فيه طلب مفتوح لسه ما اتسجّلش. تسيبه وتبدأ غيره؟");
-  const writeDown = (start: StaffStart) => {
+  const leaveWritten = async () => !written.touched || written.done ||
+    ask({ title: "تسيب الطلب المفتوح وتبدأ غيره؟", effect: "الطلب اللي بتكتبه لسه ما اتسجّلش، واللي كتبته هيضيع.", yes: "سيبه وابدأ غيره", no: "كمّل الطلب", danger: true });
+  const writeDown = async (start: StaffStart) => {
     if (pendingSale || repeated) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
-    if (!leaveWritten()) return;
+    if (!(await leaveWritten())) return;
     setWritten(({ key }) => ({ key: key + 1, start, touched: true, chosen: true }));
     open("pos");
   };
@@ -172,48 +172,48 @@ export function Admin({ demo }: { demo: boolean }) {
   const quickReady = !!data?.salesCatalog?.products.length && !!data.salesCatalog.shipping.length;
   /** Offers typed but not published yet; they survive a look at another page. */
   const [unsentOffers] = useState<UnsentOffers>(() => new Map());
-  const [repeated,setRepeated] = useState<Data['orders'][number]>();
   const [boardView,setBoardView] = useState(true);
   const [rollView,setRollView] = useState(false);
   const [queueReturn,setQueueReturn] = useState<{tab:'overview'|'production'; id:string; scroll:number}>();
-  function leaveSale(){
-    return !pendingSale || window.confirm('فيه طلب سريع لسه مفتوح. لو خرجت، ممكن تفقد نتيجة التسجيل أو رمز التتبّع. تخرج؟');
-  }
-  useEffect(()=>{
-    if(!pendingSale)return;
-    function warn(event:BeforeUnloadEvent){event.preventDefault();event.returnValue=true;}
-    const navigation=(window as Window & {navigation?:EventTarget}).navigation;
-    function traverse(event:Event){
-      const move=event as Event & {navigationType:string;destination:{sameDocument:boolean};hashChange:boolean};
-      if(move.cancelable && move.navigationType==='traverse' && move.destination.sameDocument && !move.hashChange &&
-        !window.confirm('الرجوع ممكن يضيّع نتيجة الطلب السريع أو رمز التتبّع. تخرج؟'))event.preventDefault();
-    }
-    window.addEventListener('beforeunload',warn);
-    navigation?.addEventListener('navigate',traverse);
-    return ()=>{window.removeEventListener('beforeunload',warn);navigation?.removeEventListener('navigate',traverse);};
-  },[pendingSale]);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<QueueTarget>();
+  /** Asking for the same customer twice opens them twice. */
+  const [arrivals, setArrivals] = useState(0);
   const [refreshWarning, setRefreshWarning] = useState("");
   const refreshVersion = useRef(0);
   const permissionScope = useRef('');
   const editorGuard = useRef<EditorGuard>(null);
   const [editorReset, setEditorReset] = useState(0);
 
+  /** What leaving would lose, or nothing. Work in the quick order and typed
+   * orders stays open behind other dashboard pages. */
+  const losing = useEffectEvent((leavesAdmin: boolean): Question | undefined =>
+    editorGuard.current?.changed() ? loseEdits : leavesAdmin && pendingSale ? loseSale : undefined);
+  /** Set once the person said yes, so the same move is not asked about twice. */
+  const agreed = useRef(false);
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
-      if (!editorGuard.current?.changed()) return;
+      if (!losing(true)) return;
       event.preventDefault();
       event.returnValue = true;
     }
     // Back and Forward between App Router pages can stay in the same document.
-    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    const navigation = (window as Window & { navigation?: EventTarget & { traverseTo?: (key: string) => { finished: Promise<unknown> } } }).navigation;
     function traverse(event: Event) {
       const { navigationType, destination, hashChange } = event as Event & {
-        navigationType: string; destination: { sameDocument: boolean }; hashChange: boolean;
+        navigationType: string; destination: { sameDocument: boolean; url: string; key: string }; hashChange: boolean;
       };
-      if (event.cancelable && navigationType === "traverse" && destination.sameDocument &&
-          !hashChange && !canLeaveEditor(editorGuard.current)) event.preventDefault();
+      if (agreed.current || !event.cancelable || navigationType !== "traverse" || !destination.sameDocument || hashChange) return;
+      const question = losing(!readAdminPath(new URL(destination.url).pathname));
+      if (!question) return;
+      event.preventDefault();
+      void ask(question).then((yes) => {
+        if (!yes) return;
+        agreed.current = true;
+        // The move can report «finished» before popstate reaches goBack below.
+        const done = () => { window.setTimeout(() => { agreed.current = false; }, 300); };
+        navigation?.traverseTo?.(destination.key).finished.then(done, done);
+      });
     }
     window.addEventListener("beforeunload", beforeUnload);
     navigation?.addEventListener("navigate", traverse);
@@ -221,29 +221,74 @@ export function Admin({ demo }: { demo: boolean }) {
       window.removeEventListener("beforeunload", beforeUnload);
       navigation?.removeEventListener("navigate", traverse);
     };
-  }, [tab]);
+  }, []);
+
+  // The address follows the page and the page follows the address.
+  const arrive = useCallback((place: AdminPlace, selection?: QueueTarget) => {
+    setTarget(selection);
+    setTab(place.tab);
+    setRecord(place.record);
+    setMenu(false);
+    setNotice("");
+    setError("");
+    requestAnimationFrame(() => showHeading(place.record && document.querySelector<HTMLElement>(".invoice h2") || document.querySelector<HTMLElement>(".admin-main h1")));
+  }, []);
+  const goBack = useEffectEvent(() => {
+    const place = readAdminPath(window.location.pathname);
+    if (!place || (place.tab === tab && place.record === record)) return;
+    // A browser that cannot stop the move is taken back until the answer.
+    if (!agreed.current && editorGuard.current?.changed()) {
+      window.history.pushState(null, "", adminPath({ tab, record }));
+      void ask(loseEdits).then((yes) => { if (yes) { window.history.pushState(null, "", adminPath(place)); arrive(place); } });
+      return;
+    }
+    setQueueReturn(undefined);
+    arrive(place);
+  });
+  useEffect(() => {
+    const back = () => goBack();
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  // Several open tabs are told apart by their page and record.
+  useEffect(() => {
+    const page = data && document.querySelector(".admin-title h1")?.textContent;
+    if (page) document.title = [record, page, "مطبعتي"].filter(Boolean).join(" · ");
+  }, [data, tab, record]);
+  /** The record a link names, when it is one that has an address. */
+  function recordOf(section: Tab, selection?: QueueTarget) {
+    if (section === "products") return selection?.id;
+    if (section === "leads") return data?.whatsappLeads.find((lead) => lead.code && lead.code === selection?.search)?.code;
+    if (section === "orders") return data?.orders.find((order) => selection?.id ? order.id === selection.id : order.number === selection?.search)?.number;
+    if (section === "quotations") return data?.quotations.find((quote) => quote.number === selection?.search)?.number;
+  }
+  function setAddress(place: AdminPlace) {
+    const path = adminPath(place);
+    if (path !== window.location.pathname) window.history.pushState(null, "", path);
+  }
+  /** Opens or closes one record of the section on screen. */
+  function showRecord(next?: string) {
+    setRecord(next);
+    setAddress({ tab, record: next });
+  }
   const publishedQuotes = useRef(new Map<string, Data["quotations"][number]>());
-  const [uncertain, setUncertain] = useState<Record<string, { total: string; message: string }>>({});
   function open(section: Tab, selection?: QueueTarget) {
-    if (section !== tab && !canLeaveEditor(editorGuard.current)) return;
+    // Nothing to lose opens at once; only unsaved work is asked about.
+    if ((section !== tab || recordOf(section, selection) !== record) && editorGuard.current?.changed()) {
+      void ask(loseEdits).then((yes) => { if (yes) go(section, selection); });
+      return;
+    }
+    go(section, selection);
+  }
+  function go(section: Tab, selection?: QueueTarget) {
     if ((tab==='overview'||tab==='production') && selection?.id && section==='orders') {
       setQueueReturn({tab,id:selection.id,scroll:window.scrollY});
     } else setQueueReturn(undefined);
-    setMenu(false);
-    setTarget(selection);
-    setTab(section);
-    setNotice("");
-    setError("");
-    requestAnimationFrame(() => {
-      const detail = selection?.id
-        ? document.querySelector<HTMLElement>(`.invoice[data-order-id="${CSS.escape(selection.id)}"] h2`)
-        : undefined;
-      showHeading(detail || document.querySelector<HTMLElement>(".admin-main h1"));
-    });
+    const place = { tab: section, record: recordOf(section, selection) };
+    setAddress(place);
+    setArrivals((count) => count + 1);
+    arrive(place, selection);
   }
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
   const setAccess = useCallback((next: AuthGate) => {
     gateState.current = next;
     setGate(next);
@@ -270,7 +315,10 @@ export function Admin({ demo }: { demo: boolean }) {
     setData(undefined);
     setTarget(undefined);
     setRefreshWarning("");
-    setTab("overview");
+    // The address stays, so signing in opens the page that was asked for.
+    const place = readAdminPath(window.location.pathname);
+    setTab(place?.tab ?? "overview");
+    setRecord(place?.record);
     setMenu(false);
     setError("");
     setAuthError("");
@@ -410,14 +458,15 @@ export function Admin({ demo }: { demo: boolean }) {
     const scope=`${result.person.id}:${result.permissions.join()}`;
     if (permissionScope.current && permissionScope.current!==scope) {
       publishedQuotes.current.clear();setUncertain({});setPendingSale(false);setRepeated(undefined);setWritten({ key: 0, start: { kind: "order" } });
-      setTarget(undefined);setQueueReturn(undefined);setTab('overview');editorGuard.current=null;
+      setTarget(undefined);setQueueReturn(undefined);setTab('overview');setRecord(undefined);editorGuard.current=null;
+      window.history.replaceState(null, "", "/admin");
     }
     permissionScope.current=scope;
     // A slow response must not discard work started after the confirmation.
     const editor = editorGuard.current;
     const version = editor?.section === "storefront" ? result.storefront?.version
       : result.permissions.includes("catalog") ? result.version : undefined;
-    if (editor && editor !== discard && version && editor.version !== version && !canLeaveEditor(editor))
+    if (editor && editor !== discard && version && editor.version !== version && !(await canLeaveEditor(editor)))
       throw new Error("التحديث اتلغى. تعديلاتك لسه موجودة.");
     const quotations = result.quotations.map((quote: Data["quotations"][number]) => {
       const published = publishedQuotes.current.get(quote.number);
@@ -593,12 +642,38 @@ export function Admin({ demo }: { demo: boolean }) {
       if (version === accessVersion.current) setBusy(false);
     }
   }
-  function refreshManually() {
+  /** The password first, and the phone's code only for an account that asked
+   * for the second step. */
+  async function signIn(form: FormData) {
+    if (busy) return;
+    const version = accessVersion.current;
+    setBusy(true); setError("");
+    try {
+      const code = String(form.get("code") ?? "").trim();
+      const result = await api<{ codeRequired?: boolean }>("auth", { email: form.get("email"), password: form.get("password"), ...(code && { code }) });
+      if (version !== accessVersion.current) return;
+      if (result.codeRequired) { setAskCode(true); return; }
+      setAskCode(false);
+    } catch (problem) {
+      if (version === accessVersion.current) setError((problem as Error).message);
+      return;
+    } finally {
+      if (version === accessVersion.current) setBusy(false);
+    }
+    await action(async () => undefined, "أهلًا بيك.");
+  }
+  async function refreshManually() {
     const editor = editorGuard.current;
-    if (!canLeaveEditor(editor)) return;
+    if (!(await canLeaveEditor(editor))) return;
     void action(async () => undefined, "اتحدّثت البيانات.", editor?.changed() ? editor : null);
   }
+  /** Asked before leaving the dashboard altogether. */
+  async function leave(then: () => void) {
+    const question = editorGuard.current?.changed() ? loseEdits : pendingSale ? loseSale : undefined;
+    if (!question || await ask(question)) { editorGuard.current = null; setPendingSale(false); then(); }
+  }
   function signedOut(message = "تم تسجيل الخروج.") {
+    window.history.replaceState(null, "", "/admin");
     clearAccess("login");
     setNotice(message);
   }
@@ -643,15 +718,7 @@ export function Admin({ demo }: { demo: boolean }) {
           aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            action(
-              () =>
-                api("auth", {
-                  email: form.get("email"),
-                  password: form.get("password"),
-                }),
-              "أهلًا بيك.",
-            );
+            void signIn(new FormData(event.currentTarget));
           }}
         >
           <label className="field">
@@ -683,6 +750,12 @@ export function Admin({ demo }: { demo: boolean }) {
               aria-describedby={error ? "login-error" : undefined}
             />
           </label>
+          {askCode && <label className="field">
+            الكود من تطبيق التحقق
+            <input name="code" type="text" required autoFocus dir="ltr" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={40}
+              disabled={busy} aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} />
+            <small>الموبايل مش معاك؟ اكتب كود من أكواد الاستعادة اللي حفظتها.</small>
+          </label>}
           {error && (
             <p className="error" role="alert" id="login-error">
               {error}
@@ -768,48 +841,60 @@ export function Admin({ demo }: { demo: boolean }) {
   if (can("settings")) nav.push(["storefront", "شكل المتجر"], ["work", sectionNames.work], ["reviews", sectionNames.reviews], ["settings", "بيانات المتجر"]);
   if (can("finance")) nav.push(["money", "الشهر والمصاريف"], ["stock", "المخزون"], ["reports", "المبيعات"]);
   if (can("marketing")) nav.push(["ads", "الإعلانات والتتبّع"]);
+  if (data.alerts) nav.push(["alerts", "التنبيهات"]);
   if (can("staff")) nav.push(["staff", "حسابات الموظفين"]);
   if (data.person.role === "owner") nav.push(["audit", "سجل النشاط"]);
   const place = places.find((item) => item.keys.includes(tab)) ?? places[0];
   const settingsKeys = places.at(-1)!.keys;
   if (nav.some(([key]) => settingsKeys.includes(key))) nav.push(["setup", "الإعدادات"]);
+  // Everyone reaches their own account from their name at the bottom.
+  nav.push(["security", "حسابي وأمانه"]);
+  const here = nav.find(([key]) => key === tab);
+  // What is waiting for an answer, on the side list and on each tab.
+  const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
+  const newQuotes = data.quotations.filter((quote) => quote.status === "pending").length;
+  const waitingIn: Partial<Record<Tab, [number, string]>> = { leads: [newLeads, "طلبات جديدة"], quotations: [newQuotes, "عروض مستنية تسعير"] };
+  const searchable = {
+    orders: data.orders, quotations: data.quotations, whatsappLeads: data.whatsappLeads ?? [],
+    products: can("catalog") ? config?.products ?? [] : [],
+    sections: nav.map(([key, name]) => ({ tab: key, name, hint: setupHints[key] })),
+  };
   const tabs = place.keys === settingsKeys ? [] : place.keys.flatMap((key) => nav.filter(([item]) => item === key));
   return (
     <>
+    <ConfirmDialog />
     {gate !== "ready" && blockedPanel}
     <div hidden={gate !== "ready"} inert={gate !== "ready"} style={gate === "ready" ? undefined : { display: "none" }}>
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" className="wordmark" onNavigate={(event) => {
-          if (!canLeaveEditor(editorGuard.current) || !leaveSale()) event.preventDefault();
+          if (!editorGuard.current?.changed() && !pendingSale) return;
+          event.preventDefault();
+          void leave(() => router.push("/"));
         }}>
           <Image src="/shop/logo-dark.svg" alt="مطبعتي" width={104} height={43} />
         </Link>
         <button className="admin-menu-button" ref={menuButton} aria-controls="admin-navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>
-          <span>{nav.find(([key])=>key===tab)?.[1]}</span>
+          <span>{here?.[1] ?? "الأقسام"}</span>
           {menu ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           <span className="sr-only">{menu ? "اقفل أقسام الإدارة" : "افتح أقسام الإدارة"}</span>
         </button>
-        <nav id="admin-navigation" aria-label="أقسام الإدارة" data-open={menu} onClick={event=>{
-          const section = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-section]')?.dataset.section;
-          if (section) open(section as Tab);
-        }} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
+        <nav id="admin-navigation" aria-label="أقسام الإدارة" data-open={menu} onKeyDown={event=>{if(event.key==="Escape"){setMenu(false);menuButton.current?.focus();}}}>
           {(() => {
             // A place opens its first section this account may use. A place
             // with nothing to open never renders.
-            const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
             return places.map(({ label, icon: Icon, keys }) => {
               const first = keys.find((key) => nav.some(([item]) => item === key));
-              if (!first) return null;
+              if (!first || first === "security") return null;
               const here = keys.includes(tab);
               return (
-                <button key={label} data-section={first} aria-current={here ? (tab === first ? "page" : "true") : undefined} className={here ? "active" : ""}>
+                <AdminLink key={label} to={{ tab: first }} go={() => open(first)} data-section={first} aria-current={here ? (tab === first ? "page" : "true") : undefined} className={here ? "active" : ""}>
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   {label}
-                  {first === "leads" && newLeads > 0 && (
-                    <span className="nav-count" aria-label={`طلبات واتساب جديدة: ${newLeads}`}>{newLeads}</span>
+                  {keys.includes("leads") && newLeads + newQuotes > 0 && (
+                    <span className="nav-count" aria-label={[newLeads && `طلبات واتساب جديدة: ${newLeads}`, newQuotes && `عروض مستنية تسعير: ${newQuotes}`].filter(Boolean).join("، ")}>{newLeads + newQuotes}</span>
                   )}
-                </button>
+                </AdminLink>
               );
             });
           })()}
@@ -824,11 +909,12 @@ export function Admin({ demo }: { demo: boolean }) {
             تحميل نسخة احتياطية
           </a>
         )}
+        <AdminLink className="text-link" to={{ tab: "security" }} go={() => open("security")}>حسابي وأمانه</AdminLink>
         <button
           className="button secondary"
           disabled={busy}
           onClick={() => {
-            if (canLeaveEditor(editorGuard.current) && leaveSale()) void signOutBlocked();
+            void leave(() => void signOutBlocked());
           }}
         >
           <LogOut size={17} aria-hidden="true" /> تسجيل الخروج
@@ -838,34 +924,13 @@ export function Admin({ demo }: { demo: boolean }) {
       <main className="admin-main" id="main" data-tab={tab}>
         <header className="admin-topbar">
           <div className="admin-title">
-            {place.keys === settingsKeys && tab !== "setup" && (
-              <button type="button" className="text-link admin-back" onClick={() => open("setup")}><ArrowRight size={16} aria-hidden="true" />الإعدادات</button>
+            {place.keys === settingsKeys && tab !== "setup" && nav.some(([key]) => key === "setup") && (
+              <AdminLink to={{ tab: "setup" }} go={() => open("setup")} className="text-link admin-back"><ArrowRight size={16} aria-hidden="true" />الإعدادات</AdminLink>
             )}
-            <h1 tabIndex={-1}>{nav.find(([key]) => key === tab)?.[1]}</h1>
+            <h1 tabIndex={-1}>{here ? here[1] : "مش متاح لحسابك"}</h1>
           </div>
           <div className="admin-head-tools">
-            <div className="admin-jump">
-              <label className="sr-only" htmlFor="admin-jump-input">روّح بسرعة لقسم</label>
-              <input id="admin-jump-input" type="search" value={jump} autoComplete="off"
-                placeholder="ابحث عن قسم…"
-                onChange={(event) => setJump(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  const match = nav.find(([, name]) => name.includes(jump.trim()));
-                  if (match && jump.trim()) { open(match[0]); setJump(""); }
-                }} />
-              {jump.trim() && (
-                <div className="admin-jump-list" role="listbox" aria-label="أقسام مطابقة">
-                  {nav.filter(([, name]) => name.includes(jump.trim())).map(([key, name]) => (
-                    <button key={key} type="button" role="option" aria-selected={tab === key}
-                      onClick={() => { open(key); setJump(""); }}>{name}</button>
-                  ))}
-                  {!nav.some(([, name]) => name.includes(jump.trim())) && (
-                    <p className="muted">مفيش قسم بالاسم ده.</p>
-                  )}
-                </div>
-              )}
-            </div>
+            <AdminSearch data={searchable} open={(hit: AdminHit) => open(hit.place.tab, hit.target ?? (hit.place.record ? { search: hit.place.record } : undefined))} />
             <button type="button" className="admin-icon-button refresh-data" disabled={busy}
               aria-label="تحديث البيانات" title="تحديث البيانات" onClick={refreshManually}>
               <RefreshCw size={18} aria-hidden="true" />
@@ -878,7 +943,8 @@ export function Admin({ demo }: { demo: boolean }) {
         {tabs.length > 1 && (
           <nav className="admin-tabs" aria-label={`أقسام ${place.label}`}>
             {tabs.map(([key, name]) => (
-              <button type="button" key={key} data-section={key} aria-current={tab === key ? "page" : undefined} onClick={() => open(key)}>{name}</button>
+              <AdminLink key={key} to={{ tab: key }} go={() => open(key)} data-section={key} aria-current={tab === key ? "page" : undefined}>{name}
+                {!!waitingIn[key]?.[0] && <span className="nav-count" aria-label={`${waitingIn[key][1]}: ${waitingIn[key][0]}`}>{waitingIn[key][0]}</span>}</AdminLink>
             ))}
           </nav>
         )}
@@ -903,6 +969,7 @@ export function Admin({ demo }: { demo: boolean }) {
             <button className="button secondary" disabled={busy} onClick={refreshManually}>إعادة التحديث</button>
           </div>
         )}
+        {!here && <p className="admin-empty" role="status">القسم ده مش ضمن صلاحيات حسابك. لو محتاجه، كلّم صاحب المتجر. <button type="button" className="text-link" onClick={() => open("overview")}>روح للرئيسية</button></p>}
         {(['overview','production'] as const).map(section => (section==='overview'||can('orders')) && (tab===section || queueReturn?.tab===section) &&
           <div className="admin-home-board" key={`${section}:${data.person.id}:${data.permissions.join()}`} hidden={tab!==section}>
             {section==='production' && <div className="calc-switch" role="group" aria-label="طريقة العرض">
@@ -920,10 +987,12 @@ export function Admin({ demo }: { demo: boolean }) {
             if(row){window.scrollTo({top:queueReturn.scroll,behavior:'instant'});row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
           });
         }}>رجوع لقائمة العمل</button>}
-        {tab === "setup" && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
+        {tab === "alerts" && data.alerts && <Alerts channels={data.alerts} />}
+        {tab === "security" && <AccountSecurity key={data.person.id} />}
+        {tab === "setup" && here && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} openId={target?.id} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "prices" && can("catalog") && config && (
           <div className="stack">
             <PriceCenter config={config} busy={busy} openProduct={(id) => open("products", id ? { id } : undefined)}
@@ -961,10 +1030,10 @@ export function Admin({ demo }: { demo: boolean }) {
         {tab === "priceTables" && can("catalog") && config && (
           <PriceTablesEditor key={data.version} editorGuard={editorGuard} config={config} version={data.version} busy={busy} action={action} />
         )}
-        {tab === "leads" && can("leads") && <LeadList data={data} action={action} busy={busy} make={can("orders") ? writeDown : undefined}
+        {tab === "leads" && can("leads") && <LeadList key={record ?? ""} code={record} showCode={showRecord} data={data} action={action} busy={busy} make={can("orders") ? writeDown : undefined}
           openOrder={(number) => open("orders", { search: number, id: data.orders.find((order) => order.number === number)?.id })} openQuote={(number) => open("quotations", { search: number })} />}
-        {tab === "orders" && (can("orders") || can("finance")) && <Orders key={`${target?.id ?? ""}:${target?.search ?? ""}`} target={target} data={data} action={action} busy={busy} />}
-        {tab === "quotations" && can("orders") && <QuoteDesk unsent={unsentOffers} owner={data.person.id} key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
+        {tab === "orders" && (can("orders") || can("finance")) && <Orders key={`${target?.status ?? ""}:${target?.search ?? ""}`} target={target} record={record} showRecord={showRecord} data={data} action={action} busy={busy} />}
+        {tab === "quotations" && can("orders") && <QuoteDesk record={record} showRecord={showRecord} unsent={unsentOffers} owner={data.person.id} key={`${target?.status||""}:${target?.search||""}`} quotes={data.quotations} published={published} uncertain={uncertain} setUncertain={next=>{if(accessEpoch===accessVersion.current)setUncertain(next);}} reconcile={async()=>accessEpoch===accessVersion.current ? refresh() : undefined} initialFilter={target?.status || ""} initialQuery={target?.search || ""}
           convert={(quote) => writeDown({ kind: "order", quote })}
           viewOrder={number=>open('orders',{search:number,id:data.orders.find(o=>o.number===number)?.id})}
           savedDraft={(number,draft)=>{if(accessEpoch===accessVersion.current)setData(current=> current && ({...current,quotations:current.quotations.map(q=>q.number===number && q.status==="pending" && (q.draft?.version??0)<draft.version ? {...q,draft}:q)}));}} />}
@@ -972,7 +1041,7 @@ export function Admin({ demo }: { demo: boolean }) {
         {(tab === "pos" || pendingSale || repeated || written.touched) && data.salesCatalog && (
           <div hidden={tab !== 'pos'}>
             {quickReady && !pendingSale && !repeated && !written.start.quote && !written.start.lead && !written.start.repeat && <div className="queue-links" role="group" aria-label="نوع الطلب">
-              <button type="button" aria-pressed={!written.chosen} onClick={() => { if (written.chosen && leaveWritten()) setWritten({ key: written.key + 1, start: { kind: "order" }, chosen: false }); }}>بأسعار الكتالوج</button>
+              <button type="button" aria-pressed={!written.chosen} onClick={async () => { if (written.chosen && await leaveWritten()) setWritten({ key: written.key + 1, start: { kind: "order" }, chosen: false }); }}>بأسعار الكتالوج</button>
               <button type="button" aria-pressed={!!written.chosen} onClick={() => setWritten({ ...written, chosen: true })}>بسعر متفق عليه</button>
             </div>}
             {!pendingSale && !repeated && (written.chosen || !quickReady)
@@ -986,12 +1055,12 @@ export function Admin({ demo }: { demo: boolean }) {
               : <QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) setRepeated(undefined); }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} />}
           </div>
         )}
-        {tab === "customers" && can('orders') && <CustomerList orders={data.orders} quotes={data.quotations} open={open}
-          repeat={data.salesCatalog ? (order) => {
+        {tab === "customers" && can('orders') && <CustomerList key={arrivals} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}
+          repeat={data.salesCatalog ? async (order) => {
             if (pendingSale) { setError("فيه طلب جديد مفتوح. كمّله أو ابدأ غيره الأول."); return; }
             // Typed prices and closed direct sales are repeated by hand.
-            if (order.typedPrice || !quickReady) { writeDown({ kind: "order", repeat: order }); return; }
-            if (!leaveWritten()) return;
+            if (order.typedPrice || !quickReady) { void writeDown({ kind: "order", repeat: order }); return; }
+            if (!(await leaveWritten())) return;
             clearWritten();
             setRepeated(order);
             open("pos");
@@ -1139,24 +1208,27 @@ function Orders({
   action,
   busy,
   target,
+  record,
+  showRecord,
 }: {
   data: Data;
   action: Action;
   busy: boolean;
   target?: QueueTarget;
+  record?: string;
+  showRecord: (number?: string) => void;
 }) {
   const [filter, setFilter] = useState(target?.status || "");
-  const [search, setSearch] = useState(target?.search || "");
+  // A search that named one order opened it; the list behind it stays whole.
+  const [search, setSearch] = useState(target?.search && target.search !== record ? target.search : "");
   const [oldest, setOldest] = useState(false);
-  const [selected, setSelected] = useState(target?.id);
   const matches = data.orders.filter(
     (item) =>
       (!filter || item.status === filter) &&
       [item.number, item.customer?.name, item.customer?.phone].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const order = matches.find((item) => item.id === selected);
+  const order = record ? data.orders.find((item) => item.number === record) : undefined;
   const orderId = order?.id;
-  if (selected && !order) setSelected(undefined);
   useEffect(() => {
     if (!orderId) return;
     const frame = requestAnimationFrame(() => {
@@ -1165,6 +1237,7 @@ function Orders({
     });
     return () => cancelAnimationFrame(frame);
   }, [orderId]);
+  if (record && !order) return <RecordMissing what={`الطلب ${record}`} back={() => showRecord()} />;
   return (
     <div className="stack order-workspace">
       {!order && <div className="list-filters">
@@ -1188,7 +1261,7 @@ function Orders({
           <tbody>
             {(oldest ? matches : matches.slice().reverse()).map((item) => (
               <tr key={item.id}>
-                <td data-label="رقم الطلب"><button type="button" className="cell-link" onClick={() => setSelected(item.id)}><bdi dir="ltr">{item.number}</bdi></button></td>
+                <td data-label="رقم الطلب"><AdminLink className="cell-link" to={{ tab: "orders", record: item.number }} go={() => showRecord(item.number)}><bdi dir="ltr">{item.number}</bdi></AdminLink></td>
                 <td data-label="العميل">{item.customer?.name || "—"}{item.customer?.phone && <><br /><small dir="ltr">{item.customer.phone}</small></>}</td>
                 <td data-label="المنتج">{item.lines[0]?.productName}{item.lines.length > 1 ? ` +${item.lines.length - 1}` : ""}</td>
                 <td data-label="التاريخ">{new Date(item.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}</td>
@@ -1196,10 +1269,7 @@ function Orders({
                 <td data-label="الحالة"><span className="job-status" data-tone={orderTones[item.status]}>{statusName(item)}</span></td>
                 <td data-label="إجراءات">
                   <RowMenu label={`إجراءات الطلب ${item.number}`} items={[
-                    { label: "فتح التفاصيل والتعديل", onSelect: () => {
-                      setSelected(item.id);
-                      requestAnimationFrame(() => showHeading(document.querySelector<HTMLElement>(".invoice h2")));
-                    } },
+                    { label: "فتح التفاصيل والتعديل", onSelect: () => showRecord(item.number) },
                     { label: "معاينة التتبع", href: `/track?order=${encodeURIComponent(item.number)}` },
                   ]} />
                 </td>
@@ -1211,7 +1281,7 @@ function Orders({
       )}
       {order && (
       <EditPage title={`تفاصيل الطلب ${order.number}`} backLabel="رجوع لجدول الطلبات"
-        onBack={() => setSelected(undefined)}>
+        onBack={() => showRecord()}>
       <section className="stack invoice" data-order-id={order.id}>
           <div className="row between">
             <h2 dir="ltr" tabIndex={-1}>{order.number}</h2>
@@ -1262,8 +1332,12 @@ function Orders({
                   className={status === "cancelled" ? "button secondary cancel-job" : "button"}
                   disabled={busy}
                   key={status}
-                  onClick={() => {
-                    if (status === "cancelled" && !window.confirm(`تأكيد إلغاء الطلب ${order.number}؟${Number(order.money.paid) > 0 ? ` العميل دافع ${egp(order.money.paid)}، وهتحتاج ترجّعهم وتسجّل المرتجع.` : ""}`)) return;
+                  onClick={async () => {
+                    if (status === "cancelled" && !(await ask({
+                      title: `تلغي الطلب ${order.number}؟`,
+                      effect: Number(order.money.paid) > 0 ? `العميل دافع ${egp(order.money.paid)}، وهتحتاج ترجّعهم وتسجّل المرتجع.` : "الطلب هيقف، ومش هيرجع يتنفذ.",
+                      yes: "الغي الطلب", danger: true,
+                    }))) return;
                     void action(() => api("admin/orders", { id: order.id, status }, "PATCH"));
                   }}
                 >{moveName(status, order)}</button>
@@ -1404,6 +1478,11 @@ const auditActionLabels: Record<string, string> = {
   "home.draft": "حفظ مسودة الرئيسية",
   "home.publish": "نشر الرئيسية",
   "master-data.imported": "استيراد بيانات الورق والتشطيب",
+  "account.second-step.on": "تشغيل الدخول بخطوتين",
+  "account.second-step.off": "إيقاف الدخول بخطوتين",
+  "account.second-step.codes": "أكواد استعادة جديدة",
+  "account.second-step.recovered": "دخول بكود استعادة",
+  "account.second-step.reset": "شيل الدخول بخطوتين من حساب",
   "staff.updated": "تعديل حساب",
   "staff.created": "إنشاء حساب",
   "staff.password_reset": "تغيير كلمة مرور حساب",
@@ -1427,6 +1506,7 @@ const auditActionLabels: Record<string, string> = {
   "quotation.created": "طلب عرض سعر جديد",
   "quotation.offered": "إرسال عرض سعر",
   "backup.exported": "تحميل نسخة احتياطية",
+  "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",

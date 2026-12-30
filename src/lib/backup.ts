@@ -15,7 +15,11 @@ function checksum(state: unknown) {
   return createHash("sha256").update(JSON.stringify(state)).digest("hex");
 }
 
-export function shopBackup(state: State) {
+export function shopBackup(full: State) {
+  // Who signed in from which device is not part of the shop, and the person
+  // taking a backup may not be the owner.
+  const { logins: _logins, ...state } = full;
+  void _logins;
   return {
     format,
     exportedAt: new Date().toISOString(),

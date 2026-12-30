@@ -1131,7 +1131,7 @@ function Listing({
           </div>
           {sectorPhoto && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, calc(100vw - 32px)" alt={sectorPhoto.alt} width={640} height={480} fetchPriority="high" />
+            <img key={sectorPhoto.file} {...imageSources(sectorPhoto.file)} sizes="(min-width: 900px) 320px, (max-width: 480px) 340px, calc(100vw - 32px)" alt={sectorPhoto.alt} width={640} height={480} fetchPriority="high" />
           )}
         </div>
       </div>

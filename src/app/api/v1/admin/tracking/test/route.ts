@@ -7,6 +7,6 @@ export function POST(request: Request) {
     await guardOrigin(request);
     const person = await staff("marketing");
     await rateLimit("tracking-test", 20, 600, person.id);
-    return json(await testPlatform(person, await body(request), request.headers.get("user-agent") ?? ""));
+    return json(await testPlatform(person, await body(request), request.headers));
   });
 }

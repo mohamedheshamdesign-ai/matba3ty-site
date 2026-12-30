@@ -13,7 +13,7 @@ import { buildRequest, reasonFor, sendOut, type Outgoing } from "./senders";
 import { lock, secretsKey, unlock } from "./secrets";
 import { cleanId, idPatterns, platformIds, readTracking, serverPlatforms, trackingSchema, type PlatformId, type ServerPlatform, type TrackingSettings } from "./settings";
 import { TablesMissing, trackingStore, type EventRow, type SecretRow } from "./store";
-import { saleReached, sendDue, tidy } from "./server";
+import { saleReached, sendDue, tidy, visitorOf } from "./server";
 
 const need: Permission = "marketing";
 export const settingsVersion = (state: Pick<State, "tracking">) =>
@@ -160,8 +160,10 @@ export async function retryEvent(actor: Staff, raw: unknown) {
 }
 
 /** Sends one harmless event to the platform's own test screen. Without a test
- * code nothing is sent to Meta or TikTok, because it would count as real. */
-export async function testPlatform(actor: Staff, raw: unknown, agent: string): Promise<{ ok: boolean; message: string }> {
+ * code nothing is sent to Meta or TikTok, because it would count as real.
+ * Meta refuses an event that says nothing about its visitor, so it carries the
+ * address and the Meta cookie of whoever pressed the button. */
+export async function testPlatform(actor: Staff, raw: unknown, headers: Headers): Promise<{ ok: boolean; message: string }> {
   const { platform, account } = known(z.strictObject(target).parse(raw)), state = await readState();
   currentStaff(state.staff, actor, need, state.authChanges);
   const settings = readTracking(state.tracking);
@@ -171,9 +173,10 @@ export async function testPlatform(actor: Staff, raw: unknown, agent: string): P
   const testCode = platform === "meta" || platform === "tiktok" ? settings.testCodes[platform] : "";
   if ((platform === "meta" || platform === "tiktok") && !testCode)
     return { ok: false, message: "حط «كود الاختبار» الأول، عشان التجربة ما تتحسبش زيارة حقيقية." };
+  const { agent, ip, fbp } = visitorOf(headers, {});
   const out: Outgoing = {
     event: { name: "add_to_cart", id: randomUUID(), data: { items: [{ id: "test", quantity: 1 }] } }, at: Math.floor(Date.now() / 1000), testCode, sendPreliminary: false,
-    visitor: { agent: agent.slice(0, 500), page: "https://www.matba3ty.store/", ga: { client: "1.1" } },
+    visitor: { agent, ip, fbp, page: "https://www.matba3ty.store/", ga: { client: "1.1" } },
   };
   const request = buildRequest(platform, account, token, out)!;
   if (platform === "snapchat") request.url = request.url.replace("/events?", "/events/validate?");

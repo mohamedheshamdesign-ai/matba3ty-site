@@ -706,6 +706,8 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .figures-wide .figure { border: 1px solid var(--line); background: #fff; padding: 16px 18px; }
 .figure strong { font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .figures-wide .figure strong { font-size: 25px; }
+.overview-numbers .figure { border: 1px solid var(--line); background: #fff; }
+.overview-numbers ol { display: grid; gap: 6px; padding-inline-start: 20px; list-style: decimal; }
 .figure[data-tone="good"] strong { color: #0b6b4e; }
 .figure[data-tone="due"] strong { color: #9a3412; }
 .money-box { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }

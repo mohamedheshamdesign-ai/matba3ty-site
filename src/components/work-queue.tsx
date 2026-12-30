@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, CalendarClock, ClipboardList, FileCheck, FileText, MessageCircle, Tag } from "lucide-react";
 import { AdminLink } from "./admin-link";
+import { OverviewNumbers } from "./overview-numbers";
 import type { adminState } from "@/lib/admin";
 import { counted, egp, productsCount } from "@/lib/client";
 import type { ShopConfig } from "@/lib/schema";
@@ -261,6 +262,8 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           <small className="muted">الضغطة على واتساب استفسار للمتابعة، مش طلب مؤكد ولا بيع.</small>
         </section>
       )}
+      {!production && (finance || data.permissions.includes("marketing")) &&
+        <OverviewNumbers openProduct={config ? (id) => open("products", { id }) : undefined} />}
       {!work && !finance && <p>اختار القسم اللي محتاجه من قائمة الإدارة.</p>}
     </div>
   );

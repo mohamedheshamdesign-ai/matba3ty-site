@@ -6,10 +6,10 @@ import {ExplainerFinishing, ExplainerHowToOrder, ExplainerPrepareFile} from './e
 
 const FPS = 24;
 
-// Mohamed-approved prices only (cards + flyers). Flyers: no invented
-// turnaround — positioning line used instead.
+// Mohamed-approved prices only (cards + flyers). Flyers have no approved
+// time yet, so the line stays empty.
 const cardsAd = {productName: 'كروت شخصية', priceLine: 'من 200 جنيه · 100 كارت', turnaroundLine: 'تنفيذ 24–48 ساعة', ctaLine: 'اطلب على واتساب'};
-const flyersAd = {productName: 'فلاير', priceLine: 'من 250 جنيه · 100 فلاير', turnaroundLine: 'أسرع طباعة بدون تعقيد', ctaLine: 'اطلب على واتساب'};
+const flyersAd = {productName: 'فلاير', priceLine: 'من 250 جنيه · 100 فلاير', turnaroundLine: '', ctaLine: 'اطلب على واتساب'};
 
 const Root: React.FC = () => (
   <>

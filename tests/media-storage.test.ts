@@ -41,7 +41,7 @@ import { POST as move } from "../src/app/api/v1/admin/media/move/route";
 import { GET as serve } from "../src/app/api/v1/media/[id]/route";
 
 const files = new Map<string, { bytes: Buffer; mime: string }>();
-let server: Server, bucket = true, broken = false, downloads = 0;
+let server: Server, bucket = true, gone = "Bucket not found", broken = false, downloads = 0;
 const env = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY };
 
 beforeAll(async () => {
@@ -53,7 +53,7 @@ beforeAll(async () => {
     if (request.headers.authorization !== "Bearer fictional-key") return refuse(403, "Unauthorized");
     if (broken) return response.writeHead(500).end("down");
     const name = request.url!.replace("/storage/v1/object/store-media/", "");
-    if (!bucket) return refuse(404, "Bucket not found");
+    if (!bucket) return refuse(404, gone);
     if (request.method === "GET") {
       downloads++;
       const file = files.get(name);
@@ -75,7 +75,7 @@ const person = (role: Staff["role"], permissions: Staff["permissions"] = []) =>
   ({ id: randomUUID(), role, active: true, name: "Fictional person", username: role, permissions }) as unknown as Staff;
 let owner: Staff;
 beforeEach(() => {
-  files.clear(); bucket = true; broken = false; downloads = 0;
+  files.clear(); bucket = true; gone = "Bucket not found"; broken = false; downloads = 0;
   owner = person("owner");
   fixture.actor = owner;
   fixture.state = cleanProductionState() as State;
@@ -142,8 +142,8 @@ describe("a new upload", () => {
     expect((await body(part)).toString()).toBe("ftyp");
   });
 
-  it("is kept inside the shop's data while the storage place does not exist", async () => {
-    bucket = false;
+  it.each(["Bucket not found", "The related resource does not exist"])("is kept inside the shop's data while the storage place does not exist: %s", async (words) => {
+    bucket = false; gone = words;
     const saved = await send(await picture());
     expect(saved.status).toBe(201);
     const { id } = await saved.json();

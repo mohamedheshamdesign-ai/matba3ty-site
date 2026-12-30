@@ -45,7 +45,10 @@ export async function putMediaFile(scope: MediaScope, hash: string, bytes: Buffe
   try { client = supabase(); } catch { return false; }
   const { error } = await inTime(client.storage.from(mediaBucket).upload(file, bytes, { contentType: mime, upsert: true }));
   if (!error) return true;
-  if (/bucket not found/i.test(error.message)) return false;
+  // An upload has nothing else to miss, so "not found" is the bucket, however
+  // the service words it.
+  const { statusCode } = error as { statusCode?: string };
+  if (statusCode === "404" || statusCode === "NoSuchBucket" || /bucket not found/i.test(error.message)) return false;
   console.error("Storefront media upload failed", error.name);
   throw later();
 }

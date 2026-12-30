@@ -156,7 +156,7 @@ export const demoConfig: ShopConfig = configSchema.parse({
   discounts: [],
   settings: {
     shopName: "مطبعتي",
-    headline: "أسرع طباعة بدون تعقيد",
+    headline: "الطباعة من غير تعقيد",
     description:
       "كروت وفلايرات واستيكرز وتغليف وكل مطبوعات شغلك من مكان واحد. اختار منتجك واطلب على واتساب.",
     banner: "نسخة تجريبية — الأسعار والطلبات للتجربة فقط.",

@@ -119,6 +119,9 @@ describe("what the customer reads and sees", () => {
   it("keeps the owner's own home text and replaces only the seeded words", () => {
     expect(homeCopy("", "")).toEqual({ headline: SLOGAN, lead: LEAD });
     expect(homeCopy("اطبع كل حاجة من مكان واحد").headline).toBe(SLOGAN);
+    // The slogan before 30 December 2026: a stored copy of it follows the new one.
+    expect(homeCopy(" أسرع طباعة بدون تعقيد ").headline).toBe("الطباعة من غير تعقيد");
+    expect(homeCopy("أسرع طباعة في طنطا").headline).toBe("أسرع طباعة في طنطا");
     expect(homeCopy("كلام المالك", "وصف المالك")).toEqual({ headline: "كلام المالك", lead: "وصف المالك" });
   });
 

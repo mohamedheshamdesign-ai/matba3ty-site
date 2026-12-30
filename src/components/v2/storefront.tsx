@@ -764,7 +764,7 @@ type HomeSection = HomeContent["order"][number];
 const DEFAULT_ORDER: HomeSection[] = ["hero", "categories", "featured", "promo", "steps", "faq"];
 /** The second half of the headline takes the highlight colour. */
 function Headline({ text }: { text: string }) {
-  const [, first, second] = text.match(/^(.*?[.!؟،])\s+(\S.*)$/) ?? text.match(/^(.+?)\s+(بدون .+)$/) ?? [];
+  const [, first, second] = text.match(/^(.*?[.!؟،])\s+(\S.*)$/) ?? text.match(/^(.+?)\s+((?:بدون|من غير) .+)$/) ?? [];
   return second ? <>{first} <em>{second}</em></> : <>{text}</>;
 }
 

@@ -72,7 +72,7 @@ describe("quick wins 2026-12-20", () => {
     expect(store).toContain("{catalog.cartOpen && (");
     expect(store).not.toContain('className="mobile-track"');
     expect(store).toContain("trust-strip-list");
-    expect(read("src/lib/home-copy.ts")).toContain("أسرع طباعة بدون تعقيد");
+    expect(read("src/lib/home-copy.ts")).toContain("الطباعة من غير تعقيد");
     expect(store).not.toContain("موصى به");
   });
 

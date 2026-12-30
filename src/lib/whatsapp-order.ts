@@ -98,6 +98,8 @@ export interface WhatsAppProductOrder {
   quantity?: number;
   quantityLabel?: string;
   price?: number | null;
+  /** «يبدأ من 1200 جنيه للوحدة 80×200 سم», when only a starting price is shown. */
+  priceFrom?: string;
   /** True while owner prices are unverified: say so honestly. */
   preliminary?: boolean;
   sourceRef?: string;
@@ -149,7 +151,7 @@ export function buildWhatsAppProductMessage(order: WhatsAppProductOrder): string
   parts.push("");
   if (order.price !== null && order.price !== undefined && Number.isFinite(order.price))
     parts.push(...amounts(order.price, order.preliminary, order.summary));
-  else parts.push("*السعر:* محتاج تأكيد على واتساب");
+  else parts.push(`*السعر:* ${order.priceFrom ? `${order.priceFrom}، و` : ""}محتاج تأكيد على واتساب`);
   parts.push(order.design?.trim() ? `التصميم: ${order.design.trim()}.` : DESIGN_PLACEHOLDER);
   parts.push(...customerLines(order.customer));
   parts.push("", "برجاء تأكيد السعر النهائي وطريقة الدفع وموعد التسليم.");

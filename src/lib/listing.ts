@@ -397,6 +397,7 @@ export function quoteFormCatalog(catalog: PublicCatalog): PublicCatalog {
       saleMode: item.saleMode,
       customerChoices: item.customerChoices,
       combinationPrices: opening ? [opening] : [],
+      startingPriceUnit: item.startingPriceUnit,
     } as unknown as T;
   };
   return {

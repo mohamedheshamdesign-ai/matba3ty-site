@@ -433,12 +433,14 @@ export function ProductConfigurator({ catalog, product }: {
   const whatsapp = catalog.settings.whatsapp;
   // Another answer to the design question leaves its files out of the order.
   const sentFiles = design === "ready" ? files : [];
+  const startInfo = quoteMode ? startingPriceInfo(product) : null;
   const orderHref = whatsapp ? whatsappProductUrl(whatsapp, {
     productName: product.name,
     options: optionsText,
     quantity: hasQuantity && !product.listed ? quantity : undefined,
     quantityLabel: product.listed ? pack?.name : undefined,
     price,
+    priceFrom: startInfo ? `يبدأ من ${startInfo.price.toLocaleString("en-US")} جنيه ${startInfo.basis}` : undefined,
     preliminary,
     customer,
     summary,
@@ -515,7 +517,6 @@ export function ProductConfigurator({ catalog, product }: {
     }
   }
 
-  const startInfo = quoteMode ? startingPriceInfo(product) : null;
   const priceText = price !== null ? egp(price)
     : checking ? "جاري الحساب…"
     : quoteMode ? "عرض سعر حسب طلبك" : "السعر على واتساب";

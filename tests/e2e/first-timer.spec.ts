@@ -55,3 +55,21 @@ test("staff write where an order came from and why it was late, and it stays wri
     expect(refused.status()).toBe(400);
   } finally { await page.close(); }
 });
+
+test("a price nobody approved says so beside it, and an approved one does not", async ({ page }) => {
+  const words = async () => decodeURIComponent((await page.locator('.price-panel a[href*="wa.me"]').first().getAttribute("href"))!);
+  const { products, inquiries } = await (await page.request.get("/api/v1/catalog")).json();
+  const slug = (id: string) => [...products, ...inquiries].find((item: { id: string }) => item.id === id).slug;
+  const note = page.locator(".price-panel .price-note");
+  await page.goto(`/products/${slug("printing-stickers")}`);
+  await expect(note).toHaveText("سعر مبدئي، بنأكده معاك قبل الطباعة");
+  expect(await words()).toContain("الإجمالي المبدئي");
+  await page.goto(`/products/${slug("business-cards")}`);
+  await expect(page.locator(".price-panel .price")).toContainText("200");
+  await expect(note).toHaveCount(0);
+  expect(await words()).not.toContain("المبدئي");
+  // A product priced on request shows no price, so there is nothing to mark.
+  await page.goto(`/products/${slug("printing-roll-up")}`);
+  await expect(page.locator(".price-panel .price")).toBeVisible();
+  await expect(note).toHaveCount(0);
+});

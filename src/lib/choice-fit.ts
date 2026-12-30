@@ -65,8 +65,8 @@ const GROUP_TEXT: Record<string, { from: string; to: string }> = {
 const GROUP_NAME: Record<string, { from: string; to: string }> = {
   sides: { from: "وش / وش وضهر", to: "الطباعة" },
 };
-/** «مبدئي» belongs in the cart and the WhatsApp message only (owner rule),
- * and the first line repeats the sentence before it on many products. */
+/** «مبدئي» belongs beside an unapproved price, in the cart and in the WhatsApp
+ * message, never in a product's own text (owner, 30 December 2026), and the first line repeats the sentence before it on many products. */
 const DROPPED_LINES = [
   "اختار المواصفات والكمية وهيظهر السعر حسب اختيارك، والسعر مبدئي يُأكد على واتساب قبل التنفيذ.",
   "السعر مبدئي يُأكد على واتساب قبل التنفيذ.",

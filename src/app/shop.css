@@ -639,6 +639,7 @@ body:has(.consent-bar) :is(main, .footer) :is(a, button, input, select, textarea
 @media (min-width: 600px) { .file-check:has(canvas) { grid-template-columns: 180px 1fr; align-items: start; } }
 
 /* ---------- Printing time, paying and delivery ---------- */
+.price-note { font-size: 15px; color: var(--slate-600); }
 .lead-time { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--slate-600); }
 .lead-time svg { flex: none; color: var(--navy-800); }
 .lead-time strong { color: var(--navy-800); }

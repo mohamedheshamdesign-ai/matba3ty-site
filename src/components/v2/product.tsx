@@ -596,6 +596,7 @@ export function ProductConfigurator({ catalog, product }: {
             <strong>{quoteMode ? "السعر" : `إجمالي ${quantityText}`}</strong>
             <bdi className="price"><CountingPrice amount={price} text={priceText} /></bdi>
           </div>
+          {price !== null && preliminary && !answer?.failed && <p className="price-note">سعر مبدئي، بنأكده معاك قبل الطباعة</p>}
           <LeadTime product={product} categories={catalog.categories} />
           {price !== null && (
             <>

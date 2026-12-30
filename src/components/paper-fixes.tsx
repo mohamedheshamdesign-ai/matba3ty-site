@@ -44,15 +44,15 @@ export function PaperFixes({ config, apply }: {
             <tbody>
               {rows.map((fix) => (
                 <tr key={fix.key}>
-                  <td data-label="موافق"><input type="checkbox" checked={ticked.has(fix.key)} aria-label={`موافق على ورق ${fix.name}`}
+                  <td data-label="موافق"><input type="checkbox" checked={ticked.has(fix.key)} aria-label={`موافق على ${kind === "size" ? "مقاس" : "ورق"} ${fix.name}`}
                     onChange={(event) => tick([fix.key], event.target.checked)} /></td>
                   <td data-label="المنتج"><span>{fix.name}</span></td>
-                  <td data-label={headings[0]}><span>{kind === "stiff"
+                  <td data-label={headings[0]}><span>{kind !== "coated"
                     ? fix.price ? money(fix.price) : "من غير سعر"
                     : Number(fix.addition) > 0 ? `+ ${money(fix.addition!)}` : "من غير زيادة"}</span></td>
                   <td data-label="مكتوب دلوقتي"><span>{fix.from}</span></td>
                   <td data-label={headings[1]}>
-                    <select aria-label={`الورق الجديد في ${fix.name}`} value={paperOf(fix)}
+                    <select aria-label={`${kind === "size" ? "المقاس" : "الورق"} الجديد في ${fix.name}`} value={paperOf(fix)}
                       onChange={(event) => { setPapers({ ...papers, [fix.key]: event.target.value }); tick([fix.key], true); }}>
                       {fix.options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                     </select>
@@ -69,7 +69,7 @@ export function PaperFixes({ config, apply }: {
   return (
     <div className="pm-fixes">
       <div className="pm-launch">
-        <p>فيه منتجات ورقها محتاج موافقتك: <bdi>{fixes.length}</bdi></p>
+        <p>حاجات في الورق والمقاسات محتاجة موافقتك: <bdi>{fixes.length}</bdi></p>
         <button type="button" className="button secondary" aria-expanded={open} aria-controls="paper-fixes" onClick={() => setOpen(!open)}>
           {open ? "إخفاء" : "راجع الورق"}
         </button>
@@ -82,8 +82,11 @@ export function PaperFixes({ config, apply }: {
           {table("coated", "«كوشيه» من غير وزن",
             "اكتب وزنه لو عارفه، أو شيل الاختيار. الزيادة المكتوبة عليه بتفضل زي ما هي.",
             ["بيزوّد السعر", "هيبقى"])}
+          {table("size", "الصفحة بتفتح على مقاس غير بتاع السعر",
+            "السعر المكتوب بتاع المقاس الجديد، فخلّي الصفحة تفتح عليه. السعر نفسه مش هيتغيّر.",
+            ["بيبدأ من", "هتفتح على"])}
           <button type="button" className="button" disabled={!picks.length} onClick={() => apply(picks)}>
-            {`احفظ الورق (${picks.length})`}
+            {`احفظ اللي وافقت عليه (${picks.length})`}
           </button>
         </div>
       )}

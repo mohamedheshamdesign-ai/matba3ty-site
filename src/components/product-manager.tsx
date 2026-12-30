@@ -260,12 +260,12 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   const save: Save = (change, message, undo) => {
     // Editing a price approves it. That is said where it can be undone.
     const before = Array.isArray(change) ? undefined : config.products.find((item) => item.id === change.id);
-    const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && change.saleMode !== "quote" && isShown(change) &&
+    const approves = !Array.isArray(change) && !config.settings.pricesVerified && !isApprovedSlug(change.slug) && (change.saleMode !== "quote" || Number(change.startingPrice) > 0) && isShown(change) &&
       before && priceWords(before) !== priceWords(change);
     // A file can change many prices at once, and each of them is approved too.
     const moved = Array.isArray(change) && !config.settings.pricesVerified ? change.filter((item) => {
       const old = config.products.find((entry) => entry.id === item.id);
-      return isShown(item) && item.saleMode !== "quote" && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
+      return isShown(item) && (item.saleMode !== "quote" || Number(item.startingPrice) > 0) && !isApprovedSlug(item.slug) && (old ? priceWords(old) !== priceWords(item) : !item.seededPrice);
     }).length : 0;
     openAfter.current = session && (Array.isArray(change) ? session.original?.id : change.id);
     return send(() =>

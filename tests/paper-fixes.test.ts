@@ -88,3 +88,20 @@ it("saves for catalogue staff only, against the version they looked at", async (
   expect(papers(saved.state.config, "printing-menus").defaultValueId).toBe("heavy-paper-300");
   expect(saved.state.audit.at(-1)?.action).toBe("config.paper-fixes.applied");
 });
+
+it("offers the size the price is for as the opening one, and changes nothing before approval", () => {
+  const config = fresh(), rollUp = product(config, "printing-roll-up");
+  Object.assign(rollUp, { startingPrice: "1200", startingPriceUnit: "للوحدة 80×200 سم" });
+  const fix = suggestedPaperFixes(config).find((item) => item.key === "size:printing-roll-up")!;
+  expect(fix).toMatchObject({ from: "85 × 200 سم", suggested: "rollup-80x200", price: "1200" });
+  const { config: next, applied } = withPaperFixes(config, [{ key: fix.key, paper: fix.suggested }]);
+  expect(applied).toHaveLength(1);
+  const size = resolveCustomerChoices(next, product(next, "printing-roll-up")).find((group) => group.id === "roll-up-size")!;
+  expect(size.defaultValueId).toBe("rollup-80x200");
+  expect(size.values).toHaveLength(5);
+  expect(product(next, "printing-roll-up")).toMatchObject({ startingPrice: "1200", startingPriceUnit: "للوحدة 80×200 سم" });
+  expect(suggestedPaperFixes(next).some((item) => item.key === fix.key)).toBe(false);
+  expect(withPaperFixes(config, [{ key: fix.key, paper: "rollup-120x200" }]).applied).toHaveLength(0);
+  product(config, "printing-roll-up").startingPriceUnit = "للوحدة";
+  expect(suggestedPaperFixes(config).some((item) => item.kind === "size")).toBe(false);
+});

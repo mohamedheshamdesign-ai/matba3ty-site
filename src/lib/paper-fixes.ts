@@ -6,6 +6,7 @@
 // every other weight is confirmed on WhatsApp until it has a price of its own.
 import { resolveCustomerChoices, defaultChoiceGroups, type CustomerChoiceGroup } from "./customer-choices";
 import type { ShopConfig } from "./schema";
+import { choiceOfSize } from "./size-guide";
 
 type Product = ShopConfig["products"][number];
 
@@ -41,9 +42,10 @@ export const paperWeight = (label: string): number | null =>
   Number(label.match(/(\d{2,3})\s*(?:جرام|جم)/)?.[1]) || null;
 
 export interface PaperFix {
-  /** `stiff:<product>` or `coated:<product>`. */
+  /** `stiff:<product>`, `coated:<product>` or `size:<product>`. */
   key: string;
-  kind: "stiff" | "coated";
+  /** «size»: the page opens on a size other than the one the price is for. */
+  kind: "stiff" | "coated" | "size";
   id: string;
   name: string;
   /** What the customer is offered today. */
@@ -69,9 +71,25 @@ function priceOfHundred(config: ShopConfig, product: Product): string {
   return prices.length ? String(Math.min(...prices)) : "";
 }
 
+/** A typed price that names a size speaks for that size alone, so it is the one
+ * the product should open on. */
+function openingSize(config: ShopConfig, product: Product): PaperFix | undefined {
+  if (product.combinationPrices.length || !(Number(product.startingPrice) > 0)) return;
+  for (const group of resolveCustomerChoices(config, product)) {
+    const priced = group.values.find((value) => value.id === choiceOfSize(group.values, product.startingPriceUnit));
+    const now = group.values.find((value) => value.id === group.defaultValueId);
+    if (priced && now && priced !== now) return {
+      key: `size:${product.id}`, kind: "size", id: product.id, name: product.name, from: now.label, price: product.startingPrice, suggested: priced.id,
+      options: [{ id: priced.id, label: priced.label }],
+    };
+  }
+}
+
 export function suggestedPaperFixes(config: ShopConfig): PaperFix[] {
   const fixes: PaperFix[] = [];
   for (const product of config.products) {
+    const opening = openingSize(config, product);
+    if (opening) fixes.push(opening);
     const assignment = product.customerChoices.find((item) => item.groupId === OFFICE);
     const group = assignment && resolveCustomerChoices(config, product).find((item) => item.id === OFFICE);
     if (!assignment || !group) continue;
@@ -116,6 +134,11 @@ export function withPaperFixes(config: ShopConfig, picks: { key: string; paper: 
   for (const fix of applied) {
     const paper = wanted.get(fix.key)!;
     const product = next.products.find((item) => item.id === fix.id)!;
+    if (fix.kind === "size") {
+      const group = resolveCustomerChoices(next, product).find((item) => item.values.some((value) => value.id === paper))!;
+      product.customerChoices.find((item) => item.groupId === group.id)!.defaultValueId = paper;
+      continue;
+    }
     const index = product.customerChoices.findIndex((item) => item.groupId === OFFICE);
     if (fix.kind === "stiff") {
       const groupId = STIFF[fix.id];

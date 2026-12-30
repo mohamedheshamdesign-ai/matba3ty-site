@@ -24,27 +24,28 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
   /** Approve the shown prices of these products, or take one back. */
   approvePrices?: (productIds: string[], approved: boolean) => void;
 }) {
-  const { priced, missing, quote, blocked, states } = useMemo(() => priceApprovalSummary(config), [config]);
+  const { priced, starts, missing, quote, blocked, states } = useMemo(() => priceApprovalSummary(config), [config]);
   const verified = states.policyApproved;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<State | "">("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
   const rows = useMemo(() => [
-    ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, note: reason, again: false })),
-    ...priced.map(({ product, price, automatic }) => {
+    ...missing.map(({ product, reason }) => ({ product, state: "missing" as State, price: undefined, unit: "", note: reason, again: false })),
+    ...priced.map(({ product, price, automatic, quantity }) => {
       const approved = isPriceApproved(product, { pricesVerified: verified });
       // Approved before the figure was kept, or its figure moved since: the
       // customer does not see it as approved until someone approves it again.
       const again = approved && !verified && !isApprovedSlug(product.slug) && !approvedStart(config, product);
       return {
-        product, price, again, state: (approved ? "approved" : "waiting") as State,
+        product, price, unit: quantity === 1 ? "للقطعة" : quantity ? `لعدد ${quantity} قطعة` : "", again, state: (approved ? "approved" : "waiting") as State,
         note: again ? "اعتمده تاني عشان يظهر للعميل معتمد." : automatic ? "بيتحسب لوحده من اختيارات العميل" : "",
       };
     }),
-    ...quote.map((product) => ({ product, state: "quote" as State, price: undefined, note: "", again: false })),
+    ...starts.map(({ product, price, unit, approved }) => ({ product, price, unit, state: (approved ? "approved" : "waiting") as State, note: "بعرض سعر، والعميل بيشوف «يبدأ من»", again: false })),
+    ...quote.filter((product) => !starts.some((item) => item.product === product)).map((product) => ({ product, state: "quote" as State, price: undefined, unit: "", note: "", again: false })),
   ].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.product.name.localeCompare(b.product.name, "ar")),
-  [missing, priced, quote, verified, config]);
+  [missing, priced, starts, quote, verified, config]);
 
   if (!states.activeProducts)
     return <p className="admin-empty" role="status">لسه مفيش منتجات ظاهرة في المتجر. <button type="button" className="text-link" onClick={() => openProduct()}>افتح المنتجات</button> وانشر أول منتج، وسعره هيظهر هنا.</p>;
@@ -107,11 +108,11 @@ export function PriceCenter({ config, busy = false, openProduct, openSettings, a
         <table className="admin-table price-table">
           <thead><tr><th>المنتج</th><th>بيبدأ من</th><th>الحالة</th><th><span className="sr-only">إجراءات</span></th></tr></thead>
           <tbody>
-            {visible.map(({ product, price, state, note, again }) => (
+            {visible.map(({ product, price, unit, state, note, again }) => (
               <tr key={product.id}>
                 <td data-label="المنتج"><span className="price-name">{waiting.length > 1 && state === "waiting" && <input type="checkbox" aria-label={`اختار ${product.name}`} checked={picked.has(product.id)} disabled={busy}
                   onChange={(event) => pick(product.id, event.target.checked)} />}<span><button type="button" className="cell-link" onClick={() => openProduct(product.id)}>{product.name}</button>{note && <small className="lead-when">{note}</small>}</span></span></td>
-                <td data-label="بيبدأ من">{price === undefined ? "—" : <strong><bdi>{egp(price)}</bdi></strong>}</td>
+                <td data-label="بيبدأ من">{price === undefined ? "—" : <span><strong><bdi>{egp(price)}</bdi></strong>{unit && <small className="lead-when">{unit}</small>}</span>}</td>
                 <td data-label="الحالة"><span className={`price-center-status${state === "approved" ? " ok" : state === "quote" ? "" : " pending"}`}>{stateNames[state]}</span></td>
                 <td className="cell-action">
                   {state === "waiting" && approvePrices && <button type="button" className="button" disabled={busy} aria-label={`اعتمد سعر ${product.name}`} onClick={() => approvePrices([product.id], true)}>اعتمد</button>}

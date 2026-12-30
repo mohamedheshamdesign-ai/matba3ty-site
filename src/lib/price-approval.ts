@@ -6,7 +6,8 @@
 // - automatic pricing: the engine computes a valid (> 0) price for at
 //   least one real choice combination;
 // - fixed pricing: a priced combination, pack, or declared starting price.
-// Quote-mode products never block approval. While any visible detailed
+// Quote-mode products never block approval. Those that show «يبدأ من» still
+// wait for the owner's word on that figure, and are counted with the rest. While any visible detailed
 // product is unpriced, prices cannot be approved (server-enforced).
 //
 // Three price states, counted the same way everywhere in the dashboard
@@ -65,7 +66,9 @@ export interface PriceStates {
 }
 
 export interface PriceApprovalSummary {
-  priced: { product: Product; price: number; automatic: boolean }[];
+  priced: { product: Product; price: number; automatic: boolean; quantity?: number }[];
+  /** Quote products whose «يبدأ من» price customers see. Also in `quote`. */
+  starts: { product: Product; price: number; unit: string; approved: boolean }[];
   quote: Product[];
   missing: { product: Product; reason: string }[];
   /** True while approval must stay locked. */
@@ -83,7 +86,7 @@ export const speakingPacks = (product: Product) =>
 
 /** The price the customer sees first, worked out like the product page does. */
 export function shownStart(config: ShopConfig, product: Product) {
-  if (product.saleMode === "quote") return null;
+  if (product.saleMode === "quote") return startingPriceInfo({ ...product, customerChoices: undefined, combinationPrices: [] });
   const combinationPrices = product.pricingMode === "auto" ? autoCombinationPrices(config, product).entries : product.combinationPrices;
   return startingPriceInfo({
     ...product,
@@ -104,12 +107,16 @@ export function approvedStart(config: ShopConfig, product: Product) {
 export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const priced: PriceApprovalSummary["priced"] = [];
   const quote: Product[] = [];
+  const starts: PriceApprovalSummary["starts"] = [];
   const missing: PriceApprovalSummary["missing"] = [];
   // Everything a customer can see, whether or not direct sale is open.
   const active = config.products.filter((item) => item.active || item.inquiries);
   for (const product of active) {
     if (product.saleMode === "quote") {
       quote.push(product);
+      const start = shownStart(config, product);
+      // Only the exact figure somebody approved counts as approved.
+      if (start) starts.push({ product, price: start.price, unit: start.basis, approved: config.settings.pricesVerified || !!approvedStart(config, product) });
       continue;
     }
     if (product.pricingMode === "auto") {
@@ -127,7 +134,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       packs: speakingPacks(product),
       customerChoices: resolveCustomerChoices(config, product),
     });
-    if (info) priced.push({ product, price: info.price, automatic: false });
+    if (info) priced.push({ product, price: info.price, automatic: false, quantity: info.quantity });
     else
       missing.push({
         product,
@@ -137,6 +144,7 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const policyApproved = Boolean(config.settings.pricesVerified);
   const preliminary = priced.filter(({ product }) =>
     !isPriceApproved(product, { pricesVerified: policyApproved })).length;
+  const startsWaiting = starts.filter((item) => !item.approved).length;
   const papersUnpriced = config.papers.filter(
     (paper) => Number(paper.pricePerUnit) <= 0,
   ).length;
@@ -146,9 +154,9 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
   const states: PriceStates = {
     activeProducts: active.length,
     base: {
-      shown: priced.length,
-      approved: priced.length - preliminary,
-      preliminary,
+      shown: priced.length + starts.length,
+      approved: priced.length - preliminary + starts.length - startsWaiting,
+      preliminary: preliminary + startsWaiting,
     },
     technical: {
       papersUnpriced,
@@ -177,9 +185,9 @@ export function priceApprovalSummary(config: ShopConfig): PriceApprovalSummary {
       quote: quote.length,
     },
     policyApproved,
-    needsAttention: missing.length + preliminary,
+    needsAttention: missing.length + preliminary + startsWaiting,
   };
-  return { priced, quote, missing, blocked: missing.length > 0, states };
+  return { priced, starts, quote, missing, blocked: missing.length > 0, states };
 }
 
 /** One headline for the price state, identical on the home action card,

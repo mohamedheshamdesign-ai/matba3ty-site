@@ -27,7 +27,7 @@ test("an order or an offer that is still being written is not lost in silence", 
     await staff.goto("/admin");
     // Looking at an offer is not writing one.
     let quote = await openQuote(staff, number);
-    await quote.click({ position: { x: 5, y: 5 } });
+    await quote.getByLabel(/إجمالي العرض شامل التسليم/).click();
     expect(await reloadAsks(staff)).toBe(false);
     quote = await openQuote(staff, number);
     await quote.getByLabel(/إجمالي العرض شامل التسليم/).fill("900");
@@ -36,15 +36,15 @@ test("an order or an offer that is still being written is not lost in silence", 
     // A catalogue order stays open behind another page.
     await openSection(staff, "pos");
     const choose = staff.getByRole("group", { name: "نوع الطلب" });
-    const name = staff.locator("#main input[name=name]:visible, #main input[autocomplete=name]:visible").first();
-    if (await choose.isVisible() && await name.isVisible()) {
-      await name.fill("عميل تجريبي");
-      await openSection(staff, "leads");
-      await openSection(staff, "pos");
-      await expect(name).toHaveValue("عميل تجريبي");
-      await choose.getByRole("button", { name: "بسعر متفق عليه" }).click();
-      await answer(staff);
-    }
+    const paper = staff.getByRole("radio", { name: /^350 جرام/ });
+    await expect(choose).toBeVisible();
+    await staff.getByRole("group", { name: "ورق الكروت" }).getByText("350 جرام").click();
+    await expect(paper).toBeChecked();
+    await openSection(staff, "leads");
+    await openSection(staff, "pos");
+    await expect(paper).toBeChecked();
+    await choose.getByRole("button", { name: "بسعر متفق عليه" }).click();
+    await answer(staff);
     const form = staff.getByRole("form", { name: "طلب جديد" });
     await form.getByLabel("اسم العميل").fill("عميل تجريبي");
     expect(await reloadAsks(staff)).toBe(true);

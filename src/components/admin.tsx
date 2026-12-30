@@ -1066,7 +1066,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
                     openOrder={({ number, id }) => { clearWritten(); open("orders", { search: number, id }); }}
                     openQuote={(number) => { clearWritten(); open("quotations", { search: number }); }} />
                 </div>
-              : <div onInput={() => setQuickTouched(true)}><QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) { setRepeated(undefined); setQuickTouched(false); } }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} /></div>}
+              : <div onInput={(event) => { if ((event.target as HTMLInputElement).type !== "search") setQuickTouched(true); }}><QuickOrder key={`${data.person.id}:${repeated?.id ?? ""}`} repeated={repeated} clearSource={() => { if (accessEpoch === accessVersion.current) { setRepeated(undefined); setQuickTouched(false); } }} onPending={(next) => { if (accessEpoch === accessVersion.current) setPendingSale(next); }} catalog={data.salesCatalog} refresh={requireRefresh} openSection={(section) => open(section)} /></div>}
           </div>
         )}
         {tab === "customers" && can('orders') && <CustomerList key={arrivals} openPhone={target?.search} orders={data.orders} quotes={data.quotations} open={open}

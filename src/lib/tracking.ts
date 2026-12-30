@@ -76,6 +76,7 @@ export function publishProof(
   file.orderId = order.id;
   if (order.job) order.job = { ...order.job, checked: false, version: order.job.version + 1 };
   order.proof = { id: file.id, sentAt: new Date().toISOString() };
+  order.steps = { ...order.steps, proof: order.steps?.proof ?? order.proof.sentAt };
   audit(state, actor.name, "proof.sent", `${order.number} ${file.id}`);
   return { ok: true };
 }

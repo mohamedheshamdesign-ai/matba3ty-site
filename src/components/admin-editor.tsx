@@ -223,6 +223,7 @@ export function Editor({
         ["الدفع والاستلام", ["paymentNote", "deliveryNote", "reprintNote", "replyTime"]],
         ["التواصل (اللي تسيبه فاضي مش بيظهر للعميل)", ["hours", "phone", "mapUrl", "registration"]],
         ["الطلبات والسياسات", ["policyNote", "artworkNote", "quoteRequestsEnabled"]],
+        ["متابعة العملاء بعد التسليم", ["followAfterDays", "followAgainDays"]],
         ["الأسعار", ["minimumOrder", "freeShippingFrom", "minJobPrice", "roundingStep", "pricesVerified"]],
       ];
       const grouped = new Set(groups.flatMap(([, keys]) => keys));

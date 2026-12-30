@@ -79,6 +79,8 @@ export const fieldLabels: Record<string, string> = {
   transferEnabled: "تفعيل التحويل اليدوي",
   minimumOrder: "أقل طلب بالجنيه (صفر = مفيش حد أدنى)",
   freeShippingFrom: "الشحن مجاني للطلبات من كام جنيه (صفر = مفيش شحن مجاني)",
+  followAfterDays: "نسأل العميل «وصلك تمام؟» بعد التسليم بكام يوم",
+  followAgainDays: "نفكّره يطبع تاني بعد التسليم بكام يوم (42 = 6 أسابيع)",
   minJobPrice: "أقل سعر طباعة للصنف (صفر = مفيش حد أدنى)",
   roundingStep: "تقريب السعر لأقرب (صفر أو واحد = من غير تقريب)",
   pricesVerified: "اعتماد الأسعار بعد المراجعة",

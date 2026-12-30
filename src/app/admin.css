@@ -896,3 +896,10 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 .size-list .pm-row { justify-content: space-between; min-height: 44px; }
 .size-none { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .size-none input { width: 22px; height: 22px; accent-color: var(--navy, #172039); }
+
+/* Small facts on an order, and customers worth a message after delivery. */
+.order-trouble { display: flex; flex-wrap: wrap; gap: 8px; }
+.check-line { display: inline-flex; align-items: center; gap: 10px; width: fit-content; min-height: 44px; font-weight: 700; }
+.check-line input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.run-sources { max-width: 520px; margin: 0; padding: 0; list-style: none; }
+.run-sources li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 80px; align-items: baseline; gap: 10px; padding-block: 9px; border-top: 1px solid var(--line); }

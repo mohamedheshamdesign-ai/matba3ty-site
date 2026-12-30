@@ -44,7 +44,9 @@ export function fixPackName(name: string): string {
     .replace(/\s+/g, " ").trim();
 }
 
-export function fixImageAlt(alt: string | undefined): string | undefined {
+/** «استيكر مطبوعة من مطبعتي في مصر» was written by a template that knew neither
+ * the word's gender nor whether the name already said it. */
+export function fixImageAlt(alt: string | undefined, name = ""): string | undefined {
   if (!alt) return alt;
   let fixed = fixProductName(alt);
   fixed = fixed.replace(/مطبوعة مطبوعة/g, "مطبوعة").replace(/مطبوع مطبوع/g, "مطبوع");
@@ -53,6 +55,11 @@ export function fixImageAlt(alt: string | undefined): string | undefined {
   fixed = fixed.replace(/\s*بجودة عالية(?=\s|$)/g, "");
   // Design services are not «مطبوعة»: «تصميم لوجو مطبوعة بجودة عالية» reads wrong.
   fixed = fixed.replace(/^(تصميم [^—]*?)\s+مطبوعة(?=\s|—|$)/, "$1");
+  const made = /^([^—،]+?) من مطبعتي(?: في مصر)?$/.exec(fixed);
+  if (made) {
+    const plain = made[1].replace(/(\s+مطبوع(ة|ات)?)+$/, ""), own = fixProductName(name);
+    fixed = `${own.startsWith(plain) ? own : plain} من مطبعتي`;
+  }
   return fixed;
 }
 

@@ -6,7 +6,8 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { DesignFileLinks } from "./design-file-links";
-import { api, egp, uploadFile, UnconfirmedResponse } from "@/lib/client";
+import { api, egp, normalizePhone, uploadFile, UnconfirmedResponse } from "@/lib/client";
+import { customerSources, type CustomerSource } from "@/lib/customer-source";
 import { shopDay } from "@/lib/books";
 import { GOVERNORATES } from "@/lib/governorates";
 import { plainNumber } from "@/lib/number-input";
@@ -56,9 +57,11 @@ function firstLines({ quote, lead, repeat }: StaffStart): Line[] {
   })] : [];
 }
 
-export function StaffOrder({ start, products, refresh, close, done, openOrder, openQuote }: {
+export function StaffOrder({ start, products, phones, refresh, close, done, openOrder, openQuote }: {
   start: StaffStart;
   products: { id: string; name: string }[];
+  /** Customers who ordered before, so the source starts as «عميل رجع». */
+  phones: string[];
   refresh: () => Promise<unknown>;
   /** Leaves this form empty again. */
   close: () => void;
@@ -88,6 +91,9 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
   const [design, setDesign] = useState<DesignState | "">(quote?.items.some((item) => item.files.length) || lead?.files?.length ? "received" : "");
   const [due, setDue] = useState("");
   const [notes, setNotes] = useState(lead?.notes ?? "");
+  const [source, setSource] = useState<CustomerSource | "">(lead?.cameFrom ?? "");
+  const before = !source && !!phone && phones.some((item) => normalizePhone(item) === normalizePhone(phone));
+  const cameFrom = source || (before ? "returning" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<Saved>();
@@ -135,7 +141,7 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
       const body: StaffOrderInput = {
         key, leadId: lead?.id, quote: quote && { number: quote.number, version: quote.version },
         customer: { name, phone, address: delivery === "pickup" ? "" : address }, governorate,
-        delivery, shipping: delivery === "paid" ? shipping || "0" : "0", discount: discount || "0", deposit, due, design: design as DesignState, notes, lines: items,
+        delivery, shipping: delivery === "paid" ? shipping || "0" : "0", discount: discount || "0", deposit, due, design: design as DesignState, cameFrom: cameFrom || undefined, notes, lines: items,
       };
       const result = await api<Saved>("admin/orders/staff", body);
       done();
@@ -195,6 +201,11 @@ export function StaffOrder({ start, products, refresh, close, done, openOrder, o
             </select></label>
           {!asQuote && delivery !== "pickup" && <label className="field">العنوان بالتفصيل
             <input required minLength={10} maxLength={500} placeholder="المنطقة، الشارع، رقم العمارة والدور" value={address} onChange={(event) => setAddress(event.target.value)} /></label>}
+          {!asQuote && <label className="field">عرفنا منين؟
+            <select value={cameFrom} onChange={(event) => setSource(event.target.value as CustomerSource)}>
+              {!cameFrom && <option value="">اختار لو تعرف</option>}
+              {Object.entries(customerSources).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select></label>}
         </div>
       </fieldset>
 

@@ -36,6 +36,14 @@ export interface Order {
   design?: import("./order-status").DesignState;
   /** What the customer agreed to pay first. Money received is in `payments`. */
   deposit?: string;
+  /** Where the customer came from, as staff wrote it or the link said it. */
+  cameFrom?: import("./customer-source").CustomerSource;
+  /** Days of the first steps; the later ones are in `history`. */
+  steps?: { lead?: string; design?: string; proof?: string };
+  /** Why it went out late or was printed twice. */
+  trouble?: import("./customer-source").Trouble;
+  /** When staff finished each message after delivery. */
+  followed?: { first?: string; again?: string };
   /** Hashes of private codes given after the first one. */
   moreTokenHashes?: string[];
   demoPayment?: DemoOutcome;
@@ -130,6 +138,8 @@ export interface State {
   media?: import("./store-media").StoreMedia[];
   quotations?: Quotation[];
   whatsappLeads?: import("./whatsapp-leads").WhatsAppLead[];
+  /** Phones of customers who asked for no messages. */
+  noMessages?: string[];
   /** Hashed codes that open an account when its phone is lost. */
   recoveryCodes?: import("./account-security").RecoveryCodes[];
   /** Where each account signed in from lately. */
@@ -256,9 +266,18 @@ function normalizeState(state: State): State {
     state.quotations = [];
   if (state.whatsappLeads !== undefined && !Array.isArray(state.whatsappLeads))
     state.whatsappLeads = [];
-  for (const key of ["expenses", "materials", "rollRates"] as const)
+  for (const key of ["expenses", "materials", "rollRates", "noMessages"] as const)
     if (state[key] !== undefined && !Array.isArray(state[key])) state[key] = [];
   state.config = normalizeStoredConfig(state.config);
+  return state;
+}
+
+/** Imported sample products came with one long description for each price. Once
+ * a product has its own choices that description contradicts them, so the demo
+ * lets it go. The public shop holds none. */
+function withoutOldPacks(state: State): State {
+  if (isDemo()) for (const product of state.config.products)
+    if (product.packs.length && product.customerChoices.length) Object.assign(product, { listed: false, packs: [] });
   return state;
 }
 
@@ -289,7 +308,7 @@ async function loadStateFresh(): Promise<{ value: State; revision: number }> {
   const { value, revision } = await (isDemo() ? withDemoSnapshot(loadVersioned) : loadVersioned());
   const state = isPrelaunch() && isEmptyProductionBaseline(value)
     ? { ...value, ...cleanProductionState() } : value;
-  return { value: normalizeState(state), revision };
+  return { value: withoutOldPacks(normalizeState(state)), revision };
 }
 /** The stored revision alone, without the whole document. Unknown on any
  * doubt: the caller then reads everything. */
@@ -377,7 +396,7 @@ export function mutate<T>(
         const current = await loadVersioned();
         if (isPrelaunch() && isEmptyProductionBaseline(current.value))
           current.value = { ...current.value, ...cleanProductionState() };
-        normalizeState(current.value);
+        withoutOldPacks(normalizeState(current.value));
         const result = await operation(current.value);
         // Cap append-only history inside the single state document.
         current.value.priceHistory = compactHistory(current.value.priceHistory.slice(-50));

@@ -159,6 +159,7 @@ export function stagingFixtures(owner: Staff): { state: State; objects: StagingO
     const proof = artwork(digest(actor.id), "proof", size.width, size.height);
     publishProof(state, order.id, proof.id, actor);
     order.proof!.sentAt = time(state.audit.length - 1);
+    order.steps = { proof: order.proof!.sentAt };
     audit(state, "staging", "notification.preview", `${number} · المعاينة جاهزة · لم يُرسل إشعار`);
     const decisionAt = time();
     customerAction(state, {

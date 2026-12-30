@@ -1,5 +1,5 @@
 import { expect, test } from "./staff-fixture";
-import { answer, openSection } from "./helpers";
+import { answer, awake, openSection } from "./helpers";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -95,9 +95,13 @@ test("another product opens over this one, unsaved work is asked about, and savi
   const editor = page.getByTestId("product-editor"), title = editor.locator(".pe-title h2");
   const open = async (words: string) => {
     if (await page.locator(".admin-jump-open").isVisible()) await page.locator(".admin-jump-open").click();
-    await page.getByRole("combobox", { name: "ابحث في الداشبورد" }).fill(words);
+    const box = page.getByRole("combobox", { name: "ابحث في الداشبورد" });
+    await awake(box);
+    await box.fill(words);
+    await expect(box).toHaveValue(words);
     await page.getByRole("option").first().click();
   };
+  await expect(title).not.toBeEmpty();
   const cards = await title.innerText();
   await open("flyers");
   await expect(page).toHaveURL(/\/admin\/products\/flyers$/);

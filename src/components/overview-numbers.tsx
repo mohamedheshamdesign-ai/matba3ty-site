@@ -4,10 +4,12 @@
 // who asked, and what became an order. A number without enough behind it says
 // so instead of looking like a result.
 import { useEffect, useState } from "react";
-import { api } from "@/lib/client";
+import { api, counted } from "@/lib/client";
 import type { OverviewNumbers as Numbers } from "@/lib/shop-counts";
 import { AdminLink } from "./admin-link";
 import { Figure, showDay } from "./money";
+import { customerSources } from "@/lib/customer-source";
+import { ENOUGH_ORDERS, runSteps, type RunNumbers } from "@/lib/order-run";
 
 const periods = { 7: "آخر 7 أيام", 30: "آخر 30 يوم", 90: "آخر 90 يوم" } as const;
 type Days = keyof typeof periods;
@@ -47,6 +49,7 @@ export function OverviewNumbers({ openProduct }: { openProduct?: (id: string) =>
               : "النسبة هي طلبات واتساب مقسومة على الزيارات."}
           {data.countedFrom && ` العدّ بدأ يوم ${showDay(data.countedFrom)}.`}
         </p>
+        <Run run={data.run} />
         {!!data.products.length && <details className="home-details">
           <summary><span>أكتر منتجات اتفتحت</span></summary>
           <ol className="home-details-body">{data.products.map((product) => <li key={product.id}>
@@ -55,4 +58,31 @@ export function OverviewNumbers({ openProduct }: { openProduct?: (id: string) =>
       </>}
     </section>
   );
+}
+
+const spell = (hours: number) => hours < 24 ? counted(hours, "ساعة", "ساعتين", "ساعات", "ساعة") : counted(Math.round(hours / 24), "يوم", "يومين", "أيام", "يوم");
+/** «3 من 4», and a percentage only once there are enough orders behind it. */
+const share = (part: number, all: number) => !all ? "—" : all < ENOUGH_ORDERS ? `${part} من ${all}` : `${Math.round(part / all * 100)}%`;
+
+/** How the work itself runs, each number beside the period before it. */
+function Run({ run }: { run: RunNumbers }) {
+  const { before, slowest, sources } = run;
+  return <>
+    <h3>شغل المطبعة</h3>
+    <div className="figures">
+      <Figure label="سليمة وفي ميعادها" value={share(run.good, run.judged)}><small>قبلها: {share(before.good, before.judged)}</small></Figure>
+      <Figure label="عميل قديم أو ترشيح" value={share(run.known, run.orders)}><small>قبلها: {share(before.known, before.orders)}</small></Figure>
+      <Figure label="أبطأ خطوة آخر 7 أيام" value={slowest ? spell(slowest.hours) : "—"}>
+        <small>{slowest ? `${runSteps[slowest.step]} (${counted(slowest.orders, "طلب واحد", "طلبين", "طلبات", "طلب")})` : "لسه مفيش خطوات كفاية"}</small></Figure>
+    </div>
+    {run.noDay > 0 && <p className="muted">{counted(run.noDay, "طلب واحد اتسلّم", "طلبين اتسلّموا", "طلبات اتسلّمت", "طلب اتسلّموا")} من غير ميعاد مكتوب، فمش محسوبين في «سليمة وفي ميعادها».</p>}
+    {!!sources.length && <>
+      <h4>الطلبات جت منين</h4>
+      <ul className="run-sources">{sources.map((row) => <li key={row.id}>
+        <span>{row.id ? customerSources[row.id] : "مش مكتوب"}</span>
+        <strong>{row.orders}{run.orders >= ENOUGH_ORDERS && ` (${Math.round(row.orders / run.orders * 100)}%)`}</strong>
+        <small>قبلها: {row.before}</small>
+      </li>)}</ul>
+    </>}
+  </>;
 }

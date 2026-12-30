@@ -371,6 +371,9 @@ export const settingsSchema = z.object({
     z.literal(10),
     z.literal(25),
   ]),
+  /** Days after delivery before a customer shows under «محتاجين متابعة». */
+  followAfterDays: z.number().int().min(1).max(30).default(2),
+  followAgainDays: z.number().int().min(14).max(365).default(42),
   pricesVerified: z.boolean(),
 });
 export const configSchema = z

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { audit, mutate, type State } from "./storage";
 import { leadFinished, whatsappLeadStatuses, type WhatsAppLeadStatus } from "./lead-status";
 import { orderCodePattern } from "./order-code";
+import type { CustomerSource } from "./customer-source";
 import type { ShopConfig, Staff } from "./schema";
 import { currentStaff, HttpError, sameHash } from "./security";
 import { cartSummary, type CouponAnswer, type DeliveryAnswer } from "./cart-summary";
@@ -65,6 +66,8 @@ export interface WhatsAppLead {
   orderRef?: string;
   /** Full UTM source detail captured on landing. */
   source?: string;
+  /** Written by staff when the link does not say it. */
+  cameFrom?: CustomerSource;
   /** External referrer that brought the customer (origin + path). */
   referrer?: string;
   /** Browser path at the click. */
@@ -238,5 +241,15 @@ export async function updateWhatsAppLeadStatus(
     if (!lead) throw new HttpError(404, "طلب الواتساب ده مش موجود.");
     lead.status = status;
     audit(state, person.name, "whatsapp.lead.status", `${id}:${status}`);
+  });
+}
+
+export async function setLeadSource(actor: Staff, id: string, cameFrom: CustomerSource): Promise<void> {
+  await mutate((state) => {
+    const person = currentStaff(state.staff, actor, "leads", state.authChanges);
+    const lead = (state.whatsappLeads ?? []).find((item) => item.id === id);
+    if (!lead) throw new HttpError(404, "طلب الواتساب ده مش موجود.");
+    lead.cameFrom = cameFrom;
+    audit(state, person.name, "whatsapp.lead.source", `${id}:${cameFrom}`);
   });
 }

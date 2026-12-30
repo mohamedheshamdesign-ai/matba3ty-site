@@ -39,9 +39,14 @@ describe("quick wins 2026-12-20", () => {
     expect(fixProductName("فيليكس ( بانر مضئ )")).toBe("فليكس (بانر مضيء)");
     expect(fixProductName("اكلاشيهات (أختام)")).toBe("أكلاشيهات (أختام)");
     expect(fixImageAlt("علب مطبوعة مطبوعة بجودة عالية من مطبعتي في مصر"))
-      .toBe("علب مطبوعة من مطبعتي في مصر");
+      .toBe("علب من مطبعتي");
+    // The owner's own wording: no adjective whose gender can be wrong.
+    expect(fixImageAlt("علب مطبوعة مطبوعة من مطبعتي", "علب مطبوعة")).toBe("علب مطبوعة من مطبعتي");
+    expect(fixImageAlt("استيكر مطبوعة من مطبعتي في مصر", "استيكر")).toBe("استيكر من مطبعتي");
+    expect(fixImageAlt("منيو مطبوعة من مطبعتي في مصر", "منيو")).toBe("منيو من مطبعتي");
+    expect(fixImageAlt("كروت سودا على ترابيزة خشب", "كروت")).toBe("كروت سودا على ترابيزة خشب");
     expect(arabicImageAlt("تصميم لوجو")).not.toContain("مطبوعة");
-    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة من مطبعتي في مصر");
+    expect(arabicImageAlt("علب مطبوعة")).toBe("علب مطبوعة من مطبعتي");
   });
 
   it("WhatsApp product message asks about the artwork", () => {

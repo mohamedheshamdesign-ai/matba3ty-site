@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { shopDay } from "./books";
+import { runNumbers } from "./order-run";
 import { reviewOnly } from "./prelaunch";
 import { isDemo, supabase, type State } from "./storage";
 
@@ -75,6 +76,7 @@ export function overviewNumbers(state: Kept, counts: CountRow[] | null, days: nu
     orders: state.orders.filter((order) => !reviewOnly(order) && order.status !== "cancelled" && inside(order.createdAt)).length,
     /** Requests for every hundred visits. Null while visits are too few. */
     conversion: visits !== null && visits >= ENOUGH_VISITS ? Math.round(since / visits * 1000) / 10 : null,
+    run: runNumbers(state, days, now),
     products: [...views].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([slug, hits]) => ({ id: bySlug.get(slug)!.id, name: bySlug.get(slug)!.name, hits })),
   };
 }

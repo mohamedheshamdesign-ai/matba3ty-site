@@ -19,6 +19,9 @@ import { homeEditor } from "./home-publishing";
 import { checkImages } from "./store-media";
 import { isStaging } from "./staging";
 import { publicAudit } from "./audit-view";
+import { sourceOfLead, sourceOfOrder } from "./customer-source";
+import { followMessage, followUps, isLate } from "./order-run";
+import type { WhatsAppLead } from "./whatsapp-leads";
 import { isPrelaunch, reviewOnly } from "./prelaunch";
 import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
@@ -59,7 +62,7 @@ export function allowed(person: Staff, permission: Permission) {
 export function configVersion(config: ShopConfig) {
   return digest(JSON.stringify(config));
 }
-export function orderView(order: Order, finance: boolean, orders: boolean) {
+export function orderView(order: Order, finance: boolean, orders: boolean, lead?: WhatsAppLead) {
   if (!orders && !finance) throw new HttpError(403, "غير مسموح.");
   return {
     id: order.id, number: order.number, status: order.status,
@@ -84,6 +87,9 @@ export function orderView(order: Order, finance: boolean, orders: boolean) {
     delivery: order.delivery,
     design: orders ? order.design : undefined,
     deposit: order.deposit,
+    cameFrom: orders ? sourceOfOrder(order, lead) : undefined,
+    trouble: orders ? order.trouble : undefined,
+    late: isLate(order),
     designFiles: orders ? order.designFiles : undefined,
     lines: order.lines.map(({ productName, options, quantity, price, unitPrice, input, cost, profit, snapshot }) => ({
       productName, options, quantity, price, unitPrice,
@@ -167,6 +173,7 @@ export async function adminState(actor: Staff) {
   const orders = allowed(person, "orders");
   // Review-only orders never count as sales, in the report or in the month.
   const real = state.orders.filter((order) => !reviewOnly(order));
+  const leads = new Map((state.whatsappLeads ?? []).map((lead) => [lead.id, lead]));
   return {
     salesCatalog: allowed(person, "orders")
       ? publicCatalog(state.config, canAcceptRequests(state))
@@ -180,7 +187,7 @@ export async function adminState(actor: Staff) {
     // Complete lead records (name/phone/source included) for the owner —
     // who always passes — and for staff the owner granted "leads" to.
     whatsappLeads: allowed(person, "leads")
-      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200)
+      ? [...(state.whatsappLeads ?? [])].reverse().slice(0, 200).map((lead) => ({ ...lead, cameFrom: sourceOfLead(lead) }))
       : [],
     demo:
       process.env.NODE_ENV !== "production" &&
@@ -203,8 +210,10 @@ export async function adminState(actor: Staff) {
         : undefined,
     orders:
       orders || finance
-        ? state.orders.map((order) => orderView(order, finance, orders))
+        ? state.orders.map((order) => orderView(order, finance, orders, order.leadId ? leads.get(order.leadId) : undefined))
         : [],
+    followUps: orders ? followUps(state, state.config.settings).map((item) => ({ ...item, message: followMessage(item) })) : [],
+    noMessages: orders ? state.noMessages ?? [] : [],
     staff: allowed(person, "staff") ? state.staff : [],
     /** Accounts that set up the second step, so the owner can switch it off for
      * somebody who lost their phone. One left half way is listed too: lifting

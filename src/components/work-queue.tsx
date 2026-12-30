@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, CalendarClock, ClipboardList, FileCheck, FileText, MessageCircle, Tag } from "lucide-react";
 import { AdminLink } from "./admin-link";
+import type { Action } from "./admin";
+import { NeedFollowUp } from "./order-run";
 import { OverviewNumbers } from "./overview-numbers";
 import type { adminState } from "@/lib/admin";
 import { counted, egp, productsCount } from "@/lib/client";
@@ -49,7 +51,7 @@ const clock = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Africa/Cai
 
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:'Africa/Cairo'});
 const actionIcons = { leads: MessageCircle, quotes: FileText, due: CalendarClock, prices: Tag };
-export function WorkQueue({ data, open, production, config }: { data: Data; open: Open; production:boolean; config?: ShopConfig }) {
+export function WorkQueue({ data, open, production, config, action, busy }: { data: Data; open: Open; production:boolean; config?: ShopConfig; action: Action; busy: boolean }) {
   const work = data.permissions.includes("orders");
   const finance = data.permissions.includes("finance");
   const [day,setDay] = useState(()=>dayKey.format(new Date()));
@@ -229,6 +231,7 @@ export function WorkQueue({ data, open, production, config }: { data: Data; open
           </section>}
         </div>
       </>}
+      {!production && <NeedFollowUp rows={data.followUps} action={action} busy={busy} open={open} />}
       {!production && data.permissions.includes("leads") && (
         <section className="work-sheet whatsapp-queue" aria-label="طلبات واتساب">
           <div className="row between">

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { configSchema, lineSchema, staffSchema } from "./schema";
+import { sourceIds } from "./customer-source";
 import { homeSchema } from "./home-content";
 import { authChangeSchema } from "./auth-policy";
 import { maxRegistryBytes, mediaIsIntact } from "./media-id";
@@ -38,6 +39,7 @@ const snapshot = z.object({
   expenses: storedExpenses.optional(),
   materials: storedMaterials.optional(),
   rollRates: storedRollRates.optional(),
+  noMessages: z.array(z.string().max(20)).optional(),
   config: configSchema,
   staff: z.array(staffSchema),
   audit: z.array(z.object({ action: z.string(), date: z.string() })),
@@ -55,6 +57,10 @@ const snapshot = z.object({
       receiptId: z.uuid().optional(),
       proof: z.object({ id: z.uuid() }).optional(),
       payments: storedPayments.optional(),
+      cameFrom: z.enum(sourceIds).optional(),
+      steps: z.object({ lead: z.string().optional(), design: z.string().optional(), proof: z.string().optional() }).optional(),
+      trouble: z.object({ kind: z.string(), reason: z.string(), at: z.string() }).optional(),
+      followed: z.object({ first: z.string().optional(), again: z.string().optional() }).optional(),
     }),
   ),
   quotations: z

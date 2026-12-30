@@ -3,6 +3,9 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
+  // The development server builds a page the first time it is opened, and that
+  // can take longer than five seconds in a long run.
+  expect: { timeout: 15_000 },
   use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure" },
   projects: [
     {

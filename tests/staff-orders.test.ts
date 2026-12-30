@@ -220,10 +220,11 @@ for (const live of [false, true]) describe(live ? "on the public shop" : "in the
     const again = freshPrivateCode(state, { kind: "order", number: made.number }, agent);
     for (const token of [made.token!, again.token]) expect(trackedOrder(state, { number: made.number, token }, "someone").number).toBe(made.number);
     expect(JSON.stringify(state)).not.toContain(again.token);
-    // Sent to the wrong number: only the new link opens it, and the customer's first one.
+    // Sent to the wrong number: the screen says only the new link works, so
+    // the first one staff sent stops too.
     const only = freshPrivateCode(state, { kind: "order", number: made.number, only: true }, agent);
-    expect(() => trackedOrder(state, { number: made.number, token: again.token }, "someone")).toThrow();
-    for (const token of [made.token!, only.token]) expect(trackedOrder(state, { number: made.number, token }, "someone").number).toBe(made.number);
+    for (const token of [made.token!, again.token]) expect(() => trackedOrder(state, { number: made.number, token }, "someone")).toThrow();
+    expect(trackedOrder(state, { number: made.number, token: only.token }, "someone").number).toBe(made.number);
     expect(() => trackedOrder(state, { number: made.number, token: "0".repeat(64) }, "someone")).toThrow();
   });
 });

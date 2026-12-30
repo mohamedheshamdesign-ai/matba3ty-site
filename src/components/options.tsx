@@ -1,5 +1,6 @@
 import type { LineInput } from "@/lib/schema";
 import type { PublicCatalog } from "@/lib/pricing";
+import { cheapestCombination } from "@/lib/combination-price";
 
 // Customer-choice layer (core contract): the public catalog resolves each
 // product's assigned choice groups to plain-language groups. A blank/null
@@ -143,14 +144,12 @@ export function choiceLabels(
   });
 }
 
-export function firstLine(product: Product, includeCustomerChoices = true): ChoiceLine {
-  const groups = includeCustomerChoices ? resolvedChoices(product) : [];
-  // Open on the cheapest priced combination so the first price shown
-  // matches the card «ابتداءً من» price instead of a pricier default.
-  const cheapest = [...(product.combinationPrices ?? [])]
-    .filter((entry) => Number(entry.price) > 0 && entry.selections?.length)
-    .sort((a, b) => Number(a.price) - Number(b.price))[0];
-  const opening = cheapest?.selections?.length
+/** What a product opens with, wherever it is ordered or asked about: the
+ * cheapest priced combination, so the first price shown matches the card
+ * «ابتداءً من» price instead of a pricier default. */
+export function openingSelections(product: Pick<Product, "combinationPrices"> | undefined, groups: CustomerChoiceGroup[]): SelectedChoice[] {
+  const cheapest = cheapestCombination(product?.combinationPrices);
+  return cheapest?.selections?.length
     ? normalizeSelections(groups, [
         ...defaultSelections(groups).filter(
           (pick) => !cheapest.selections!.some((sel) => sel.groupId === pick.groupId),
@@ -158,6 +157,11 @@ export function firstLine(product: Product, includeCustomerChoices = true): Choi
         ...cheapest.selections,
       ])
     : defaultSelections(groups);
+}
+
+export function firstLine(product: Product, includeCustomerChoices = true): ChoiceLine {
+  const groups = includeCustomerChoices ? resolvedChoices(product) : [];
+  const opening = openingSelections(product, groups);
   const derived = deriveLineFields(groups, opening);
   return {
     productId: product.id,

@@ -317,12 +317,14 @@ export function setDesign(order: Order, raw: unknown) {
 
 const linkInput = z.strictObject({
   kind: z.enum(["quote", "order"]), number: z.string().trim().toUpperCase().max(32),
-  /** Close the links staff made before this one. */
+  /** Close every link made before this one. */
   only: z.boolean().default(false),
 });
 /** A fresh private code for a customer who lost theirs, or never had one.
- * Only its hash is kept. The code the customer first got keeps working, and
- * so do the last five made here, unless staff ask for this one only. */
+ * Only its hash is kept. The first code keeps working, and so do the last
+ * five made here, unless staff ask for this one only: then every older code
+ * stops, also those of the quote the order came from, because that quote's
+ * link opens the order too. The customer's own device still opens both. */
 export function freshPrivateCode(state: State, raw: unknown, agent: Staff) {
   const { kind, number, only } = linkInput.parse(raw);
   const record = kind === "quote"
@@ -330,7 +332,15 @@ export function freshPrivateCode(state: State, raw: unknown, agent: Staff) {
     : mine(state.orders.find((entry) => entry.number === number));
   if (!record) throw new HttpError(404, kind === "quote" ? "عرض السعر مش موجود." : "الطلب مش موجود.");
   const token = randomBytes(32).toString("hex");
-  record.moreTokenHashes = [...(only ? [] : record.moreTokenHashes ?? []), digest(token)].slice(-5);
+  if (only) {
+    record.tokenHash = digest(token);
+    record.moreTokenHashes = [];
+    const source = kind === "order" && state.quotations?.find((entry) => entry.orderNumber === number);
+    if (source) {
+      source.tokenHash = digest(randomBytes(32).toString("hex"));
+      source.moreTokenHashes = [];
+    }
+  } else record.moreTokenHashes = [...(record.moreTokenHashes ?? []), digest(token)].slice(-5);
   audit(state, agent.name, "private-link.made", number);
   return { kind, number, token };
 }

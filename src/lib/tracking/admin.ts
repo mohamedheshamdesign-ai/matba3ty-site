@@ -102,10 +102,11 @@ export async function saveTracking(actor: Staff, raw: unknown) {
     const person = currentStaff(state.staff, actor, need, state.authChanges);
     if (settingsVersion(state) !== input.version) throw new HttpError(409, "حد تاني غيّر الإعدادات دي قبلك. جبنا آخر نسخة، فراجعها وعدّل تاني.");
     const before = readTracking(state.tracking), changed = changedParts(before, next);
-    // A container runs whatever code is written inside it, and the way of
-    // asking is a legal choice: both stay with the owner.
-    if (before.route !== next.route || before.consent.mode !== next.consent.mode || changed.includes("gtm"))
-      ownerOnly(person, "ده بيغيّره صاحب المطبعة بس: GTM، وطريقة الربط، وطريقة سؤال الزائر.");
+    // A container runs whatever code is written inside it, Clarity records
+    // the visitor's screen, and the way of asking is a legal choice: all stay
+    // with the owner.
+    if (before.route !== next.route || before.consent.mode !== next.consent.mode || changed.includes("gtm") || changed.includes("clarity"))
+      ownerOnly(person, "ده بيغيّره صاحب المطبعة بس: GTM وClarity، وطريقة الربط، وطريقة سؤال الزائر.");
     if (changed.length) {
       state.tracking = next;
       audit(state, person.name, "tracking.settings.updated", changed.join(", "));

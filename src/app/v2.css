@@ -168,6 +168,7 @@ p { margin: 0; }
 /* ---------- Forms ---------- */
 .field, label.field { display: flex; flex-direction: column; font-weight: 700; }
 .field small, label > small { font-weight: 400; color: var(--slate-600); font-size: 14px; }
+.field small.error { font-weight: 700; color: var(--danger); }
 label:not(.field) > small { display: block; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 select, textarea { width: 100%;
@@ -271,6 +272,8 @@ tbody tr:last-child td { border-bottom: 0; }
   display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
 }
 @media (min-width: 600px) { .install-prompt, .offline { inset-inline: auto 24px; max-width: 420px; } }
+/* In the dashboard the save bar is at the bottom and must stay readable. */
+.offline.at-top { top: 12px; bottom: auto; }
 .staging-banner {
   background: var(--warning-bg); color: var(--warning-text); text-align: center;
   padding: 8px 16px; font-weight: 800; font-size: 14px;

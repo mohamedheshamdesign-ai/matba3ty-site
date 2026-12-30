@@ -11,7 +11,7 @@ import { isStaging, outcomeLabels, type DemoOutcome } from "@/lib/staging";
 import { StoreFrame } from "./v2/storefront";
 import { readCart, updateCart, type CartItem } from "./v2/cart";
 import { RecentOrders } from "./v2/recent-orders";
-import { api, egp } from "@/lib/client";
+import { api, egp, egpOff } from "@/lib/client";
 import { QuoteSummary, quoteMessage, quoteLabels, type Quote } from "./quote-summary";
 import { StagingPaymentSimulator } from "./staging-controls";
 import { StagingMessage } from "./staging-message";
@@ -56,6 +56,8 @@ interface Tracked {
   number: string;
   status: OrderStatus;
   history: { status: OrderStatus; date: string }[];
+  shipping: string;
+  discount: string;
   total: string;
   createdAt: string;
   lines: {
@@ -363,8 +365,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 }}
               />
               <small>
-                الرمز ظهر لك في صفحة تأكيد الطلب، وهو وسيلة حماية لطلبك لما
-                تتابع من موبايل أو جهاز تاني. من نفس الجهاز تقدر تسيبه فاضي.
+                الرمز ده بيحمي طلبك. لو وصلك رابط متابعة على واتساب، افتحه
+                على طول ومش هتحتاج تكتب حاجة.
               </small>
             </label>
           ) : (
@@ -385,8 +387,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 {error}
               </p>
               <p className="muted">
-                اتأكد من رقم الطلب زي ما وصلك بالظبط، أو جرّب رمز التتبّع لو
-                بتتابع من جهاز تاني.
+                اتأكد من رقم الطلب زي ما وصلك بالظبط. لو طلبت على واتساب،
+                افتح رابط المتابعة اللي بعتناهولك، أو اطلبه مننا.
               </p>
             </div>
           )}
@@ -461,6 +463,8 @@ export function Tracking({ catalog }: { catalog: PublicCatalog }) {
                 <bdi>{egp(line.price)}</bdi>
               </p>
             ))}
+            {Number(order.discount) > 0 && <p>الخصم: <bdi>{egpOff(order.discount)}</bdi></p>}
+            {Number(order.shipping) > 0 && <p>الشحن: <bdi>{egp(order.shipping)}</bdi></p>}
             <strong>{order.reviewOnly ? "الإجمالي التقديري" : "إجمالي الطلب"}: <bdi>{egp(order.total)}</bdi></strong>
             {order.paymentStarted && !order.paymentVerified && !order.paymentReversed && (
               <p className="notice">

@@ -31,6 +31,8 @@ export interface TrackingStore {
   add(rows: NewEvent[]): Promise<EventRow[]>;
   /** Takes a waiting event for sending. False when somebody else has it. */
   claim(row: EventRow, until: string): Promise<boolean>;
+  /** Notes how it went. An event the visitor took back meanwhile stays taken
+   * back, unless it had already left. */
   finish(id: number, change: Partial<Pick<EventRow, "status" | "reason" | "payload" | "next_at" | "attempts">>): Promise<void>;
   due(now: string): Promise<EventRow[]>;
   recent(limit: number): Promise<Omit<EventRow, "payload">[]>;
@@ -57,6 +59,7 @@ const PAYLOAD_DAYS = 7;
 const SALE_DAYS = 400;
 const sales = ["purchase", "refund"];
 const TAKEN_BACK = "العميل سحب موافقته.";
+const unsent: EventStatus[] = ["queued", "sending", "failed"];
 const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
 const columns = "id,event_id,event,platform,account,channel,status,attempts,reason,created_at,next_at";
 type Reply<T> = { data: T; error: { code?: string; message?: string } | null };
@@ -77,7 +80,10 @@ const hosted = (): TrackingStore => {
     add: async (rows) => rows.length ? take(await events().upsert(rows, { onConflict: "event_id,event,platform,account,channel", ignoreDuplicates: true }).select("*")) as EventRow[] : [],
     claim: async (row, until) => ((take(await events().update({ status: "sending", attempts: row.attempts + 1, next_at: until })
       .eq("id", row.id).eq("status", row.status).eq("attempts", row.attempts).select("id")) as unknown[]) ?? []).length === 1,
-    finish: async (id, change) => void take(await events().update(change).eq("id", id)),
+    finish: async (id, change) => {
+      const row = events().update(change).eq("id", id);
+      take(await (change.status === "sent" ? row : row.neq("reason", TAKEN_BACK)));
+    },
     due: async (now) => take(await events().select("*").in("status", ["queued", "sending"]).lte("next_at", now).order("id").limit(20)) as EventRow[],
     recent: async (limit) => take(await events().select(columns).order("id", { ascending: false }).limit(limit)) as EventRow[],
     one: async (id) => take(await events().select("*").eq("id", id).maybeSingle()) as EventRow | null,
@@ -88,7 +94,7 @@ const hosted = (): TrackingStore => {
     saveAttribution: async (row) => void take(await db.from("lead_attribution").upsert(row)),
     forget: async (ids) => {
       take(await db.from("lead_attribution").delete().in("event_id", ids));
-      take(await events().update({ payload: null, status: "skipped", reason: TAKEN_BACK }).in("event_id", ids).in("status", ["queued", "failed"]).not("payload", "is", null));
+      take(await events().update({ payload: null, status: "skipped", reason: TAKEN_BACK }).in("event_id", ids).in("status", unsent).not("payload", "is", null));
     },
     clean: async (now) => {
       take(await db.from("lead_attribution").delete().lte("expires_at", now.toISOString()));
@@ -135,7 +141,10 @@ const demo: TrackingStore = {
     if (item) Object.assign(item, { status: "sending", attempts: row.attempts + 1, next_at: until });
     return Boolean(item);
   }),
-  finish: (id, change) => withFile((file) => { Object.assign(file.events.find((item) => item.id === id) ?? {}, change); }),
+  finish: (id, change) => withFile((file) => {
+    const item = file.events.find((entry) => entry.id === id);
+    if (item && (change.status === "sent" || item.reason !== TAKEN_BACK)) Object.assign(item, change);
+  }),
   due: (now) => withFile((file) => file.events.filter((item) => (item.status === "queued" || item.status === "sending") && item.next_at <= now).slice(0, 20)),
   recent: (limit) => withFile((file) => file.events.slice(-limit).reverse().map((item) => ({ ...item, payload: undefined }))),
   one: (id) => withFile((file) => file.events.find((item) => item.id === id) ?? null),
@@ -147,7 +156,7 @@ const demo: TrackingStore = {
   known: (eventId) => withFile((file) => file.events.some((item) => item.event_id === eventId && item.status !== "skipped")),
   forget: (ids) => withFile((file) => {
     file.attribution = file.attribution.filter((item) => !ids.includes(item.event_id));
-    for (const item of file.events) if (ids.includes(item.event_id) && ["queued", "failed"].includes(item.status) && item.payload)
+    for (const item of file.events) if (ids.includes(item.event_id) && unsent.includes(item.status) && item.payload)
       Object.assign(item, { payload: null, status: "skipped", reason: TAKEN_BACK });
   }),
   attribution: (code) => withFile((file) => file.attribution.find((item) => item.code === code && item.expires_at > new Date().toISOString()) ?? null),

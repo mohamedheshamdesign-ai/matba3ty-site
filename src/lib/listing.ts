@@ -7,6 +7,7 @@ import {
   startingPriceInfo,
   type Listing,
 } from "./discovery";
+import { shortSize } from "./size-text";
 import { cheapestCombination } from "./combination-price";
 import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
@@ -53,6 +54,8 @@ export interface CardItem {
   /** Slowest end of the turnaround range in days, when it states one. */
   turnaroundDays?: number;
   price: CardPrice | null;
+  /** The size that price is for: «A5», «9 × 5 سم». */
+  size?: string;
   /** Piece quantities the customer can pick (search link + qty filter). */
   quantities: number[];
 }
@@ -103,6 +106,7 @@ export function cardItem(
           ...(info.perPiece ? { perPiece: info.perPiece } : {}),
         }
       : null,
+    ...(info && item.pricedSize ? { size: shortSize(item.pricedSize) } : {}),
     quantities: quantityOptions(item),
   };
 }

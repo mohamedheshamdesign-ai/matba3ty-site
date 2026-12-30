@@ -884,3 +884,10 @@ div > .queue-links:has(+ div) { margin-bottom: 14px; }
 /* A tick with its sentence. */
 .he-check { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
 .he-check input[type="checkbox"] { flex: none; margin: 0; }
+
+/* Sizes to write: one column on a phone, side by side when there is room. */
+.size-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.size-list li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.size-list .pm-row { justify-content: space-between; min-height: 44px; }
+.size-none { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.size-none input { width: 22px; height: 22px; accent-color: var(--navy, #172039); }

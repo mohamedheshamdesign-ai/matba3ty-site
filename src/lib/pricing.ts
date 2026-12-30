@@ -11,7 +11,9 @@ import { productImage } from "./product-image";
 import { couponsOpen } from "./cart-summary";
 import { approvedStart } from "./price-approval";
 import { selectionKey } from "./combination-price";
-import { autoCombinationPrices, autoPriceForSelection, pricedSize } from "./auto-pricing";
+import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
+import { publicSize } from "./product-size";
+import { sizeOption } from "./size-text";
 import { visibleCategories } from "./categories";
 import { publicReviews, publicWork } from "./proof";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
@@ -139,7 +141,11 @@ export function priceLine(
     line.selectedChoices,
   );
   const snapshotChoices = snapshotSelectedChoices(config, selected);
-  const summary = selectionSummary(selected);
+  // The size the price stands on travels with the choices, so the page, the
+  // cart, the WhatsApp message and the record all name it, or all say that it
+  // still needs confirming. Staff who work from technical specs name their own.
+  const sizeText = technicalOnly && product.pricingMode !== "auto" ? "" : sizeOption(publicSize(config, product));
+  const summary = [sizeText, selectionSummary(selected)].filter(Boolean).join(" · ");
   const mappedPaperIds = [
     ...new Set(selected.map(({ value }) => value.paperId).filter(Boolean)),
   ];
@@ -216,10 +222,7 @@ export function priceLine(
       config, product, selected,
       { quantity: line.quantity, sides: line.sides as 1 | 2 },
     );
-    // The size the price stands on travels with the choices, so the page,
-    // the cart, the WhatsApp message and the record all name it.
-    const size = pricedSize(config, product);
-    const options = [size && `المقاس: ${size}`, summary, ...extras].filter(Boolean).join(" · ");
+    const options = [summary, ...extras].filter(Boolean).join(" · ");
     if (total === null) throw quoteError(options || product.name, quantity);
     const price = new Decimal(total);
     return {
@@ -364,7 +367,7 @@ export function priceLine(
   const baseOptions = `${size.name} · ${paper.name} · ${sides === 2 ? "وش وضهر" : "وش واحد"}${finishingNames
     .map((name) => ` · ${name}`)
     .join("")}`;
-  const options = summary
+  const options = selected.length
     ? [summary, ...extras].join(" · ")
     : [baseOptions, ...extras].join(" · ");
   const technical = selected.length
@@ -573,7 +576,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         (product.active || product.inquiries)),
      inquiries: customerInquiries.map((product) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), pricedSize: pricedSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: Boolean(approvedStart(config, product)) };
+      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: Boolean(approvedStart(config, product)) };
     }),
     categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
@@ -629,7 +632,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           quantities,
           saleMode,
           customerChoices: publicChoices(product),
-          pricedSize: pricedSize(config, product),
+          ...publicSize(config, product),
           pricingMode: product.pricingMode,
           startingPrice: product.startingPrice,
           startingPriceUnit: product.startingPriceUnit,

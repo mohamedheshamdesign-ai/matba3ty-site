@@ -201,6 +201,7 @@ export function ProductCard({
               <strong><bdi>{egp(info.price)}</bdi></strong>{" "}
               <span className="basis">
                 {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(info.basis)}
+                {product.size && <> · <bdi>{product.size}</bdi></>}
               </span>
             </>
           ) : (

@@ -224,6 +224,10 @@ export const productSchema = z.object({
   // Owner-set turnaround text shown near the order CTA. Empty = seeded
   // preliminary category value («وقت تنفيذ مبدئي يُأكد على واتساب»).
   turnaroundText: z.string().trim().max(120).default(""),
+  /** The finished size the written prices are for, in the owner's words. */
+  statedSize: z.string().trim().max(80).optional(),
+  /** A mug or a pen: there is no size to ask about. */
+  sizeless: z.boolean().optional(),
   image: z.union([id, z.literal("")]).default(""),
   otherCategories: z.array(id).default([]),
   colors: z.array(title).default([]),

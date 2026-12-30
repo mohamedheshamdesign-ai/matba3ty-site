@@ -7,6 +7,7 @@ import type { PublicCatalog } from "@/lib/pricing";
 import type { CartSummary } from "@/lib/cart-summary";
 import type { LinePrice } from "@/lib/line-prices";
 import { saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery";
+import { sizeOption } from "@/lib/size-text";
 import { egp } from "@/lib/client";
 import { combinationPriceFor } from "@/lib/combination-price";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
@@ -316,7 +317,7 @@ export function ProductConfigurator({ catalog, product }: {
   const openPack = product.packs?.length === 1 && /حسب طلبك/.test(product.packs[0].name);
   const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
   const optionsText = answer?.result?.options ||
-    [product.pricedSize && `المقاس: ${product.pricedSize}`, ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
+    [sizeOption(product), ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
   const pricedSize = readPrintSize(product.pricedSize);
   // Only a size written in numbers can be compared with the uploaded page.

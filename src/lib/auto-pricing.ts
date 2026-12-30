@@ -397,18 +397,19 @@ const STANDARD_SIZES: [string, number, number][] = [
 ];
 const cm = (mm: number) => String(Math.round(mm) / 10);
 
-/** The finished size an automatic price is worked out on, in the words a
- * customer uses: «A5 (14.8 × 21 سم)». Empty for any other way of pricing,
- * where the stored size is not what the price stands on, and when the
- * customer picks the size as a choice. */
+/** The finished size the price is for, in the words a customer uses: «A5
+ * (14.8 × 21 سم)». An automatic price is worked out on its own size; for a
+ * written price it is what the owner wrote. Empty while nobody wrote one, and
+ * when the customer picks the size as a choice. */
 export function pricedSize(
   config: Pick<ShopConfig, "choiceGroups">,
   product: Product,
 ): string {
-  if (product.saleMode !== "detailed" || product.pricingMode !== "auto") return "";
+  if (product.saleMode !== "detailed" || product.sizeless) return "";
+  if (resolveCustomerChoices(config, product).some((group) => /مقاس/.test(group.name))) return "";
+  if (product.pricingMode !== "auto") return product.statedSize?.trim() ?? "";
   const { itemW, itemH } = product.autoPricing;
   if (!(itemW > 0) || !(itemH > 0)) return "";
-  if (resolveCustomerChoices(config, product).some((group) => /مقاس/.test(group.name))) return "";
   const [short, long] = [Math.min(itemW, itemH), Math.max(itemW, itemH)];
   const named = STANDARD_SIZES.find(([, w, h]) => w === short && h === long)?.[0];
   const measure = `${cm(itemW)} × ${cm(itemH)} سم`;

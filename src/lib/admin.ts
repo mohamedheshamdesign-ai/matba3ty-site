@@ -24,6 +24,7 @@ import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { withPaperFixes } from "./paper-fixes";
+import { withSizes, type SizeAnswer } from "./product-size";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
 import { costMissing, monthBooks, orderMoney } from "./books";
@@ -452,6 +453,9 @@ export const applyCopyFixes = (person: Staff, keys: string[], version: string) =
 /** The same for approved papers: which product, and which paper from its list. */
 export const applyPaperFixes = (person: Staff, picks: { key: string; paper: string }[], version: string) =>
   applyApproved(person, version, "config.paper-fixes.applied", (config) => withPaperFixes(config, picks));
+/** Sizes written in one sitting, for products that already have a price. */
+export const applySizes = (person: Staff, answers: SizeAnswer[], version: string) =>
+  applyApproved(person, version, "config.sizes.saved", (config) => withSizes(config, answers));
 
 async function applyApproved(
   person: Staff, version: string, action: string,

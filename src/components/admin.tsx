@@ -1,5 +1,6 @@
 "use client";
 
+import { askedCounts } from "@/lib/product-size";
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -865,6 +866,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   nav.push(["security", "حسابي وأمانه"]);
   const here = nav.find(([key]) => key === tab);
   // What is waiting for an answer, on the side list and on each tab.
+  const asked = askedCounts(data.orders, data.whatsappLeads ?? []);
   const newLeads = (data.whatsappLeads ?? []).filter((lead) => lead.status === "new").length;
   const newQuotes = data.quotations.filter((quote) => quote.status === "pending").length;
   const waitingIn: Partial<Record<Tab, [number, string]>> = { leads: [newLeads, "طلبات جديدة"], quotations: [newQuotes, "عروض مستنية تسعير"] };
@@ -1006,7 +1008,7 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
         {tab === "setup" && here && <SetupHome config={config} open={open} allowed={(section) => nav.some(([key]) => key === section)} />}
         {tab === "ads" && can("marketing") && <AdsTracking key={data.person.id} />}
         {tab === "storefront" && data.storefront && <HomeEditor key={`${data.storefront.version}-${editorReset}`} {...data.storefront} editorGuard={editorGuard} refresh={requireRefresh}/>}
-        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
+        {tab === "products" && can("catalog") && config && <ProductManager key={editorReset} record={record} showRecord={showRecord} config={config} featured={data.featured} asked={asked} version={data.version} editorGuard={editorGuard} refresh={requireRefresh}/>}
         {tab === "prices" && can("catalog") && config && (
           <div className="stack">
             <PriceCenter config={config} busy={busy} openProduct={(id) => open("products", id ? { id } : undefined)}
@@ -1523,6 +1525,7 @@ const auditActionLabels: Record<string, string> = {
   "books.exported": "تحميل شيت الفلوس",
   "config.copy-fixes.applied": "تصحيح أسماء ونصوص",
   "config.paper-fixes.applied": "اعتماد ورق المنتجات",
+  "config.sizes.saved": "كتابة مقاسات المنتجات",
   "config.prices.approved": "اعتماد أسعار",
   "config.prices.withdrawn": "تراجع عن اعتماد أسعار",
   "tracking.settings.updated": "تعديل الإعلانات والتتبّع",

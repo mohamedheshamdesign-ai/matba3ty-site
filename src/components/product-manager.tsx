@@ -15,6 +15,8 @@ import { ask } from "./confirm-dialog";
 import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
 import { PaperFixes } from "./paper-fixes";
+import { SizeList } from "./size-list";
+import { picksSize } from "@/lib/product-size";
 import { EditPage, RowMenu } from "./row-menu";
 import { MediaPicker } from "./media-picker";
 import { CoverFocus } from "./cover-focus";
@@ -23,7 +25,7 @@ import { PricingModeEditor } from "./customer-choices-editor";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
 import { SearchAdd } from "./search-add";
 import { RecordMissing } from "./record-missing";
-import { autoCombinationPrices } from "@/lib/auto-pricing";
+import { autoCombinationPrices, pricedSize } from "@/lib/auto-pricing";
 import { resolveCustomerChoices } from "@/lib/customer-choices";
 import { startingPriceInfo } from "@/lib/discovery";
 import { MAX_VIDEO_BYTES, resolveProductVideo } from "@/lib/product-video";
@@ -186,7 +188,9 @@ function Status({ product }: { product: Product }) {
   return <span className="pm-status" data-mode={mode(product)}><Icon aria-hidden size={17} />{label}</span>;
 }
 
-export function ProductManager({ config, version, editorGuard, refresh, featured, record, showRecord }: ManagerProps & {
+export function ProductManager({ config, version, editorGuard, refresh, featured, asked, record, showRecord }: ManagerProps & {
+  /** Orders and messages per product, for lists that start with the best sellers. */
+  asked?: Record<string, number>;
   /** The product the address names. */
   record?: string; showRecord: (id?: string) => void;
 }) {
@@ -440,6 +444,8 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 ]} />}
               </div>
             </div>
+            <SizeList config={config} version={version} editorGuard={editorGuard} asked={asked} apply={(answers) =>
+              send(() => api("admin/product-sizes", { answers, version }), "اتحفظت المقاسات، وهتبان للعميل جنب السعر وفي رسالة الواتساب.")} />
             <PaperFixes config={config} apply={(picks) =>
               send(() => api("admin/paper-fixes", { picks, version }), "اتحفظ الورق. الأسعار زي ما هي.")} />
             <CopyFixes config={config} apply={(keys) =>
@@ -760,6 +766,23 @@ function PackFields({ product, update }: ProductFields) {
   );
 }
 
+/** Which finished size the prices above are for. */
+function SizeField({ product, config, update }: { product: Product; config: ShopConfig; update: (values: Partial<Product>) => void }) {
+  if (picksSize(config, product)) return null;
+  const worked = product.pricingMode === "auto" && !product.sizeless ? pricedSize(config, product) : "";
+  return (
+    <div className="pm-pair size-field">
+      <label className="field">المقاس اللي السعر ده عليه
+        <input name="statedSize" maxLength={80} placeholder="مثلًا: 9 × 5 سم" disabled={!!product.sizeless || !!worked}
+          value={worked || (product.sizeless ? "" : product.statedSize ?? "")} onChange={(e) => update({ statedSize: e.target.value })} />
+        <small>{worked ? "جاي من حساب السعر الأوتوماتيك." : product.sizeless ? "العميل مش هيشوف كلام عن المقاس."
+          : "لو فاضي، العميل يشوف «المقاس بنأكده معاك قبل الطباعة»."}</small>
+      </label>
+      <label className="size-none"><input type="checkbox" checked={!!product.sizeless} onChange={(e) => update({ sizeless: e.target.checked || undefined })} />مالوش مقاس (زي المج والقلم)</label>
+    </div>
+  );
+}
+
 function ProductPreview({ product, config }: { product: Product; config: ShopConfig }) {
   // Typing must stay light, so the example price follows a beat later.
   const settled = useDeferredValue(product);
@@ -940,6 +963,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
             {problem("prices")}
             <PricingModeEditor config={config} product={product} update={update} />
             {product.saleMode === "detailed" && product.pricingMode === "fixed" && <ProductPrices config={config} product={product} update={update} />}
+            {product.saleMode === "detailed" && <SizeField config={config} product={product} update={update} />}
             {product.listed && <details><summary>باقات قديمة (سعر ثابت لكل باقة)</summary><PackFields product={product} update={update} /></details>}
           </section>
 

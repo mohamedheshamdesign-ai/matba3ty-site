@@ -1,5 +1,5 @@
 import { expect, test } from "./staff-fixture";
-import { openQuote, picks } from "./helpers";
+import { awake, openQuote, picks } from "./helpers";
 import { checkBackup } from "../../src/lib/backup";
 
 test("a quote request with a file reaches the team, gets an itemised offer and is accepted", async ({
@@ -9,6 +9,7 @@ test("a quote request with a file reaches the team, gets an itemised offer and i
   const headers = { Origin: new URL(baseURL!).origin };
   const artwork = Buffer.from("%PDF-1.5 fake reference");
   await page.goto("/quote?product=flyers");
+  await awake(page.locator("[name=quantity]"));
   await page.locator("[name=quantity]").fill("200");
   await page.locator("main input[type=file]").setInputFiles({ name: "example.pdf", mimeType: "application/pdf", buffer: artwork });
   await expect(page.getByText("example.pdf", { exact: true })).toBeVisible();

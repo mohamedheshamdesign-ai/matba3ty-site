@@ -188,6 +188,27 @@ describe("the owner's price file", () => {
     expect(product(second, "flyers").customerChoices).toEqual(product(first, "flyers").customerChoices);
   });
 
+  it("keeps small quantities for WhatsApp, and the price the owner writes for one", () => {
+    const { config } = everything(fresh(), sheet());
+    const amounts = (id: string) => groups(config, id).find((group) => group.values.some((item) => item.quantity))!.values.map((item) => item.quantity);
+    for (const id of ["flyers", "printing-menus", "printing-letterheads"]) expect(amounts(id).slice(0, 4), id).toEqual([100, 200, 500, 1000]);
+    for (const id of ["printing-envelopes", "printing-presentation-folders"]) expect(amounts(id).slice(0, 3), id).toEqual([100, 200, 500]);
+    const flyers = product(config, "flyers");
+    const picks = (amount: string) => [
+      { groupId: "flyer-size", valueId: "a5-plus" }, { groupId: "print-paper", valueId: "coated-150" }, { groupId: "sides", valueId: "one-side" }, { groupId: "quantity-press", valueId: amount }];
+    const priceFor = (amount: string) => combinationPriceFor({ ...flyers, customerChoices: groups(config, "flyers") }, picks(amount));
+    expect(priceFor("press-100")).toBeNull();
+    expect(priceFor("press-1000")).toBeGreaterThan(0);
+
+    flyers.combinationPrices.push({ selections: picks("press-100"), price: "55", cost: "", seeded: false });
+    expect(choiceSetupRows(config, sheet())).toEqual([]);
+    const cells = fakeFile();
+    cells.set(`13:${col("G")}`, 888);
+    const again = product(withChoiceSetup(config, [{ id: "flyers", answers: {} }], readTables(reader(cells))).config, "flyers");
+    expect(again.combinationPrices).toHaveLength(241);
+    expect(again.combinationPrices.at(-1)?.price).toBe("55");
+  });
+
   it("approves the price the owner ticked, and no other", () => {
     const before = fresh();
     for (const id of ["printing-menus", "printing-banners"]) product(before, id).approvedPrice = "1";

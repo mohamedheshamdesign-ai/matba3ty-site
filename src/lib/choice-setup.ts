@@ -80,7 +80,7 @@ export const newChoiceGroups = (): CustomerChoiceGroup[] => [
     value("finish-none", "من غير"), value("finish-uv", "يوفي"), value("finish-matte", "سلفان مط"),
   ], "فولدرات"),
   group("logo-kind", "نوع اللوجو", [value("logo-word", "كتابة بس"), value("logo-mark", "رمز بس"), value("logo-both", "رمز وكتابة")]),
-  group("quantity-press", "الكمية", amounts("press", [500, 1000, 2000, 4000]), "مطبعة أوفست"),
+  group("quantity-press", "الكمية", amounts("press", [100, 200, 500, 1000, 2000, 4000]), "مطبعة أوفست"),
   group("quantity-books", "عدد الدفاتر", amounts("books", [20, 40, 80], " دفتر")),
 ];
 
@@ -88,6 +88,9 @@ interface Part {
   group: string;
   /** The values offered; all of them when absent. */
   only?: string[];
+  /** Offered beside the values the file prices, for WhatsApp to confirm until
+   * the owner writes a price (the owner, 31 December 2026). */
+  small?: string[];
   /** What the page opens on, and what today's price is for. */
   first?: string;
   /** Groups this one takes the place of, wherever they stand. */
@@ -101,6 +104,7 @@ interface Setup { parts: Part[]; drop?: string[]; table?: string[] }
 
 const OLD_PAPERS = ["paper-type", "heavy-paper", "card-paper"];
 const SAME_PAPERS = { "paper-80": "plain-80", "paper-100": "plain-100", "paper-130": "coated-130" };
+const PRESS = { group: "quantity-press", small: ["press-100", "press-200", "press-500"] };
 const METRES: Part = { group: "metre-size", instead: ["size-banner"] };
 const byTable = (table: string[], parts: Part[], drop: string[] = []): Setup => ({
   table, parts, drop: [...OLD_PAPERS, "sides", "quantity", "protection", ...drop].filter((id) => !parts.some((part) => part.group === id)),
@@ -135,25 +139,25 @@ export const CHOICE_SETUP: Record<string, Setup> = {
   ] },
   // Priced by the owner's file: the parts named in `table` make its price table.
   flyers: byTable(["flyer-size", "print-paper", "sides", "quantity-press"], [
-    { group: "print-paper", first: "coated-150" }, { group: "flyer-size", first: "a5-plus" }, { group: "sides" }, { group: "quantity-press", first: "press-1000" },
+    { group: "print-paper", first: "coated-150" }, { group: "flyer-size", first: "a5-plus" }, { group: "sides" }, { ...PRESS, first: "press-1000" },
   ]),
   "printing-menus": byTable(["print-size", "print-paper", "sides", "quantity-press"], [
-    { group: "print-paper", first: "coated-300" }, { group: "print-size", first: "a4" }, { group: "sides" }, { group: "protection" }, { group: "folds" }, { group: "quantity-press", first: "press-1000" },
+    { group: "print-paper", first: "coated-300" }, { group: "print-size", first: "a4" }, { group: "sides" }, { group: "protection" }, { group: "folds" }, { ...PRESS, first: "press-1000" },
   ]),
   "printing-prescriptions": byTable(["print-size", "print-paper", "ink-colours", "quantity-books"], [
     { group: "print-paper", first: "plain-80" }, { group: "print-size", first: "a5" }, { group: "ink-colours" }, { group: "quantity-books" },
   ]),
   "printing-letterheads": byTable(["print-size", "print-paper", "ink-colours", "quantity-press"], [
-    { group: "print-paper", first: "plain-80" }, { group: "print-size", first: "a4" }, { group: "ink-colours", first: "ink-4" }, { group: "quantity-press", first: "press-1000" },
+    { group: "print-paper", first: "plain-80" }, { group: "print-size", first: "a4" }, { group: "ink-colours", first: "ink-4" }, { ...PRESS, first: "press-1000" },
   ]),
   "printing-envelopes": byTable(["envelope-size", "ink-colours", "quantity-press"], [
-    { group: "envelope-size" }, { group: "ink-colours", first: "ink-4" }, { group: "quantity-press", first: "press-500" },
+    { group: "envelope-size" }, { group: "ink-colours", first: "ink-4" }, { ...PRESS, first: "press-500" },
   ]),
   "invoice-books": byTable(["print-size", "book-copies", "quantity-books"], [
     { group: "book-copies", first: "copies-1" }, { group: "print-size", first: "a5" }, { group: "quantity-books" },
   ]),
   "printing-presentation-folders": byTable(["folder-kind", "print-paper", "folder-finish", "sides", "quantity-press"], [
-    { group: "folder-kind", first: "folder-pocket" }, { group: "print-paper", first: "coated-300" }, { group: "folder-finish" }, { group: "sides", first: "one-side" }, { group: "quantity-press", first: "press-500" },
+    { group: "folder-kind", first: "folder-pocket" }, { group: "print-paper", first: "coated-300" }, { group: "folder-finish" }, { group: "sides", first: "one-side" }, { ...PRESS, first: "press-500" },
   ]),
 };
 
@@ -198,6 +202,14 @@ function assignment(config: ShopConfig, product: Product, part: Part, answer: st
   };
 }
 
+/** Prices the owner typed for quantities the file does not have. A newer file
+ * never takes them away. */
+function ownSmallPrices(product: Product, setup: Setup, cells: PriceSheet["tables"][string]["cells"]) {
+  const small = new Set(setup.parts.flatMap((part) => part.small ?? []));
+  for (const cell of cells) for (const pick of cell.picks) small.delete(pick.valueId);
+  return product.combinationPrices.filter((entry) => entry.selections.some((item) => small.has(item.valueId)));
+}
+
 /** One product with its new choices, and its table when the file has one. */
 function setUp(config: ShopConfig, product: Product, answers: Record<string, string>, sheet?: PriceSheet): Product {
   const setup = CHOICE_SETUP[product.id];
@@ -209,7 +221,7 @@ function setUp(config: ShopConfig, product: Product, answers: Record<string, str
     const make = (part: Part) => {
       made.add(part);
       const priced = table && setup.table!.includes(part.group)
-        ? new Set(table.cells.flatMap((cell) => cell.picks.filter((pick) => pick.groupId === part.group).map((pick) => pick.valueId))) : undefined;
+        ? new Set([...part.small ?? [], ...table.cells.flatMap((cell) => cell.picks.filter((pick) => pick.groupId === part.group).map((pick) => pick.valueId))]) : undefined;
       return assignment(config, product, part, answers[part.group], priced);
     };
     const kept = setup.table ? [] : product.customerChoices.flatMap((item) => {
@@ -227,7 +239,10 @@ function setUp(config: ShopConfig, product: Product, answers: Record<string, str
   }
   if (table) Object.assign(next, {
     pricingMode: "fixed", saleMode: "detailed", priceMatrixGroupIds: setup.table,
-    combinationPrices: table.cells.map(({ picks, price }) => ({ selections: picks, price, cost: "", seeded: false })),
+    combinationPrices: [
+      ...table.cells.map(({ picks, price }) => ({ selections: picks, price, cost: "", seeded: false })),
+      ...ownSmallPrices(product, setup, table.cells),
+    ],
   } satisfies Partial<Product>);
   const metre = sheet?.metres[product.id];
   if (metre && product.saleMode === "quote") Object.assign(next, { startingPrice: metre, startingPriceUnit: BY_METRE } satisfies Partial<Product>);

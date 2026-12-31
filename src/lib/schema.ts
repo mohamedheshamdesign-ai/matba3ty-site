@@ -5,6 +5,8 @@ import { defaultStarters } from "./starters";
 export const DEFAULT_WHATSAPP = "201515775759";
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
 const id = z.string().regex(/^[a-z0-9-]{1,70}$/);
+/** One product's price table. A real shop table passes a thousand prices. */
+export const MAX_TABLE_PRICES = 2000;
 const title = z.string().trim().min(1).max(120);
 const percent = z.number().min(0).max(1000);
 export const paperSchema = z.object({
@@ -207,7 +209,7 @@ export const productSchema = z.object({
         seeded: z.boolean().default(false),
       }),
     )
-    .max(500)
+    .max(MAX_TABLE_PRICES)
     .default([]),
   // Two clear pricing modes per product: "fixed" = سعر خاص/تركيبات ثابتة
   // (combination table below), "auto" = تسعير أوتوماتيك (Print Calc engine).

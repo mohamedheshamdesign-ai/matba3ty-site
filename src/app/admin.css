@@ -602,10 +602,16 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .pp-dimensions label:has(input:checked) { border-color: var(--navy-800); background: var(--navy-800); color: #fff; }
 .pp-dimensions label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pp-dimensions input { position: absolute; opacity: 0; pointer-events: none; }
+.pp-view { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.pp-view label { display: grid; gap: 4px; font-size: 14px; }
+.admin-shell .pp-view select { width: auto; min-width: 170px; }
+.pp-view > small { flex: 1 1 100%; font-size: 14px; }
 .admin-shell .pp-table { min-width: 0; }
 .admin-shell .pp-table tbody th { background: #fff; color: var(--navy-800); font-size: 15px; white-space: normal; }
+.admin-shell .pp-table thead th { white-space: normal; vertical-align: bottom; }
+.admin-shell .pp-table :is(th, td) { padding-inline: 10px; }
 .pp-table td > small { display: block; font-size: 14px; }
-.pp-table .cell-input { font-weight: 700; }
+.admin-shell .pp-table .cell-input { width: 92px !important; font-weight: 700; }
 .pp-table .cell-input[data-empty] { border-style: dashed; border-color: var(--pink); }
 .pp-cost { display: flex; margin-top: 6px; }
 .pp-tools { display: flex; flex-wrap: wrap; gap: 10px 28px; }
@@ -622,6 +628,8 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
   .admin-table.pc-table td:is([data-label="الاختيار"], [data-label="كلمة توضيح"]) .cell-text { flex: 1; }
   .admin-shell .pp-table :is(th, td) { padding: 8px; }
   .admin-shell .pp-table .cell-input { width: 88px !important; }
+  .pp-view label { flex: 1 1 130px; min-width: 0; }
+  .admin-shell .pp-view select { width: 100%; min-width: 0; }
 }
 @media (max-width: 719px) {
   .admin-main .pc-group > summary { display: grid; grid-template-columns: 1fr auto; }

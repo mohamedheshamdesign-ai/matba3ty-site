@@ -433,6 +433,11 @@ export const configSchema = z
     workbook20261224Applied: z.boolean().default(false),
     // Set once choices that cannot suit their product were taken away.
     choiceFit20261229Applied: z.boolean().default(false),
+    // Products whose choices were set up from the owner's handwritten list.
+    // Later edits to them are the owner's own and are never offered again.
+    choiceSetup20261231: z.array(id).max(200).default([]),
+    // Set once the offers category was added; deleting it is respected.
+    offersCategoryAdded: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     // Real work and reviews: empty until the owner adds them, never seeded.

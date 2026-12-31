@@ -15,7 +15,7 @@ import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
 import { publicSize } from "./product-size";
 import { sizeOption } from "./size-text";
 import { choiceOfSize } from "./size-guide";
-import { visibleCategories } from "./categories";
+import { inCategory, OFFERS_CATEGORY, visibleCategories } from "./categories";
 import { publicReviews, publicWork } from "./proof";
 import { publicStarters } from "./starters";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
@@ -583,7 +583,8 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
       return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)), anchorApproved: anchorApproved(config, product) };
     }),
-    categories: visibleCategories(config.categories).map((category) => ({ ...category, name: fixProductName(category.name) })),
+    categories: visibleCategories(config.categories).filter(({ id }) => id !== OFFERS_CATEGORY ||
+      config.products.some((product) => isShown(product) && inCategory(product, id))).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {

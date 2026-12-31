@@ -34,7 +34,8 @@ it("builds only the source catalog with disabled prices, payments and operationa
   const state = cleanProductionState();
   expect(state.stagingProject).toBe(productionProject);
   expect(state.config.products).toHaveLength(147);
-  expect(state.config.categories).toHaveLength(8);
+  // The eight categories of the shop, and the empty offers one.
+  expect(state.config.categories).toHaveLength(9);
   expect(state.config.products.every(product => product.otherCategories.length === 0)).toBe(true);
   // Every product carries a real customer description; the internal
   // placeholder never reaches customers.

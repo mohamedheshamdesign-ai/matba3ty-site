@@ -17,6 +17,7 @@ import { Editor } from "./admin-editor";
 import { FinishingForm, MachineForm } from "./cost-forms";
 import { ReviewForm, WorkForm } from "./proof-forms";
 import { StarterForm } from "./starter-form";
+import { OFFERS_CATEGORY, sortedCategories } from "@/lib/categories";
 import { isShown } from "@/lib/product-visibility";
 import { starterMissing } from "@/lib/starters";
 import Image from "next/image";
@@ -124,7 +125,9 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   ownerControls: boolean; editorGuard: Ref<EditorGuard>; openContact?: () => void; openPrices?: () => void; openSettings?: () => void;
 }) {
   // Shipping shows every governorate and stores only the priced ones.
-  const opened = () => section === "shipping" ? zoneRows(config.shipping) : structuredClone(config[section]);
+  const opened = () => section === "shipping" ? zoneRows(config.shipping)
+    // Listed in the order the shop shows them: offers first.
+    : section === "categories" ? structuredClone(sortedCategories(config.categories)) : structuredClone(config[section]);
   const stored = (current: unknown) => section === "shipping" ? storedZones(current as Zone[]) : current;
   const [value, setCurrent] = useState<unknown>(opened);
   const saved = useRef(false);
@@ -169,6 +172,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   const spec = lists[section];
   const rows = value as Row[];
   const update = (index: number, values: Row) => setValue(rows.map((row, i) => (i === index ? { ...row, ...values } : row)));
+  // Season offers stay first in the shop, so they do not move here either.
+  const pinned = (row: Row) => section === "categories" && row.id === OFFERS_CATEGORY;
   const move = (index: number, step: -1 | 1) => {
     const next = [...rows];
     [next[index + step], next[index]] = [next[index], next[index + step]];
@@ -301,8 +306,8 @@ export function ResourceEditor({ section, config, version, busy, action, ownerCo
   const menu = (row: Row, index: number): RowMenuItem[] => [
     ...(spec.page ? [{ label: "تعديل كامل", disabled: busy, onSelect: () => setEditing(index) }] : []),
     ...(section === "categories" || section === "starters" ? [
-      { label: "طلّعه لفوق", disabled: busy || index === 0, onSelect: () => move(index, -1) },
-      { label: "نزّله لتحت", disabled: busy || index === rows.length - 1, onSelect: () => move(index, 1) },
+      { label: "طلّعه لفوق", disabled: busy || index === 0 || pinned(row) || pinned(rows[index - 1]), onSelect: () => move(index, -1) },
+      { label: "نزّله لتحت", disabled: busy || index === rows.length - 1 || pinned(row), onSelect: () => move(index, 1) },
     ] : []),
     ...(section === "shipping" ? [] : [{ label: "نسخ", disabled: busy, onSelect: () => copyRow(row) }]),
     { label: "حذف", danger: true, disabled: busy, onSelect: () => removeRow(index) },

@@ -20,6 +20,7 @@ import { defaultStarters } from "./starters";
 import { defaultProductDetails } from "./product-details";
 import { masterFinishing, masterPapers } from "./master-data-seed";
 import { applyChoiceFit20261229 } from "./choice-fit";
+import { applyOffersCategory } from "./categories";
 import { NO_ZONE } from "./shipping-zones";
 import { applyWorkbook20261224 } from "./workbook-20261224";
 import {
@@ -1243,7 +1244,7 @@ export function cleanProductionState(): State {
   // is an inquiry and every specification/rate stays unavailable.
   const source = structuredClone(demoConfig);
   const imported = importedConfig();
-  const config = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
+  const config = applyOffersCategory(applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(configSchema.parse({
     ...source,
     categories: [{
       id: "original-catalog",
@@ -1312,6 +1313,8 @@ export function cleanProductionState(): State {
     priceTables: [],
     workbook20261224Applied: false,
     choiceFit20261229Applied: false,
+    choiceSetup20261231: [],
+    offersCategoryAdded: false,
     discounts: [],
     shipping: [{ ...NO_ZONE }],
     settings: {
@@ -1333,11 +1336,12 @@ export function cleanProductionState(): State {
       email: "",
       address: "",
     },
-  }))))))))));
+  })))))))))));
   if (config.products.length !== 46 + vistaprintProductSeeds.length ||
       !config.vistaprintCatalogInitialized || !config.defaultCatalogInitialized ||
       !config.categorySystemInitialized || !config.productGalleryInitialized ||
-      config.categories.length !== defaultCategories.length ||
+      // The shop's own categories and the offers one.
+      config.categories.length !== defaultCategories.length + 1 ||
       config.products.some(product =>
         product.categoryId !== defaultCategoryIdByProduct[product.id] ||
         product.gallery?.length !== 2 ||
@@ -1700,6 +1704,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     priceTables: Array.isArray(stored.priceTables) ? stored.priceTables : defaults.priceTables,
     workbook20261224Applied: stored.workbook20261224Applied === true,
     choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
+    choiceSetup20261231: Array.isArray(stored.choiceSetup20261231) ? stored.choiceSetup20261231.filter((item): item is string => typeof item === "string") : [],
+    offersCategoryAdded: stored.offersCategoryAdded === true,
     shipping: pick("shipping", defaults.shipping),
     discounts: Array.isArray(stored.discounts) ? stored.discounts : defaults.discounts,
     work: Array.isArray(stored.work) ? stored.work : [],
@@ -1714,7 +1720,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     enrichSeededChoiceMappings(parsed.data);
     // One-time default catalog seeding for legacy stored configs; a config
     // that already carries the marker is returned exactly as stored.
-    const seeded = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data)))))))));
+    const seeded = applyOffersCategory(applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(parsed.data))))))))));
     const reseeded = configSchema.safeParse(seeded);
     const complete = repairCustomerDescriptions(reseeded.success ? reseeded.data : parsed.data);
     // Seeding can add the very papers a blank mapping was waiting for. Fill
@@ -1761,6 +1767,8 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
     priceTables: Array.isArray(stored.priceTables) ? stored.priceTables : defaults.priceTables,
     workbook20261224Applied: stored.workbook20261224Applied === true,
     choiceFit20261229Applied: stored.choiceFit20261229Applied === true,
+    choiceSetup20261231: Array.isArray(stored.choiceSetup20261231) ? stored.choiceSetup20261231.filter((item): item is string => typeof item === "string") : [],
+    offersCategoryAdded: stored.offersCategoryAdded === true,
     shipping: shipping.length ? shipping : structuredClone(defaults.shipping),
     discounts,
     work: dedupeBy(validItems(stored.work, workSchema), item => item.id),
@@ -1834,7 +1842,7 @@ export function normalizeStoredConfig(value: unknown): ShopConfig {
       product.inquiries = true;
     }
   }
-  const seededRepaired = applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired)))))))));
+  const seededRepaired = applyOffersCategory(applyChoiceFit20261229(applyWorkbook20261224(applyPricedExcel20261222(applyMarketPriceUpdate20261222(applyVistaprintCatalogSeeding(applyLaunchSeeding(applyProductDetailsSeeding(applyCategoryAndGallerySeeding(applyDefaultCatalogSeeding(repaired))))))))));
   const reparsed = configSchema.safeParse(seededRepaired);
   return repairCustomerDescriptions(reparsed.success ? reparsed.data : defaults);
 }

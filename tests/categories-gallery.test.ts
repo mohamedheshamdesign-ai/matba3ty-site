@@ -6,7 +6,7 @@ import {
   placeholderDescription,
 } from "../src/lib/production-initialization";
 import {
-  defaultCategories,
+  defaultCategories, OFFERS_CATEGORY,
   defaultCategoryIdByProduct,
   sectors,
 } from "../src/lib/categories";
@@ -22,7 +22,7 @@ describe("categories", () => {
     const config = cleanProductionState().config;
     expect(config.products).toHaveLength(147);
     expect(config.categories.map((c) => c.id)).toEqual(
-      defaultCategories.map((c) => c.id),
+      [...defaultCategories.map((c) => c.id), OFFERS_CATEGORY],
     );
     const counts = new Map<string, number>();
     for (const product of config.products) {

@@ -460,6 +460,9 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .pm-fixes .pm-stack .button { align-self: start; }
 .fixes-table th:first-child, .fixes-table td:first-child { width: 72px; }
 .fixes-table input { width: 22px; height: 22px; accent-color: var(--navy, #172039); }
+.setup-table td { vertical-align: top; }
+.setup-lines bdi { white-space: nowrap; }
+.setup-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 
 /* ---------- Accounts ---------- */
 .sa-head { align-items: end; flex-wrap: wrap; gap: 12px; }

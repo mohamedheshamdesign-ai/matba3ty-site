@@ -6,7 +6,7 @@ import { Home } from "@/components/v2/storefront";
 import { readFreshState } from "@/lib/storage";
 import { publicCatalogForState } from "@/lib/pricing";
 import { LandingAdvice } from "@/components/landing-advice";
-import { categoryPath } from "@/lib/categories";
+import { categoryPath, inCategory, OFFERS_CATEGORY } from "@/lib/categories";
 import { approvedRange, landingFor } from "@/lib/landing-pages";
 import { faqData, pageInfo, previewOnly, snippet, structured, site } from "@/lib/discoverability";
 
@@ -23,7 +23,7 @@ async function categoryFor(id: string) {
   const catalog = await getCatalog();
   const items = [...catalog.products, ...catalog.inquiries];
   const category = catalog.categories.find(
-    (item) => item.id === id && items.some((p) => p.categoryId === item.id),
+    (item) => item.id === id && items.some((p) => inCategory(p, item.id)),
   );
   return { catalog, category, items };
 }
@@ -37,17 +37,17 @@ export async function generateMetadata({
   const { category, items } = await categoryFor(id);
   if (!category) return { title: "التصنيف مش موجود", robots: { index: false } };
   const names = items
-    .filter((p) => p.categoryId === category.id)
+    .filter((p) => inCategory(p, category.id))
     .slice(0, 3)
     .map((p) => p.name)
     .join("، ");
-  const baseTitle = category.seoTitle || (category.name.includes('طباعة') ? category.name : `طباعة ${category.name}`);
+  const baseTitle = category.seoTitle || (category.id === OFFERS_CATEGORY ? `${category.name} على الطباعة` : category.name.includes('طباعة') ? category.name : `طباعة ${category.name}`);
   // The layout adds «| مطبعتي»; a title past about 60 letters gets cut.
   const place = baseTitle.includes('في مصر') ? baseTitle : `${baseTitle} في مصر`;
   const title = place.length <= 34 ? `${place} — اطلب على واتساب` : place;
   const description = snippet(
     category.seoDescription ||
-    `طباعة ${category.name} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`);
+    `${baseTitle} في مصر من مطبعتي — ${names}. اختيارات بسيطة والسعر ظاهر قبل الطلب، والتأكيد النهائي على واتساب قبل التنفيذ.`);
   const base = pageInfo(categoryPath(category.id), title, description);
   return {
     ...base,
@@ -65,7 +65,7 @@ export default async function CategoryPage({
   const { id } = await params;
   const { catalog, category, items } = await categoryFor(id);
   if (!category) notFound();
-  const products = items.filter((p) => p.categoryId === category.id);
+  const products = items.filter((p) => inCategory(p, category.id));
   const landing = landingFor(category.id);
   return (
     <>

@@ -12,7 +12,7 @@ import { cheapestCombination } from "./combination-price";
 import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
 import type { HomeContent } from "./home-content";
-import { sectors } from "./categories";
+import { inCategory, sectors } from "./categories";
 import { bundleFor, type Bundle } from "./bundles";
 import { proofFor } from "./proof";
 import { turnaroundFor } from "./turnaround";
@@ -319,7 +319,7 @@ export function homeSlice(
   const categoryCovers: HomeSlice["categoryCovers"] = {};
   const categoryCounts: Record<string, number> = {};
   for (const category of catalog.categories) {
-    const items = all.filter((p) => p.categoryId === category.id);
+    const items = all.filter((p) => inCategory(p, category.id));
     categoryCounts[category.id] = items.length;
     const cover = items.find((p) => p.image);
     if (cover) categoryCovers[category.id] = card(cover);

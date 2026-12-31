@@ -27,6 +27,8 @@ import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { withPaperFixes } from "./paper-fixes";
+import { withChoiceSetup, type SetupPick } from "./choice-setup";
+import type { PriceSheet } from "./price-sheet";
 import { withSizes, type SizeAnswer } from "./product-size";
 import { explainConfigError } from "./config-errors";
 import { compactHistory, configChange, priceMoves } from "./price-history";
@@ -468,6 +470,10 @@ export const applyPaperFixes = (person: Staff, picks: { key: string; paper: stri
 /** Sizes written in one sitting, for products that already have a price. */
 export const applySizes = (person: Staff, answers: SizeAnswer[], version: string) =>
   applyApproved(person, version, "config.sizes.saved", (config) => withSizes(config, answers));
+
+/** The owner's handwritten choices, and the prices in their own file. */
+export const applyChoiceSetup = (person: Staff, picks: SetupPick[], version: string, sheet?: PriceSheet) =>
+  applyApproved(person, version, "config.choice-setup.applied", (config) => withChoiceSetup(config, picks, sheet));
 
 async function applyApproved(
   person: Staff, version: string, action: string,

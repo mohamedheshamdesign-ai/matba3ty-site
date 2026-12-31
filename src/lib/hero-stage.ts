@@ -2,7 +2,6 @@
  * page and a studio clip that shows only that product. */
 export const heroStage = [
   { slug: "business-cards", clip: "business-cards-loop", label: "كروت" },
-  { slug: "printing-paper-bags", clip: "bags-loop", label: "شنط" },
   { slug: "printing-boxes", clip: "box-rotation", label: "علب" },
   { slug: "flyers", clip: "flyers-loop", label: "فلاير" },
   { slug: "printing-menus", clip: "menu-loop", label: "منيو" },

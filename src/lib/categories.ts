@@ -100,6 +100,7 @@ export const defaultCategories: Category[] = [
 /** Headings for the English catalog page. Categories the owner adds later
  * have no English name, so their products fall under «More products». */
 export const categoryNamesEn: Record<string, string> = {
+  offers: "Offers",
   cards: "Cards",
   "flyers-brochures": "Flyers, brochures and menus",
   "paper-notebooks": "Stationery and notebooks",
@@ -281,10 +282,33 @@ export const placeholderCategoryIds = new Set([
   "marketing",
 ]);
 
+/** Season offers: always the first category, whatever its order says, and out
+ * of the shop while no shown product is in it. Products join it as an extra
+ * category, so each one keeps its own place too. */
+export const OFFERS_CATEGORY = "offers";
+
+/** In its own category, or in one it was added to. */
+export const inCategory = (product: { categoryId: string; otherCategories?: string[] }, id: string) =>
+  product.categoryId === id || !!product.otherCategories?.includes(id);
+
+/** Adds the offers category once. After that it is the owner's: a new name, a
+ * switch-off or a deletion stays as they left it. */
+export function applyOffersCategory(config: ShopConfig): ShopConfig {
+  if (config.offersCategoryAdded) return config;
+  const known = config.categories.some((category) => category.id === OFFERS_CATEGORY);
+  return {
+    ...config, offersCategoryAdded: true,
+    // At the end of the stored list: the first one is what a new product opens on.
+    categories: known ? config.categories : [...config.categories, {
+      id: OFFERS_CATEGORY, name: "عروض", description: "", visible: true, sortOrder: 0,
+      seoTitle: "", seoDescription: "", turnaroundText: "",
+    }],
+  };
+}
+
+const place = (category: Category) => category.id === OFFERS_CATEGORY ? -1 : category.sortOrder ?? 0;
 export function sortedCategories(categories: Category[]): Category[] {
-  return [...categories].sort(
-    (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
-  );
+  return [...categories].sort((a, b) => place(a) - place(b));
 }
 
 export function visibleCategories(categories: Category[]): Category[] {

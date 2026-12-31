@@ -20,7 +20,7 @@ import {
   type CardItem, type HomeSlice, type ListingMode, type ListingPage,
   type ListingQuantity, type ListingSort, type StarterList,
 } from "@/lib/listing";
-import { categoryPath, homeSectors, sectors } from "@/lib/categories";
+import { categoryPath, homeSectors, OFFERS_CATEGORY, sectors } from "@/lib/categories";
 import { starterPath } from "@/lib/starters";
 import { imageSources, isBundledImage, productGallery, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
@@ -784,7 +784,9 @@ function HomeSections({ catalog, content, slice }: {
 }) {
   const all = visibleCategoryList(catalog);
   const chosen = (content?.categories ?? []).flatMap((id) => all.find((c) => c.id === id) ?? []);
-  const categories = chosen.length ? chosen : all;
+  const offers = all.filter((c) => c.id === OFFERS_CATEGORY);
+  // Offers come first even beside a hand-picked list.
+  const categories = chosen.length ? [...offers, ...chosen.filter((c) => c.id !== OFFERS_CATEGORY)] : all;
   const whatsapp = catalog.settings.whatsapp;
   const safe = (href: string) =>
     (!catalog.requestsOpen && isQuotePath(href)) ||

@@ -19,6 +19,7 @@ import { CHOICE_SETUP, choiceSetupRows, METRE_PRODUCTS, newChoiceGroups, withCho
 import { cheapestCombination, combinationPriceFor } from "../src/lib/combination-price";
 import { resolveCustomerChoices } from "../src/lib/customer-choices";
 import { LAUNCH_PRODUCT_IDS } from "../src/lib/launch-products";
+import { shownPriceApproved, shownStart } from "../src/lib/price-approval";
 import { readPriceSheet, readTables } from "../src/lib/price-sheet";
 import { cleanProductionState, normalizeStoredConfig } from "../src/lib/production-initialization";
 import { configSchema, type ShopConfig } from "../src/lib/schema";
@@ -185,6 +186,23 @@ describe("the owner's price file", () => {
     expect(choiceSetupRows(first, next).map((row) => [row.id, !!row.choices, !!row.price])).toEqual([["flyers", false, true]]);
     const second = withChoiceSetup(first, [{ id: "flyers", answers: {} }], next).config;
     expect(product(second, "flyers").customerChoices).toEqual(product(first, "flyers").customerChoices);
+  });
+
+  it("approves the price the owner ticked, and no other", () => {
+    const before = fresh();
+    for (const id of ["printing-menus", "printing-banners"]) product(before, id).approvedPrice = "1";
+    const same = choiceSetupRows(before, sheet()).filter((row) => !row.price).map((row) => row.id);
+    const { config, applied } = everything(before, sheet());
+    const moved = applied.filter((id) => !same.includes(id));
+    expect(moved.length).toBeGreaterThan(6);
+    for (const id of moved) {
+      expect(product(config, id).approvedPrice, id).toBe(String(shownStart(config, product(config, id))!.price));
+      expect(shownPriceApproved(config, product(config, id)), id).toBe(true);
+    }
+    for (const id of applied.filter((item) => same.includes(item))) {
+      expect(product(config, id).approvedPrice, id).toBe(product(before, id).approvedPrice);
+      expect(product(config, id).seededPrice, id).toBe(product(before, id).seededPrice);
+    }
   });
 
   it("reads a real XLSX, by the numbers Excel last showed", async () => {

@@ -10,6 +10,7 @@
 import { resolveCustomerChoices, type CustomerChoiceGroup } from "./customer-choices";
 import { autoCombinationPrices } from "./auto-pricing";
 import { cheapestCombination } from "./combination-price";
+import { shownStart } from "./price-approval";
 import type { ShopConfig } from "./schema";
 import type { PriceSheet } from "./price-sheet";
 
@@ -225,11 +226,17 @@ function setUp(config: ShopConfig, product: Product, answers: Record<string, str
     if (setup.parts.some((part) => /مقاس/.test(config.choiceGroups.find((item) => item.id === part.group)!.name))) next.statedSize = undefined;
   }
   if (table) Object.assign(next, {
-    pricingMode: "fixed", saleMode: "detailed", priceMatrixGroupIds: setup.table, seededPrice: false,
+    pricingMode: "fixed", saleMode: "detailed", priceMatrixGroupIds: setup.table,
     combinationPrices: table.cells.map(({ picks, price }) => ({ selections: picks, price, cost: "", seeded: false })),
   } satisfies Partial<Product>);
   const metre = sheet?.metres[product.id];
-  if (metre && product.saleMode === "quote") Object.assign(next, { startingPrice: metre, startingPriceUnit: BY_METRE, seededPrice: false } satisfies Partial<Product>);
+  if (metre && product.saleMode === "quote") Object.assign(next, { startingPrice: metre, startingPriceUnit: BY_METRE } satisfies Partial<Product>);
+  // A new price the owner ticks is approved, like one typed in the dashboard.
+  // A price that did not move keeps the state it had.
+  if (pricesOf(next) !== pricesOf(product)) {
+    const start = shownStart(config, next);
+    Object.assign(next, { seededPrice: false, approvedPrice: start ? String(start.price) : undefined } satisfies Partial<Product>);
+  }
   return next;
 }
 

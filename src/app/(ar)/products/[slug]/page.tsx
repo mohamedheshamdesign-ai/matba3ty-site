@@ -101,7 +101,7 @@ export default async function ProductPage({ params }: Props) {
             {about && <p className="lead">{about}</p>}
             {start && (
               <p className="config-start">
-                {product.saleMode === "quote" ? "يبدأ من" : "ابتداءً من"} <strong><bdi>{egp(start.price)}</bdi></strong> · {shortBasis(start.basis)}
+                {"offer" in product && product.offer ? "" : product.saleMode === "quote" ? "يبدأ من " : "ابتداءً من "}<strong><bdi>{egp(start.price)}</bdi></strong> · {shortBasis(start.basis)}
                 {product.pricedSize && <> · مقاس {product.pricedSize}</>}
                 {product.sizeUnconfirmed && <> · {SIZE_NOTE}</>}
               </p>

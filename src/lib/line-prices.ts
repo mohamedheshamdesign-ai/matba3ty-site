@@ -8,6 +8,8 @@ import { anchorBase, priceIsPreliminary } from "./approved-prices";
 import { approvedStart } from "./price-approval";
 import { resolveCustomerChoices } from "./customer-choices";
 import { fixProductName } from "./display-text";
+import { isOfferId } from "./offers";
+import { offerProducts } from "./offer-products";
 
 // The browser remembers what the customer picked, never what it costs.
 // Product-page and cart lines are priced here from the current dashboard data before it
@@ -46,7 +48,7 @@ export function priceOneLine(
   line: LineInput,
   packs = 1,
 ): Omit<LinePrice, "key"> {
-  const product = config.products.find((item) => item.id === line.productId);
+  const product = [...offerProducts(config), ...config.products].find((item) => item.id === line.productId);
   if (!product || !isShown(product))
     return { status: "unavailable", price: null, preliminary: false };
   const identity = { slug: product.slug, name: fixProductName(product.name) };
@@ -63,7 +65,8 @@ export function priceOneLine(
       options: quote.options,
       quantity,
       price: price.toString(),
-      preliminary: !(start && start.quantity === quantity && price.eq(start.price)) && priceIsPreliminary({
+      // The owner typed the offer's price as the price of exactly this.
+      preliminary: !isOfferId(product.id) && !(start && start.quantity === quantity && price.eq(start.price)) && priceIsPreliminary({
         pricesVerified: config.settings.pricesVerified,
         slug: product.slug,
         quantity,

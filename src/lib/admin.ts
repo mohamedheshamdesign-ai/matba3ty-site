@@ -49,6 +49,7 @@ export const sections = [
   "work",
   "reviews",
   "starters",
+  "offers",
 ] as const;
 /** What the shop looks like and says belongs to the settings permission. */
 const sectionPermission = (section: (typeof sections)[number]): Permission =>
@@ -389,6 +390,7 @@ export async function updateSection(
         Object.assign(after.settings,{headline,description,banner,email,whatsapp,address});
       }
     }
+    if (section === "offers") checkImages(state, after.offers.map((item) => item.photo).filter(Boolean), "catalog");
     if (section === "work") checkImages(state, after.work.map((item) => item.photo).filter(Boolean), "settings");
     if (section === "products") {
       checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[])]).filter(Boolean),"catalog");

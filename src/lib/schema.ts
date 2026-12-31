@@ -338,6 +338,26 @@ export const starterSchema = z.object({
   first: z.array(z.string().max(100)).max(8).default([]),
   later: z.array(z.string().max(100)).max(8).default([]),
 });
+/** A season offer: several products, each with its own specs, for one price.
+ * The names are kept beside the ids, so an offer still reads right after a
+ * product or a choice it names is gone. */
+export const offerSchema = z.object({
+  id: z.string().regex(/^offer-[a-z0-9-]{1,60}$/),
+  name: z.string().trim().max(80).default(""),
+  note: z.string().trim().max(300).default(""),
+  photo: z.union([id, z.literal("")]).default(""),
+  price: z.union([money, z.literal("")]).default(""),
+  visible: z.boolean().default(true),
+  items: z.array(z.object({
+    productId: id,
+    name: title,
+    specs: z.array(z.object({
+      groupId: id, valueId: id, name: title, label: title,
+      quantity: z.boolean().optional(),
+    })).max(12).default([]),
+    note: z.string().trim().max(150).default(""),
+  })).max(12).default([]),
+});
 export const settingsSchema = z.object({
   home: homeSchema.optional(),
   about: z.string().max(4000).default(""),
@@ -446,6 +466,7 @@ export const configSchema = z
     work: z.array(workSchema).max(60).default([]),
     reviews: z.array(reviewSchema).max(60).default([]),
     starters: z.array(starterSchema).max(6).default(() => structuredClone(defaultStarters)),
+    offers: z.array(offerSchema).max(60).default([]),
     settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
@@ -461,13 +482,15 @@ export const configSchema = z
       config.work,
       config.reviews,
       config.starters,
+      config.offers,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
         ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });
     }
     if (
-      new Set(config.products.map((item) => item.slug)).size !==
-      config.products.length
+      // An offer opens at its own id, beside the products.
+      new Set([...config.products.map((item) => item.slug), ...config.offers.map((item) => item.id)]).size !==
+      config.products.length + config.offers.length
     )
       ctx.addIssue({ code: "custom", message: "Duplicate product slugs" });
     if (

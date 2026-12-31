@@ -15,7 +15,9 @@ import { autoCombinationPrices, autoPriceForSelection } from "./auto-pricing";
 import { publicSize } from "./product-size";
 import { sizeOption } from "./size-text";
 import { choiceOfSize } from "./size-guide";
-import { inCategory, OFFERS_CATEGORY, visibleCategories } from "./categories";
+import { OFFERS_CATEGORY, visibleCategories } from "./categories";
+import { offerMissing, offerText, type OfferContent } from "./offers";
+import { offerContents, offerProduct, shownEntries, shownOffers } from "./offer-products";
 import { publicReviews, publicWork } from "./proof";
 import { publicStarters } from "./starters";
 import { fixImageAlt, fixPackName, fixProductName, fixSalesClaim } from "./display-text";
@@ -114,6 +116,19 @@ export function priceLine(
   const line = lineSchema.parse(input);
   if (new Set(line.finishingIds).size !== line.finishingIds.length)
     throw new Error("راجع البيانات وحاول تاني.");
+  const offer = config.offers?.find((item) => item.id === line.productId);
+  if (offer) {
+    if (offerMissing(offer) || (!offer.visible && !pricingOptions.staffTechnical)) throw new Error("المنتج غير متاح.");
+    const price = new Decimal(offer.price).toString(), contents = offerContents(config, offer);
+    return {
+      productName: offer.name, options: offerText(contents), technicalOptions: "", quantity: 1,
+      price, unitPrice: price, priceState: "confirmed",
+      // Nobody has said what the products inside cost.
+      cost: "0", profit: "0", selectedChoices: [],
+      snapshot: { offer: { id: offer.id, name: offer.name, price, contents }, finalPrice: price },
+      input: { ...line, quantity: 1 },
+    };
+  }
   const product = config.products.find((item) => item.id === line.productId);
   // Quote-mode products stay browsable/quotable even while inactive; an
   // inactive detailed product is simply unavailable, as before.
@@ -467,9 +482,10 @@ export function publicQuote(config: ShopConfig, line: LineInput, requestsOpen = 
     throw error;
   }
 }
-function publicHome({settings:{home},products,categories}:ShopConfig, requestsOpen: boolean): HomeContent | undefined {
+function publicHome(config:ShopConfig, requestsOpen: boolean): HomeContent | undefined {
+  const {settings:{home},categories}=config;
   if(!home)return;
-  const available=products.filter(isShown);
+  const available=shownEntries(config);
   const quotePath=(link:string)=>/^\/quote(?:[?#]|$)/.test(link);
   const safe=(link:string)=>{
     if (!requestsOpen && quotePath(link)) return "/#products";
@@ -579,12 +595,14 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
     cartOpen: requestsOpen &&
       config.products.some(product => product.saleMode === "detailed" &&
         (product.active || product.inquiries)),
-     inquiries: customerInquiries.map((product) => {
+     // Offers lead: they are the first thing the owner wants seen.
+     inquiries: [...shownOffers(config).map((offer) => ({ product: offerProduct(config, offer), contents: offerContents(config, offer) })),
+       ...customerInquiries.map((product) => ({ product, contents: undefined }))].map(({ product, contents }: { product: ShopConfig["products"][number]; contents?: OfferContent[] }) => {
       const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
-      return { id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)), anchorApproved: anchorApproved(config, product) };
+      const offer: { offer?: OfferContent[] } = contents ? { offer: contents } : {};
+      return { ...offer, id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)), anchorApproved: anchorApproved(config, product) };
     }),
-    categories: visibleCategories(config.categories).filter(({ id }) => id !== OFFERS_CATEGORY ||
-      config.products.some((product) => isShown(product) && inCategory(product, id))).map((category) => ({ ...category, name: fixProductName(category.name) })),
+    categories: visibleCategories(config.categories).filter(({ id }) => id !== OFFERS_CATEGORY || shownOffers(config).length).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {

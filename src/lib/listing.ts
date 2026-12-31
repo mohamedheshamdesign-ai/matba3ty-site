@@ -56,6 +56,8 @@ export interface CardItem {
   price: CardPrice | null;
   /** The size that price is for: «A5», «9 × 5 سم». */
   size?: string;
+  /** What a season offer holds, by name. Its price is the whole price. */
+  contents?: string;
   /** Piece quantities the customer can pick (search link + qty filter). */
   quantities: number[];
 }
@@ -107,6 +109,7 @@ export function cardItem(
         }
       : null,
     ...(info && item.pricedSize ? { size: shortSize(item.pricedSize) } : {}),
+    ...("offer" in item && item.offer ? { contents: [...new Set(item.offer.map(({ name }) => name))].join(" + ") } : {}),
     quantities: quantityOptions(item),
   };
 }

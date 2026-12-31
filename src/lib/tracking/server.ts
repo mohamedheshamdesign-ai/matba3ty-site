@@ -6,6 +6,7 @@ import { isPublicAnalyticsPathname } from "@/lib/attribution";
 import { cartSummary } from "@/lib/cart-summary";
 import { site } from "@/lib/discoverability";
 import { linePricesInput, priceLines } from "@/lib/line-prices";
+import { offerProducts } from "@/lib/offer-products";
 import { readState, type Order, type State } from "@/lib/storage";
 import type { LineInput, ShopConfig } from "@/lib/schema";
 import { isStaging } from "@/lib/staging";
@@ -190,7 +191,7 @@ export function dataFor(config: ShopConfig, input: { productId?: string; lines?:
       value: Number(summary.total) || undefined, preliminary: lines.some((line) => line.preliminary) || undefined,
     };
   }
-  const product = config.products.find((item) => item.id === input.productId && (item.active || item.inquiries));
+  const product = [...offerProducts(config), ...config.products].find((item) => item.id === input.productId && (item.active || item.inquiries));
   return product ? { items: [{ id: product.id, name: product.name, quantity: 1 }] } : {};
 }
 

@@ -592,6 +592,13 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .sadd-list[data-long] > button:last-child { border-bottom: 0; }
 .sadd-list[data-long] small { margin-inline-start: auto; overflow: hidden; color: var(--slate-600); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .sadd-list[data-long] > p { padding: 12px 14px; }
+.offer-item { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.offer-item-head { display: flex; align-items: center; gap: 12px; }
+.offer-item-head > strong { flex: 1; min-width: 0; }
+.offer-item-head small { color: var(--slate-600); font-weight: 400; }
+.offer-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+@media (max-width: 899px) { .offer-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; } }
+.offer-price { max-width: 260px; }
 .sadd-picked { display: flex; flex-wrap: wrap; gap: 8px; }
 .sadd-picked > button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; border: 1px solid var(--navy-800); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--navy-800); font-size: 14.5px; font-weight: 700; }
 

@@ -283,8 +283,8 @@ export const placeholderCategoryIds = new Set([
 ]);
 
 /** Season offers: always the first category, whatever its order says, and out
- * of the shop while no shown product is in it. Products join it as an extra
- * category, so each one keeps its own place too. */
+ * of the shop while no offer is on. It holds the offers themselves (offers.ts),
+ * never single products. */
 export const OFFERS_CATEGORY = "offers";
 
 /** In its own category, or in one it was added to. */

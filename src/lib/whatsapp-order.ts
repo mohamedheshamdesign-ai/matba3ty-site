@@ -196,6 +196,8 @@ export interface WhatsAppCartLine {
    * 100) stays exact even when the rest of the cart is preliminary. */
   preliminary?: boolean;
   design?: string;
+  /** A season offer: its options say how many of each product are in it. */
+  offer?: boolean;
 }
 export interface WhatsAppCartOrder {
   lines: WhatsAppCartLine[];
@@ -215,9 +217,9 @@ export function buildWhatsAppCartMessage(order: WhatsAppCartOrder): string {
   order.lines.forEach((line, index) => {
     parts.push("", `*${index + 1}. ${line.productName}*`);
     const options = oneValueEach((line.options ?? "").split(" · ").map(tidyOption).filter(Boolean))
-      .filter((opt) => !(opt.replace(/[^0-9٠-٩]/g, "") === String(line.quantity) && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
+      .filter((opt) => line.offer || !(opt.replace(/[^0-9٠-٩]/g, "") === String(line.quantity) && /قطعة|الكمية|^[0-9٠-٩\s,]+$/.test(opt)));
     for (const opt of options) parts.push(`• ${opt}`);
-    if (!options.some((opt) => choiceOf(opt) === "quantity")) parts.push(`• الكمية: ${line.quantity} قطعة`);
+    if (!line.offer && !options.some((opt) => choiceOf(opt) === "quantity")) parts.push(`• الكمية: ${line.quantity} قطعة`);
     if (line.design?.trim()) parts.push(`• التصميم: ${line.design.trim()}`);
     if (line.price !== null && Number.isFinite(line.price) && line.price > 0) {
       total = addMoney(total, line.price) ?? total;

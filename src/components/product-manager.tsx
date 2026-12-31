@@ -345,14 +345,6 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
       `تمت أرشفة «${product.name}». تقدر تلاقيه في المسودات.`, hiding([product], `«${product.name}» رجع ظاهر في المتجر.`));
   }
 
-  // Season offers: in or out from the row itself, and its own category stays.
-  const offers = config.categories.find((item) => item.id === OFFERS_CATEGORY);
-  const inOffers = (product: Product) => product.otherCategories.includes(OFFERS_CATEGORY);
-  function setOffer(product: Product, on: boolean) {
-    void save({ ...product, otherCategories: on ? [...product.otherCategories, OFFERS_CATEGORY] : product.otherCategories.filter((id) => id !== OFFERS_CATEGORY) },
-      on ? `«${product.name}» دخل قسم «${offers!.name}».` : `«${product.name}» خرج من قسم «${offers!.name}».`);
-  }
-
   function publish(product: Product) {
     void save({ ...product, inquiries: true, hidden: false }, `«${product.name}» ظاهر في المتجر دلوقتي.`);
   }
@@ -495,7 +487,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
               <label className="field">التصنيف
                 <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
                   <option value="">كل التصنيفات</option>
-                  {sortedCategories(config.categories).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {sortedCategories(config.categories).filter((c) => c.id !== OFFERS_CATEGORY).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
               <details className="pm-more-filters">
@@ -538,7 +530,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                         {featured.includes(p.id) && <> <Star size={14} role="img" aria-label="مختار للرئيسية" className="pm-star" /></>}
                         <br /><small>{p.customerChoices.length ? `${p.customerChoices.length} مجموعات اختيار` : "من غير اختيارات"}</small>
                       </td>
-                      <td data-label="التصنيف">{categories.get(p.categoryId)}{offers && inOffers(p) && <><br /><small>+ {offers.name}</small></>}</td>
+                      <td data-label="التصنيف">{categories.get(p.categoryId)}</td>
                       <td data-label="السعر الأساسي">
                         <span className="pm-price-state" data-state={priceState(p).label}>
                           {priceState(p).price !== undefined
@@ -564,7 +556,6 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                         <RowMenu label={`إجراءات ${p.name}`} items={[
                           { label: "تعديل كامل", onSelect: () => open(p) },
                           { label: "معاينة في المتجر", href: `/products/${p.slug}` },
-                          ...(offers && p.categoryId !== OFFERS_CATEGORY ? [{ label: inOffers(p) ? `شيله من «${offers.name}»` : `ضيفه لـ«${offers.name}»`, onSelect: () => setOffer(p, !inOffers(p)) }] : []),
                           { label: "نسخ كمسودة", onSelect: () => duplicate(p) },
                           ...(mode(p) !== "draft"
                             ? [{ label: "إيقاف (أرشفة)", danger: true, onSelect: () => archive(p) }]
@@ -953,7 +944,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               </label>
               <label className="field">التصنيف
                 <select name="categoryId" value={product.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
-                  {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
+                  {config.categories.filter((c) => c.id !== OFFERS_CATEGORY || product.categoryId === OFFERS_CATEGORY).map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
                 </select>
               </label>
             </div>
@@ -1057,7 +1048,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
                     })}
                   </div>}
                   <SearchAdd title="اعرضه في تصنيف تاني كمان" placeholder="ابحث في التصنيفات"
-                    items={config.categories.filter((item) => item.id !== product.categoryId && !product.otherCategories.includes(item.id)).map((item) => ({ id: item.id, label: item.name }))}
+                    items={config.categories.filter((item) => item.id !== OFFERS_CATEGORY && item.id !== product.categoryId && !product.otherCategories.includes(item.id)).map((item) => ({ id: item.id, label: item.name }))}
                     onAdd={(id) => update({ otherCategories: [...product.otherCategories, id] })} />
                 </div>
               </details>

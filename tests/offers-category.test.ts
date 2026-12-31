@@ -14,13 +14,13 @@ it("is always the first category, whatever order it was given", () => {
   expect(config.categories[0].id).not.toBe(OFFERS_CATEGORY);
 });
 
-it("stays out of the shop until a shown product is in it, and leaves with the last one", () => {
-  const config = fresh(), cards = config.products.find((item) => item.id === "business-cards")!;
+it("stays out of the shop until an offer is on, and leaves with the last one", () => {
+  const config = fresh();
   expect(shown(config)).not.toContain(OFFERS_CATEGORY);
-  cards.otherCategories = [OFFERS_CATEGORY];
+  config.offers = [{ id: "offer-one", name: "عرض", note: "", photo: "", price: "500", visible: true,
+    items: [{ productId: "business-cards", name: "كروت شخصية", specs: [], note: "" }] }];
   expect(shown(config)[0]).toBe(OFFERS_CATEGORY);
-  expect(cards.categoryId).toBe("cards");
-  Object.assign(cards, { active: false, inquiries: false, hidden: true });
+  config.offers[0].visible = false;
   expect(shown(config)).not.toContain(OFFERS_CATEGORY);
 });
 

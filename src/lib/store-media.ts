@@ -1,4 +1,4 @@
-import { isShown } from "./product-visibility";
+import { shownEntries } from "./offer-products";
 import "server-only";
 import { publicWork } from "./proof";
 import type { Staff } from "./schema";
@@ -191,9 +191,8 @@ export async function saveStoreVideo(
 
 export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
   if (scope === "catalog")
-    return config.products.some(
+    return shownEntries(config).some(
       (product) =>
-        isShown(product) &&
         (product.image === id || product.gallery?.includes(id) ||
           product.video?.src === `/api/v1/media/${id}` ||
           product.video?.poster === `/api/v1/media/${id}`),

@@ -122,9 +122,9 @@ describe("ui rebuild v2: design tokens and dashboard shape", () => {
     expect(css).toContain(".button {\n  display: inline-flex;");
   });
 
-  it("dashboard navigation is seven plain places, nothing behind متقدم", () => {
+  it("dashboard navigation is eight plain places, nothing behind متقدم", () => {
     const admin = read("src/components/admin.tsx");
-    for (const group of ["الرئيسية", "الطلبات", "العملاء", "المنتجات", "شكل المتجر", "الفلوس", "الإعدادات"])
+    for (const group of ["الرئيسية", "الطلبات", "العملاء", "المنتجات", "العروض", "شكل المتجر", "الفلوس", "الإعدادات"])
       expect(admin).toContain(`{ label: "${group}", icon:`);
     expect(admin).not.toContain('className="admin-advanced"');
   });

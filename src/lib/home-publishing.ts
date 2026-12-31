@@ -2,7 +2,7 @@ import { FOOTER_LINE, homeCopy, SECTORS_TITLE } from "./home-copy";
 import { homeSectors } from "./categories";
 import { visibleHomeFaq } from "./home-faq";
 import { homeSlice } from "./listing";
-import { isShown } from "./product-visibility";
+import { shownEntries } from "./offer-products";
 import "server-only";
 import { z } from "zod";
 import { homeSchema, type HomeContent } from "./home-content";
@@ -54,7 +54,7 @@ export function homeEditor(state: State) {
 
 /** An older version, without what the shop no longer has. */
 function forToday(state:State, old:HomeContent):HomeContent {
-  const products=state.config.products.filter(isShown), categories=state.config.categories;
+  const products=shownEntries(state.config), categories=state.config.categories;
   const works=(link:string)=>!(link.startsWith("/products/")&&!products.some(p=>link===`/products/${p.slug}`));
   return {...old,
     featured:old.featured.filter(id=>products.some(p=>p.id===id)),categories:old.categories.filter(id=>categories.some(c=>c.id===id)),
@@ -82,8 +82,8 @@ export function saveHome(state:State, raw:unknown, person:Staff) {
   checkImages(state,[value.heroImage,value.promoImage].filter(Boolean),"settings");
   if (action==="draft") state.homeDraft=value;
   else {
-    const {products,categories,settings} = state.config;
-    const eligible=products.filter(isShown);
+    const {categories,settings} = state.config;
+    const eligible=shownEntries(state.config);
     const links=[value.link,value.secondaryLink,value.promoLink,value.announcementLink];
     if (value.featured.some(id=>!eligible.some(p=>p.id===id)) ||
         value.categories.some(id=>!categories.some(c=>c.id===id)) ||

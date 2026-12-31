@@ -1,4 +1,4 @@
-import { isShown } from "./product-visibility";
+import { shownEntries } from "./offer-products";
 import type { Metadata } from 'next';
 import { isStaging } from './staging';
 import { startingPriceInfo, type Listing } from './discovery';
@@ -73,7 +73,7 @@ export function indexedStarter(id:string,starters:{id:string}[]) {
 }
 
 export function publicPaths(config:ShopConfig) {
-  const products=config.products.filter(isShown);
+  const products=shownEntries(config);
   const categories=visibleCategories(config.categories).filter(c=>products.some(p=>p.categoryId===c.id||p.otherCategories.includes(c.id)));
   return ['/', '/products', '/guide', '/en/guide', '/install', '/policies', '/contact', '/about', '/quote', '/en',
     ...guides.map(guide=>guidePath(guide.slug)),
@@ -96,7 +96,7 @@ export function productInfo(product:Listing,copy:string,english=false):Metadata 
   const intentTitle = product.name.startsWith('تصميم') || product.name.includes('طباعة')
     ? `${product.name} في مصر`
     : `طباعة ${product.name} في مصر`;
-  const title=english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
+  const title=product.offer ? product.name : english ? product.seoTitleEn || product.englishName! : product.seoTitle || intentTitle;
   const summary=snippet((english?product.seoDescriptionEn:product.seoDescription) || copy);
   const base=pageInfo(canonical,title,summary,english);
   return {...base,alternates:{canonical,languages:translated(product)?productLanguages(product.slug):undefined},
@@ -175,7 +175,7 @@ export function pageData(type:'AboutPage'|'ContactPage'|'CollectionPage'|'WebPag
  * products are included through the same availability rule as publicPaths;
  * hidden drafts never appear. */
 export function sitemapEntries(config:ShopConfig, base:string|URL) {
-  const products=config.products.filter(isShown);
+  const products=shownEntries(config);
   const imagesByRoute=new Map<string,string[]>();
   for (const product of products) {
     const images=ownPictures(product)

@@ -36,7 +36,7 @@ function approvedPrice(config: ShopConfig, product: Product) {
 }
 /** «كروت شخصية – 100 كارت»: the price is for a pack, so the title says which. */
 const packOf = ({ quantity, basis }: NonNullable<ReturnType<typeof startingPriceInfo>>) =>
-  quantity ? `${quantity} قطعة` : (basis ?? "").replace(/^لأصغر اختيار:?\s*/, "").slice(0, 60);
+  quantity ? `${quantity} ${/\d دفتر/.test(basis ?? "") ? "دفتر" : "قطعة"}` : (basis ?? "").replace(/^لأصغر اختيار:?\s*/, "").slice(0, 60);
 
 export function productFeed(config: ShopConfig): { items: FeedItem[]; left: { id: string; name: string; reason: FeedReason }[] } {
   const shown = config.products.filter(isShown), items: FeedItem[] = [], left: { id: string; name: string; reason: FeedReason }[] = [];

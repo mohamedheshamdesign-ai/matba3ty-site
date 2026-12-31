@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } fr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, egp, uploadFile, productsCount } from "@/lib/client";
+import { countUnit } from "@/lib/whatsapp-order";
 import dynamic from "next/dynamic";
 // Heavy editors load on first use of their tab instead of with the whole
 // admin bundle, so opening the dashboard stays light.
@@ -1345,7 +1346,7 @@ function Orders({
           {order.lines.map((line, index) => (
             <div key={index} className="job-line">
               <strong>
-                {line.productName} · {line.input?.packId ? 'باقة' : `${line.quantity} قطعة`} · {egp(line.price)}
+                {line.productName} · {line.input?.packId ? 'باقة' : `${line.quantity} ${countUnit(line.options)}`} · {egp(line.price)}
               </strong>
               <p>{line.options}</p>
               {line.input?.artworkNote && <p className="notice">ملاحظة التصميم — {line.input.artworkNote}</p>}

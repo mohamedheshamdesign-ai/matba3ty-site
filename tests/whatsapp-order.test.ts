@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { buildWhatsAppCartMessage, buildWhatsAppOrderMessage, buildWhatsAppProductMessage, whatsappOrderUrl } from "../src/lib/whatsapp-order";
+import { startingPriceInfo, shortBasis } from "../src/lib/discovery";
+import { buildWhatsAppCartMessage, buildWhatsAppOrderMessage, buildWhatsAppProductMessage, countUnit, whatsappOrderUrl } from "../src/lib/whatsapp-order";
 
 const order = {
   number: "MT-FAKE123456",
@@ -55,4 +56,22 @@ test("keeps every different choice, and a pack that is the only thing said", () 
   const text = buildWhatsAppProductMessage({ productName: "رول أب", options: "المقاس: 80 × 200 سم · الحماية: سيلوفان مط · الطباعة: وش واحد · كود لون", quantity: 2, price: 300 });
   for (const part of ["80 × 200", "سيلوفان مط", "وش واحد", "كود لون", "الكمية: 2 قطعة"]) expect(text).toContain(part);
   expect(buildWhatsAppProductMessage({ productName: "كروت", options: "باقة 250", quantityLabel: "250 كارت", price: 300 })).toContain("الكمية: 250 كارت");
+});
+
+test("receipt books are counted in books, once", () => {
+  const options = "نوع الدفتر: أصل فقط · المقاس: A5 (20 × 15 سم) · عدد الدفاتر: 20 دفتر";
+  expect(countUnit(options)).toBe("دفتر");
+  expect(countUnit("المقاس: A5 · الكمية: 100 قطعة")).toBe("قطعة");
+  expect(countUnit(undefined)).toBe("قطعة");
+  const one = buildWhatsAppProductMessage({ productName: "دفتر فواتير", options, quantity: 20, price: 500 });
+  const cart = buildWhatsAppCartMessage({ lines: [{ productName: "دفتر فواتير", options, quantity: 20, price: 500 }] });
+  for (const message of [one, cart]) {
+    expect(message).toContain("• عدد الدفاتر: 20 دفتر");
+    expect(message).not.toContain("قطعة");
+  }
+  const start = startingPriceInfo({
+    customerChoices: [{ id: "quantity-books", name: "عدد الدفاتر", values: [{ id: "books-20", label: "20 دفتر", quantity: 20 }] }],
+    combinationPrices: [{ price: "500", selections: [{ groupId: "quantity-books", valueId: "books-20" }] }],
+  } as never);
+  expect(shortBasis(start?.basis)).toBe("20 دفتر");
 });

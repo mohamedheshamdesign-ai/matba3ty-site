@@ -133,6 +133,9 @@ const closing = (priceSettled: boolean) =>
  * product, chosen options, quantity and the shown price. */
 export const DESIGN_PLACEHOLDER = "التصميم: عندي تصميم جاهز / محتاج مساعدة في التصميم (هختار اللي يناسبني هنا).";
 
+/** What one of the amount is called: receipt books are counted in books. */
+export const countUnit = (options?: string | null) => /\d دفتر/.test(options ?? "") ? "دفتر" : "قطعة";
+
 /** Customer-friendly name for internal group labels in the message. */
 function tidyOption(text: string): string {
   return text.replace(/وش\s*\/\s*وش وضهر\s*:/g, "الطباعة:").trim();
@@ -141,7 +144,7 @@ function tidyOption(text: string): string {
 /** Two names for the same choice, so an old description beside the customer's
  * own pick is recognised as a second answer to it. */
 const sameChoice: [string, RegExp][] = [
-  ["paper", /^(نوع الورق|ورق الكروت|خامة الطباعة)/], ["size", /^(المقاس|مقاس الوجه)/], ["quantity", /^الكمية/],
+  ["paper", /^(نوع الورق|ورق الكروت|خامة الطباعة)/], ["size", /^(المقاس|مقاس الوجه)/], ["quantity", /^(الكمية|عدد الدفاتر)/],
   ["sides", /^(الطباعة|شكل الطباعة)/], ["cover", /^(الحماية|طبقة الحماية)/],
   ["sticker", /^(خامة الاستيكر|نوع الإستكر|نوع الفينيل)/], ["pages", /^عدد الصفح/],
 ];

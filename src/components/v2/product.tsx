@@ -19,7 +19,7 @@ import { GOVERNORATES } from "@/lib/governorates";
 import { priceOf } from "@/lib/money";
 import { quoteLink } from "@/lib/quote-handoff";
 import { recordLateDesign, type WhatsAppLeadClick } from "@/lib/record-whatsapp";
-import { whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
+import { countUnit, whatsappProductUrl, whatsappUrl } from "@/lib/whatsapp-order";
 import { designLine, LATE_FILE, type DesignFile } from "@/lib/design-files";
 import { debugEvent } from "@/lib/staging";
 import { tellServer, track } from "@/lib/tracking/track";
@@ -346,7 +346,8 @@ export function ProductConfigurator({ catalog, product }: {
   const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
   const optionsText = answer?.result?.options || (offer ? offerText(offer) : "") ||
     [sizeOption(product), ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
-  const quantityText = offer ? "العرض" : product.listed && pack ? pack.name : `${quantity} قطعة`;
+  const unit = countUnit(optionsText);
+  const quantityText = offer ? "العرض" : product.listed && pack ? pack.name : `${quantity} ${unit}`;
   const pricedSize = readPrintSize(product.pricedSize);
   // Only a size written in numbers can be compared with the uploaded page.
   const printSize = pricedSize ?? groups.flatMap((group) => {
@@ -564,7 +565,7 @@ export function ProductConfigurator({ catalog, product }: {
     <div className="configurator" id="order-form">
       <StickyOrderBar panelRef={panelRef} price={price} priceText={priceText}
         unitText={price !== null && quantity > 1 && !product.listed
-          ? `${egp(price / quantity)} للقطعة · ${quantity} قطعة`
+          ? `${egp(price / quantity)} لل${unit} · ${quantity} ${unit}`
           : offer ? "للعرض كله" : hasQuantity ? quantityText : saleModeLabel(product)}>
         {quoteForm ?? confirmLink}
       </StickyOrderBar>
@@ -627,7 +628,7 @@ export function ProductConfigurator({ catalog, product }: {
           {price !== null && (
             <>
               <p className="price-per-piece">
-                {quantity > 1 && !product.listed && <><bdi>{egp(price / quantity)}</bdi> للقطعة · </>}
+                {quantity > 1 && !product.listed && <><bdi>{egp(price / quantity)}</bdi> لل{unit} · </>}
                 {shipping
                   ? <>قبل الشحن. شحن {shipping.name}: {Number(shipping.fee) > 0 ? <><bdi>{egp(shipping.fee)}</bdi>، والإجمالي شامل الشحن <bdi>{egp(summary!.total)}</bdi></> : "مجاني"}.</>
                   : "قبل الشحن. الشحن بيتأكد على واتساب حسب عنوانك."}

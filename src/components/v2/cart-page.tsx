@@ -13,7 +13,7 @@ import { GOVERNORATES } from "@/lib/governorates";
 import { isOfferId } from "@/lib/offers";
 import { designLine, DESIGN_READY, LATE_FILE, type DesignFile } from "@/lib/design-files";
 import { recordLateDesign, type WhatsAppLeadClick } from "@/lib/record-whatsapp";
-import { whatsappCartUrl } from "@/lib/whatsapp-order";
+import { countUnit, whatsappCartUrl } from "@/lib/whatsapp-order";
 import { tellServer, track } from "@/lib/tracking/track";
 import { canStepCartTier, stepCartTier, type CartTierProduct } from "@/lib/cart-tiers";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
@@ -351,7 +351,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                           aria-label={`قلّل كمية ${item.name}`}>
                           <Minus size={18} aria-hidden="true" />
                         </button>
-                        <strong><bdi>{item.quantity}</bdi> قطعة</strong>
+                        <strong><bdi>{item.quantity}</bdi> {countUnit(item.options)}</strong>
                         <button type="button" onClick={() => stepQuantity(item, 1)} disabled={!canAdd}
                           aria-label={`زوّد كمية ${item.name}`}>
                           <Plus size={18} aria-hidden="true" />

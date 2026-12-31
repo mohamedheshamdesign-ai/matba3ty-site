@@ -419,7 +419,7 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
     const cheapest = combos[0];
     if (!cheapest?.selections?.length) return "لأصغر اختيار متاح";
     const labels: string[] = [];
-    let quantity: number | undefined;
+    let quantity: number | undefined, unit = "قطعة";
     for (const sel of cheapest.selections) {
       const group = (item.customerChoices ?? []).find(
         (g) => (g.groupId ?? g.id) === sel.groupId,
@@ -431,11 +431,12 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
         if (parsed > 0) quantity = parsed;
       }
       if (value && !value.quantity) labels.push(value.label);
+      else if (value && / دفتر$/.test(value.label)) unit = "دفتر";
     }
     const parts = [
       // Plain "100 قطعة": a tatweel before the digits ("لـ100") renders as
       // a stray Latin-looking glyph in RTL text (a11y finding 8).
-      ...(quantity ? [`${quantity} قطعة`] : []),
+      ...(quantity ? [`${quantity} ${unit}`] : []),
       ...labels,
     ];
     return parts.length ? `لأصغر اختيار: ${parts.join(" · ")}` : "لأصغر اختيار متاح";
@@ -479,7 +480,7 @@ export function startingPriceInfo(item: PriceItem): StartingPriceInfo | null {
 /** "100 قطعة" out of a longer price basis. */
 export function shortBasis(basis?: string): string {
   if (!basis) return "";
-  const quantity = basis.match(/(\d+) قطعة/);
-  if (quantity) return `${quantity[1]} قطعة`;
+  const quantity = basis.match(/\d+ (?:قطعة|دفتر)/);
+  if (quantity) return quantity[0];
   return basis.replace(/^لأصغر اختيار: /, "");
 }

@@ -79,7 +79,7 @@ describe("ui rebuild v2: honest price and one clear path", () => {
   it("card starting price is one line, per-piece price is on the product page", () => {
     expect(storefront).toContain("ابتداءً من");
     expect(storefront).not.toContain("سعر مبدئي يُأكد على واتساب");
-    expect(product).toContain("للقطعة");
+    expect(product).toContain("<bdi>{egp(price / quantity)}</bdi> لل{unit}");
     expect(storefront).toContain("turnaround.text");
   });
 

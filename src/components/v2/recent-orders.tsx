@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { isOfferId } from "@/lib/offers";
+import { countUnit } from "@/lib/whatsapp-order";
 import { CART_LIMIT, readCart, updateCart } from "./cart";
 import { forgetRecent, readRecent, SAME_DESIGN, sameOrderKey, type RecentOrder } from "./recent";
 
@@ -70,7 +71,7 @@ export function RecentOrders() {
               <div>
                 <strong>{names}</strong>
                 <small className="muted">
-                  {!only ? null : isOfferId(only.productId) ? "عرض كامل · " : <><bdi>{only.quantity}</bdi> قطعة · </>}<bdi>{day(order.at)}</bdi>
+                  {!only ? null : isOfferId(only.productId) ? "عرض كامل · " : <><bdi>{only.quantity}</bdi> {countUnit(only.options)} · </>}<bdi>{day(order.at)}</bdi>
                 </small>
               </div>
               <button type="button" className="button secondary" disabled={!!busy}

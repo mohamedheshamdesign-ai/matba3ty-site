@@ -102,4 +102,5 @@ export const sectionLabels: Record<string, string> = {
   work: "من شغلنا",
   reviews: "آراء العملاء",
   starters: "إنت بتبدأ إيه؟",
+  offers: "العروض",
 };

@@ -13,7 +13,7 @@ export async function exportWorkbook(config: ShopConfig, includeSettings = true)
   for (const section of sections) {
     if (section === 'settings' && !includeSettings) continue;
     // Photos and permissions are decided one by one, not in a sheet.
-    if (section === "work" || section === "reviews" || section === "starters") continue;
+    if (section === "work" || section === "reviews" || section === "starters" || section === "offers") continue;
     const sheet = workbook.addWorksheet(section, {
       views: [{ rightToLeft: true }],
     });

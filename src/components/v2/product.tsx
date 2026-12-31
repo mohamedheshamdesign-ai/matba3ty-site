@@ -10,6 +10,8 @@ import { saleModeLabel, startingPriceInfo, type Listing } from "@/lib/discovery"
 import { sizeOption } from "@/lib/size-text";
 import { approvedLine } from "@/lib/approved-prices";
 import { egp } from "@/lib/client";
+import { contentSpecs, offerText, type OfferContent } from "@/lib/offers";
+import { imagePath } from "@/lib/product-image";
 import { combinationPriceFor } from "@/lib/combination-price";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
@@ -256,6 +258,27 @@ function CustomerFields({ customer, onChange }: {
   );
 }
 
+/** What the customer gets for the one price of an offer. */
+function OfferContents({ contents }: { contents: OfferContent[] }) {
+  return (
+    <section className="choice-group" aria-labelledby="offer-contents">
+      <h2 className="choice-title" id="offer-contents">جوه العرض</h2>
+      <ul className="offer-contents">
+        {contents.map((item, index) => (
+          <li key={index}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {item.image && <img src={imagePath(item.image)} alt="" width={72} height={54} loading="lazy" />}
+            <div>
+              {item.slug ? <Link href={`/products/${item.slug}`}>{item.name}</Link> : <strong>{item.name}</strong>}
+              {contentSpecs(item) && <p>{contentSpecs(item)}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 type Priced = { key: string; place: string; result?: LinePrice; summary?: CartSummary; failed?: boolean };
 
 export function ProductConfigurator({ catalog, product }: {
@@ -266,8 +289,9 @@ export function ProductConfigurator({ catalog, product }: {
   const quantityGroup = groups.find((group) => group.values.some((value) => value.quantity));
   const technical = !groups.length && !product.listed && Boolean(product.sizeIds?.length);
   // Without choices, packs or specs there is nothing the shop can price.
+  const { offer } = product;
   const quoteMode = product.saleMode === "quote" ||
-    (!groups.length && !product.listed && !technical);
+    (!offer && !groups.length && !product.listed && !technical);
 
   const [line, setLine] = useState<ChoiceLine>(() => firstLine(product));
   const [priced, setPriced] = useState<Priced | null>(null);
@@ -289,7 +313,7 @@ export function ProductConfigurator({ catalog, product }: {
   const picks = normalizeSelections(groups, line.selectedChoices);
   const lineKey = JSON.stringify(line);
   const answer = priced?.key === lineKey ? priced : null;
-  const tablePrice = quoteMode || !quantityGroup ? null : combinationPriceFor(product, picks);
+  const tablePrice = offer ? priceOf(product.startingPrice) : quoteMode || !quantityGroup ? null : combinationPriceFor(product, picks);
   const { governorate } = customer;
   // The fee belongs to the governorate on screen, not to the last answer.
   const summary = answer?.place === governorate ? answer.summary : undefined;
@@ -314,15 +338,15 @@ export function ProductConfigurator({ catalog, product }: {
   // the approved starting line itself is known to be, so the first message and
   // the one a second later use the same words.
   const preliminary = answer?.result?.status === "priced" ? answer.result.preliminary
-    : answer?.failed ? true : !approvedLine(product, catalog.settings.pricesVerified, price, line.quantity);
+    : answer?.failed ? true : !offer && !approvedLine(product, catalog.settings.pricesVerified, price, line.quantity);
   const quantity = answer?.result?.quantity ?? line.quantity;
   // One pack that only says "as you ask" is not a choice: the size and the
   // quantity above already carry the answer.
   const openPack = product.packs?.length === 1 && /حسب طلبك/.test(product.packs[0].name);
   const pack = openPack ? undefined : product.packs?.find((item) => item.id === line.packId);
-  const optionsText = answer?.result?.options ||
+  const optionsText = answer?.result?.options || (offer ? offerText(offer) : "") ||
     [sizeOption(product), ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
-  const quantityText = product.listed && pack ? pack.name : `${quantity} قطعة`;
+  const quantityText = offer ? "العرض" : product.listed && pack ? pack.name : `${quantity} قطعة`;
   const pricedSize = readPrintSize(product.pricedSize);
   // Only a size written in numbers can be compared with the uploaded page.
   const printSize = pricedSize ?? groups.flatMap((group) => {
@@ -541,12 +565,13 @@ export function ProductConfigurator({ catalog, product }: {
       <StickyOrderBar panelRef={panelRef} price={price} priceText={priceText}
         unitText={price !== null && quantity > 1 && !product.listed
           ? `${egp(price / quantity)} للقطعة · ${quantity} قطعة`
-          : hasQuantity ? quantityText : saleModeLabel(product)}>
+          : offer ? "للعرض كله" : hasQuantity ? quantityText : saleModeLabel(product)}>
         {quoteForm ?? confirmLink}
       </StickyOrderBar>
       {notice && <p className="notice" role="status">{notice}</p>}
       {editingKey && <p className="notice" role="status">بتعدّل بند موجود في السلة. غيّر اللي محتاجه واحفظ التعديل.</p>}
 
+      {offer && <OfferContents contents={offer} />}
       {groups.length > 0 && (
         <CustomerChoices productSlug={product.slug} groups={groups} selected={picks} onChange={pick}
           hideQuantityGroup={Boolean(quantityGroup) && !quoteMode}
@@ -585,7 +610,8 @@ export function ProductConfigurator({ catalog, product }: {
         <div aria-live="polite" className="stack">
           {optionsText && (
             <dl className="price-summary">
-              {optionsText.split(" · ").map((part) => {
+              {/* The offer's own list is right above this panel. */}
+              {(offer ? [] : optionsText.split(" · ")).map((part) => {
                 const [name, ...value] = part.split(": ");
                 return <div key={part}><dt>{value.length ? name : "الاختيار"}</dt><dd>{value.join(": ") || name}</dd></div>;
               })}
@@ -654,7 +680,7 @@ export function ProductConfigurator({ catalog, product }: {
         )}
         <CustomerFields customer={customer}
           onChange={(next) => { setCustomer(next); saveCustomer(next); }} />
-        {whatsapp && groups.length > 0 && (
+        {whatsapp && (groups.length > 0 || offer) && (
           <small>
             عايز مواصفات مختلفة؟{" "}
             <WhatsAppLeadLink className="text-link"

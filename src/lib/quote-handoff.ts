@@ -36,7 +36,7 @@ export function quoteFields(
 ): QuoteFields | undefined {
   const product =
     catalog.products.find((p) => p.id === query.product) ??
-    catalog.inquiries.find((p) => p.id === query.product);
+    catalog.inquiries.find((p) => p.id === query.product && !p.offer);
   if (!product) return;
   const ink = product.colors?.find((value) => value === query.ink);
   if (product.colors?.length && !ink) return;

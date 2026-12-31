@@ -10,6 +10,7 @@ import { addMoney, priceOf } from "@/lib/money";
 import { emptyCustomer, phoneNote, readCustomer, saveCustomer, type CustomerDraft } from "@/lib/customer-draft";
 import { fetchLinePrices } from "@/lib/fetch-line-prices";
 import { GOVERNORATES } from "@/lib/governorates";
+import { isOfferId } from "@/lib/offers";
 import { designLine, DESIGN_READY, LATE_FILE, type DesignFile } from "@/lib/design-files";
 import { recordLateDesign, type WhatsAppLeadClick } from "@/lib/record-whatsapp";
 import { whatsappCartUrl } from "@/lib/whatsapp-order";
@@ -242,6 +243,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
       price: linePrice(item),
       preliminary: linePreliminary(item),
       design: designLine(item.design, item.files),
+      offer: isOfferId(item.productId),
     })),
   }) : undefined;
 
@@ -317,7 +319,9 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                         {checking ? "…" : price !== null ? <bdi>{egp(price)}</bdi> : ""}
                       </strong>
                     </div>
-                    {item.options && <p className="muted">{item.options}</p>}
+                    {item.options && (isOfferId(item.productId)
+                      ? item.options.split(" · ").map((part) => <p key={part} className="muted">{part}</p>)
+                      : <p className="muted">{item.options}</p>)}
                     {item.design && <p className="muted">التصميم: {item.files?.length ? "مرفوع" : item.design}</p>}
                     {item.design === DESIGN_READY && catalog.requestsOpen && (
                       <DesignUpload files={item.files ?? []} product={item.name}
@@ -341,7 +345,8 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                       </p>
                     )}
                     <div className="cart-line-foot">
-                      <span className="packs-control" role="group" aria-label={`كمية ${item.name}`}>
+                      {/* An offer is one thing at one price: there is no smaller or larger one. */}
+                      {isOfferId(item.productId) ? <strong className="cart-offer">عرض كامل</strong> : <span className="packs-control" role="group" aria-label={`كمية ${item.name}`}>
                         <button type="button" onClick={() => stepQuantity(item, -1)} disabled={!canReduce}
                           aria-label={`قلّل كمية ${item.name}`}>
                           <Minus size={18} aria-hidden="true" />
@@ -351,7 +356,7 @@ export function CartPage({ catalog }: { catalog: PublicCatalog }) {
                           aria-label={`زوّد كمية ${item.name}`}>
                           <Plus size={18} aria-hidden="true" />
                         </button>
-                      </span>
+                      </span>}
                       <span className="cart-line-actions">
                         {/* Holds its place until the shop answers, or when it cannot. */}
                         {!quote && <span className="text-link cart-edit-place" aria-hidden="true"><Pencil size={18} /> عدّل</span>}

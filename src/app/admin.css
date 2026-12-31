@@ -460,6 +460,9 @@ main.admin-main > .notice { max-width: 1280px; margin-block: 0; }
 .pm-fixes .pm-stack .button { align-self: start; }
 .fixes-table th:first-child, .fixes-table td:first-child { width: 72px; }
 .fixes-table input { width: 22px; height: 22px; accent-color: var(--navy, #172039); }
+.setup-table td { vertical-align: top; }
+.setup-lines bdi { white-space: nowrap; }
+.setup-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 
 /* ---------- Accounts ---------- */
 .sa-head { align-items: end; flex-wrap: wrap; gap: 12px; }
@@ -589,6 +592,13 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .sadd-list[data-long] > button:last-child { border-bottom: 0; }
 .sadd-list[data-long] small { margin-inline-start: auto; overflow: hidden; color: var(--slate-600); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .sadd-list[data-long] > p { padding: 12px 14px; }
+.offer-item { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.offer-item-head { display: flex; align-items: center; gap: 12px; }
+.offer-item-head > strong { flex: 1; min-width: 0; }
+.offer-item-head small { color: var(--slate-600); font-weight: 400; }
+.offer-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+@media (max-width: 899px) { .offer-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; } }
+.offer-price { max-width: 260px; }
 .sadd-picked { display: flex; flex-wrap: wrap; gap: 8px; }
 .sadd-picked > button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; border: 1px solid var(--navy-800); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--navy-800); font-size: 14.5px; font-weight: 700; }
 
@@ -599,10 +609,16 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .pp-dimensions label:has(input:checked) { border-color: var(--navy-800); background: var(--navy-800); color: #fff; }
 .pp-dimensions label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pp-dimensions input { position: absolute; opacity: 0; pointer-events: none; }
+.pp-view { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.pp-view label { display: grid; gap: 4px; font-size: 14px; }
+.admin-shell .pp-view select { width: auto; min-width: 170px; }
+.pp-view > small { flex: 1 1 100%; font-size: 14px; }
 .admin-shell .pp-table { min-width: 0; }
 .admin-shell .pp-table tbody th { background: #fff; color: var(--navy-800); font-size: 15px; white-space: normal; }
+.admin-shell .pp-table thead th { white-space: normal; vertical-align: bottom; }
+.admin-shell .pp-table :is(th, td) { padding-inline: 10px; }
 .pp-table td > small { display: block; font-size: 14px; }
-.pp-table .cell-input { font-weight: 700; }
+.admin-shell .pp-table .cell-input { width: 92px !important; font-weight: 700; }
 .pp-table .cell-input[data-empty] { border-style: dashed; border-color: var(--pink); }
 .pp-cost { display: flex; margin-top: 6px; }
 .pp-tools { display: flex; flex-wrap: wrap; gap: 10px 28px; }
@@ -619,6 +635,8 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
   .admin-table.pc-table td:is([data-label="الاختيار"], [data-label="كلمة توضيح"]) .cell-text { flex: 1; }
   .admin-shell .pp-table :is(th, td) { padding: 8px; }
   .admin-shell .pp-table .cell-input { width: 88px !important; }
+  .pp-view label { flex: 1 1 130px; min-width: 0; }
+  .admin-shell .pp-view select { width: 100%; min-width: 0; }
 }
 @media (max-width: 719px) {
   .admin-main .pc-group > summary { display: grid; grid-template-columns: 1fr auto; }

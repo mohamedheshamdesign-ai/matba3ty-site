@@ -12,7 +12,7 @@ import { cheapestCombination } from "./combination-price";
 import { anchorBases } from "./approved-prices";
 import type { AnchorPair } from "./home-faq";
 import type { HomeContent } from "./home-content";
-import { sectors } from "./categories";
+import { inCategory, sectors } from "./categories";
 import { bundleFor, type Bundle } from "./bundles";
 import { proofFor } from "./proof";
 import { turnaroundFor } from "./turnaround";
@@ -56,6 +56,8 @@ export interface CardItem {
   price: CardPrice | null;
   /** The size that price is for: «A5», «9 × 5 سم». */
   size?: string;
+  /** What a season offer holds, by name. Its price is the whole price. */
+  contents?: string;
   /** Piece quantities the customer can pick (search link + qty filter). */
   quantities: number[];
 }
@@ -107,6 +109,7 @@ export function cardItem(
         }
       : null,
     ...(info && item.pricedSize ? { size: shortSize(item.pricedSize) } : {}),
+    ...("offer" in item && item.offer ? { contents: [...new Set(item.offer.map(({ name }) => name))].join(" + ") } : {}),
     quantities: quantityOptions(item),
   };
 }
@@ -319,7 +322,7 @@ export function homeSlice(
   const categoryCovers: HomeSlice["categoryCovers"] = {};
   const categoryCounts: Record<string, number> = {};
   for (const category of catalog.categories) {
-    const items = all.filter((p) => p.categoryId === category.id);
+    const items = all.filter((p) => inCategory(p, category.id));
     categoryCounts[category.id] = items.length;
     const cover = items.find((p) => p.image);
     if (cover) categoryCovers[category.id] = card(cover);

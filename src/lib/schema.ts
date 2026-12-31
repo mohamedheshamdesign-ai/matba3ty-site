@@ -5,6 +5,8 @@ import { defaultStarters } from "./starters";
 export const DEFAULT_WHATSAPP = "201515775759";
 export const money = z.string().regex(/^\d{1,8}(\.\d{1,4})?$/);
 const id = z.string().regex(/^[a-z0-9-]{1,70}$/);
+/** One product's price table. A real shop table passes a thousand prices. */
+export const MAX_TABLE_PRICES = 2000;
 const title = z.string().trim().min(1).max(120);
 const percent = z.number().min(0).max(1000);
 export const paperSchema = z.object({
@@ -207,7 +209,7 @@ export const productSchema = z.object({
         seeded: z.boolean().default(false),
       }),
     )
-    .max(500)
+    .max(MAX_TABLE_PRICES)
     .default([]),
   // Two clear pricing modes per product: "fixed" = سعر خاص/تركيبات ثابتة
   // (combination table below), "auto" = تسعير أوتوماتيك (Print Calc engine).
@@ -336,6 +338,26 @@ export const starterSchema = z.object({
   first: z.array(z.string().max(100)).max(8).default([]),
   later: z.array(z.string().max(100)).max(8).default([]),
 });
+/** A season offer: several products, each with its own specs, for one price.
+ * The names are kept beside the ids, so an offer still reads right after a
+ * product or a choice it names is gone. */
+export const offerSchema = z.object({
+  id: z.string().regex(/^offer-[a-z0-9-]{1,60}$/),
+  name: z.string().trim().max(80).default(""),
+  note: z.string().trim().max(300).default(""),
+  photo: z.union([id, z.literal("")]).default(""),
+  price: z.union([money, z.literal("")]).default(""),
+  visible: z.boolean().default(true),
+  items: z.array(z.object({
+    productId: id,
+    name: title,
+    specs: z.array(z.object({
+      groupId: id, valueId: id, name: title, label: title,
+      quantity: z.boolean().optional(),
+    })).max(12).default([]),
+    note: z.string().trim().max(150).default(""),
+  })).max(12).default([]),
+});
 export const settingsSchema = z.object({
   home: homeSchema.optional(),
   about: z.string().max(4000).default(""),
@@ -433,12 +455,18 @@ export const configSchema = z
     workbook20261224Applied: z.boolean().default(false),
     // Set once choices that cannot suit their product were taken away.
     choiceFit20261229Applied: z.boolean().default(false),
+    // Products whose choices were set up from the owner's handwritten list.
+    // Later edits to them are the owner's own and are never offered again.
+    choiceSetup20261231: z.array(id).max(200).default([]),
+    // Set once the offers category was added; deleting it is respected.
+    offersCategoryAdded: z.boolean().default(false),
     shipping: z.array(shippingSchema).min(1),
     discounts: z.array(discountSchema),
     // Real work and reviews: empty until the owner adds them, never seeded.
     work: z.array(workSchema).max(60).default([]),
     reviews: z.array(reviewSchema).max(60).default([]),
     starters: z.array(starterSchema).max(6).default(() => structuredClone(defaultStarters)),
+    offers: z.array(offerSchema).max(60).default([]),
     settings: settingsSchema,
   })
   .superRefine((config, ctx) => {
@@ -454,13 +482,15 @@ export const configSchema = z
       config.work,
       config.reviews,
       config.starters,
+      config.offers,
     ]) {
       if (new Set(collection.map((item) => item.id)).size !== collection.length)
         ctx.addIssue({ code: "custom", message: "Duplicate resource IDs" });
     }
     if (
-      new Set(config.products.map((item) => item.slug)).size !==
-      config.products.length
+      // An offer opens at its own id, beside the products.
+      new Set([...config.products.map((item) => item.slug), ...config.offers.map((item) => item.id)]).size !==
+      config.products.length + config.offers.length
     )
       ctx.addIssue({ code: "custom", message: "Duplicate product slugs" });
     if (

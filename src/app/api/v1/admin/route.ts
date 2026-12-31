@@ -27,7 +27,7 @@ export async function PATCH(request: Request) {
         version: z.string().length(64),
       })
       .refine((sent) => sent.item ? sent.section === "products" : sent.value !== undefined)
-      .parse(await body(request));
+      .parse(await body(request, 4 * 1024 * 1024));
     const { item } = input;
     const saved = await updateSection(
       person,

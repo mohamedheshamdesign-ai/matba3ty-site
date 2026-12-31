@@ -215,7 +215,7 @@ export function StaffOrder({ start, products, phones, refresh, close, done, open
         {lines.map((line, index) => (
           <div className="staff-line" key={line.id} role="group" aria-label={`البند ${index + 1}`}>
             <label className="field staff-line-name">البند<input required minLength={2} maxLength={120} placeholder="مثلًا: يافطة محل" value={line.title} onChange={(event) => change(line.id, { title: event.target.value })} /></label>
-            <label className="field staff-line-name">المواصفات<input maxLength={1000} placeholder="المقاس والخامة والتشطيب" value={line.options} onChange={(event) => change(line.id, { options: event.target.value })} /></label>
+            <label className="field staff-line-name">المواصفات<input maxLength={4000} placeholder="المقاس والخامة والتشطيب" value={line.options} onChange={(event) => change(line.id, { options: event.target.value })} /></label>
             <label className="field">الكمية<input required dir="ltr" inputMode="numeric" value={line.quantity}
               onChange={(event) => { const value = plainNumber(event.target.value); if (/^\d{0,8}$/.test(value)) change(line.id, { quantity: value }); }} /></label>
             <label className="field">{asQuote ? "السعر (لو معروف)" : "السعر كله"}<MoneyInput required={!asQuote} value={line.price} onChange={(price) => change(line.id, { price })} /></label>

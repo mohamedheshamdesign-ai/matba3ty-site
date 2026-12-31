@@ -241,7 +241,8 @@ export function QuoteRequest({
     destination: "",
   });
   const key = useRef("");
-  const products = [...catalog.products, ...catalog.inquiries];
+  // An offer has its price already; this form asks for one.
+  const products = [...catalog.products, ...catalog.inquiries.filter((item) => !item.offer)];
   function change(id: string, patch: Partial<Item>) {
     setWrong(undefined);
     setItems((prev) =>

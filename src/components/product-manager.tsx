@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { api, egp, productsCount, UnconfirmedResponse } from "@/lib/client";
 import { plainNumber } from "@/lib/number-input";
+import { OFFERS_CATEGORY, sortedCategories } from "@/lib/categories";
 import { keepLaunchOnly, LAUNCH_PRODUCT_IDS, outsideLaunch } from "@/lib/launch-products";
 import { anchorApproved, priceApprovalSummary, shownPriceApproved, shownStart, speakingPacks } from "@/lib/price-approval";
 import { defaultAutoPricing, productSchema, type ShopConfig } from "@/lib/schema";
@@ -14,6 +15,8 @@ import { ask } from "./confirm-dialog";
 import { Editor } from "./admin-editor";
 import { CopyFixes } from "./copy-fixes";
 import { PaperFixes } from "./paper-fixes";
+import { ChoiceSetup } from "./choice-setup";
+import { choiceSetupRows } from "@/lib/choice-setup";
 import { SizeList } from "./size-list";
 import { picksSize } from "@/lib/product-size";
 import { EditPage, RowMenu } from "./row-menu";
@@ -78,7 +81,7 @@ function newProduct(config: ShopConfig): Product {
   const id = `product-${crypto.randomUUID().slice(0, 8)}`;
   return {
     id, slug: id, name: "", description: "", image: "", gallery: [],
-    categoryId: config.categories[0].id, otherCategories: [],
+    categoryId: (config.categories.find((item) => item.id !== OFFERS_CATEGORY) ?? config.categories[0]).id, otherCategories: [],
     color: "#fafbfe", artwork: "cards", active: false, inquiries: false, hidden: true,
     saleMode: "detailed", customerChoices: [], customerChoicesInitialized: false, priceMatrixGroupIds: [], combinationPrices: [],
     pricingMode: "auto", autoPricing: { ...defaultAutoPricing(), sharedSheet: true }, startingPrice: "", startingPriceUnit: "", seededPrice: false, turnaroundText: "",
@@ -221,6 +224,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   };
   const [feedback, report] = useState<Feedback>();
   const [listing, setListing] = useState(false);
+  const [settingUp, setSettingUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const confirmed = useRef(false);
   const lock = useRef(false);
@@ -244,6 +248,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
         report({ text: message, approved, undo });
       } else {
         close();
+        setSettingUp(false);
         report({ text: message, approved, undo });
       }
     } catch {
@@ -350,9 +355,10 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
   }
 
   const outside = outsideLaunch(config.products);
+  const waiting = useMemo(() => choiceSetupRows(config).length, [config]);
   function launchOnly() {
     setListing(false);
-    void save(keepLaunchOnly(config.products), `المتجر بيعرض منتجات الإطلاق بس. ${productsCount(outside.length)} بقوا مسودة.`,
+    void save(keepLaunchOnly(config.products), `المتجر بيعرض المنتجات اللي اخترتها بس. ${productsCount(outside.length)} بقوا مسودة.`,
       hiding(outside, `رجع ${productsCount(outside.length)} للمتجر زي ما كانوا.`));
   }
 
@@ -425,11 +431,21 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
           <RecordMissing what={`المنتج ${record}`} back={() => showRecord()} />
         ) : listing ? (
           <EditPage title={`${productsCount(outside.length)} هيختفوا من المتجر`} backLabel="رجوع للمنتجات" onBack={() => setListing(false)}>
-            <p>المنتجات دي ظاهرة للعميل ومش في قايمة الإطلاق. لو حوّلتها لمسودة هتختفي من المتجر، وصورها وأسعارها هتفضل محفوظة. تقدر تتراجع على طول، أو تنشر أي منتج منها بعدين.</p>
+            <p>المنتجات دي ظاهرة للعميل ومش في القايمة اللي اخترتها. لو حوّلتها لمسودة هتختفي من المتجر، وصورها وأسعارها هتفضل محفوظة. تقدر تتراجع على طول، أو تنشر أي منتج منها بعدين.</p>
             <ul className="pm-affected">{outside.map((product) => <li key={product.id}><bdi>{product.name}</bdi> <small>{categories.get(product.categoryId)}</small></li>)}</ul>
             <div className="pm-row">
               <button type="button" className="button" disabled={!outside.length} onClick={launchOnly}>حوّل {productsCount(outside.length)} لمسودة</button>
             </div>
+          </EditPage>
+        ) : settingUp ? (
+          <EditPage title="الاختيارات والأسعار من ورقي" backLabel="رجوع للمنتجات" onBack={() => setSettingUp(false)}>
+            <ChoiceSetup config={config} apply={(picks, file) => {
+              const form = new FormData();
+              if (file) form.set("file", file);
+              form.set("picks", JSON.stringify(picks));
+              form.set("version", version);
+              void send(() => api("admin/choice-setup", form), `اتحفظت اختيارات ${productsCount(picks.length)}.`);
+            }} />
           </EditPage>
         ) : (
           <div ref={list} className="pm-stack">
@@ -439,11 +455,18 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                 <button className="button" type="button" data-action="create" onClick={() => open()}>
                   <Plus size={18} aria-hidden />إضافة منتج
                 </button>
-                {outside.length > 0 && <RowMenu label="خيارات كل المنتجات" items={[
-                  { label: "منتجات الإطلاق بس في المتجر…", onSelect: () => setListing(true) },
-                ]} />}
+                <RowMenu label="خيارات كل المنتجات" items={[
+                  { label: "ارفع ملف التسعير…", onSelect: () => setSettingUp(true) },
+                  ...(outside.length > 0 ? [{ label: "سيب المنتجات اللي اخترتها بس…", onSelect: () => setListing(true) }] : []),
+                ]} />
               </div>
             </div>
+            {waiting > 0 && (
+              <div className="pm-launch">
+                <p>اختيارات جديدة من ورقك مستنية موافقتك: <bdi>{productsCount(waiting)}</bdi></p>
+                <button type="button" className="button secondary" onClick={() => setSettingUp(true)}>راجعها</button>
+              </div>
+            )}
             <SizeList config={config} version={version} editorGuard={editorGuard} asked={asked} apply={(answers) =>
               send(() => api("admin/product-sizes", { answers, version }), "اتحفظت المقاسات، وهتبان للعميل جنب السعر وفي رسالة الواتساب.")} />
             <PaperFixes config={config} apply={(picks) =>
@@ -464,7 +487,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
               <label className="field">التصنيف
                 <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
                   <option value="">كل التصنيفات</option>
-                  {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {sortedCategories(config.categories).filter((c) => c.id !== OFFERS_CATEGORY).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
               <details className="pm-more-filters">
@@ -473,7 +496,7 @@ export function ProductManager({ config, version, editorGuard, refresh, featured
                   <label className="field">فلتر سريع
                     <select value={filters.quick} onChange={(e) => setFilters({ ...filters, quick: e.target.value })}>
                       <option value="">الكل</option>
-                      <option value="launch">منتجات الإطلاق</option>
+                      <option value="launch">المنتجات اللي اخترتها</option>
                       <option value="no-price">من غير سعر</option>
                       <option value="no-video">من غير فيديو</option>
                       <option value="hidden">مخفي</option>
@@ -921,7 +944,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
               </label>
               <label className="field">التصنيف
                 <select name="categoryId" value={product.categoryId} onChange={(e) => update({ categoryId: e.target.value })}>
-                  {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
+                  {config.categories.filter((c) => c.id !== OFFERS_CATEGORY || product.categoryId === OFFERS_CATEGORY).map((c) => <option key={c.id} value={c.id}>{c.name}{c.visible === false ? " (مخفي)" : ""}</option>)}
                 </select>
               </label>
             </div>
@@ -1025,7 +1048,7 @@ function ProductEditor({ session, config, stale, featured, editorGuard, confirme
                     })}
                   </div>}
                   <SearchAdd title="اعرضه في تصنيف تاني كمان" placeholder="ابحث في التصنيفات"
-                    items={config.categories.filter((item) => item.id !== product.categoryId && !product.otherCategories.includes(item.id)).map((item) => ({ id: item.id, label: item.name }))}
+                    items={config.categories.filter((item) => item.id !== OFFERS_CATEGORY && item.id !== product.categoryId && !product.otherCategories.includes(item.id)).map((item) => ({ id: item.id, label: item.name }))}
                     onAdd={(id) => update({ otherCategories: [...product.otherCategories, id] })} />
                 </div>
               </details>

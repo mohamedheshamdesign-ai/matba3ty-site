@@ -10,8 +10,10 @@ export function json(value: unknown, status = 200) {
     headers: { "Cache-Control": "no-store" },
   });
 }
-export async function body(request: Request) {
-  if (Number(request.headers.get("content-length") || 0) > 1024 * 1024)
+/** `limit` is for staff screens that send the whole product list. The host
+ * itself refuses anything over 4.5 MB. */
+export async function body(request: Request, limit = 1024 * 1024) {
+  if (Number(request.headers.get("content-length") || 0) > limit)
     throw new HttpError(413, "راجع البيانات وحاول تاني.");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "راجع البيانات وحاول تاني.");
@@ -21,7 +23,7 @@ export async function body(request: Request) {
     const part = await reader.read();
     if (part.done) break;
     size += part.value.length;
-    if (size > 1024 * 1024) {
+    if (size > limit) {
       await reader.cancel();
       throw new HttpError(413, "راجع البيانات وحاول تاني.");
     }

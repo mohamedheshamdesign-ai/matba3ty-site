@@ -64,6 +64,7 @@ export const counted = (count: number, one: string, two: string, few: string, ma
   : count === 2 ? two
   : count >= 3 && count <= 10 ? `${count} ${few}`
   : `${count} ${many}`;
+export const offersCount = (count: number) => counted(count, "عرض واحد", "عرضين", "عروض", "عرض");
 export const productsCount = (count: number) => counted(count, "منتج واحد", "منتجان", "منتجات", "منتج");
 export const ordersCount = (count: number) => counted(count, "طلب واحد", "طلبين", "طلبات", "طلب");
 export const egp = (amount: string | number) =>

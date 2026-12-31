@@ -7,7 +7,7 @@ import { groupLabel } from "@/lib/choice-names";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 import { plainNumber } from "@/lib/number-input";
-import type { ShopConfig } from "@/lib/schema";
+import { MAX_TABLE_PRICES, type ShopConfig } from "@/lib/schema";
 import { ask } from "./confirm-dialog";
 import { SearchAdd } from "./search-add";
 
@@ -18,7 +18,8 @@ type Entry = Product["combinationPrices"][number];
 type Selection = Entry["selections"][number];
 type EditorProps = { config: ShopConfig; product: Product; update: (values: Partial<Product>) => void };
 
-const MAX_ROWS = 128;
+/** A bigger table shows one paper or size at a time instead of every line. */
+const BIG_TABLE = 60;
 
 function move<T>(items: T[], index: number, direction: -1 | 1): T[] {
   const next = [...items];
@@ -208,6 +209,8 @@ export function shiftPrice(price: string, percent: number): string {
 export function ProductPrices({ config, product, update }: EditorProps) {
   const [fill, setFill] = useState("");
   const [percent, setPercent] = useState("");
+  // What a big table shows now: group → value, or "" for all of them.
+  const [view, setView] = useState<Record<string, string>>({});
   const [costs, setCosts] = useState(() => product.combinationPrices.some((entry) => entry.cost));
   const groups = new Map(config.choiceGroups.map((group) => [group.id, group]));
   const assigned = product.customerChoices.flatMap((assignment) => {
@@ -221,7 +224,7 @@ export function ProductPrices({ config, product, update }: EditorProps) {
   const expand = (ids: string[]) => {
     const picked = ids.flatMap((id) => assigned.find((group) => group.id === id) ?? []);
     const size = picked.reduce((total, group) => total * group.values.length, picked.length ? 1 : 0);
-    if (!size || size > MAX_ROWS) return { size, rows: [] as Selection[][] };
+    if (!size || size > MAX_TABLE_PRICES) return { size, rows: [] as Selection[][] };
     return {
       size,
       rows: picked.reduce<Selection[][]>((rows, group) => rows.flatMap((row) =>
@@ -233,13 +236,14 @@ export function ProductPrices({ config, product, update }: EditorProps) {
   const existing = new Map(product.combinationPrices.map((entry) => [keyOf(entry.selections), entry]));
 
   function write(change: (entry: Entry) => Entry, ids = dimensions, rows = combos) {
-    update({
-      priceMatrixGroupIds: ids,
-      combinationPrices: rows.map((selections) => {
-        const entry = existing.get(keyOf(selections));
-        return change({ selections, price: entry?.price ?? "", cost: entry?.cost ?? "", seeded: entry?.seeded ?? false });
-      }),
+    const entries = rows.map((selections) => {
+      const entry = existing.get(keyOf(selections));
+      return change({ selections, price: entry?.price ?? "", cost: entry?.cost ?? "", seeded: entry?.seeded ?? false });
     });
+    // An empty cell is confirmed on WhatsApp whether it is stored or not, and
+    // hundreds of them make every save heavier.
+    const written = entries.filter((entry) => entry.price || entry.cost);
+    update({ priceMatrixGroupIds: ids, combinationPrices: written.length ? written : entries });
   }
   const setCell = (key: string, field: "price" | "cost", text: string) =>
     // Editing a preliminary price marks that price as reviewed.
@@ -247,18 +251,32 @@ export function ProductPrices({ config, product, update }: EditorProps) {
 
   const chosen = dimensions.flatMap((id) => assigned.find((group) => group.id === id) ?? []);
   const isQuantity = (group: (typeof chosen)[number]) => group.values.some((value) => value.quantity);
+  const big = size > BIG_TABLE;
+  // A small table puts its shortest choice across the top; a big one the
+  // longest that fits, so more prices show at once.
   const across = chosen.length > 1
-    ? chosen.filter((group) => !isQuantity(group)).sort((a, b) => a.values.length - b.values.length).find((group) => group.values.length <= 5)
+    ? chosen.filter((group) => !isQuantity(group)).sort((a, b) => (a.values.length - b.values.length) * (big ? -1 : 1)).find((group) => group.values.length <= 5)
     : undefined;
   const down = chosen.filter((group) => group !== across).sort((a, b) => Number(isQuantity(a)) - Number(isQuantity(b)));
-  const lines = expand(down.map((group) => group.id)).rows;
+  const filters = big ? down.slice(0, -1) : [];
+  const showing = (group: (typeof chosen)[number]) => {
+    const picked = view[group.id] ?? product.customerChoices.find((item) => item.groupId === group.id)?.defaultValueId;
+    return picked === "" || group.values.some((value) => value.id === picked) ? picked! : group.values[0].id;
+  };
+  const only = new Map(filters.flatMap((group) => showing(group) ? [[group.id, showing(group)] as const] : []));
+  const inView = (selections: Selection[]) => selections.every((item) => !only.has(item.groupId) || only.get(item.groupId) === item.valueId);
+  const lines = expand(down.map((group) => group.id)).rows.filter(inView);
   const labelOf = ({ groupId, valueId }: Selection) => {
     const group = assigned.find((item) => item.id === groupId);
     const value = group?.values.find((item) => item.id === valueId);
     return { text: value?.label ?? "", quantity: value?.quantity };
   };
-  const prices = combos.map((selections) => existing.get(keyOf(selections))?.price ?? "");
-  const empty = prices.filter((price) => !(Number(price) > 0)).length;
+  const priceAt = (selections: Selection[]) => existing.get(keyOf(selections))?.price ?? "";
+  const unpriced = (rows: Selection[][]) => rows.filter((selections) => !(Number(priceAt(selections)) > 0)).length;
+  const prices = combos.map(priceAt);
+  const shown = combos.filter(inView);
+  const empty = unpriced(shown), emptyAll = unpriced(combos);
+  const partly = shown.length < combos.length;
   const step = Number(plainNumber(percent.replace("%", "")));
   const canShift = percent.trim() !== "" && Number.isFinite(step) && step !== 0 && step > -100 && step <= 500;
   const columns = across?.values ?? [undefined];
@@ -272,8 +290,8 @@ export function ProductPrices({ config, product, update }: EditorProps) {
             <input type="checkbox" checked={dimensions.includes(group.id)} onChange={async (event) => {
               const ids = event.target.checked ? [...dimensions, group.id] : dimensions.filter((id) => id !== group.id);
               const next = expand(ids);
-              if (next.size > MAX_ROWS)
-                return window.alert(`كده هيبقى فيه ${next.size} سعر تكتبهم. خلي الاختيار ده بزيادة سعر ثابتة من جدول الاختيارات فوق.`);
+              if (next.size > MAX_TABLE_PRICES)
+                return window.alert(`كده الجدول هيبقى ${next.size.toLocaleString("en")} سعر، وآخره ${MAX_TABLE_PRICES.toLocaleString("en")}. خلي الاختيار ده بزيادة سعر ثابتة من جدول الاختيارات فوق.`);
               if (prices.some((price) => price) && !(await ask({ title: "تغيّر شكل الجدول؟", effect: "الأسعار المكتوبة فيه هتتفضى، وهتكتبها من جديد.", yes: "غيّر الشكل", danger: true }))) return;
               write((entry) => entry, ids, next.rows);
             }} />
@@ -283,12 +301,24 @@ export function ProductPrices({ config, product, update }: EditorProps) {
       </fieldset>
       {!assigned.length && <p className="notice">ضيف اختيارات للعميل الأول، زي الكمية، وبعدها اكتب أسعارها هنا.</p>}
       {!!assigned.length && !dimensions.length && <p className="notice">علّم على اختيار واحد على الأقل، زي «الكمية»، عشان يظهر جدول الأسعار.</p>}
-      {size > MAX_ROWS && <p role="alert" className="error">الجدول كبر عن {MAX_ROWS} سعر. شيل اختيار منه.</p>}
+      {size > MAX_TABLE_PRICES && <p role="alert" className="error">الجدول بقى {size.toLocaleString("en")} سعر، وآخره {MAX_TABLE_PRICES.toLocaleString("en")}. شيل اختيار منه.</p>}
       {!!combos.length && <>
+        {!!filters.length && <div className="pp-view">
+          {filters.map((group) => (
+            <label key={group.id}>
+              {group.name}
+              <select value={showing(group)} onChange={(event) => setView({ ...view, [group.id]: event.target.value })}>
+                {group.values.map((value) => <option key={value.id} value={value.id}>{value.label}</option>)}
+                <option value="">الكل</option>
+              </select>
+            </label>
+          ))}
+          <small>ظاهر {shown.length.toLocaleString("en")} من {combos.length.toLocaleString("en")} سعر{emptyAll > 0 && `، و${emptyAll.toLocaleString("en")} لسه فاضيين وبيظهروا للعميل «على واتساب»`}.</small>
+        </div>}
         <div className="admin-table-wrap">
           <table className="admin-table price-table-grid pp-table">
             <thead><tr>
-              <th>{down.map((group) => group.name).join(" · ")}</th>
+              <th>{down.filter((group) => !only.has(group.id)).map((group) => group.name).join(" · ")}</th>
               {columns.map((column) => <th key={column?.id ?? "price"}>{column?.label ?? "السعر"}</th>)}
             </tr></thead>
             <tbody>
@@ -296,9 +326,10 @@ export function ProductPrices({ config, product, update }: EditorProps) {
                 const parts = line.map(labelOf);
                 const quantity = parts.find((part) => part.quantity)?.quantity;
                 const name = parts.map((part) => part.text).join(" · ");
+                const heading = line.filter((item) => !only.has(item.groupId)).map((item) => labelOf(item).text).join(" · ");
                 return (
                   <tr key={keyOf(line)}>
-                    <th scope="row">{name}</th>
+                    <th scope="row">{heading}</th>
                     {columns.map((column) => {
                       const key = keyOf(across && column ? [...line, { groupId: across.id, valueId: column.id }] : line);
                       const entry = existing.get(key);
@@ -323,18 +354,18 @@ export function ProductPrices({ config, product, update }: EditorProps) {
         </div>
         <div className="pp-tools">
           <span className="pp-tool">
-            <label htmlFor="pp-percent">زوّد كل الأسعار بنسبة <small>(أو -5 تنقّص)</small></label>
+            <label htmlFor="pp-percent">{partly ? "زوّد الأسعار الظاهرة بنسبة" : "زوّد كل الأسعار بنسبة"} <small>(أو -5 تنقّص)</small></label>
             <input id="pp-percent" className="cell-input" dir="ltr" inputMode="text" placeholder="10" value={percent} onChange={(event) => setPercent(event.target.value)} />
             <button type="button" className="button secondary" disabled={!canShift} onClick={() => {
-              write((entry) => ({ ...entry, price: shiftPrice(entry.price, step), seeded: entry.price ? false : entry.seeded }));
+              write((entry) => inView(entry.selections) ? { ...entry, price: shiftPrice(entry.price, step), seeded: entry.price ? false : entry.seeded } : entry);
               setPercent("");
             }}>طبّق ٪</button>
           </span>
           {empty > 0 && <span className="pp-tool">
-            <label htmlFor="pp-fill">املأ {empty} خانة فاضية بـ</label>
+            <label htmlFor="pp-fill">املأ {empty} خانة فاضية{partly && " ظاهرة"} بـ</label>
             <input id="pp-fill" className="cell-input" dir="ltr" inputMode="decimal" value={fill} onChange={(event) => setFill(plainNumber(event.target.value))} />
             <button type="button" className="button secondary" disabled={!(Number(fill) > 0)} onClick={() => {
-              write((entry) => Number(entry.price) > 0 ? entry : { ...entry, price: fill, seeded: false });
+              write((entry) => Number(entry.price) > 0 || !inView(entry.selections) ? entry : { ...entry, price: fill, seeded: false });
               setFill("");
             }}>املأ</button>
           </span>}

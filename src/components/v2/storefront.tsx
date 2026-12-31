@@ -20,11 +20,11 @@ import {
   type CardItem, type HomeSlice, type ListingMode, type ListingPage,
   type ListingQuantity, type ListingSort, type StarterList,
 } from "@/lib/listing";
-import { categoryPath, homeSectors, sectors } from "@/lib/categories";
+import { categoryPath, homeSectors, OFFERS_CATEGORY, sectors } from "@/lib/categories";
 import { starterPath } from "@/lib/starters";
 import { imageSources, isBundledImage, productGallery, type ImageFocus } from "@/lib/product-image";
 import { forQuantity, visibleHomeFaq } from "@/lib/home-faq";
-import { egp, productsCount } from "@/lib/client";
+import { egp, offersCount, productsCount } from "@/lib/client";
 import { isolateRanges } from "@/lib/display-text";
 import { whatsappUrl } from "@/lib/whatsapp-order";
 import { WhatsAppLeadLink } from "../whatsapp-lead-link";
@@ -198,7 +198,7 @@ export function ProductCard({
         <p className="starting-price" id={priceId}>
           {info ? (
             <>
-              <span className="from">{quote ? "يبدأ من " : "ابتداءً من "}</span>
+              {!product.contents && <span className="from">{quote ? "يبدأ من " : "ابتداءً من "}</span>}
               <strong><bdi>{egp(info.price)}</bdi></strong>{" "}
               <span className="basis">
                 {searched ? <><bdi>{searched}</bdi> قطعة</> : shortBasis(info.basis)}
@@ -209,6 +209,7 @@ export function ProductCard({
             <strong className="ask">{quote ? "اطلب عرض سعر" : "السعر على واتساب"}</strong>
           )}
         </p>
+        {product.contents && <p className="card-contents">{product.contents}</p>}
         <p className="card-turnaround">
           <Clock3 size={16} aria-hidden="true" />
           {isolateRanges(turnaround.text)}
@@ -784,7 +785,9 @@ function HomeSections({ catalog, content, slice }: {
 }) {
   const all = visibleCategoryList(catalog);
   const chosen = (content?.categories ?? []).flatMap((id) => all.find((c) => c.id === id) ?? []);
-  const categories = chosen.length ? chosen : all;
+  const offers = all.filter((c) => c.id === OFFERS_CATEGORY);
+  // Offers come first even beside a hand-picked list.
+  const categories = chosen.length ? [...offers, ...chosen.filter((c) => c.id !== OFFERS_CATEGORY)] : all;
   const whatsapp = catalog.settings.whatsapp;
   const safe = (href: string) =>
     (!catalog.requestsOpen && isQuotePath(href)) ||
@@ -874,7 +877,7 @@ function HomeSections({ catalog, content, slice }: {
               <Link key={category.id} href={categoryPath(category.id)} className="category-card">
                 {cover && <Artwork size="cover" kind={cover.artwork} color={cover.color} image={cover.image} focus={cover.imageFocus} alt="" />}
                 <strong>{category.name}</strong>
-                <span className="count">{productsCount(count)}</span>
+                <span className="count">{(category.id === OFFERS_CATEGORY ? offersCount : productsCount)(count)}</span>
               </Link>
             );
           })}
@@ -1193,6 +1196,7 @@ function Listing({
     : "كل المطبوعات";
   const lead = activeSector?.description || activeCategory?.description ||
     (query ? "لو ملقيتش اللي بتدور عليه، جرّب كلمة أقصر أو كلمنا واتساب وهنساعدك."
+      : category === OFFERS_CATEGORY ? "كل عرض فيه كذا منتج مع بعض بسعر واحد. افتحه وشوف جواه إيه."
       : "اختار منتج عشان تشوف اختياراته وسعره، أو اطلب عرض سعر لشغل خاص.");
   const whatsapp = catalog.settings.whatsapp;
   const filtered = mode !== "all" || sort !== "default" || sectorId !== (sector ?? "") || days !== "" || quantity !== "all";
@@ -1222,7 +1226,7 @@ function Listing({
         {bundle && !query && <SectorBundle key={bundle.name} bundle={bundle} />}
         <div className="listing-tools">
           <p className="result-count" role="status">
-            {busy ? "جاري التحميل…" : productsCount(total)}
+            {busy ? "جاري التحميل…" : (category === OFFERS_CATEGORY ? offersCount : productsCount)(total)}
           </p>
           <button type="button" className="button secondary filters-toggle" aria-expanded={filtersOpen}
             aria-controls="listing-filters" onClick={() => setFiltersOpen(!filtersOpen)}>

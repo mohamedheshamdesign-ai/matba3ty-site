@@ -140,6 +140,7 @@ export function checkBackup(raw: unknown) {
     if(uploaded(key)&&assets.get(key)!=="catalog")throw new Error("Missing product image");
   for(const home of [config.settings.home,homeDraft,previousHome]) if(home) for(const key of [home.heroImage,home.promoImage])
     if(uploaded(key)&&assets.get(key)!=="settings")throw new Error("Missing homepage image");
+  for(const {photo} of config.offers) if(uploaded(photo)&&assets.get(photo)!=="catalog")throw new Error("Missing offer picture");
   for(const {photo} of config.work) if(uploaded(photo)&&!assets.has(photo))throw new Error("Missing work photo");
   const files = new Map(uploads.map((file) => [file.id, file]));
   const orderIds = new Set(orders.map((order) => order.id));

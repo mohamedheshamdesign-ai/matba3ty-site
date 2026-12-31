@@ -71,7 +71,7 @@ export function CustomerChoices({
           <fieldset className="choice-group" key={group.groupId} disabled={disabled}>
             <legend>{group.name}</legend>
             {group.description && <p className="choice-description">{group.description}</p>}
-            <div className="choice-options" data-count={group.values.length}>
+            <div className="choice-options" data-count={group.values.length} data-long={group.values.some((value) => value.label.length > 14) || undefined}>
               {group.values.map((value) => (
                 <label
                   key={value.id}
@@ -92,7 +92,8 @@ export function CustomerChoices({
                       )
                     }
                   />
-                  <ChoiceArt groupId={group.groupId} value={value} productSlug={productSlug} />
+                  {/* Many weights of one paper look the same, so a long list is words only. */}
+                  {!(group.groupId === "print-paper" && group.values.length > 4) && <ChoiceArt groupId={group.groupId} value={value} productSlug={productSlug} />}
                   <span className="choice-label">{value.label}</span>
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
                   {!pricedGroupIds.includes(group.groupId) && deltaText(value) && (

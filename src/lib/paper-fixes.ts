@@ -6,6 +6,7 @@
 // every other weight is confirmed on WhatsApp until it has a price of its own.
 import { resolveCustomerChoices, defaultChoiceGroups, type CustomerChoiceGroup } from "./customer-choices";
 import type { ShopConfig } from "./schema";
+import { isShown } from "./product-visibility";
 import { choiceOfSize } from "./size-guide";
 
 type Product = ShopConfig["products"][number];
@@ -87,7 +88,8 @@ function openingSize(config: ShopConfig, product: Product): PaperFix | undefined
 
 export function suggestedPaperFixes(config: ShopConfig): PaperFix[] {
   const fixes: PaperFix[] = [];
-  for (const product of config.products) {
+  // Drafts wait: nobody sees their paper until they are published.
+  for (const product of config.products.filter(isShown)) {
     const opening = openingSize(config, product);
     if (opening) fixes.push(opening);
     const assignment = product.customerChoices.find((item) => item.groupId === OFFICE);

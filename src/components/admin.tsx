@@ -294,7 +294,13 @@ export function Admin({ demo, start = { tab: "overview" } }: { demo: boolean; st
   function open(section: Tab, selection?: QueueTarget) {
     // Nothing to lose opens at once; only unsaved work is asked about.
     if ((section !== tab || recordOf(section, selection) !== record) && editorGuard.current?.changed()) {
-      void ask(loseEdits).then((yes) => { if (yes) go(section, selection); });
+      void ask(loseEdits).then((yes) => {
+        if (yes) return go(section, selection);
+        // Staying means back to the page: on a phone the open menu covers it.
+        if (!menu) return;
+        setMenu(false);
+        requestAnimationFrame(() => menuButton.current?.focus());
+      });
       return;
     }
     go(section, selection);

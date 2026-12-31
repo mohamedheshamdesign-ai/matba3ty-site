@@ -10,6 +10,7 @@ import { isPrelaunch } from "./prelaunch";
 import type { Staff } from "./schema";
 import { digest, HttpError, sameHash } from "./security";
 import { snapshotSummary } from "./customer-choices";
+import { isOfferId } from "./offers";
 import { audit, type Order, type State } from "./storage";
 import type { Quotation } from "./quotations";
 import type { WhatsAppLead } from "./whatsapp-leads";
@@ -33,7 +34,8 @@ const item = {
   /** Empty for something that is not in the catalogue. */
   product: z.string().max(70).default(""),
   title: z.string().trim().max(120).default(""),
-  options: z.string().trim().max(1000).default(""),
+  /** An offer of many products writes all their specs in one line. */
+  options: z.string().trim().max(4000).default(""),
   quantity: z.number().int().positive().max(10000000),
 };
 
@@ -71,8 +73,11 @@ const mine = <T extends { prelaunch?: true }>(record: T | undefined) =>
   record && (!isPrelaunch() || record.prelaunch === true) ? record : undefined;
 
 function named(state: State, line: { product: string; title: string }) {
-  const product = line.product ? state.config.products.find((entry) => entry.id === line.product) : undefined;
-  if (line.product && !product) throw new HttpError(400, "المنتج ده مش موجود. اختاره من جديد أو اكتبه بإيدك.");
+  // An offer is not a product: it is written down by its name and contents,
+  // also when it ended before the customer answered.
+  const asked = isOfferId(line.product) ? "" : line.product;
+  const product = asked ? state.config.products.find((entry) => entry.id === asked) : undefined;
+  if (asked && !product) throw new HttpError(400, "المنتج ده مش موجود. اختاره من جديد أو اكتبه بإيدك.");
   const title = line.title || (product ? fixProductName(product.name) : "");
   if (title.length < 2) throw new HttpError(400, "اكتب اسم كل بند.");
   return { product: product?.id ?? "", title };

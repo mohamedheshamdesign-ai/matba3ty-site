@@ -89,6 +89,15 @@ for (const live of [false, true]) describe(live ? "on the public shop" : "in the
     expect(createStaffOrder(state, { ...input, lines: lines("900", "450"), delivery: "pickup", customer: { ...base.customer, address: "" } }, desk, agent).total).toBe("1350");
   });
 
+  it("writes down an offer the customer pressed, even after it ended", () => {
+    const state = shop(), options = Array.from({ length: 12 }, (_, index) => `منتج ${index + 1}: 1000 قطعة، ${"نوع الورق: كوشيه 300 جرام، ".repeat(4)}`).join(" · ");
+    expect(options.length).toBeGreaterThan(1000);
+    createStaffOrder(state, { ...base, key: randomUUID(), delivery: "courier", lines: [
+      { product: "offer-gone", title: "عرض التوفير", options, quantity: 1, price: "2200" }] }, desk, agent);
+    expect(state.orders[0].lines[0]).toMatchObject({ productName: "عرض التوفير", quantity: 1, price: "2200" });
+    expect(state.orders[0].lines[0].options).toContain("منتج 12: 1000 قطعة");
+  });
+
   it("writes down an order for anything at any price", () => {
     const state = shop();
     createStaffOrder(state, { ...base, key: randomUUID(), delivery: "courier", lines: [

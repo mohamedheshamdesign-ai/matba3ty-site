@@ -3,7 +3,7 @@
 // renders (scripts/blender/choice_images.py): thickness and proportions are
 // true to scale. A choice with no matching picture simply shows its name.
 
-import { versioned } from "@/lib/product-image";
+import { imagePath, versioned } from "@/lib/product-image";
 
 const MEDIA = `${process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? ""}/shop/choices`;
 const PAPERS = [60, 70, 80, 90, 100, 115, 120, 130, 150, 170, 200, 250];
@@ -18,6 +18,14 @@ const BOX_KIND: Record<string, string> = {
 /** The banner on a wall stands for these only. Canvas, stickers for glass and
  * tablecloths use the size drawing under the choices. */
 const WALL_BANNERS = new Set(["shop-printing-banners", "printing-banners", "shop-printing-flex", "printing-flex", "fabric-banners"]);
+
+/** One side or two, drawn on the product itself. The rest are card-like and
+ * keep the business card. */
+const SIDES_KIND: Record<string, string> = {
+  "id-cards": "idcard", flyers: "flyer", "printing-menus": "menu", "printing-brochures": "brochure",
+  "shop-notebook-covers-printing": "cover", "shop-educational-notes-printing": "notes",
+  "shop-printing-presentation-folders": "folder", "shop-printing-prescriptions": "rx",
+};
 
 const BY_ID: Record<string, string> = {
   "one-side": "one-side", "two-sides": "two-sides",
@@ -38,6 +46,8 @@ function near(weights: number[], gsm: number) {
 
 export function choicePicture(groupId: string, value: { id: string; label: string }, productSlug = ""): string | undefined {
   if (/^size-\dx\d$/.test(value.id) && !WALL_BANNERS.has(productSlug)) return undefined;
+  if ((value.id === "one-side" || value.id === "two-sides") && Object.hasOwn(SIDES_KIND, productSlug))
+    return `${SIDES_KIND[productSlug]}-${value.id === "one-side" ? "one" : "two"}`;
   if (Object.hasOwn(BY_ID, value.id)) return BY_ID[value.id];
   if (/^bag-[sml]$/.test(value.id)) {
     if (/box/.test(productSlug)) return BOX_KIND[productSlug] && value.id.replace("bag", BOX_KIND[productSlug]);
@@ -53,9 +63,20 @@ export function choicePicture(groupId: string, value: { id: string; label: strin
 
 export function ChoiceArt({ groupId, value, productSlug }: {
   groupId: string;
-  value: { id: string; label: string };
+  value: { id: string; label: string; image?: string };
   productSlug?: string;
 }) {
+  // The product's own picture, set in the dashboard, wins over the shared one.
+  if (value.image) {
+    const path = imagePath(value.image);
+    return (
+      <picture>
+        {/* Someone who asked for less movement gets the first frame. */}
+        {/-moving-[a-f0-9]{8}$/.test(value.image) && <source media="(prefers-reduced-motion: reduce)" srcSet={`${path}?w=400`} />}
+        <img className="choice-art" src={path} alt="" width={480} height={320} loading="lazy" decoding="async" />
+      </picture>
+    );
+  }
   const name = choicePicture(groupId, value, productSlug);
   // The label beside it already says what this is, so the picture is silent.
   // eslint-disable-next-line @next/next/no-img-element

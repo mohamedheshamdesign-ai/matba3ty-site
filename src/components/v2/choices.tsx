@@ -10,7 +10,7 @@ import {
   type CustomerChoiceValue,
   type SelectedChoice,
 } from "../options";
-import { readPrintSize } from "@/lib/size-guide";
+import { type BesideChoice, isSizeGroup, readPrintSize, sizeReader } from "@/lib/size-guide";
 import { ChoiceArt } from "./choice-art";
 import { SizeGuide } from "./size-guide";
 
@@ -40,6 +40,7 @@ export function CustomerChoices({
   hideQuantityGroup = false,
   pricedGroupIds = [],
   productSlug,
+  sizeBeside,
 }: {
   groups: CustomerChoiceGroup[];
   selected: SelectedChoice[] | undefined;
@@ -53,6 +54,8 @@ export function CustomerChoices({
   /** On a product page: size pictures show the right product (box or bag),
    * and the chosen size is drawn to scale. */
   productSlug?: string;
+  /** What the owner wants beside the sizes in the drawing. */
+  sizeBeside?: BesideChoice;
 }) {
   const uid = useId();
   const picks = normalizeSelections(groups, selected);
@@ -66,7 +69,8 @@ export function CustomerChoices({
         const current = picks.find((pick) => pick.groupId === group.groupId)!.valueId;
         const chosen = group.values.find((value) => value.id === current);
         // Only a size written as the choice itself. «مثال: 15×20 سم» is not one.
-        const size = productSlug ? readPrintSize(chosen?.label) : null;
+        const size = !productSlug ? null : isSizeGroup(group.name)
+          ? sizeReader(group.values.map((value) => value.label), productSlug)(chosen?.label) : readPrintSize(chosen?.label);
         return (
           <fieldset className="choice-group" key={group.groupId} disabled={disabled}>
             <legend>{group.name}</legend>
@@ -93,7 +97,7 @@ export function CustomerChoices({
                     }
                   />
                   {/* Many weights of one paper look the same, so a long list is words only. */}
-                  {!(group.groupId === "print-paper" && group.values.length > 4) && <ChoiceArt groupId={group.groupId} value={value} productSlug={productSlug} />}
+                  {(value.image || !(group.groupId === "print-paper" && group.values.length > 4)) && <ChoiceArt groupId={group.groupId} value={value} productSlug={productSlug} />}
                   <span className="choice-label">{value.label}</span>
                   {value.hint && <small className="choice-hint">{value.hint}</small>}
                   {!pricedGroupIds.includes(group.groupId) && deltaText(value) && (
@@ -104,7 +108,7 @@ export function CustomerChoices({
                 </label>
               ))}
             </div>
-            {size && <SizeGuide size={size} />}
+            {size && <SizeGuide size={size} compare={sizeBeside} />}
             {!pricedGroupIds.includes(group.groupId) && group.values.some(deltaText) && (
               <p className="choice-delta-note">الفرق المكتوب تقريبي، وبيتحسب على إجمالي الطلب كله.</p>
             )}

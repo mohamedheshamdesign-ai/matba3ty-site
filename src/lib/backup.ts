@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { choiceImages } from "./customer-choices";
 import { configSchema, lineSchema, staffSchema } from "./schema";
 import { sourceIds } from "./customer-source";
 import { homeSchema } from "./home-content";
@@ -136,7 +137,7 @@ export function checkBackup(raw: unknown) {
     throw new Error("Missing storefront picture file");
   // Uploaded pictures carry a content hash in their name; the rest ship with the site.
   const uploaded=(key:string)=>/^media-[a-f0-9]{64}$|-printing-egypt-[a-z-]+-[a-f0-9]{8}$/.test(key)&&!isBundledImage(key);
-  for(const product of config.products) for(const key of [product.image,...(product.gallery||[])])
+  for(const product of config.products) for(const key of [product.image,...(product.gallery||[]),...choiceImages(product)])
     if(uploaded(key)&&assets.get(key)!=="catalog")throw new Error("Missing product image");
   for(const home of [config.settings.home,homeDraft,previousHome]) if(home) for(const key of [home.heroImage,home.promoImage])
     if(uploaded(key)&&assets.get(key)!=="settings")throw new Error("Missing homepage image");

@@ -9,7 +9,10 @@ import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 import { plainNumber } from "@/lib/number-input";
 import { MAX_TABLE_PRICES, type ShopConfig } from "@/lib/schema";
 import { ask } from "./confirm-dialog";
+import { ChoicePicture } from "./choice-picture";
+import { isSizeGroup, sizeReader } from "@/lib/size-guide";
 import { SearchAdd } from "./search-add";
+import { SizeBeside } from "./size-beside";
 
 type Product = ShopConfig["products"][number];
 type Assignment = Product["customerChoices"][number];
@@ -47,7 +50,8 @@ export function mergeOverride(
   if (!merged.hint?.trim() || merged.hint === library.hint) delete merged.hint;
   // A price written for this product stays its own until it is edited back.
   if (merged.priceDelta === undefined || ("priceDelta" in values && merged.priceDelta === library.priceDelta)) delete merged.priceDelta;
-  const plain = merged.enabled && merged.label === undefined && merged.hint === undefined && merged.priceDelta === undefined;
+  if (!merged.image) delete merged.image;
+  const plain = merged.enabled && !merged.image && merged.label === undefined && merged.hint === undefined && merged.priceDelta === undefined;
   return plain ? null : merged;
 }
 
@@ -93,6 +97,9 @@ export function ProductChoices({ config, product, update }: EditorProps) {
         const first = [assignment.defaultValueId, group.defaultValueId]
           .find((id) => id && shown.some((value) => value.id === id)) ?? shown[0]?.id;
         const priced = inTable.has(group.id);
+        const labels = shown.map((value) => overrides.get(value.id)?.label ?? value.label);
+        const read = isSizeGroup(group.name) ? sizeReader(labels, product.slug) : undefined;
+        const firstLabel = labels[shown.findIndex((value) => value.id === first)];
         const setValue = (value: (typeof group.values)[number], values: Partial<Override>) => {
           const merged = mergeOverride(overrides.get(value.id), value, values);
           const rest = assignment.valueOverrides.filter((item) => item.valueId !== value.id);
@@ -113,15 +120,19 @@ export function ProductChoices({ config, product, update }: EditorProps) {
             <div className="pm-stack">
               {!!shown.length && <div className="admin-table-wrap">
                 <table className="admin-table pc-table">
-                  <thead><tr><th>الاختيار</th><th>كلمة توضيح</th><th>زيادة السعر</th><th>مختار من الأول</th><th><span className="sr-only">شيل</span></th></tr></thead>
+                  <thead><tr><th>الصورة</th><th>الاختيار</th><th>كلمة توضيح</th><th>زيادة السعر</th><th>مختار من الأول</th><th><span className="sr-only">شيل</span></th></tr></thead>
                   <tbody>
                     {shown.map((value) => {
                       const override = overrides.get(value.id);
                       const label = override?.label ?? value.label;
                       return (
                         <tr key={value.id}>
+                          <td data-label="الصورة"><ChoicePicture product={product} groupId={group.id} value={{ id: value.id, label, image: override?.image }}
+                            onSave={(image) => setValue(value, { image })} /></td>
                           <td data-label="الاختيار"><CellText label={`اسم ${value.label}`} value={label} fallback={value.label} max={120}
-                            onSave={(text) => setValue(value, { label: text })} /></td>
+                            onSave={(text) => setValue(value, { label: text })} />
+                            {/* A size with numbers nobody can read gets no drawing, and the owner should know. */}
+                            {read && /[\d٠-٩]/.test(label) && !read(label) && <small>من غير رسمة. اكتبه زي 5 × 7 سم.</small>}</td>
                           <td data-label="كلمة توضيح"><CellText label={`توضيح ${label}`} value={override?.hint ?? value.hint} fallback={value.hint} max={200}
                             onSave={(text) => setValue(value, { hint: text })} /></td>
                           <td data-label="زيادة السعر">{priced
@@ -139,6 +150,9 @@ export function ProductChoices({ config, product, update }: EditorProps) {
                   </tbody>
                 </table>
               </div>}
+              {read && <SizeBeside value={product.sizeBeside} read={read}
+                sizes={[...new Set([firstLabel, ...labels])].filter(Boolean)}
+                onChange={(sizeBeside) => update({ sizeBeside })} />}
               <SearchAdd title={shown.length ? `ضيف كمان من «${group.name}»` : `اختار اللي متاح في المنتج ده من «${group.name}»`}
                 placeholder={`ابحث في ${group.name}، مثلًا ${group.values[0].label}`}
                 missing="ضيفه للمكتبة الأول من «اختيارات العميل»."

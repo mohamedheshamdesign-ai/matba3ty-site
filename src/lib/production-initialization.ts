@@ -1580,6 +1580,7 @@ function sanitizeStoredProducts(
             if (typeof override.priceDelta === "string" &&
                 (override.priceDelta === "" || /^\d{1,8}(\.\d{1,4})?$/.test(override.priceDelta)))
               clean.priceDelta = override.priceDelta;
+            if (typeof override.image === "string" && /^[a-z0-9-]{1,70}$/.test(override.image)) clean.image = override.image;
             overrides.push(clean);
           }
         }

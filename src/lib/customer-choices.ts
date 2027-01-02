@@ -25,6 +25,8 @@ export interface ResolvedCustomerChoiceValue {
   finishingIds: string[];
   sides?: 1 | 2;
   quantity?: number;
+  /** The product's own picture for this choice. */
+  image?: string;
 }
 export interface ResolvedCustomerChoiceGroup {
   id: string;
@@ -161,6 +163,10 @@ export function defaultChoiceGroups(): CustomerChoiceGroup[] {
   ];
 }
 
+/** Every picture a product keeps for its own choices. */
+export const choiceImages = (product: Pick<ShopConfig["products"][number], "customerChoices">) =>
+  (product.customerChoices ?? []).flatMap((item) => item.valueOverrides.flatMap(({ image }) => image ?? []));
+
 /**
  * The choices a customer actually sees for a product: only active assigned
  * groups, only enabled values, with per-product label/hint/price overrides
@@ -200,6 +206,7 @@ export function resolveCustomerChoices(
         finishingIds: [...(value.finishingIds ?? [])],
         ...(value.sides ? { sides: value.sides } : {}),
         ...(value.quantity ? { quantity: value.quantity } : {}),
+        ...(override?.image ? { image: override.image } : {}),
       });
     }
     if (!values.length) continue;

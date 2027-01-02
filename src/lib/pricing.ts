@@ -558,6 +558,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
         priceDelta: value.priceDelta,
         ...(value.sides ? { sides: value.sides } : {}),
         ...(value.quantity ? { quantity: value.quantity } : {}),
+        ...(value.image ? { image: value.image } : {}),
       })),
     }));
   };
@@ -598,16 +599,16 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
      // Offers lead: they are the first thing the owner wants seen.
      inquiries: [...shownOffers(config).map((offer) => ({ product: offerProduct(config, offer), contents: offerContents(config, offer) })),
        ...customerInquiries.map((product) => ({ product, contents: undefined }))].map(({ product, contents }: { product: ShopConfig["products"][number]; contents?: OfferContent[] }) => {
-      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
+      const { id, slug, name, image, artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, sizeBeside, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs, colors, turnaroundText } = product;
       const offer: { offer?: OfferContent[] } = contents ? { offer: contents } : {};
-      return { ...offer, id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)), anchorApproved: anchorApproved(config, product) };
+      return { ...offer, id, slug, name: fixProductName(name), image:productImage(id,image), artwork, color, categoryId, otherCategories, description, details, gallery, imageFocus, sizeGuide, sizeBeside, video, englishName, shortDescription, seoTitle, seoDescription,imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn, saleMode, listed, packs: packs?.map(({ id, name }) => ({ id, name: fixPackName(name) })), colors, turnaroundText, customerChoices: publicChoices(product), ...publicSize(config, product), pricingMode: product.pricingMode, startingPrice: product.startingPrice, startingPriceUnit: product.startingPriceUnit, priceMatrixGroupIds: displayMatrixIds(product), combinationPrices: displayCombinations(product), priceApproved: saleMode !== "quote" && Boolean(approvedStart(config, product)), anchorApproved: anchorApproved(config, product) };
     }),
     categories: visibleCategories(config.categories).filter(({ id }) => id !== OFFERS_CATEGORY || shownOffers(config).length).map((category) => ({ ...category, name: fixProductName(category.name) })),
      products: config.products
        .filter((product) => product.active && directPricesOpen)
       .map((product) => {
         const {
-          details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, imageFocus, sizeGuide, sizeBeside, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt, socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name,
@@ -629,7 +630,7 @@ export function publicCatalog(config: ShopConfig, requestsOpen = !isPrelaunch())
           saleMode,
         } = product;
         return {
-          details, gallery, imageFocus, sizeGuide, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
+          details, gallery, imageFocus, sizeGuide, sizeBeside, video, englishName, shortDescription, seoTitle, seoDescription, imageAlt: fixImageAlt(imageAlt, name), socialTitle, socialDescription, englishDescription, seoTitleEn, seoDescriptionEn,
           id,
           slug,
           name: fixProductName(name),

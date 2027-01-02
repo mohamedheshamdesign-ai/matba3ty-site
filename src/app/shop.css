@@ -443,6 +443,7 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
   content: "✓"; content: "✓" / ""; position: absolute; top: 8px; inset-inline-end: 8px; width: 22px; height: 22px;
   display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; line-height: 1;
 }
+.choice-option picture { display: contents; }
 .choice-art { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: -12px -12px 8px; border-radius: 13px 13px 0 0; background: var(--mist); }
 .choice-label { font-size: 15px; font-weight: 700; line-height: 1.45; }
 .choice-hint, .choice-delta { font-size: 14px; line-height: 1.55; color: var(--slate-600); }
@@ -460,6 +461,9 @@ body:has(.cart-page) .floating-whatsapp { display: none; }
 .size-print { fill: #fff; stroke: var(--navy-800); stroke-width: 2; }
 .size-other { fill: var(--slate-400); }
 .size-stripe { fill: var(--slate-600); }
+.size-lid { fill: var(--mist); }
+.size-flank { fill: #e3e7f0; }
+.size-dash { fill: none; stroke: var(--slate-600); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .size-floor { stroke: var(--field-line); stroke-width: 1.5; }
 .size-guide figcaption { margin-top: 6px; font-size: 14px; line-height: 1.6; color: var(--slate-600); text-align: center; }
 .quantity-table { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; }

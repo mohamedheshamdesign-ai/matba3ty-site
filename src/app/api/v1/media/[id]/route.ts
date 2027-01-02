@@ -30,7 +30,8 @@ export async function GET(
     }
     const bytes = await readMediaFile(item);
     if (!bytes) throw missing;
-    if (item.kind === "video") {
+    // An animated picture is asked for without a width; with one it stands still.
+    if (item.kind === "video" && item.mime !== "image/webp") {
       const headers = {
         "Content-Type": item.mime === "video/webm" ? "video/webm" : "video/mp4",
         "Cache-Control": publishedMedia(state, item)

@@ -27,6 +27,7 @@ import { mergeMasterData } from "./master-data-seed";
 import { priceApprovalSummary, shownStart } from "./price-approval";
 import { withCopyFixes } from "./copy-fixes";
 import { withPaperFixes } from "./paper-fixes";
+import { choiceImages } from "./customer-choices";
 import { withChoiceSetup, type SetupPick } from "./choice-setup";
 import type { PriceSheet } from "./price-sheet";
 import { withSizes, type SizeAnswer } from "./product-size";
@@ -393,7 +394,7 @@ export async function updateSection(
     if (section === "offers") checkImages(state, after.offers.map((item) => item.photo).filter(Boolean), "catalog");
     if (section === "work") checkImages(state, after.work.map((item) => item.photo).filter(Boolean), "settings");
     if (section === "products") {
-      checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[])]).filter(Boolean),"catalog");
+      checkImages(state,after.products.flatMap(p=>[p.image,...(p.gallery??[]),...choiceImages(p)]).filter(Boolean),"catalog");
       // Any owner price change clears the seeded ("أسعار مبدئية للمراجعة")
       // mark, so a reviewed price is never shown as unreviewed again and
       // launch re-seeding can never overwrite it.

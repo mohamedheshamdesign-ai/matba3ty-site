@@ -96,6 +96,59 @@ const older = (scope: "catalog" | "settings", text: string) => {
   return { id: mediaId(scope, data), scope, data, width: 300, alt: "وصف قديم" };
 };
 
+describe("a picture for one choice", () => {
+  const query = "scope=catalog&kind=choice&slug=flyers&name=x";
+  const gif = async (frames = 3) => sharp(await Promise.all(Array.from({ length: frames }, (_, at) =>
+    sharp({ create: { width: 300, height: 200, channels: 3, background: { r: at * 80, g: 20, b: 90 } } }).png().toBuffer())), { join: { animated: true } }).gif().toBuffer();
+  const use = (id: string, shown = true) => {
+    const product = fixture.state.config.products.find((item) => item.id === "flyers")!;
+    Object.assign(product, { inquiries: shown, active: shown });
+    const [first] = product.customerChoices, { values } = fixture.state.config.choiceGroups.find((item) => item.id === first.groupId)!;
+    const off = new Set(first.valueOverrides.filter((item) => !item.enabled).map((item) => item.valueId));
+    const value = values.find((item) => !off.has(item.id))!;
+    first.valueOverrides = [...first.valueOverrides.filter((item) => item.valueId !== value.id), { valueId: value.id, enabled: true, image: id }];
+  };
+
+  it("a GIF keeps moving, and stands still when a small copy is asked for", async () => {
+    const saved = await send(await gif(), "image/gif", query);
+    expect(saved.status).toBe(201);
+    const { id } = await saved.json();
+    expect(id).toMatch(/-moving-[a-f0-9]{8}$/);
+    expect(fixture.state.media![0]).toMatchObject({ kind: "video", mime: "image/webp", width: 300, height: 200 });
+    use(id);
+    fixture.actor = undefined;
+    const moving = await open(id);
+    expect(moving.headers.get("content-type")).toBe("image/webp");
+    expect((await sharp(await body(moving)).metadata()).pages).toBe(3);
+    const still = await serve(new Request(`https://shop.example/api/v1/media/${id}?w=400`), { params: Promise.resolve({ id }) });
+    expect((await sharp(await body(still)).metadata()).pages ?? 1).toBe(1);
+  });
+  it("a GIF is for choices only, and a file that only says it is one is refused", async () => {
+    expect((await send(await gif(), "image/gif")).status).toBe(415);
+    expect((await send(await picture(), "image/gif", query)).status).toBe(415);
+    expect((await send(Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(40)]), "image/gif", query)).status).toBe(400);
+    expect(fixture.state.media ?? []).toHaveLength(0);
+  });
+  it("is public only while a shown product uses it", async () => {
+    const { id } = await (await send(await picture(), "image/png", query)).json();
+    fixture.actor = undefined;
+    expect((await open(id)).status).toBe(404);
+    use(id);
+    expect((await open(id)).status).toBe(200);
+    use(id, false);
+    expect((await open(id)).status).toBe(404);
+  });
+  it("travels with the backup", async () => {
+    const { id } = await (await send(await picture(), "image/png", query)).json();
+    use(id);
+    const copy = () => JSON.parse(JSON.stringify(shopBackup(fixture.state)));
+    expect(() => checkBackup(copy())).not.toThrow();
+    // A choice pointing at a picture that is not in the backup is caught.
+    fixture.state.media = [];
+    expect(() => checkBackup(copy())).toThrow();
+  });
+});
+
 describe("a new upload", () => {
   it("goes to private storage, and the shop's data keeps no copy of it", async () => {
     const saved = await send(await picture());

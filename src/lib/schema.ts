@@ -93,6 +93,8 @@ export const customerChoiceAssignmentSchema = z.object({
         label: title.optional(),
         hint: z.string().trim().max(200).optional(),
         priceDelta: z.union([money, z.literal("")]).optional(),
+        /** This product's own picture for the choice, instead of the shared one. */
+        image: id.optional(),
       }),
     )
     .max(50)
@@ -229,6 +231,12 @@ export const productSchema = z.object({
   turnaroundText: z.string().trim().max(120).default(""),
   /** The finished size the written prices are for, in the owner's words. */
   statedSize: z.string().trim().max(80).optional(),
+  /** What stands beside the sizes in the drawing. Absent = chosen by size. */
+  sizeBeside: z.object({
+    kind: z.enum(["person", "card", "coin", "phone", "pen", "a4", "door", "car", "custom"]),
+    name: z.string().trim().max(40).optional(),
+    size: z.string().trim().max(40).optional(),
+  }).optional(),
   /** A mug or a pen: there is no size to ask about. */
   sizeless: z.boolean().optional(),
   image: z.union([id, z.literal("")]).default(""),

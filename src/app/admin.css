@@ -557,12 +557,31 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 .pc-chips > span { padding: 1px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); font-size: 14px; font-weight: 400; line-height: 1.75; }
 .pc-chips > span[data-first] { background: var(--navy-800); color: #fff; }
 .pc-chips em { color: var(--danger); font-size: 14px; font-style: normal; }
-.admin-shell .pc-table { min-width: 560px; }
+.admin-shell .pc-table { min-width: 570px; }
+.admin-main .pc-table :is(th, td) { padding-inline: 7px; }
+.admin-main .pc-table th { white-space: normal; }
+.admin-shell .pc-table .cell-text { min-width: 104px; }
+.admin-shell .pc-table .cell-input { width: 98px !important; }
+.size-beside { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(240px, 1.2fr); gap: 16px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.size-beside-fields { display: grid; gap: 10px; min-width: 0; }
+.size-beside .size-guide { margin: 0; }
 /* Governorate, price and switch stay close together, on a phone too. */
 .zone-table { max-width: 760px; }
 .admin-table-wrap:has(> .zone-table) { max-width: 762px; }
 .admin-shell .cell-text { width: 100%; min-width: 120px; height: 40px !important; min-height: 40px !important; padding: 4px 10px !important; }
 .pc-money { display: inline-flex; align-items: center; gap: 6px; color: var(--slate-600); white-space: nowrap; }
+/* The choice's picture: a press changes it, for this product only. */
+.pc-picture { display: inline-grid; justify-items: start; gap: 2px; }
+.pc-picture > button:first-child { position: relative; display: grid; place-items: center; width: 72px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy-800); }
+.pc-picture > button:first-child:not(:has(img)) { border: 1px dashed var(--slate-400); }
+.pc-picture > button:first-child:hover { border-color: var(--navy-800); }
+.pc-picture .choice-art { width: 100%; height: 100%; margin: 0; border-radius: 0; object-fit: cover; }
+.pc-picture picture { display: contents; }
+.pc-picture .text-link { min-height: 28px; font-size: 13px; }
+.pc-picture-error { max-width: 220px; color: var(--danger); }
+.pc-picture-busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / 80%); }
+.pc-picture-busy svg { animation: pc-turn 1s linear infinite; }
+@keyframes pc-turn { to { transform: rotate(360deg); } }
 .pc-tools { display: flex; gap: 6px; }
 .pc-tools button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--navy-800); }
 .pc-tools button:disabled { opacity: 0.35; }
@@ -632,6 +651,7 @@ main#main.admin-main > :is(.notice, .panel) { max-width: 1280px; margin: 0; }
 @media (max-width: 719px) {
   .media-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pc-group > summary { flex-wrap: wrap; }
+  .size-beside { grid-template-columns: minmax(0, 1fr); }
   .admin-table.pc-table td:is([data-label="الاختيار"], [data-label="كلمة توضيح"]) .cell-text { flex: 1; }
   .admin-shell .pp-table :is(th, td) { padding: 8px; }
   .admin-shell .pp-table .cell-input { width: 88px !important; }

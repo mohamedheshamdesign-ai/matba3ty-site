@@ -24,7 +24,9 @@ import { MediaPicker } from "./media-picker";
 import { CoverFocus } from "./cover-focus";
 import { imagePath, isBundledImage, ownPictures, productImage } from "@/lib/product-image";
 import { PricingModeEditor } from "./customer-choices-editor";
+import { sizeReader } from "@/lib/size-guide";
 import { ProductChoices, ProductPrices } from "./product-choice-tables";
+import { SizeBeside } from "./size-beside";
 import { SearchAdd } from "./search-add";
 import { RecordMissing } from "./record-missing";
 import { autoCombinationPrices, pricedSize } from "@/lib/auto-pricing";
@@ -793,7 +795,9 @@ function PackFields({ product, update }: ProductFields) {
 function SizeField({ product, config, update }: { product: Product; config: ShopConfig; update: (values: Partial<Product>) => void }) {
   if (picksSize(config, product)) return null;
   const worked = product.pricingMode === "auto" && !product.sizeless ? pricedSize(config, product) : "";
+  const text = worked || (product.sizeless ? "" : product.statedSize?.trim() ?? "");
   return (
+    <>
     <div className="pm-pair size-field">
       <label className="field">المقاس اللي السعر ده عليه
         <input name="statedSize" maxLength={80} placeholder="مثلًا: 9 × 5 سم" disabled={!!product.sizeless || !!worked}
@@ -803,6 +807,8 @@ function SizeField({ product, config, update }: { product: Product; config: Shop
       </label>
       <label className="size-none"><input type="checkbox" checked={!!product.sizeless} onChange={(e) => update({ sizeless: e.target.checked || undefined })} />مالوش مقاس (زي المج والقلم)</label>
     </div>
+    {text && <SizeBeside value={product.sizeBeside} sizes={[text]} read={sizeReader([text], product.slug)} onChange={(sizeBeside) => update({ sizeBeside })} />}
+    </>
   );
 }
 

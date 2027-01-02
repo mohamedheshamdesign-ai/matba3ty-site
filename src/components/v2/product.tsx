@@ -36,7 +36,7 @@ import { rememberOrder } from "./recent";
 import { LeadTime, PayAndDeliver } from "./trust";
 import { CountingPrice, flyToCart, useWhatNext } from "./motion";
 import { SizeGuide } from "./size-guide";
-import { readPrintSize } from "@/lib/size-guide";
+import { isSizeGroup, readPrintSize, sizeReader } from "@/lib/size-guide";
 
 // One configurator for every product. The combination table in the page
 // gives an instant price while the customer picks; the server then prices
@@ -348,11 +348,11 @@ export function ProductConfigurator({ catalog, product }: {
     [sizeOption(product), ...choiceLabels(groups, picks), product.listed ? pack?.name : ""].filter(Boolean).join(" · ");
   const unit = countUnit(optionsText);
   const quantityText = offer ? "العرض" : product.listed && pack ? pack.name : `${quantity} ${unit}`;
-  const pricedSize = readPrintSize(product.pricedSize);
+  const pricedSize = sizeReader([product.pricedSize ?? ""], product.slug)(product.pricedSize);
   // Only a size written in numbers can be compared with the uploaded page.
   const printSize = pricedSize ?? groups.flatMap((group) => {
     const chosen = group.values.find((value) => value.id === picks.find((item) => item.groupId === group.groupId)?.valueId);
-    return readPrintSize(chosen?.label) ?? [];
+    return (isSizeGroup(group.name) ? sizeReader(group.values.map((value) => value.label), product.slug)(chosen?.label) : readPrintSize(chosen?.label)) ?? [];
   })[0];
   const artwork = printSize ? { width: Math.round(printSize.width * 10), height: Math.round(printSize.height * 10) } : undefined;
   const printedSides = technical ? line.sides
@@ -574,12 +574,12 @@ export function ProductConfigurator({ catalog, product }: {
 
       {offer && <OfferContents contents={offer} />}
       {groups.length > 0 && (
-        <CustomerChoices productSlug={product.slug} groups={groups} selected={picks} onChange={pick}
+        <CustomerChoices productSlug={product.slug} sizeBeside={product.sizeBeside} groups={groups} selected={picks} onChange={pick}
           hideQuantityGroup={Boolean(quantityGroup) && !quoteMode}
           pricedGroupIds={quoteMode ? groups.map((group) => group.groupId) : product.priceMatrixGroupIds} />
       )}
       {pricedSize && (
-        <div className="choice-group"><p className="choice-title">المقاس: {product.pricedSize}</p><SizeGuide size={pricedSize} /></div>
+        <div className="choice-group"><p className="choice-title">المقاس: {product.pricedSize}</p><SizeGuide size={pricedSize} compare={product.sizeBeside} /></div>
       )}
       {quantityGroup && !quoteMode && (
         <QuantityTable group={quantityGroup}

@@ -8,9 +8,10 @@ const ready = new Map<string, Buffer<ArrayBuffer>>();
 const LIMIT = 120;
 
 /** An uploaded picture at a fixed width, made once per server. Any other
- * width, or a picture that is already small, gets the original. */
-export async function smallPicture(item: Pick<StoreMedia, "id" | "width">, bytes: Buffer<ArrayBuffer>, width: number) {
-  if (!smallWidths.includes(width) || (item.width ?? 0) <= width) return bytes;
+ * width, or a picture that is already small, gets the original. A moving
+ * picture with a width is its first frame, standing still. */
+export async function smallPicture(item: Pick<StoreMedia, "id" | "width" | "kind">, bytes: Buffer<ArrayBuffer>, width: number) {
+  if (!smallWidths.includes(width) || (item.kind !== "video" && (item.width ?? 0) <= width)) return bytes;
   const key = `${item.id}:${width}`;
   const kept = ready.get(key);
   if (kept) return kept;

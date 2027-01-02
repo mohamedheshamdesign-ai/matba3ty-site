@@ -1,5 +1,6 @@
 import { shownEntries } from "./offer-products";
 import "server-only";
+import { choiceImages } from "./customer-choices";
 import { publicWork } from "./proof";
 import type { Staff } from "./schema";
 import { currentStaff, HttpError } from "./security";
@@ -17,7 +18,8 @@ export type StoreMedia = {
   data?: string;
   hash?: string;
   size?: number;
-  /** Absent = image (legacy records). Videos are short product loops. */
+  /** Absent = image (legacy records). A video is a short product loop, or an
+   * animated picture kept as moving WebP (mime "image/webp"). */
   kind?: "image" | "video";
   mime?: string;
   /** Automatic image SEO, filled at upload: descriptive filename is the
@@ -123,12 +125,12 @@ export async function saveStoreMedia(
   mime: string,
   seo: MediaSeoHint = {},
 ) {
-  const { bytes: webp, width, height } = await encodeImage(bytes, mime);
+  const { bytes: webp, width, height, moving } = mime === "image/gif" ? await encodeMoving(bytes) : { ...await encodeImage(bytes, mime), moving: false };
   const { hash, kept } = await putAway(scope, webp, "image/webp");
   // Automatic image SEO: descriptive filename + Arabic alt, no manual step.
   const kind = seo.kind ?? "main";
   const id = seo.slug
-    ? seoMediaId(seo.slug, kind, hash)
+    ? seoMediaId(seo.slug, moving ? "moving" : kind, hash)
     : `media-${hash}`;
   const alt = seo.name ? arabicImageAlt(seo.name, kind) : undefined;
   return mutate((state) => {
@@ -142,13 +144,41 @@ export async function saveStoreMedia(
         throw new HttpError(409, "راجع سجل صور المتجر.");
       return { id, created: false, alt: existing.alt ?? alt, filename: `${id}.webp` };
     }
-    const next = [...registry, { id, scope, ...kept, alt, width, height }];
+    const next: StoreMedia[] = [...registry, { id, scope, ...kept, alt, width, height, ...(moving ? { kind: "video" as const, mime: "image/webp" } : {}) }];
     if (Buffer.byteLength(JSON.stringify(next)) > maxRegistryBytes)
       throw new HttpError(409, "مساحة صور المتجر ممتلئة.");
     state.media = next;
     audit(state, current.name, "media.uploaded", id);
     return { id, created: true, alt, filename: `${id}.webp` };
   });
+}
+
+/** A GIF becomes a moving WebP: far lighter, and every browser plays it. The
+ * phone downloads it beside other pictures, so it has to stay small. */
+const maxMovingBytes = 600 * 1024;
+const maxFrames = 200;
+async function encodeMoving(bytes: Buffer) {
+  if (!/^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6))) throw new HttpError(415, "الملف ده مش GIF. اختار ملف تاني.");
+  const { default: sharp } = await import("sharp");
+  const options = { animated: true, limitInputPixels: 160_000_000 } as const;
+  try {
+    const { pages = 1, pageHeight, width, height } = await sharp(bytes, options).metadata();
+    if (pages > maxFrames) throw new HttpError(413, "الـGIF طويل. قصّره لحوالي 10 ثواني وارفعه تاني.");
+    for (const [edge, quality] of [[640, 70], [480, 60], [400, 45], [320, 35]]) {
+      const webp = await sharp(bytes, options)
+        .resize(edge, edge, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality, effort: 2, loop: 0 })
+        .timeout({ seconds: 12 })
+        .toBuffer();
+      if (webp.length > (pages > 1 ? maxMovingBytes : maxWebpBytes)) continue;
+      const meta = await sharp(webp).metadata();
+      return { bytes: webp, moving: pages > 1, width: meta.width ?? width, height: meta.pageHeight ?? meta.height ?? pageHeight ?? height };
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, "تعذّر قراءة الـGIF. جرّب ملف تاني.");
+  }
+  throw new HttpError(413, "الـGIF تقيل على موبايل العميل. اختار واحد أقصر أو أصغر.");
 }
 
 /** Owner-uploaded product loop: MP4/WebM only, magic-byte checked,
@@ -193,7 +223,7 @@ export function publishedMedia({ config }: State, { id, scope }: StoreMedia) {
   if (scope === "catalog")
     return shownEntries(config).some(
       (product) =>
-        (product.image === id || product.gallery?.includes(id) ||
+        (product.image === id || product.gallery?.includes(id) || choiceImages(product).includes(id) ||
           product.video?.src === `/api/v1/media/${id}` ||
           product.video?.poster === `/api/v1/media/${id}`),
     );

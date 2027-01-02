@@ -19,7 +19,7 @@ export function seoImageBase(slugOrName: string): string {
   return base.includes("egypt") ? base : `${base}-printing-egypt`;
 }
 
-export type ImageKind = "main" | "detail" | "size" | "extra";
+export type ImageKind = "main" | "detail" | "size" | "extra" | "choice" | "moving";
 
 /** Arabic alt text generated from the product name and image kind. */
 export function arabicImageAlt(productName: string, kind: ImageKind = "main"): string {
@@ -27,6 +27,7 @@ export function arabicImageAlt(productName: string, kind: ImageKind = "main"): s
   if (kind === "detail") return `تفاصيل قريبة لخامة وتشطيب ${name} من مطبعتي`;
   if (kind === "size") return `دليل مقاس ${name} من مطبعتي`;
   if (kind === "extra") return `${name} — صورة إضافية من مطبعتي`;
+  if (kind === "choice" || kind === "moving") return `اختيار من اختيارات ${name} من مطبعتي`;
   // No adjective: a name may be masculine, feminine or already say «مطبوعة».
   return `${name} من مطبعتي`;
 }

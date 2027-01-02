@@ -197,7 +197,11 @@ function assignment(config: ShopConfig, product: Product, part: Part, answer: st
       if (!offered(item.id)) return [{ valueId: item.id, enabled: false }];
       const before = Object.entries(part.keep ?? {}).find(([, next]) => next === item.id)?.[0];
       const addition = priced || item.id === wanted ? "0" : old?.values.find((entry) => entry.id === before)?.priceDelta ?? (item.quantity ? "0" : "");
-      return addition === item.priceDelta ? [] : [{ valueId: item.id, enabled: true, priceDelta: addition }];
+      // A picture the owner chose for this product stays with its choice.
+      const image = product.customerChoices.flatMap((entry) => entry.valueOverrides)
+        .find((entry) => entry.image && (entry.valueId === item.id || entry.valueId === before))?.image;
+      return addition === item.priceDelta && !image ? []
+        : [{ valueId: item.id, enabled: true, priceDelta: addition, ...(image ? { image } : {}) }];
     }),
   };
 }

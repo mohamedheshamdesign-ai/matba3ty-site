@@ -45,8 +45,11 @@ export async function POST(request: Request) {
       ?.split(";")[0]
       .trim()
       .toLowerCase();
-    if (!mime || !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(mime))
+    if (!mime || !["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"].includes(mime))
       throw new HttpError(415, "اختار صورة JPEG أو PNG أو WebP، أو فيديو MP4 أو WebM.");
+    const params = new URL(request.url).searchParams;
+    if (mime === "image/gif" && params.get("kind") !== "choice")
+      throw new HttpError(415, "الـGIF لصور الاختيارات بس. اختار صورة JPEG أو PNG أو WebP.");
     const bytes = await readImage(request);
     if (mime.startsWith("video/")) {
       if (scope !== "catalog")
@@ -59,11 +62,10 @@ export async function POST(request: Request) {
       });
       return json({ id: saved.id, alt: saved.alt, filename: saved.filename, url: `/api/v1/media/${saved.id}` }, saved.created ? 201 : 200);
     }
-    const params = new URL(request.url).searchParams;
     const slug = (params.get("slug") ?? "").slice(0, 70);
     const name = (params.get("name") ?? "").slice(0, 120);
     const kindParam = params.get("kind");
-    const kind = kindParam === "detail" || kindParam === "size" || kindParam === "extra"
+    const kind = kindParam === "detail" || kindParam === "size" || kindParam === "extra" || kindParam === "choice"
       ? kindParam : "main";
     const { id, created, alt, filename } = await saveStoreMedia(actor, scope, bytes, mime, {
       slug: /^[a-z0-9-]{1,70}$/.test(slug) ? slug : undefined,

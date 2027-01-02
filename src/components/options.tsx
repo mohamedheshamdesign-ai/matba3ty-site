@@ -17,6 +17,8 @@ export type CustomerChoiceValue = {
   // follow the customer's pick (core still validates authoritatively).
   sides?: 1 | 2;
   quantity?: number;
+  /** The product's own picture, instead of the shared one. */
+  image?: string;
 };
 export type CustomerChoiceGroup = {
   groupId: string;
